@@ -1,0 +1,47 @@
+{
+  "name": "@hp/api",
+  "version": "0.1.0",
+  "private": true,
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "DATABASE_URL=\"${DATABASE_URL:-mysql://placeholder:placeholder@127.0.0.1:3306/hp_manager}\" prisma generate && tsc -p tsconfig.json",
+    "dev": "tsx watch src/main.ts",
+    "predev": "pnpm --filter @hp/shared build",
+    "start": "node dist/main.js",
+    "test": "pnpm --filter @hp/shared build && DATABASE_URL=\"${DATABASE_URL:-mysql://placeholder:placeholder@127.0.0.1:3306/hp_manager}\" prisma generate && tsx --test src/config/load-config.test.ts src/crypto/secret-box.test.ts src/auth/password.test.ts src/auth/user-rules.test.ts src/auth/session-cookie.test.ts src/auth/session.public.test.ts src/auth/staff.integration.test.ts",
+    "prisma:validate": "prisma validate",
+    "db:seed": "prisma db seed"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "dependencies": {
+    "@hp/shared": "workspace:*",
+    "@nestjs/common": "^11.1.6",
+    "@nestjs/core": "^11.1.6",
+    "@nestjs/platform-express": "^11.1.6",
+    "@prisma/client": "^6.19.3",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.15.1",
+    "express": "^5.1.0",
+    "express-session": "^1.19.0",
+    "js-yaml": "^4.1.0",
+    "mysql2": "^3.24.6",
+    "nodemailer": "^10.2.1",
+    "prisma": "^6.19.3",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.3",
+    "@types/express-session": "^1.19.0",
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^22.18.6",
+    "@types/nodemailer": "^8.0.2",
+    "smtp-server": "^3.18.1",
+    "tsx": "^4.20.5",
+    "typescript": "^5.9.2"
+  }
+}

@@ -1,0 +1,52 @@
+# onex Heilpraktiker Praxisverwaltung — Beispielkonfiguration
+#
+# Beim ersten Start kopiert die Anwendung diese Datei nach /config/config.yaml,
+# wenn dort noch keine Konfiguration liegt (leeres Docker-Volume).
+# Eine vorhandene Datei wird nicht überschrieben.
+#
+# Platzhalter ersetzen. Keine Produktiv-Zugangsdaten übernehmen.
+# Die Oberfläche zeigt und speichert diese Werte nicht.
+
+app:
+  # HTTP-Port der Anwendung im Container. Kein eigener Umgebungs-Override.
+  port: 3000
+  # Zeitzone für Fristen und Prozess. Der Container setzt zusätzlich TZ.
+  timezone: Europe/Berlin
+  # Öffentliche Adresse ohne Pfad am Ende. Fehlt sie, baut der
+  # Passwort-Reset-Link die Adresse aus dem Aufruf.
+  # publicUrl: https://praxis.example.test
+
+# Neue Datenbank. Die Anwendung startet mit leerer Datenbank und dem Seed.
+database:
+  host: CHANGE_ME
+  port: 3306
+  user: CHANGE_ME
+  password: CHANGE_ME
+  database: hp_manager
+
+# Rechnungen, Dokumente und sonstige Daten. Absolute Pfade.
+# Fehlt der Block, gelten diese Werte.
+paths:
+  invoices: /invoices
+  documents: /documents
+  data: /data
+
+# Verschlüsselt SMTP-Passwörter in der Datenbank.
+# Mindestens 16 Zeichen. Enthält der Wert CHANGE_ME, wird kein Passwort gespeichert.
+# SMTP legt die Administration an. Diese Datei enthält keinen Mailserver.
+secrets:
+  encryptionKey: CHANGE_ME_ENCRYPTION_KEY
+
+# Einmalige Übernahme in die Benutzertabelle, solange diese leer ist.
+# Danach ist die Liste wirkungslos. Ein Passwort CHANGE_ME wird nicht übernommen.
+# Solange sessionSecret den Text CHANGE_ME enthält, gelingt keine Anmeldung.
+# cookieSecure: true, sobald der Dienst über HTTPS erreicht wird.
+# sessionTtlMinutes: Gültigkeit der Anmeldung. Fehlt der Wert, gelten 480 Minuten.
+auth:
+  sessionSecret: CHANGE_ME_SESSION_SECRET
+  cookieSecure: false
+  sessionTtlMinutes: 480
+  users:
+    - username: admin
+      displayName: Administration
+      password: CHANGE_ME

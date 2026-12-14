@@ -1,0 +1,100 @@
+// Schema der Staff-Anmeldung und der Praxisstammdaten.
+// Provider mysql, Ziel MariaDB (InnoDB, utf8mb4). Keine Stammdaten in der Migration.
+
+// Query-Engine für das Runtime-Image node:22-bookworm-slim
+// (Debian 12, OpenSSL 3, glibc). Der Target gilt für amd64 und arm64.
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["debian-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+/// Die Praxis. Die erste Version hat genau eine Zeile.
+model Practice {
+  id         Int    @id @default(autoincrement())
+  name       String @db.VarChar(200)
+  street     String @default("") @db.VarChar(200)
+  postalCode String @default("") @map("postal_code") @db.VarChar(20)
+  city       String @default("") @db.VarChar(120)
+  email      String @default("") @db.VarChar(255)
+  phone      String @default("") @db.VarChar(60)
+
+  @@map("practice")
+}
+
+model Role {
+  id    Int    @id @default(autoincrement())
+  key   String @unique @db.VarChar(64)
+  label String @db.VarChar(100)
+  users User[]
+
+  @@map("role")
+}
+
+model User {
+  id           Int                  @id @default(autoincrement())
+  username     String               @unique @db.VarChar(64)
+  displayName  String               @map("display_name") @db.VarChar(200)
+  email        String?              @db.VarChar(255)
+  emailKey     String?              @unique @map("email_key") @db.VarChar(255)
+  passwordHash String               @map("password_hash") @db.VarChar(255)
+  roleId       Int                  @map("role_id")
+  role         Role                 @relation(fields: [roleId], references: [id])
+  resetTokens  PasswordResetToken[]
+
+  @@index([roleId])
+  @@map("user")
+}
+
+model PasswordResetToken {
+  id        Int       @id @default(autoincrement())
+  userId    Int       @map("user_id")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique @map("token_hash") @db.VarChar(64)
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @map("created_at")
+
+  @@index([userId])
+  @@map("password_reset_token")
+}
+
+model AuditEvent {
+  id         Int      @id @default(autoincrement())
+  actor      String   @db.VarChar(200)
+  at         DateTime
+  entityType String   @map("entity_type") @db.VarChar(64)
+  entityId   String   @map("entity_id") @db.VarChar(64)
+  before     Json?
+  after      Json?
+
+  @@index([entityType, entityId], map: "audit_event_entity")
+  @@index([at], map: "audit_event_at")
+  @@map("audit_event")
+}
+
+model SmtpSettings {
+  id             Int     @id @default(autoincrement())
+  singleton      Int     @unique @default(1)
+  host           String  @db.VarChar(255)
+  port           Int
+  secure         Boolean @default(true)
+  username       String  @db.VarChar(255)
+  passwordCipher String  @map("password_cipher") @db.Text
+  fromAddress    String  @default("") @map("from_address") @db.VarChar(255)
+  fromName       String  @default("") @map("from_name") @db.VarChar(200)
+
+  @@map("smtp_settings")
+}
+
+model MailDebugSettings {
+  id        Int     @id @default(autoincrement())
+  singleton Int     @unique @default(1)
+  enabled   Boolean @default(false)
+
+  @@map("mail_debug_settings")
+}

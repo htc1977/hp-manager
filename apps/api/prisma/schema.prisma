@@ -1,0 +1,18 @@
+// Grundgerüst. Fachliche Modelle folgen mit den Modulen.
+// Provider mysql, Ziel MariaDB (InnoDB, utf8mb4, echte Fremdschlüssel).
+// Geldbeträge später als Decimal, nie als Float.
+//
+// Die url wird nur für `prisma generate` verlangt. Die Laufzeit setzt die
+// Verbindung aus config.yaml über datasourceUrl.
+
+// Query-Engine für das Runtime-Image node:22-bookworm-slim
+// (Debian 12, OpenSSL 3, glibc) und für die lokale Plattform.
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}

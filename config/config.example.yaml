@@ -1,0 +1,45 @@
+# onex Heilpraktiker Praxisverwaltung — Beispielkonfiguration
+#
+# Beim ersten Start kopiert die Anwendung diese Datei nach /config/config.yaml,
+# wenn das Verzeichnis /config vorhanden ist und dort noch keine Konfiguration liegt.
+# Eine vorhandene Datei wird nicht überschrieben.
+#
+# Platzhalter ersetzen. Keine Produktiv-Zugangsdaten übernehmen.
+# Die Oberfläche zeigt und speichert diese Werte nicht.
+# SMTP und Benutzerkonten liegen in der Datenbank. Passwörter dort werden mit
+# secrets.encryptionKey verschlüsselt. Diese Datei enthält sie nicht.
+
+app:
+  # HTTP-Port der Anwendung im Container. Kein eigener Umgebungs-Override.
+  port: 3000
+  # Zeitzone des Prozesses. Das Image setzt zusätzlich TZ=Europe/Berlin.
+  timezone: Europe/Berlin
+  # Öffentliche Adresse ohne Pfad am Ende. Fehlt sie, bleiben Links Pfade.
+  # publicUrl: https://praxis.example.test
+
+# Neue Datenbank, MariaDB, utf8mb4. Die Anwendung liest die Zugangsdaten nur hier.
+database:
+  host: CHANGE_ME
+  port: 3306
+  user: CHANGE_ME
+  password: CHANGE_ME
+  database: onex
+
+# Archive und Vorlagen. Absolute Pfade. Fehlt der Block, gelten diese Werte.
+paths:
+  invoices: /invoices
+  documents: /documents
+  data: /data
+
+# Mindestens 16 Zeichen. Enthält der Wert CHANGE_ME, wird kein Passwort gespeichert.
+secrets:
+  encryptionKey: CHANGE_ME_ENCRYPTION_KEY
+
+# Solange sessionSecret den Text CHANGE_ME enthält, bleibt die Anmeldung deaktiviert,
+# sobald sie angebunden ist.
+# cookieSecure: true, sobald der Dienst über HTTPS erreicht wird.
+# sessionTtlMinutes: Gültigkeit der Anmeldung. Fehlt der Wert, gelten 480 Minuten.
+auth:
+  sessionSecret: CHANGE_ME_SESSION_SECRET
+  cookieSecure: false
+  sessionTtlMinutes: 480

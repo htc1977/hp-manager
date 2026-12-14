@@ -1,4 +1,4 @@
-import { DEFAULT_APP_TITLE } from '@onex/shared';
+import { DEFAULT_APP_TITLE } from '@hp/shared';
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
 import { toast } from 'sonner';
@@ -39,7 +39,7 @@ export function LoginPage() {
         className="w-full max-w-md rounded-lg border border-line bg-card p-8 shadow-sm"
         onSubmit={onSubmit}
       >
-        <p className="text-sm font-semibold uppercase tracking-[0.08em] text-accent">onex</p>
+        <p className="text-sm font-semibold uppercase tracking-[0.08em] text-accent">Praxis</p>
         <h1 className="mt-2 text-2xl font-semibold">{DEFAULT_APP_TITLE}</h1>
         <p className="mt-2 text-sm leading-6 text-ink/80">Anmeldung für Mitarbeiter.</p>
         <label className="mt-6 block text-sm font-semibold" htmlFor="username">

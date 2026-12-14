@@ -5,10 +5,10 @@ import { resolve } from 'node:path';
 
 export function resolveWebRoot(): string | undefined {
   const candidates = [
-    process.env.ONEX_WEB_ROOT,
+    process.env.HP_WEB_ROOT,
     resolve(__dirname, '../../../web/dist'),
     resolve(process.cwd(), 'apps/web/dist'),
-    '/opt/onex/web',
+    '/opt/hp/web',
   ].filter((value): value is string => Boolean(value));
 
   return candidates.find((candidate) => existsSync(resolve(candidate, 'index.html')));

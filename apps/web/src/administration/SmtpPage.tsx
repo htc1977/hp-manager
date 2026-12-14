@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import type { SmtpSettingsView } from '@onex/shared';
+import type { SmtpSettingsView } from '@hp/shared';
 import { ApiError, api } from '../api';
 import { SwitchField } from '../components/switch';
 

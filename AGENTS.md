@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Dauerhafter Kontext für neue Chats an der onex Heilpraktiker Praxisverwaltung. Fachliche Regeln stehen in [SPEC.md](SPEC.md). Diese Datei wiederholt sie nicht.
+Dauerhafter Kontext für neue Chats an der Heilpraktiker Praxisverwaltung. Fachliche Regeln stehen in [SPEC.md](SPEC.md). Diese Datei wiederholt sie nicht.
 
 ## Projektziel
 
@@ -10,7 +10,7 @@ Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migr
 
 ## Maßgebliche Quelle
 
-- [SPEC.md](SPEC.md) ist die fachliche Quelle. Der aktuelle Stand ist **Spec 0.1**.
+- [SPEC.md](SPEC.md) ist die fachliche Quelle. Der aktuelle Stand ist **Spec 0.2**.
 - Weicht Code von der Spec ab, gilt die Spec. Eine bewusste Änderung wird zuerst in der Spec beschrieben, im Changelog eingetragen und mit einer höheren Spec-Version versehen.
 - Spec-Version und Anwendungsversion sind unabhängig. Die Anwendung folgt Semantic Versioning. Die erste produktive Version ist **1.0.0**. Jede veröffentlichte Anwendungsversion bekommt einen Eintrag in `CHANGELOG.md`.
 
@@ -36,7 +36,7 @@ Technische Patterns und Implementierungsdetails für Mailversand, PDF-Erzeugung 
 
 ## Implementierungsstand
 
-Das Monorepo-Grundgerüst steht: pnpm-Workspaces, NestJS-API, React/Vite, Shared-Package, Docker, Prisma/MariaDB, `config/config.example.yaml` und `GET /api/health`. Die Staff-Anmeldung, die Benutzerverwaltung und das Grundlayout sind angebunden. Der Containerstart spielt ausstehende Migrationen ein und sät Praxis und Rollen, wenn noch keine Praxis existiert. Weitere Fachmodule sind noch nicht gebaut.
+Das Monorepo-Grundgerüst steht: pnpm-Workspaces, NestJS-API, React/Vite, Shared-Package, Docker, Prisma/MariaDB, `config/config.example.yaml` und `GET /api/health`. Die Staff-Anmeldung, die Benutzerverwaltung und das Grundlayout sind angebunden. Die technische Kennung ist `hp`, der Anzeigename Praxisverwaltung. Patientenstammdaten sind gebaut: Liste, Suche, Pagination, Detail, Anlegen, Ändern, Aktivieren und Deaktivieren, AuditEvent. Anamnese, Sitzungsnotizen, Portal-Zugang und Rechnungen fehlen. Der Containerstart spielt ausstehende Migrationen ein und sät Praxis und Rollen, wenn noch keine Praxis existiert.
 
 ## Fachliche Leitplanken
 

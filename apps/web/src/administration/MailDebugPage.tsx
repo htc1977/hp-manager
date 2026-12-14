@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { MailDebugSettings } from '@onex/shared';
+import type { MailDebugSettings } from '@hp/shared';
 import { ApiError, api } from '../api';
 import { SwitchField } from '../components/switch';
 

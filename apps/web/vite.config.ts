@@ -10,7 +10,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
-      '@onex/shared': path.resolve(webRoot, '../../packages/shared/src/index.ts'),
+      '@hp/shared': path.resolve(webRoot, '../../packages/shared/src/index.ts'),
     },
   },
   server: {

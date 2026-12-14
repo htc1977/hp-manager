@@ -1,6 +1,6 @@
-# SPEC: onex Heilpraktiker Praxisverwaltung
+# SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.1 (Stand: 14. Dezember 2026)
+SPEC Version: 0.2 (Stand: 14. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -69,11 +69,27 @@ Nicht im Scope (vorerst):
 
 ### 3.1 Patienten
 
-Ein Patient ist der zentrale Stammdatensatz. Pflichtfelder: Name, Anschrift, E-Mail (für Portal und Rechnungen), Geburtsdatum, Geschlecht. Optional: Telefon, Anrede, Notizen, Einwilligungen.
+Ein Patient ist der zentrale Stammdatensatz. Hartes Löschen gibt es nicht. Deaktivieren setzt `active` auf falsch, aktivieren setzt es zurück. Der Aktiv-Schalter ist ein Schieberegler und speichert sofort.
 
-Patienten können aktiviert/deaktiviert werden. Deaktivierte erscheinen nicht in Auswahlfeldern neuer Belege/Termine.
+Pflichtfelder:
 
-Jeder Patient kann einen Portal-Zugang haben (eigener Login, getrennt von Staff-Accounts).
+- Name
+- Anschrift aus Straße, Hausnummer, PLZ und Ort
+- E-Mail (für Portal und Rechnungen)
+- Geburtsdatum, kein Datum in der Zukunft
+- Geschlecht: weiblich, männlich, divers oder keine Angabe
+
+Optional: Telefon, Anrede, Notizen. Einwilligungen folgen mit den übrigen DSGVO-Funktionen.
+
+Die Liste filtert standardmäßig auf aktive Patienten. Die Suche trifft einen Teil des Namens oder der E-Mail, ohne Groß- und Kleinschreibung. Eine Seite enthält 30 Zeilen.
+
+Die Detailseite zeigt die Stammdaten, den Aktiv-Schalter und Platzhalter für Kennzahlen: offene Rechnungen, letzte Sitzung, nächster Termin. Diese Kennzahlen bleiben leer, solange Sitzungen, Termine und Rechnungen fehlen.
+
+Jede Änderung schreibt ein AuditEvent mit dem Anzeigenamen der Sitzung als Akteur und dem Zeitpunkt. Der Verlauf steht auf der Detailseite.
+
+Auswahlfelder für neue Termine und neue Rechnungen lesen `GET /api/patients/options` und erhalten nur aktive Patienten.
+
+Jeder Patient kann einen Portal-Zugang haben (eigener Login, getrennt von Staff-Accounts). Anamnese, Sitzungsnotizen und der Portal-Zugang sind nicht Teil der Stammdaten.
 
 ### 3.2 Behandlungsdokumentation
 
@@ -166,3 +182,14 @@ Wie in OIM: Versand-Debugmodus fängt Mails ab und schreibt nach `/_debug/`. Zus
 ---
 
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
+
+## Changelog der Spec
+
+### 0.2 – 14. Dezember 2026
+
+- Die Anwendung heißt Praxisverwaltung. Die technische Kennung ist `hp`. Der Name onex entfällt.
+- Patientenstammdaten: Pflicht- und optionale Felder, Deaktivieren ohne hartes Löschen, Liste mit „nur aktive“, Suche und 30 Zeilen, Detail mit Kennzahlen-Platzhaltern, AuditEvent je Änderung, Auswahl neuer Termine und Rechnungen nur aus aktiven Patienten.
+
+### 0.1 – 14. Dezember 2026
+
+- Ausgangsstand.

@@ -1,4 +1,4 @@
-import { ADMINISTRATOR_ROLE } from '@onex/shared';
+import { ADMINISTRATOR_ROLE } from '@hp/shared';
 import { Navigate, Outlet, Route, Routes } from 'react-router';
 import { useAuth } from './auth/auth-context';
 import { MailDebugPage } from './administration/MailDebugPage';
@@ -9,6 +9,9 @@ import { ForgotPasswordPage } from './pages/forgot-password-page';
 import { HomePage } from './pages/home-page';
 import { LoginPage } from './pages/login-page';
 import { ResetPasswordPage } from './pages/reset-password-page';
+import { PatientDetailPage } from './patients/PatientDetailPage';
+import { PatientFormPage } from './patients/PatientFormPage';
+import { PatientListPage } from './patients/PatientListPage';
 import { UserAdminPage } from './users/UserAdminPage';
 
 export function App() {
@@ -20,6 +23,9 @@ export function App() {
       <Route element={<RequireAuth />}>
         <Route element={<StaffShell />}>
           <Route path="/" element={<HomePage />} />
+          <Route path="/patienten" element={<PatientListPage />} />
+          <Route path="/patienten/neu" element={<PatientFormPage />} />
+          <Route path="/patienten/:id" element={<PatientDetailPage />} />
           <Route element={<RequireAdmin />}>
             <Route path="/administration/benutzer" element={<UserAdminPage />} />
             <Route path="/administration/smtp" element={<SmtpPage />} />

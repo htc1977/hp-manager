@@ -1,4 +1,4 @@
-import { STAFF_ROLES } from '@onex/shared';
+import { STAFF_ROLES } from '@hp/shared';
 import type { PrismaClient } from '@prisma/client';
 import { PLACEHOLDER_PASSWORD } from './password';
 

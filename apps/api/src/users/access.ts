@@ -1,5 +1,5 @@
 import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
-import { ADMINISTRATOR_ROLE, type AuthUser } from '@onex/shared';
+import { ADMINISTRATOR_ROLE, type AuthUser } from '@hp/shared';
 import type { Request } from 'express';
 
 export function requireAdministrator(request: Request): AuthUser {

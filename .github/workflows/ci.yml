@@ -18,6 +18,19 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
+      - name: MariaDB
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y mariadb-server
+          sudo systemctl start mariadb
+          for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+            if sudo mysql --socket=/var/run/mysqld/mysqld.sock -e "SELECT 1"; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "MariaDB-Socket nicht erreichbar" >&2
+          exit 1
       - run: pnpm test
       - run: pnpm build
       - run: pnpm format:check

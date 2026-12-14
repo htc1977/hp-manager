@@ -1,5 +1,5 @@
-import { ADMINISTRATOR_ROLE, APP_VERSION, roleLabel } from '@onex/shared';
-import type { MailDebugSettings } from '@onex/shared';
+import { ADMINISTRATOR_ROLE, APP_VERSION, roleLabel } from '@hp/shared';
+import type { MailDebugSettings } from '@hp/shared';
 import {
   Bug,
   ChevronRight,
@@ -10,6 +10,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Shield,
+  Users,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
@@ -31,7 +32,10 @@ import { PasswordForm } from '../users/PasswordForm';
 export const SIDEBAR_STORAGE_KEY = 'hp.sidebar-collapsed';
 const ADMIN_NAV_KEY = 'hp.admin-nav-open';
 
-const links = [{ to: '/', label: 'Übersicht', icon: LayoutDashboard }];
+const links = [
+  { to: '/', label: 'Übersicht', icon: LayoutDashboard },
+  { to: '/patienten', label: 'Patienten', icon: Users },
+];
 
 const adminLinks = [
   { to: '/administration/benutzer', label: 'Benutzer', icon: Shield },
@@ -154,7 +158,7 @@ export function Shell() {
           >
             <Menu className="size-5" aria-hidden />
           </button>
-          <p className="truncate font-semibold">onex Praxisverwaltung</p>
+          <p className="truncate font-semibold">Praxisverwaltung</p>
         </header>
         {debugOn ? (
           <p className="banner debug">
@@ -203,7 +207,7 @@ function Brand({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => vo
       <div className={collapsed ? 'flex justify-center' : 'flex items-start justify-between gap-2'}>
         {collapsed ? null : (
           <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.08em] text-accent">onex</p>
+            <p className="text-sm font-semibold uppercase tracking-[0.08em] text-accent">Praxis</p>
             <p className="mt-1 font-semibold leading-tight">Praxisverwaltung</p>
           </div>
         )}

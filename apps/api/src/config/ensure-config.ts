@@ -4,10 +4,10 @@ import { dirname, resolve } from 'node:path';
 const DEFAULT_TARGET = '/config/config.yaml';
 
 export function resolveExamplePath(): string {
-  const fromEnv = process.env.ONEX_CONFIG_EXAMPLE;
+  const fromEnv = process.env.HP_CONFIG_EXAMPLE;
   const candidates = [
     fromEnv,
-    '/opt/onex/config.example.yaml',
+    '/opt/hp/config.example.yaml',
     resolve(process.cwd(), 'config/config.example.yaml'),
     resolve(process.cwd(), '../../config/config.example.yaml'),
   ].filter((value): value is string => Boolean(value));
@@ -19,7 +19,7 @@ export function resolveExamplePath(): string {
   }
 
   throw new Error(
-    'Beispielkonfiguration nicht gefunden. ONEX_CONFIG_EXAMPLE setzen oder config/config.example.yaml bereithalten.',
+    'Beispielkonfiguration nicht gefunden. HP_CONFIG_EXAMPLE setzen oder config/config.example.yaml bereithalten.',
   );
 }
 
@@ -28,7 +28,7 @@ export function resolveExamplePath(): string {
  * Liegt die Zieldatei nicht, das Verzeichnis aber schon (leeres Volume), wird die Beispielkonfiguration hineinkopiert.
  * Fehlt auch das Verzeichnis, bleibt die Beispielkonfiguration der Leseort und wird nicht angelegt.
  */
-export function ensureConfigFile(target = process.env.ONEX_CONFIG_PATH ?? DEFAULT_TARGET): string {
+export function ensureConfigFile(target = process.env.HP_CONFIG_PATH ?? DEFAULT_TARGET): string {
   if (existsSync(target)) {
     return target;
   }

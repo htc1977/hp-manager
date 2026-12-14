@@ -13,3 +13,9 @@ Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist
 - Grundlayout mit einklappbarer Sidebar. Der Zustand bleibt im Browser.
 - Anwendungsversion unter der Abmelden-Schaltfläche.
 - Schieberegler speichern boolesche Werte sofort.
+- Patienten anlegen, ändern, aktivieren und deaktivieren. Hartes Löschen gibt es nicht.
+- Patientenliste mit Filter „nur aktive“, Suche und 30 Zeilen je Seite.
+- Detailseite mit Stammdaten, Aktiv-Schalter und Kennzahlen-Platzhaltern.
+- Jede Patientenänderung schreibt ein AuditEvent mit Akteur und Zeitpunkt.
+- Die Auswahl für neue Termine und Rechnungen enthält nur aktive Patienten.
+- Technische Kennung, Pakete und Pfade heißen `hp`. Der Anzeigename ist Praxisverwaltung.

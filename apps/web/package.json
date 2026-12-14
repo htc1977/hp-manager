@@ -1,16 +1,16 @@
 {
-  "name": "@hp/web",
+  "name": "@onex/web",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "predev": "pnpm --filter @hp/shared build",
+    "predev": "pnpm --filter @onex/shared build",
     "build": "tsc -p tsconfig.json --noEmit && vite build",
     "preview": "vite preview"
   },
   "dependencies": {
-    "@hp/shared": "workspace:*",
+    "@onex/shared": "workspace:*",
     "@radix-ui/react-dialog": "^1.3.1",
     "lucide-react": "^1.61.0",
     "react": "^19.1.1",

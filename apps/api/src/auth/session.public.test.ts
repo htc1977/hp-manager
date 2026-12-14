@@ -9,8 +9,8 @@ import { SESSION_COOKIE } from './session.middleware';
 
 const example = resolve(process.cwd(), '../../config/config.example.yaml');
 const originals = {
-  config: process.env.HP_CONFIG_PATH,
-  web: process.env.HP_WEB_ROOT,
+  config: process.env.ONEX_CONFIG_PATH,
+  web: process.env.ONEX_WEB_ROOT,
   tz: process.env.TZ,
 };
 let app: INestApplication;
@@ -25,12 +25,12 @@ before(async () => {
     .replace('host: CHANGE_ME', 'host: 127.0.0.1')
     .replace('user: CHANGE_ME', 'user: nobody')
     .replace('password: CHANGE_ME', 'password: nobody')
-    .replace('database: hp_manager', 'database: missing');
+    .replace('database: onex', 'database: missing');
   writeFileSync(configPath, raw);
   mkdirSync(webRoot);
   writeFileSync(join(webRoot, 'index.html'), '<!doctype html><p>SPA-MARKER</p>');
-  process.env.HP_CONFIG_PATH = configPath;
-  process.env.HP_WEB_ROOT = webRoot;
+  process.env.ONEX_CONFIG_PATH = configPath;
+  process.env.ONEX_WEB_ROOT = webRoot;
 
   const running = await createApplication(false);
   app = running.app;
@@ -44,8 +44,8 @@ before(async () => {
 
 after(async () => {
   await app.close();
-  restore('HP_CONFIG_PATH', originals.config);
-  restore('HP_WEB_ROOT', originals.web);
+  restore('ONEX_CONFIG_PATH', originals.config);
+  restore('ONEX_WEB_ROOT', originals.web);
   restore('TZ', originals.tz);
   rmSync(scratch, { recursive: true, force: true });
 });
@@ -55,7 +55,7 @@ describe('Öffentliche Session-Grenzen', () => {
     const health = await fetch(`${base}/api/health`);
     assert.equal(health.status, 200);
     const healthBody = (await health.json()) as { service: string; status: string };
-    assert.equal(healthBody.service, 'hp-manager');
+    assert.equal(healthBody.service, 'onex');
     assert.equal(healthBody.status, 'ok');
 
     const me = await fetch(`${base}/api/auth/me`);
@@ -89,7 +89,10 @@ function setCookies(response: Response): string[] {
   return typeof response.headers.getSetCookie === 'function' ? response.headers.getSetCookie() : [];
 }
 
-function restore(name: 'HP_CONFIG_PATH' | 'HP_WEB_ROOT' | 'TZ', value: string | undefined): void {
+function restore(
+  name: 'ONEX_CONFIG_PATH' | 'ONEX_WEB_ROOT' | 'TZ',
+  value: string | undefined,
+): void {
   if (value === undefined) {
     delete process.env[name];
     return;

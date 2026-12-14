@@ -10,7 +10,7 @@ import {
   PASSWORD_RESET_NOTICE,
   type RoleItem,
   type UserListItem,
-} from '@hp/shared';
+} from '@onex/shared';
 import { Prisma } from '@prisma/client';
 import { sessionControl } from '../auth/session.middleware';
 import {

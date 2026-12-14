@@ -10,7 +10,7 @@ import {
   type DatabaseConfig,
   type PathsConfig,
   type SecretsConfig,
-} from '@hp/shared';
+} from '@onex/shared';
 import { ensureConfigFile } from './ensure-config';
 
 export function loadConfig(): AppConfig {
@@ -26,6 +26,10 @@ export function loadConfig(): AppConfig {
   const config = parseConfigYaml(raw, path);
   process.env.TZ = config.app.timezone;
   return config;
+}
+
+export function sessionSecretIsPlaceholder(secret: string): boolean {
+  return secret.includes('CHANGE_ME');
 }
 
 export function parseConfigYaml(raw: string, origin: string): AppConfig {
@@ -158,6 +162,7 @@ function parseSessionTtl(value: unknown): number {
 }
 
 function parseUsers(value: unknown): AuthUserConfig[] {
+  if (value === undefined || value === null) return [];
   if (!Array.isArray(value)) {
     throw new Error('Konfiguration unvollständig: auth.users');
   }

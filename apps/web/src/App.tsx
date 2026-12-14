@@ -1,4 +1,4 @@
-import { ADMINISTRATOR_ROLE } from '@hp/shared';
+import { ADMINISTRATOR_ROLE } from '@onex/shared';
 import { Navigate, Outlet, Route, Routes } from 'react-router';
 import { useAuth } from './auth/auth-context';
 import { MailDebugPage } from './administration/MailDebugPage';

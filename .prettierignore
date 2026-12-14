@@ -1,7 +1,6 @@
 dist
 node_modules
 pnpm-lock.yaml
-apps/web/dist
-apps/api/dist
-packages/shared/dist
+coverage
 SPEC.md
+AGENTS.md

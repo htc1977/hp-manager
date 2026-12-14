@@ -1,4 +1,4 @@
-import type { AppConfig } from '@hp/shared';
+import type { AppConfig } from '@onex/shared';
 import type { CookieOptions, RequestHandler, Response } from 'express';
 import session from 'express-session';
 
@@ -20,7 +20,7 @@ export function sessionCookieOptions(config: AppConfig): CookieOptions {
 
 declare module 'express-session' {
   interface SessionData {
-    user?: import('@hp/shared').AuthUser;
+    user?: import('@onex/shared').AuthUser;
   }
 }
 

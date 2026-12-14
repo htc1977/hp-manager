@@ -36,7 +36,7 @@ Technische Patterns und Implementierungsdetails für Mailversand, PDF-Erzeugung 
 
 ## Implementierungsstand
 
-Noch nichts gebaut. Greenfield. Der Seed enthält die Praxisstammdaten und grundlegende Einstellungen. Der Containerstart spielt ausstehende Migrationen ein und sät die Stammdaten, wenn noch keine Praxis existiert.
+Das Monorepo-Grundgerüst steht: pnpm-Workspaces, NestJS-API, React/Vite, Shared-Package, Docker, Prisma/MariaDB, `config/config.example.yaml` und `GET /api/health`. Die Staff-Anmeldung, die Benutzerverwaltung und das Grundlayout sind angebunden. Der Containerstart spielt ausstehende Migrationen ein und sät Praxis und Rollen, wenn noch keine Praxis existiert. Weitere Fachmodule sind noch nicht gebaut.
 
 ## Fachliche Leitplanken
 

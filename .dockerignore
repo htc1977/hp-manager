@@ -1,7 +1,11 @@
+.git
+.github
 node_modules
 **/node_modules
 **/dist
-.git
-config/config.yaml
-*.log
 coverage
+*.log
+*.md
+.env
+.env.*
+config/config.yaml

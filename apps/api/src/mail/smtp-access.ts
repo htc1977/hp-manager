@@ -1,6 +1,6 @@
 import { Inject, Injectable, UnprocessableEntityException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import type { AppConfig, SmtpSettingsView, SmtpSettingsWrite } from '@hp/shared';
+import type { AppConfig, SmtpSettingsView, SmtpSettingsWrite } from '@onex/shared';
 import { APP_CONFIG } from '../config/app-config';
 import { readPassword, resolvePassword, usableSecret } from '../crypto/stored-password';
 import { withDatabase } from '../prisma/database';

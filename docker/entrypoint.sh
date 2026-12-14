@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
 
-example="${HP_CONFIG_EXAMPLE:-/opt/hp/config.example.yaml}"
-target="${HP_CONFIG_PATH:-/config/config.yaml}"
+example="${ONEX_CONFIG_EXAMPLE:-/opt/onex/config.example.yaml}"
+target="${ONEX_CONFIG_PATH:-/config/config.yaml}"
 target_dir=$(dirname "$target")
 
 if [ ! -f "$target" ]; then
@@ -19,8 +19,5 @@ if [ ! -f "$target" ]; then
 fi
 
 export TZ="${TZ:-Europe/Berlin}"
-cd /opt/hp/api
-if [ "$#" -gt 0 ]; then
-  exec "$@"
-fi
+cd /opt/onex/api
 exec node dist/main.js

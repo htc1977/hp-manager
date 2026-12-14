@@ -6,7 +6,7 @@ Patientenverwaltung für Heilpraktiker. Fachliche Regeln stehen in [SPEC.md](SPE
 
 ```bash
 pnpm install
-pnpm --filter @hp/api exec prisma generate
+pnpm --filter @onex/api exec prisma generate
 pnpm dev
 ```
 

@@ -1,4 +1,4 @@
-import { ADMINISTRATOR_ROLE, type AppConfig } from '@hp/shared';
+import { ADMINISTRATOR_ROLE, type AppConfig } from '@onex/shared';
 import { Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service';
 import { hashPassword } from './password';

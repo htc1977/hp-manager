@@ -1,5 +1,5 @@
 import { Controller, Get, Inject } from '@nestjs/common';
-import type { AppConfig, HealthResponse } from '@hp/shared';
+import { SERVICE_NAME, type AppConfig, type HealthResponse } from '@onex/shared';
 import { Public } from '../auth/public.decorator';
 import { APP_CONFIG } from '../config/app-config';
 
@@ -12,7 +12,7 @@ export class HealthController {
   health(): HealthResponse {
     return {
       status: 'ok',
-      service: 'hp-manager',
+      service: SERVICE_NAME,
       timezone: this.config.app.timezone,
     };
   }

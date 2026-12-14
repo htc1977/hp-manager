@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { MailDebugSettings } from '@hp/shared';
+import type { MailDebugSettings } from '@onex/shared';
 import { Prisma } from '@prisma/client';
 import { withDatabase } from '../prisma/database';
 import { PrismaService } from '../prisma/prisma.service';

@@ -1,7 +1,12 @@
 # Changelog
 
+Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist 1.0.0.
+
 ## 0.1.0 – 14. Dezember 2026
 
+- Monorepo-Grundgerüst: pnpm-Workspaces, NestJS-API, React/Vite, Shared-Package, Docker, Prisma/MariaDB.
+- Laufzeitkonfiguration über `config/config.example.yaml` und `/config/config.yaml`.
+- `GET /api/health` ohne Anmeldung und ohne Datenbank.
 - Staff-Anmeldung mit serverseitiger Session (HttpOnly-Cookie, Pfad `/api`, SameSite=Lax).
 - Passwort-Reset per E-Mail, Token 15 Minuten, einmalig gültig.
 - Benutzerverwaltung unter Administration. Der letzte Administrator bleibt.

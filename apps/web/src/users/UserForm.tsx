@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import type { RoleItem, UserListItem } from '@hp/shared';
+import type { RoleItem, UserListItem } from '@onex/shared';
 import { ApiError, api } from '../api';
 
 export function UserForm({

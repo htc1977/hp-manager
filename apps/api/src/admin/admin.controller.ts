@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Inject, Patch, Put, Req } from '@nestjs/common';
-import type { MailDebugSettings, SmtpSettingsView } from '@hp/shared';
+import type { MailDebugSettings, SmtpSettingsView } from '@onex/shared';
 import type { Request } from 'express';
 import { actorFrom } from '../audit/actor';
 import { SmtpAccess } from '../mail/smtp-access';

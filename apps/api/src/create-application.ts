@@ -1,7 +1,7 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe, type INestApplication, type LogLevel } from '@nestjs/common';
 import { ExpressAdapter } from '@nestjs/platform-express';
-import type { AppConfig } from '@hp/shared';
+import type { AppConfig } from '@onex/shared';
 import express from 'express';
 import type { Express } from 'express';
 import { createSessionMiddleware } from './auth/session.middleware';
@@ -49,5 +49,6 @@ export async function createApplication(logger?: LogLevel[] | false): Promise<Ru
       exceptionFactory: validationException,
     }),
   );
+  app.enableShutdownHooks();
   return { app, config, configPath };
 }

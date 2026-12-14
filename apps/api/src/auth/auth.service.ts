@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { AppConfig, AuthUser } from '@hp/shared';
+import type { AppConfig, AuthUser } from '@onex/shared';
 import { APP_CONFIG } from '../config/app-config';
 import { PrismaService } from '../prisma/prisma.service';
 import { authenticateUser } from './authenticate';

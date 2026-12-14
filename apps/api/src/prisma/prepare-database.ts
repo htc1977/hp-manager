@@ -7,6 +7,8 @@ import { loadConfig } from '../config/load-config';
 import { databaseUrl } from './database-url';
 import { seedDatabase, shouldSeed } from './seed-database';
 
+export { shouldSeed };
+
 const fromHere = createRequire(__filename);
 
 /** Verbindungsfehler. Ein fachlicher Prisma-Fehler zählt nicht dazu. */

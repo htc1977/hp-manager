@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import type { AppConfig } from '@hp/shared';
+import type { AppConfig } from '@onex/shared';
 import { APP_CONFIG } from '../config/app-config';
 import { PrismaService } from '../prisma/prisma.service';
 import { importUsersIfEmpty } from './import-users';

@@ -1,4 +1,4 @@
-import type { AuthUser } from '@hp/shared';
+import type { AuthUser } from '@onex/shared';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
 type Status = 'loading' | 'anonymous' | 'authenticated';

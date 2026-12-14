@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { UserListItem } from '@hp/shared';
+import type { UserListItem } from '@onex/shared';
 import { Pencil, Trash2 } from 'lucide-react';
 import { ApiError, api } from '../api';
 import { useAuth } from '../auth/auth-context';

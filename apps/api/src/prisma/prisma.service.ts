@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
-import type { AppConfig } from '@hp/shared';
+import type { AppConfig } from '@onex/shared';
 import { APP_CONFIG } from '../config/app-config';
 import { databaseUrl, redactSecrets } from './database-url';
 

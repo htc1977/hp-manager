@@ -1,5 +1,5 @@
-import { ADMINISTRATOR_ROLE, APP_VERSION, roleLabel } from '@hp/shared';
-import type { MailDebugSettings } from '@hp/shared';
+import { ADMINISTRATOR_ROLE, APP_VERSION, roleLabel } from '@onex/shared';
+import type { MailDebugSettings } from '@onex/shared';
 import {
   Bug,
   ChevronRight,

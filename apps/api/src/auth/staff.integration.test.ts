@@ -7,7 +7,7 @@ import { after, before, describe, it } from 'node:test';
 import { PrismaClient } from '@prisma/client';
 import { SMTPServer } from 'smtp-server';
 import type { INestApplication } from '@nestjs/common';
-import { PASSWORD_RESET_NOTICE } from '@hp/shared';
+import { PASSWORD_RESET_NOTICE } from '@onex/shared';
 import { createApplication } from '../create-application';
 import { loadConfig } from '../config/load-config';
 import { prepareDatabase } from '../prisma/prepare-database';
@@ -18,8 +18,8 @@ import { SESSION_COOKIE } from './session.middleware';
 const password = 'korr3ktes-passwort';
 const dbPassword = 'hp-local-dev';
 const originals = {
-  config: process.env.HP_CONFIG_PATH,
-  web: process.env.HP_WEB_ROOT,
+  config: process.env.ONEX_CONFIG_PATH,
+  web: process.env.ONEX_WEB_ROOT,
   tz: process.env.TZ,
 };
 
@@ -61,8 +61,8 @@ auth:
       email: admin@praxis.test
 `,
   );
-  process.env.HP_CONFIG_PATH = configPath;
-  delete process.env.HP_WEB_ROOT;
+  process.env.ONEX_CONFIG_PATH = configPath;
+  delete process.env.ONEX_WEB_ROOT;
   await prepareDatabase();
   sink = await startSink();
   const running = await createApplication(false);
@@ -78,8 +78,8 @@ after(async () => {
   await prisma?.$disconnect().catch(() => undefined);
   await sink?.close().catch(() => undefined);
   await app?.close();
-  restore('HP_CONFIG_PATH', originals.config);
-  restore('HP_WEB_ROOT', originals.web);
+  restore('ONEX_CONFIG_PATH', originals.config);
+  restore('ONEX_WEB_ROOT', originals.web);
   restore('TZ', originals.tz);
   if (scratch) rmSync(scratch, { recursive: true, force: true });
 });
@@ -385,7 +385,10 @@ function tokenFrom(raw: string): string {
   return match?.[1] ?? '';
 }
 
-function restore(name: 'HP_CONFIG_PATH' | 'HP_WEB_ROOT' | 'TZ', value: string | undefined): void {
+function restore(
+  name: 'ONEX_CONFIG_PATH' | 'ONEX_WEB_ROOT' | 'TZ',
+  value: string | undefined,
+): void {
   if (value === undefined) {
     delete process.env[name];
     return;

@@ -2,7 +2,17 @@
 # Behält aus dem deployten API-Baum nur die Prisma-Teile, die das Runtime-Image braucht.
 #
 # Binary Target: debian-openssl-3.0.x
-# Das ist die Engine für node:22-bookworm-slim (Debian 12, OpenSSL 3, glibc).
+# Das ist die Engine für node:22-bookworm-slim (Debian 12, OpenSSL 3, glibc),
+# dieselbe Datei auf amd64 und arm64. schema.prisma setzt denselben Target.
+#
+# Laufzeit:
+# - Query-Engine für den Prisma Client
+# - Schema-Engine für `prisma migrate deploy`
+# - das CLI-Bundle und prisma_schema_build_bg.wasm, weil die CLI das Schema damit liest
+#
+# Entfällt: weitere Plattform-Engines, die zweite Kopie der Query-Engine,
+# WASM-Engines der anderen Datenbanken, Prisma Studio und Source Maps
+# unter node_modules. Die Laufzeit lädt die Maps nicht.
 set -eu
 
 root=${1:?Deploy-Verzeichnis fehlt}
@@ -13,10 +23,16 @@ schema=$(find node_modules \( -type f -o -type l \) -name 'schema-engine-debian-
 
 if [ -z "$query" ] || [ -z "$schema" ]; then
   echo "Prisma-Engine für debian-openssl-3.0.x fehlt." >&2
+  find node_modules \( -type f -o -type l \) \( \
+    -name 'libquery_engine-*' -o \
+    -name 'schema-engine-*' -o \
+    -name 'query-engine-*' \
+  \) -print >&2 || true
   exit 1
 fi
 
 mkdir -p prisma-engines
+# -L folgt Symlinks aus dem pnpm-Store, damit die Datei im Image wirklich liegt.
 cp -L "$query" prisma-engines/libquery_engine-debian-openssl-3.0.x.so.node
 cp -L "$schema" prisma-engines/schema-engine-debian-openssl-3.0.x
 chmod 755 prisma-engines/libquery_engine-debian-openssl-3.0.x.so.node
@@ -46,6 +62,7 @@ find "$@" -type f \( \
   -name 'schema_engine_bg.wasm' \
 \) -delete
 
+# Optional peer der CLI. Das Bundle lädt das Paket nicht, es gibt kein prisma.config.ts.
 if [ -d node_modules/.pnpm ]; then
   find node_modules/.pnpm -maxdepth 1 -type d -name 'typescript@*' -exec rm -rf {} +
   find node_modules -type l -name typescript -delete
@@ -57,3 +74,14 @@ test -x prisma-engines/schema-engine-debian-openssl-3.0.x
 test -f node_modules/prisma/build/index.js
 test -f node_modules/prisma/build/prisma_schema_build_bg.wasm
 test -f node_modules/.prisma/client/default.js
+
+left=$(find node_modules \( -type f -o -type l \) \( \
+  -name 'libquery_engine-*' -o \
+  -name 'schema-engine-*' -o \
+  -name 'query-engine-*' \
+\) | wc -l)
+test "$left" -eq 0
+
+echo "Prisma nach dem Aufräumen:"
+ls -lh prisma-engines
+du -sh node_modules/prisma node_modules/@prisma node_modules/.prisma prisma-engines 2>/dev/null || true

@@ -1,4 +1,4 @@
-import { DEFAULT_APP_TITLE } from '@hp/shared';
+import { DEFAULT_APP_TITLE } from '@onex/shared';
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
 import { toast } from 'sonner';

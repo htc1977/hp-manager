@@ -1,0 +1,170 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import type { RoleItem, UserListItem } from '@onex/shared';
+import { ApiError, api } from '../api';
+
+export function UserForm({
+  user,
+  onSaved,
+  onCancel,
+}: {
+  user?: UserListItem;
+  onSaved: () => void;
+  onCancel: () => void;
+}) {
+  const [roles, setRoles] = useState<RoleItem[]>([]);
+  const [username, setUsername] = useState(user?.username ?? '');
+  const [displayName, setDisplayName] = useState(user?.displayName ?? '');
+  const [email, setEmail] = useState(user?.email ?? '');
+  const [roleId, setRoleId] = useState(user ? String(user.role.id) : '');
+  const [password, setPassword] = useState('');
+  const [passwordRepeat, setPasswordRepeat] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api<RoleItem[]>('/api/roles', { signal: controller.signal })
+      .then((rows) => {
+        setRoles(rows);
+        if (!user && rows[0]) setRoleId(String(rows[0].id));
+      })
+      .catch((caught: unknown) => {
+        if (caught instanceof DOMException && caught.name === 'AbortError') return;
+        setError(caught instanceof ApiError ? caught.message : 'Die Rollen sind nicht erreichbar.');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [user]);
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true);
+    setError(null);
+    try {
+      if (user) {
+        await api<UserListItem>(`/api/users/${user.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ displayName, email, roleId: Number(roleId) }),
+        });
+      } else {
+        await api<UserListItem>('/api/users', {
+          method: 'POST',
+          body: JSON.stringify({
+            username,
+            displayName,
+            email,
+            password,
+            passwordRepeat,
+            roleId: Number(roleId),
+          }),
+        });
+      }
+      onSaved();
+    } catch (caught: unknown) {
+      setError(
+        caught instanceof ApiError
+          ? caught.message
+          : 'Der Benutzer konnte nicht gespeichert werden.',
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (loading) return <p>Formular wird geladen …</p>;
+
+  return (
+    <form className="customer-form" onSubmit={onSubmit}>
+      {error ? <p className="banner error">{error}</p> : null}
+      <div className="form-grid flat">
+        <label className="span-2">
+          Benutzername
+          <input
+            name="username"
+            autoComplete="off"
+            required
+            disabled={Boolean(user)}
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+          />
+        </label>
+        <label className="span-2">
+          Anzeigename
+          <input
+            name="displayName"
+            required
+            maxLength={200}
+            value={displayName}
+            onChange={(event) => setDisplayName(event.target.value)}
+          />
+        </label>
+        <label className="span-2">
+          E-Mail-Adresse
+          <input
+            name="email"
+            type="email"
+            autoComplete="off"
+            required
+            maxLength={255}
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </label>
+        <label className="span-2">
+          Rolle
+          <select
+            name="roleId"
+            required
+            value={roleId}
+            onChange={(event) => setRoleId(event.target.value)}
+          >
+            {roles.map((role) => (
+              <option key={role.id} value={role.id}>
+                {role.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {user ? (
+          <p className="span-2 muted">Das Passwort ändert der Benutzer selbst.</p>
+        ) : (
+          <>
+            <label className="span-2">
+              Erstes Passwort
+              <input
+                name="password"
+                type="password"
+                autoComplete="new-password"
+                required
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </label>
+            <label className="span-2">
+              Passwort wiederholen
+              <input
+                name="passwordRepeat"
+                type="password"
+                autoComplete="new-password"
+                required
+                value={passwordRepeat}
+                onChange={(event) => setPasswordRepeat(event.target.value)}
+              />
+            </label>
+          </>
+        )}
+      </div>
+      <div className="form-actions">
+        <button type="button" className="button ghost" onClick={onCancel} disabled={saving}>
+          Abbrechen
+        </button>
+        <button type="submit" className="button" disabled={saving || roles.length === 0}>
+          {saving ? 'Speichert …' : 'Speichern'}
+        </button>
+      </div>
+    </form>
+  );
+}

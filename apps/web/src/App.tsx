@@ -1,31 +1,64 @@
-import { useEffect, useState } from 'react';
-import type { HealthResponse } from '@onex/shared';
-import { ApiError, api } from './api';
+import { ADMINISTRATOR_ROLE } from '@onex/shared';
+import { Navigate, Outlet, Route, Routes } from 'react-router';
+import { useAuth } from './auth/auth-context';
+import { MailDebugPage } from './administration/MailDebugPage';
+import { SmtpPage } from './administration/SmtpPage';
+import { ModalProvider } from './layout/Modal';
+import { Shell } from './layout/shell';
+import { ForgotPasswordPage } from './pages/forgot-password-page';
+import { HomePage } from './pages/home-page';
+import { LoginPage } from './pages/login-page';
+import { ResetPasswordPage } from './pages/reset-password-page';
+import { UserAdminPage } from './users/UserAdminPage';
 
 export function App() {
-  const [health, setHealth] = useState<HealthResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    api<HealthResponse>('/api/health')
-      .then((response) => {
-        setHealth(response);
-      })
-      .catch((caught: unknown) => {
-        setError(caught instanceof ApiError ? caught.message : 'Die API ist nicht erreichbar.');
-      });
-  }, []);
-
   return (
-    <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-4 px-6">
-      <p className="text-sm tracking-wide text-stone-500">onex</p>
-      <h1 className="text-3xl font-semibold">Heilpraktiker Praxisverwaltung</h1>
-      <p className="text-stone-700">Grundgerüst. Fachmodule folgen.</p>
-      <p className="rounded-md border border-stone-200 bg-white px-4 py-3" role="status">
-        {health
-          ? `API ${health.status}, Zeitzone ${health.timezone}`
-          : (error ?? 'API wird abgefragt …')}
-      </p>
-    </main>
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/passwort-vergessen" element={<ForgotPasswordPage />} />
+      <Route path="/passwort-zuruecksetzen" element={<ResetPasswordPage />} />
+      <Route element={<RequireAuth />}>
+        <Route element={<StaffShell />}>
+          <Route path="/" element={<HomePage />} />
+          <Route element={<RequireAdmin />}>
+            <Route path="/administration/benutzer" element={<UserAdminPage />} />
+            <Route path="/administration/smtp" element={<SmtpPage />} />
+            <Route path="/administration/versand-debug" element={<MailDebugPage />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Route>
+    </Routes>
   );
+}
+
+function StaffShell() {
+  return (
+    <ModalProvider>
+      <Shell />
+    </ModalProvider>
+  );
+}
+
+function RequireAuth() {
+  const { status, user } = useAuth();
+  if (status === 'loading') {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-paper px-4">
+        <p>Anmeldung wird geprüft …</p>
+      </main>
+    );
+  }
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+  return <Outlet />;
+}
+
+function RequireAdmin() {
+  const { user } = useAuth();
+  if (user?.role !== ADMINISTRATOR_ROLE) {
+    return <Navigate to="/" replace />;
+  }
+  return <Outlet />;
 }

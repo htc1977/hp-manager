@@ -9,7 +9,9 @@ function flattenValidationErrors(errors: ValidationError[]): string[] {
   const messages: string[] = [];
   for (const error of errors) {
     if (error.constraints) {
-      messages.push(...Object.values(error.constraints));
+      for (const message of Object.values(error.constraints)) {
+        messages.push(message);
+      }
     }
     if (error.children && error.children.length > 0) {
       messages.push(...flattenValidationErrors(error.children));

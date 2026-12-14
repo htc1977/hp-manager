@@ -1,15 +1,15 @@
 import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
-import { sessionSecretIsPlaceholder } from './config/load-config';
+import { loginEnabled } from './auth/authenticate';
 import { createApplication } from './create-application';
 import { prepareDatabase } from './prisma/prepare-database';
 
 async function bootstrap(): Promise<void> {
   await prepareDatabase();
   const { app, config, configPath } = await createApplication();
-  if (sessionSecretIsPlaceholder(config.auth.sessionSecret)) {
+  if (!loginEnabled(config)) {
     Logger.warn(
-      'Anmeldung bleibt deaktiviert, solange auth.sessionSecret den Platzhalter CHANGE_ME enthält.',
+      'Anmeldung ist deaktiviert, solange auth.sessionSecret den Platzhalter CHANGE_ME enthält.',
       'Bootstrap',
     );
   }

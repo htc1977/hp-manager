@@ -36,7 +36,7 @@ Technische Patterns und Implementierungsdetails für Mailversand, PDF-Erzeugung 
 
 ## Implementierungsstand
 
-Das Monorepo-Grundgerüst steht: pnpm-Workspaces, NestJS-API, React/Vite, Shared-Package, Docker, Prisma/MariaDB, `config/config.example.yaml`, `GET /api/health` und ein Seed-Platzhalter. Fachmodule sind noch nicht gebaut. Der Containerstart spielt ausstehende Migrationen ein und ruft den Seed auf, wenn die Datenbank erreichbar ist. Praxisstammdaten und Grundeinstellungen folgen, sobald das Praxis-Modell existiert; der Seed schreibt sie nur, wenn noch keine Praxis da ist.
+Das Monorepo-Grundgerüst steht: pnpm-Workspaces, NestJS-API, React/Vite, Shared-Package, Docker, Prisma/MariaDB, `config/config.example.yaml` und `GET /api/health`. Die Staff-Anmeldung, die Benutzerverwaltung und das Grundlayout sind angebunden. Der Containerstart spielt ausstehende Migrationen ein und sät Praxis und Rollen, wenn noch keine Praxis existiert. Weitere Fachmodule sind noch nicht gebaut.
 
 ## Fachliche Leitplanken
 

@@ -1,0 +1,364 @@
+import { ADMINISTRATOR_ROLE, APP_VERSION, roleLabel } from '@onex/shared';
+import type { MailDebugSettings } from '@onex/shared';
+import {
+  Bug,
+  ChevronRight,
+  LayoutDashboard,
+  LogOut,
+  Mail,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Shield,
+} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { toast } from 'sonner';
+import { api } from '../api';
+import { useAuth } from '../auth/auth-context';
+import { useConfirm } from '../components/confirm-dialog';
+import { Button } from '../components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '../components/ui/dialog';
+import { useModal } from './Modal';
+import { PasswordForm } from '../users/PasswordForm';
+
+export const SIDEBAR_STORAGE_KEY = 'hp.sidebar-collapsed';
+const ADMIN_NAV_KEY = 'hp.admin-nav-open';
+
+const links = [{ to: '/', label: 'Übersicht', icon: LayoutDashboard }];
+
+const adminLinks = [
+  { to: '/administration/benutzer', label: 'Benutzer', icon: Shield },
+  { to: '/administration/smtp', label: 'SMTP-Versand', icon: Mail },
+  { to: '/administration/versand-debug', label: 'Versand-Debugmodus', icon: Bug },
+];
+
+function readFlag(key: string): boolean {
+  try {
+    return window.localStorage.getItem(key) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeFlag(key: string, open: boolean) {
+  try {
+    window.localStorage.setItem(key, open ? '1' : '0');
+  } catch {
+    // Ohne Speicher gilt der Zustand nur für diesen Besuch.
+  }
+}
+
+export function Shell() {
+  const { user, logout } = useAuth();
+  const confirm = useConfirm();
+  const navigate = useNavigate();
+  const { openModal } = useModal();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => readFlag(SIDEBAR_STORAGE_KEY));
+  const [adminOpen, setAdminOpen] = useState(() => readFlag(ADMIN_NAV_KEY));
+  const [debugOn, setDebugOn] = useState(false);
+  const isAdmin = user?.role === ADMINISTRATOR_ROLE;
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    const controller = new AbortController();
+    api<MailDebugSettings>('/api/admin/mail-debug', { signal: controller.signal })
+      .then((row) => setDebugOn(row.enabled))
+      .catch(() => setDebugOn(false));
+    return () => controller.abort();
+  }, [isAdmin]);
+
+  function toggleCollapsed() {
+    setCollapsed((current) => {
+      const next = !current;
+      writeFlag(SIDEBAR_STORAGE_KEY, next);
+      return next;
+    });
+  }
+
+  function toggleAdmin() {
+    setAdminOpen((current) => {
+      const next = !current;
+      writeFlag(ADMIN_NAV_KEY, next);
+      return next;
+    });
+  }
+
+  function openPassword() {
+    setMenuOpen(false);
+    openModal({
+      title: 'Passwort ändern',
+      render: (close) => (
+        <PasswordForm
+          onCancel={close}
+          onSaved={() => {
+            close();
+            toast.success('Passwort geändert.');
+          }}
+        />
+      ),
+    });
+  }
+
+  async function onLogout() {
+    const confirmed = await confirm({
+      title: 'Sitzung beenden?',
+      description: 'Die Abmeldung gilt für diesen Browser.',
+      confirmLabel: 'Abmelden',
+    });
+    if (!confirmed) return;
+    await logout();
+    toast.success('Abgemeldet.');
+    navigate('/login', { replace: true });
+  }
+
+  return (
+    <div
+      className={
+        collapsed
+          ? 'min-h-screen bg-paper md:grid md:grid-cols-[5.5rem_1fr]'
+          : 'min-h-screen bg-paper md:grid md:grid-cols-[16rem_1fr]'
+      }
+      data-sidebar-collapsed={collapsed ? 'true' : 'false'}
+    >
+      <aside className="sticky top-0 hidden h-dvh overflow-hidden border-r border-line bg-card md:flex md:flex-col">
+        <Brand collapsed={collapsed} onToggle={toggleCollapsed} />
+        <SideNav
+          collapsed={collapsed}
+          adminOpen={adminOpen || collapsed}
+          showAdmin={isAdmin}
+          onToggleAdmin={toggleAdmin}
+        />
+        <Account
+          collapsed={collapsed}
+          userName={user?.displayName ?? ''}
+          role={roleLabel(user?.role ?? '')}
+          onLogout={onLogout}
+          onPassword={openPassword}
+        />
+      </aside>
+      <div className="flex min-h-screen min-w-0 flex-col">
+        <header className="flex items-center gap-3 border-b border-line bg-card px-4 py-3 md:hidden">
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Menü öffnen"
+            onClick={() => setMenuOpen(true)}
+          >
+            <Menu className="size-5" aria-hidden />
+          </button>
+          <p className="truncate font-semibold">onex Praxisverwaltung</p>
+        </header>
+        {debugOn ? (
+          <p className="banner debug">
+            Versand-Debugmodus ist aktiv. Belegmails werden später abgefangen.
+          </p>
+        ) : null}
+        <main className="min-w-0 flex-1 px-4 py-6 md:px-10 md:py-10">
+          <Outlet />
+        </main>
+      </div>
+      <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
+        <DialogContent className="left-0 top-0 flex h-full max-h-none w-72 max-w-none translate-x-0 translate-y-0 flex-col overflow-y-auto rounded-none">
+          <DialogHeader>
+            <DialogTitle>Navigation</DialogTitle>
+            <DialogDescription className="sr-only">Seiten der Anwendung</DialogDescription>
+          </DialogHeader>
+          <SideNav
+            id="admin-nav-menu"
+            collapsed={false}
+            adminOpen={adminOpen}
+            showAdmin={isAdmin}
+            onToggleAdmin={toggleAdmin}
+            onNavigate={() => setMenuOpen(false)}
+          />
+          <div className="mt-6 flex flex-col gap-2">
+            <Button variant="secondary" className="w-full" onClick={openPassword}>
+              Passwort ändern
+            </Button>
+            <Button variant="secondary" className="w-full" onClick={onLogout}>
+              <LogOut className="size-4" />
+              Abmelden
+            </Button>
+            <AppVersion />
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function Brand({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+  return (
+    <div
+      className={collapsed ? 'border-b border-line px-2 py-4' : 'border-b border-line px-5 py-5'}
+    >
+      <div className={collapsed ? 'flex justify-center' : 'flex items-start justify-between gap-2'}>
+        {collapsed ? null : (
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-[0.08em] text-accent">onex</p>
+            <p className="mt-1 font-semibold leading-tight">Praxisverwaltung</p>
+          </div>
+        )}
+        <button
+          type="button"
+          className="icon-button"
+          aria-pressed={collapsed}
+          aria-label={collapsed ? 'Sidebar ausklappen' : 'Sidebar einklappen'}
+          onClick={onToggle}
+        >
+          {collapsed ? (
+            <PanelLeftOpen className="size-4" aria-hidden />
+          ) : (
+            <PanelLeftClose className="size-4" aria-hidden />
+          )}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function SideNav({
+  id = 'admin-nav',
+  collapsed,
+  adminOpen,
+  showAdmin,
+  onToggleAdmin,
+  onNavigate,
+}: {
+  id?: string;
+  collapsed: boolean;
+  adminOpen: boolean;
+  showAdmin: boolean;
+  onToggleAdmin: () => void;
+  onNavigate?: () => void;
+}) {
+  const adminHere = useLocation().pathname.startsWith('/administration');
+  return (
+    <nav
+      className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-4"
+      aria-label="Hauptnavigation"
+    >
+      {links.map((link) => (
+        <NavItem key={link.to} link={link} collapsed={collapsed} onNavigate={onNavigate} />
+      ))}
+      {showAdmin ? (
+        <>
+          <button
+            type="button"
+            className={`mt-3 flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-left text-xs font-semibold uppercase tracking-[0.08em] hover:bg-paper ${
+              adminHere ? 'text-accent' : 'text-ink/60'
+            }`}
+            aria-expanded={adminOpen}
+            aria-controls={id}
+            aria-label="Administration"
+            onClick={onToggleAdmin}
+          >
+            <ChevronRight
+              aria-hidden
+              className={`size-3.5 shrink-0 transition-transform ${adminOpen ? 'rotate-90' : ''}`}
+            />
+            {collapsed ? null : 'Administration'}
+          </button>
+          <div id={id} className={adminOpen ? 'flex flex-col gap-1' : 'hidden'}>
+            {adminLinks.map((link) => (
+              <NavItem key={link.to} link={link} collapsed={collapsed} onNavigate={onNavigate} />
+            ))}
+          </div>
+        </>
+      ) : null}
+    </nav>
+  );
+}
+
+function NavItem({
+  link,
+  collapsed,
+  onNavigate,
+}: {
+  link: { to: string; label: string; icon: typeof LayoutDashboard };
+  collapsed: boolean;
+  onNavigate?: () => void;
+}) {
+  const Icon = link.icon;
+  return (
+    <NavLink
+      to={link.to}
+      end={link.to === '/'}
+      title={link.label}
+      aria-label={link.label}
+      onClick={onNavigate}
+      className={({ isActive }) =>
+        `flex items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold ${
+          collapsed ? 'justify-center' : ''
+        } ${isActive ? 'bg-paper text-accent' : 'text-ink hover:bg-paper'}`
+      }
+    >
+      <Icon className="size-4 shrink-0" />
+      {collapsed ? null : link.label}
+    </NavLink>
+  );
+}
+
+function Account({
+  collapsed,
+  userName,
+  role,
+  onLogout,
+  onPassword,
+}: {
+  collapsed: boolean;
+  userName: string;
+  role: string;
+  onLogout: () => void;
+  onPassword: () => void;
+}) {
+  if (collapsed) {
+    return (
+      <div className="mt-auto border-t border-line px-2 py-3">
+        <Button
+          variant="secondary"
+          className="w-full px-0"
+          aria-label="Passwort ändern"
+          onClick={onPassword}
+        >
+          <Shield className="size-4" />
+        </Button>
+        <Button
+          variant="secondary"
+          className="mt-2 w-full px-0"
+          aria-label="Abmelden"
+          onClick={onLogout}
+        >
+          <LogOut className="size-4" />
+        </Button>
+        <AppVersion />
+      </div>
+    );
+  }
+  return (
+    <div className="mt-auto border-t border-line px-4 py-4">
+      <p className="truncate text-sm font-semibold">{userName}</p>
+      <p className="text-xs text-ink/70">{role}</p>
+      <Button variant="secondary" className="mt-3 w-full" onClick={onPassword}>
+        Passwort ändern
+      </Button>
+      <Button variant="secondary" className="mt-2 w-full" onClick={onLogout}>
+        <LogOut className="size-4" />
+        Abmelden
+      </Button>
+      <AppVersion />
+    </div>
+  );
+}
+
+function AppVersion() {
+  return <p className="app-version">Version {APP_VERSION}</p>;
+}

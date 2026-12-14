@@ -1,53 +1,96 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { test } from 'node:test';
+import { describe, it } from 'node:test';
 import { parseConfigYaml, sessionSecretIsPlaceholder } from './load-config';
 
-const examplePath = resolve(__dirname, '../../../../config/config.example.yaml');
+const sample = `
+app:
+  port: 3000
+  timezone: Europe/Berlin
+database:
+  host: db.internal
+  port: 3306
+  user: hp
+  password: geheim
+  database: hp_manager
+secrets:
+  encryptionKey: test-encryption-key
+auth:
+  sessionSecret: test-session-secret-value
+  cookieSecure: false
+  users:
+    - username: admin
+      displayName: Verwaltung
+      password: CHANGE_ME
+      email: admin@praxis.test
+`;
 
-test('die Beispielkonfiguration ist gültig', () => {
-  const config = parseConfigYaml(readFileSync(examplePath, 'utf8'), examplePath);
-  assert.equal(config.app.port, 3000);
-  assert.equal(config.app.timezone, 'Europe/Berlin');
-  assert.equal(config.app.publicUrl, null);
-  assert.equal(config.database.database, 'onex');
-  assert.equal(config.paths.documents, '/documents');
-  assert.equal(config.auth.sessionTtlMinutes, 480);
-  assert.equal(sessionSecretIsPlaceholder(config.auth.sessionSecret), true);
-});
-
-test('fehlende Session-Gültigkeit fällt auf 480 Minuten zurück', () => {
-  const config = parseConfigYaml(minimalYaml({}), 'test');
-  assert.equal(config.auth.sessionTtlMinutes, 480);
-  assert.deepEqual(config.paths, {
-    invoices: '/invoices',
-    documents: '/documents',
-    data: '/data',
+describe('Konfiguration', () => {
+  it('liest Anmeldung, Datenbank und Pfade', () => {
+    const config = parseConfigYaml(sample, 'test');
+    assert.equal(config.app.timezone, 'Europe/Berlin');
+    assert.equal(config.auth.sessionTtlMinutes, 480);
+    assert.equal(config.auth.users[0]?.email, 'admin@praxis.test');
+    assert.equal(config.paths.documents, '/documents');
+    assert.equal(config.database.password, 'geheim');
   });
-});
 
-test('zu kurzer Schlüssel wird abgelehnt', () => {
-  assert.throws(
-    () => parseConfigYaml(minimalYaml({ encryptionKey: 'kurz' }), 'test'),
-    /secrets.encryptionKey/,
-  );
-});
+  it('lehnt ein kurzes Session-Geheimnis ab', () => {
+    assert.throws(
+      () => parseConfigYaml(sample.replace('test-session-secret-value', 'kurz'), 'test'),
+      /sessionSecret/,
+    );
+  });
 
-test('ungültige Zeitzone wird abgelehnt', () => {
-  assert.throws(
-    () => parseConfigYaml(minimalYaml({ timezone: 'Europa/Berlin' }), 'test'),
-    /app.timezone/,
-  );
-});
+  it('liest die Beispielkonfiguration', () => {
+    const examplePath = resolve(__dirname, '../../../../config/config.example.yaml');
+    const config = parseConfigYaml(readFileSync(examplePath, 'utf8'), examplePath);
+    assert.equal(config.app.port, 3000);
+    assert.equal(config.app.timezone, 'Europe/Berlin');
+    assert.equal(config.app.publicUrl, null);
+    assert.equal(config.database.database, 'onex');
+    assert.equal(config.paths.documents, '/documents');
+    assert.equal(config.auth.sessionTtlMinutes, 480);
+    assert.equal(sessionSecretIsPlaceholder(config.auth.sessionSecret), true);
+  });
 
-test('öffentliche Adresse bleibt ohne Pfad', () => {
-  const config = parseConfigYaml(minimalYaml({ publicUrl: 'https://praxis.example.test' }), 'test');
-  assert.equal(config.app.publicUrl, 'https://praxis.example.test');
-  assert.throws(
-    () => parseConfigYaml(minimalYaml({ publicUrl: 'https://praxis.example.test/app' }), 'test'),
-    /app.publicUrl/,
-  );
+  it('fällt ohne Session-Gültigkeit auf 480 Minuten zurück', () => {
+    const config = parseConfigYaml(minimalYaml({}), 'test');
+    assert.equal(config.auth.sessionTtlMinutes, 480);
+    assert.deepEqual(config.paths, {
+      invoices: '/invoices',
+      documents: '/documents',
+      data: '/data',
+    });
+    assert.deepEqual(config.auth.users, []);
+  });
+
+  it('lehnt einen zu kurzen Schlüssel ab', () => {
+    assert.throws(
+      () => parseConfigYaml(minimalYaml({ encryptionKey: 'kurz' }), 'test'),
+      /secrets.encryptionKey/,
+    );
+  });
+
+  it('lehnt eine ungültige Zeitzone ab', () => {
+    assert.throws(
+      () => parseConfigYaml(minimalYaml({ timezone: 'Europa/Berlin' }), 'test'),
+      /app.timezone/,
+    );
+  });
+
+  it('lässt die öffentliche Adresse nur ohne Pfad zu', () => {
+    const config = parseConfigYaml(
+      minimalYaml({ publicUrl: 'https://praxis.example.test' }),
+      'test',
+    );
+    assert.equal(config.app.publicUrl, 'https://praxis.example.test');
+    assert.throws(
+      () => parseConfigYaml(minimalYaml({ publicUrl: 'https://praxis.example.test/app' }), 'test'),
+      /app.publicUrl/,
+    );
+  });
 });
 
 function minimalYaml(overrides: {

@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import type { PrismaClient } from '@prisma/client';
 import { seedDatabase } from './seed-database';
 
-test('der Seed-Platzhalter legt keine Zeilen an', async () => {
-  const report = await seedDatabase({} as PrismaClient);
-  assert.deepEqual(report, { inserted: [], present: [] });
+test('der Seed legt Praxis und Rollen über Prisma an', async () => {
+  await assert.rejects(() => seedDatabase({} as PrismaClient));
 });

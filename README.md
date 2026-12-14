@@ -1,43 +1,25 @@
 # hp-manager
 
-Praxisverwaltung für Heilpraktiker. Fachliche Regeln stehen in [SPEC.md](SPEC.md).
+Patientenverwaltung für Heilpraktiker. Fachliche Regeln stehen in [SPEC.md](SPEC.md).
 
-Monorepo mit pnpm: NestJS-API in `apps/api`, React/Vite in `apps/web`, gemeinsame Typen in `packages/shared`.
-
-## Entwicklung
-
-Node 22 und pnpm 10. Die Datenbank ist MariaDB mit `utf8mb4` und echten Fremdschlüsseln. Zugangsdaten stehen in der Konfiguration, nicht in Umgebungsvariablen.
+## Start
 
 ```bash
 pnpm install
+pnpm --filter @onex/api exec prisma generate
 pnpm dev
 ```
 
-- API: <http://127.0.0.1:3000/api/health>
-- Oberfläche: <http://127.0.0.1:5173>
+Die Oberfläche liegt auf `http://127.0.0.1:5173`, die API auf Port 3000. Die API liest `/config/config.yaml`. Fehlt die Datei und das Verzeichnis, gilt `config/config.example.yaml`.
 
-Liegt `/config/config.yaml` nicht und fehlt auch das Verzeichnis `/config`, liest der Prozess `config/config.example.yaml`. Eine vorhandene Datei wird nicht überschrieben. Ist die Datenbank nicht erreichbar, startet der Prozess trotzdem. `GET /api/health` braucht keine Anmeldung und keine Datenbank.
+Vor der ersten Anmeldung die Platzhalter in der Konfiguration ersetzen: Datenbank, `secrets.encryptionKey` und `auth.sessionSecret`. Solange das Session-Geheimnis `CHANGE_ME` enthält, gelingt keine Anmeldung. Ein Benutzer mit Passwort `CHANGE_ME` wird nicht angelegt. Der erste Start spielt die Migrationen ein und legt die Praxis sowie die Rollen an, wenn noch keine Praxis existiert. Konten aus `auth.users` werden einmal übernommen, solange die Benutzertabelle leer ist.
 
-Für eine erreichbare Datenbank die Platzhalter in der Konfiguration ersetzen und die Datenbank so anlegen:
+`GET /api/health` bleibt ohne Anmeldung und ohne Datenbank erreichbar.
 
-```sql
-CREATE DATABASE onex CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-```
-
-Der Start spielt ausstehende Migrationen ein und ruft den Seed auf. Der Seed ist ein Platzhalter und schreibt noch keine Praxisstammdaten.
+## Tests
 
 ```bash
 pnpm test
-pnpm build
-pnpm db:seed
 ```
 
-## Docker
-
-Ein Image, Zeitzone `Europe/Berlin`. Volumes für `/config`, `/invoices`, `/documents` und `/data`. Die Datenbank bleibt außerhalb des Compose-Stacks und wird über `/config/config.yaml` angebunden.
-
-```bash
-docker compose up --build
-```
-
-Beim ersten Start kopiert der Container `config/config.example.yaml` nach `/config/config.yaml`, wenn die Datei fehlt.
+Die Integrationstests erwarten MariaDB auf `127.0.0.1:3306` und legen die Datenbank `hp_auth_test` an.

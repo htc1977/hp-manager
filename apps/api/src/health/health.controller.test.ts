@@ -22,6 +22,7 @@ function config(): AppConfig {
       sessionSecret: 'CHANGE_ME_SESSION_SECRET',
       cookieSecure: false,
       sessionTtlMinutes: 480,
+      users: [],
     },
   };
 }

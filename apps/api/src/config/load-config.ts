@@ -1,15 +1,16 @@
 import { readFileSync } from 'node:fs';
+import { load } from 'js-yaml';
 import {
   DEFAULT_SESSION_TTL_MINUTES,
   MAX_SESSION_TTL_MINUTES,
   MIN_SESSION_TTL_MINUTES,
   type AppConfig,
   type AuthConfig,
+  type AuthUserConfig,
   type DatabaseConfig,
   type PathsConfig,
   type SecretsConfig,
 } from '@onex/shared';
-import { load } from 'js-yaml';
 import { ensureConfigFile } from './ensure-config';
 
 export function loadConfig(): AppConfig {
@@ -86,7 +87,6 @@ function parseApp(value: unknown): AppConfig['app'] {
   };
 }
 
-/** Öffentliche Adresse ohne Pfad, Benutzer oder Query. */
 function parsePublicUrl(value: unknown): string | null {
   if (value === undefined || value === null || value === '') return null;
   if (typeof value !== 'string') {
@@ -144,6 +144,7 @@ function parseAuth(value: unknown): AuthConfig {
     sessionSecret,
     cookieSecure: requireBoolean(record.cookieSecure, 'auth.cookieSecure'),
     sessionTtlMinutes: parseSessionTtl(record.sessionTtlMinutes),
+    users: parseUsers(record.users),
   };
 }
 
@@ -156,6 +157,73 @@ function parseSessionTtl(value: unknown): number {
     value > MAX_SESSION_TTL_MINUTES
   ) {
     throw new Error('Konfiguration unvollständig: auth.sessionTtlMinutes');
+  }
+  return value;
+}
+
+function parseUsers(value: unknown): AuthUserConfig[] {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) {
+    throw new Error('Konfiguration unvollständig: auth.users');
+  }
+
+  const seen = new Set<string>();
+  return value.map((entry, index) => {
+    const path = `auth.users[${index}]`;
+    const record = asRecord(entry, path);
+    const username = requireUsername(record.username, `${path}.username`);
+    if (seen.has(username)) {
+      throw new Error(`Konfiguration unvollständig: ${path}.username ist mehrfach vergeben.`);
+    }
+    seen.add(username);
+    const password = requireSecret(record.password, `${path}.password`);
+    const email = parseOptionalEmail(record.email, `${path}.email`);
+    return {
+      username,
+      displayName: requireDisplayName(record.displayName, `${path}.displayName`),
+      password,
+      ...(email ? { email } : {}),
+    };
+  });
+}
+
+function parseOptionalEmail(value: unknown, path: string): string | undefined {
+  if (value === undefined || value === null || value === '') return undefined;
+  if (typeof value !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())) {
+    throw new Error(`Konfiguration unvollständig: ${path}`);
+  }
+  return value.trim();
+}
+
+function requireUsername(value: unknown, path: string): string {
+  const username = requireString(value, path).trim();
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(username)) {
+    throw new Error(`Konfiguration unvollständig: ${path}`);
+  }
+  return username;
+}
+
+function requireDisplayName(value: unknown, path: string): string {
+  const name = requireString(value, path).trim();
+  if (name.length > 120 || hasControlChar(name)) {
+    throw new Error(`Konfiguration unvollständig: ${path}`);
+  }
+  return name;
+}
+
+function hasControlChar(value: string): boolean {
+  for (const char of value) {
+    const code = char.charCodeAt(0);
+    if (code <= 31 || code === 127) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function requireSecret(value: unknown, path: string): string {
+  if (typeof value !== 'string' || value.length === 0) {
+    throw new Error(`Konfiguration unvollständig: ${path}`);
   }
   return value;
 }

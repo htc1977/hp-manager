@@ -7,15 +7,12 @@ const config = loadConfig();
 const prisma = new PrismaClient({ datasourceUrl: databaseUrl(config.database) });
 
 seedDatabase(prisma)
-  .then(async (report) => {
-    console.log(`Seed angelegt: ${report.inserted.length ? report.inserted.join(', ') : 'keine'}`);
-    console.log(
-      `Seed bereits vorhanden: ${report.present.length ? report.present.join(', ') : 'keine'}`,
-    );
-    await prisma.$disconnect();
+  .then((report) => {
+    console.log(`Seed: ${report.inserted.join(', ') || 'nichts neu'}`);
   })
-  .catch(async (error: unknown) => {
-    console.error(error);
-    await prisma.$disconnect();
-    process.exit(1);
-  });
+  .catch((error: unknown) => {
+    const message = error instanceof Error ? error.message : 'Seed fehlgeschlagen';
+    console.error(message);
+    process.exitCode = 1;
+  })
+  .finally(() => prisma.$disconnect());

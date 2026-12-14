@@ -10,8 +10,6 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
-      // Die Bibliothek kompiliert nach CommonJS. Vite übernimmt die TypeScript-Quelle,
-      // damit benannte Exporte im Browser ankommen.
       '@onex/shared': path.resolve(webRoot, '../../packages/shared/src/index.ts'),
     },
   },

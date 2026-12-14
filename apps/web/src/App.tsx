@@ -12,6 +12,9 @@ import { ResetPasswordPage } from './pages/reset-password-page';
 import { PatientDetailPage } from './patients/PatientDetailPage';
 import { PatientFormPage } from './patients/PatientFormPage';
 import { PatientListPage } from './patients/PatientListPage';
+import { SessionDetailPage } from './sessions/SessionDetailPage';
+import { SessionFormPage } from './sessions/SessionFormPage';
+import { SessionListPage } from './sessions/SessionListPage';
 import { UserAdminPage } from './users/UserAdminPage';
 
 export function App() {
@@ -25,7 +28,10 @@ export function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/patienten" element={<PatientListPage />} />
           <Route path="/patienten/neu" element={<PatientFormPage />} />
+          <Route path="/patienten/:id/sitzungen/neu" element={<SessionFormPage />} />
+          <Route path="/patienten/:id/sitzungen/:sessionId" element={<SessionDetailPage />} />
           <Route path="/patienten/:id" element={<PatientDetailPage />} />
+          <Route path="/sitzungen" element={<SessionListPage />} />
           <Route element={<RequireAdmin />}>
             <Route path="/administration/benutzer" element={<UserAdminPage />} />
             <Route path="/administration/smtp" element={<SmtpPage />} />

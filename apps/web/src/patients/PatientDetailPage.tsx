@@ -4,7 +4,8 @@ import { Link, useParams } from 'react-router';
 import { ApiError, api } from '../api';
 import { PatientActiveSwitch } from './PatientActiveSwitch';
 import { PatientForm } from './PatientForm';
-import { auditLines, formatGermanTimestamp } from './format';
+import { PatientSessions } from '../sessions/PatientSessions';
+import { auditLines, formatGermanDate, formatGermanTimestamp } from './format';
 
 export function PatientDetailPage() {
   const { id } = useParams();
@@ -76,10 +77,19 @@ export function PatientDetailPage() {
           </div>
           <h2>Kennzahlen</h2>
           <div className="kpi-grid">
-            <Indicator title="Offene Rechnungen" />
-            <Indicator title="Letzte Sitzung" />
-            <Indicator title="Nächster Termin" />
+            <Indicator title="Offene Rechnungen" value={null} empty="folgt" />
+            <Indicator
+              title="Letzte Sitzung"
+              value={
+                patient.indicators.lastSession
+                  ? formatGermanDate(patient.indicators.lastSession)
+                  : null
+              }
+              empty="keine"
+            />
+            <Indicator title="Nächster Termin" value={null} empty="folgt" />
           </div>
+          <PatientSessions patientId={patient.id} />
           <h2>Änderungen</h2>
           {patient.audit.length === 0 ? (
             <p className="muted">Noch keine Änderungen.</p>
@@ -104,11 +114,19 @@ export function PatientDetailPage() {
   );
 }
 
-function Indicator({ title }: { title: string }) {
+function Indicator({
+  title,
+  value,
+  empty,
+}: {
+  title: string;
+  value: string | null;
+  empty: string;
+}) {
   return (
     <article className="kpi">
       <h3>{title}</h3>
-      <p className="muted">folgt</p>
+      {value ? <p>{value}</p> : <p className="muted">{empty}</p>}
     </article>
   );
 }

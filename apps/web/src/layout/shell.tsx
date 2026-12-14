@@ -7,6 +7,7 @@ import {
   LogOut,
   Mail,
   Menu,
+  NotebookPen,
   PanelLeftClose,
   PanelLeftOpen,
   Shield,
@@ -35,6 +36,7 @@ const ADMIN_NAV_KEY = 'hp.admin-nav-open';
 const links = [
   { to: '/', label: 'Übersicht', icon: LayoutDashboard },
   { to: '/patienten', label: 'Patienten', icon: Users },
+  { to: '/sitzungen', label: 'Sitzungen', icon: NotebookPen },
 ];
 
 const adminLinks = [

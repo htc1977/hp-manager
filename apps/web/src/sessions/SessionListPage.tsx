@@ -1,0 +1,202 @@
+import { useEffect, useState } from 'react';
+import type { SessionListResponse } from '@hp/shared';
+import { Link } from 'react-router';
+import { ApiError, api } from '../api';
+import { formatGermanDate } from '../patients/format';
+import { PatientFilter, type PatientChoice } from './PatientFilter';
+import { SessionBillingSwitch } from './SessionBillingSwitch';
+import { formatSessionTiming } from './format';
+
+type BillingFilter = 'unbilled' | 'billed' | 'all';
+
+const titles: Record<BillingFilter, string> = {
+  unbilled: 'Nicht abgerechnete Sitzungen',
+  billed: 'Abgerechnete Sitzungen',
+  all: 'Sitzungen',
+};
+
+export function SessionListPage() {
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [billing, setBilling] = useState<BillingFilter>('unbilled');
+  const [patient, setPatient] = useState<PatientChoice | null>(null);
+  const [page, setPage] = useState(1);
+  const [data, setData] = useState<SessionListResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams({
+      billing,
+      page: String(page),
+    });
+    if (from) params.set('from', from);
+    if (to) params.set('to', to);
+    if (patient) params.set('patientId', String(patient.id));
+    setLoading(true);
+    setError(null);
+    api<SessionListResponse>(`/api/sessions?${params}`, { signal: controller.signal })
+      .then((result) => {
+        if (result.items.length === 0 && result.page > 1 && result.total > 0) {
+          setPage(result.page - 1);
+          return;
+        }
+        setData(result);
+      })
+      .catch((caught: unknown) => {
+        if (caught instanceof DOMException && caught.name === 'AbortError') return;
+        setError(
+          caught instanceof ApiError
+            ? caught.message
+            : 'Die Sitzungsübersicht ist nicht erreichbar.',
+        );
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [from, to, billing, patient, page, reloadKey]);
+
+  const total = data?.total ?? 0;
+  const pageSize = data?.pageSize ?? 30;
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+
+  return (
+    <section className="page">
+      <header className="page-head">
+        <div>
+          <h1>{titles[billing]}</h1>
+          <p className="muted">
+            {loading && !data ? 'Liste wird geladen …' : `${total} Sitzungen`}
+          </p>
+        </div>
+      </header>
+      <div className="toolbar">
+        <label className="field">
+          Von
+          <input
+            type="date"
+            name="from"
+            aria-label="Zeitraum von"
+            value={from}
+            onChange={(event) => {
+              setFrom(event.target.value);
+              setPage(1);
+            }}
+          />
+        </label>
+        <label className="field">
+          Bis
+          <input
+            type="date"
+            name="to"
+            aria-label="Zeitraum bis"
+            value={to}
+            onChange={(event) => {
+              setTo(event.target.value);
+              setPage(1);
+            }}
+          />
+        </label>
+        <PatientFilter
+          selected={patient}
+          onSelect={(next) => {
+            setPatient(next);
+            setPage(1);
+          }}
+        />
+        <label className="field">
+          Status
+          <select
+            name="billing"
+            aria-label="Abrechnungsstatus"
+            value={billing}
+            onChange={(event) => {
+              setBilling(event.target.value as BillingFilter);
+              setPage(1);
+            }}
+          >
+            <option value="unbilled">nicht abgerechnet</option>
+            <option value="billed">abgerechnet</option>
+            <option value="all">alle</option>
+          </select>
+        </label>
+      </div>
+      {error ? <p className="banner error">{error}</p> : null}
+      <div className="table-wrap">
+        <table className="data">
+          <thead>
+            <tr>
+              <th>Datum</th>
+              <th>Patient</th>
+              <th>Zeit</th>
+              <th>Inhalt</th>
+              <th>Abrechnung</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(data?.items ?? []).map((session) => (
+              <tr key={session.id}>
+                <td>
+                  <Link
+                    className="row-link"
+                    to={`/patienten/${session.patientId}/sitzungen/${session.id}`}
+                  >
+                    {formatGermanDate(session.date)}
+                  </Link>
+                </td>
+                <td>
+                  <Link className="row-link" to={`/patienten/${session.patientId}`}>
+                    {session.patientName}
+                  </Link>
+                </td>
+                <td>{formatSessionTiming(session)}</td>
+                <td>{session.excerpt}</td>
+                <td>
+                  <SessionBillingSwitch
+                    id={session.id}
+                    billed={session.billingStatus === 'billed'}
+                    onChanged={() => setReloadKey((value) => value + 1)}
+                    onError={setError}
+                  />
+                </td>
+              </tr>
+            ))}
+            {!loading && (data?.items.length ?? 0) === 0 ? (
+              <tr>
+                <td colSpan={5} className="muted">
+                  Keine Sitzungen in dieser Auswahl.
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
+      {total > pageSize ? (
+        <div className="pager">
+          <button
+            type="button"
+            className="button ghost"
+            disabled={page <= 1}
+            onClick={() => setPage((current) => Math.max(1, current - 1))}
+          >
+            Zurück
+          </button>
+          <p>
+            Seite {page} von {pages}
+          </p>
+          <button
+            type="button"
+            className="button ghost"
+            disabled={page >= pages}
+            onClick={() => setPage((current) => current + 1)}
+          >
+            Weiter
+          </button>
+        </div>
+      ) : null}
+    </section>
+  );
+}

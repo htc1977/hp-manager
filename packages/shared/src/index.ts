@@ -127,6 +127,16 @@ export interface MailDebugSettings {
 
 export const PATIENT_PAGE_SIZE = 30;
 
+/** Kalendertag in Europe/Berlin, Format JJJJ-MM-TT. */
+export function todayInBerlin(now = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Berlin',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
+}
+
 export const PATIENT_GENDERS = [
   { key: 'weiblich', label: 'weiblich' },
   { key: 'maennlich', label: 'männlich' },
@@ -203,11 +213,84 @@ export interface PatientAuditChange {
   after: Record<string, string | boolean | null> | null;
 }
 
-/** Kennzahlen, die erst mit Sitzungen, Terminen und Rechnungen gefüllt werden. */
+/** Offene Rechnungen und der nächste Termin folgen mit den jeweiligen Modulen. */
 export interface PatientIndicators {
   openInvoices: null;
-  lastSession: null;
+  /** ISO-Datum der neuesten Sitzung. Leer, solange keine Sitzung existiert. */
+  lastSession: string | null;
   nextAppointment: null;
+}
+
+export const SESSION_PAGE_SIZE = 30;
+export const SESSION_CONTENT_MAX = 20_000;
+export const SESSION_DURATION_MAX = 1440;
+
+export const SESSION_BILLING_STATUSES = [
+  { key: 'unbilled', label: 'nicht abgerechnet' },
+  { key: 'billed', label: 'abgerechnet' },
+] as const;
+
+export type SessionBillingStatus = (typeof SESSION_BILLING_STATUSES)[number]['key'];
+
+export function sessionBillingLabel(key: string): string {
+  return SESSION_BILLING_STATUSES.find((item) => item.key === key)?.label ?? key;
+}
+
+/** Sitzung, wie Formular und Ansicht sie sprechen. Leere Uhrzeiten sind null. */
+export interface SessionRecord {
+  id: number;
+  patientId: number;
+  patientName: string;
+  /** ISO-Datum JJJJ-MM-TT. */
+  date: string;
+  /** Eingegebene Minuten oder die Differenz aus Start und Ende. */
+  durationMinutes: number;
+  startsAt: string | null;
+  endsAt: string | null;
+  content: string;
+  billingStatus: SessionBillingStatus;
+}
+
+export interface SessionWrite {
+  date: string;
+  durationMinutes: number | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  content: string;
+  billingStatus?: SessionBillingStatus;
+}
+
+export interface SessionListItem {
+  id: number;
+  patientId: number;
+  patientName: string;
+  date: string;
+  durationMinutes: number;
+  startsAt: string | null;
+  endsAt: string | null;
+  excerpt: string;
+  billingStatus: SessionBillingStatus;
+}
+
+export interface SessionListResponse {
+  items: SessionListItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export type SessionAuditValue = string | number | boolean | null;
+
+export interface SessionAuditChange {
+  id: number;
+  actor: string;
+  at: string;
+  before: Record<string, SessionAuditValue> | null;
+  after: Record<string, SessionAuditValue> | null;
+}
+
+export interface SessionDetail extends SessionRecord {
+  audit: SessionAuditChange[];
 }
 
 export interface PatientDetail extends PatientRecord {

@@ -1,5 +1,7 @@
 import { PATIENT_GENDERS } from '@hp/shared';
 
+export { todayInBerlin } from '@hp/shared';
+
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const EARLIEST_BIRTH_DATE = '1900-01-01';
@@ -33,15 +35,6 @@ export function patientFieldError(draft: PatientDraft, today: string): string | 
     genderError(draft.gender) ??
     lengthError(draft.notes, 0, 4000, '', 'Die Notizen sind zu lang.')
   );
-}
-
-export function todayInBerlin(now = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Europe/Berlin',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(now);
 }
 
 export function isCalendarDate(value: string): boolean {

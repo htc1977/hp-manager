@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.2 (Stand: 14. Dezember 2026)
+SPEC Version: 0.3 (Stand: 14. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -83,7 +83,7 @@ Optional: Telefon, Anrede, Notizen. Einwilligungen folgen mit den übrigen DSGVO
 
 Die Liste filtert standardmäßig auf aktive Patienten. Die Suche trifft einen Teil des Namens oder der E-Mail, ohne Groß- und Kleinschreibung. Eine Seite enthält 30 Zeilen.
 
-Die Detailseite zeigt die Stammdaten, den Aktiv-Schalter und Platzhalter für Kennzahlen: offene Rechnungen, letzte Sitzung, nächster Termin. Diese Kennzahlen bleiben leer, solange Sitzungen, Termine und Rechnungen fehlen.
+Die Detailseite zeigt die Stammdaten, den Aktiv-Schalter, die Sitzungen und Kennzahlen: offene Rechnungen, letzte Sitzung, nächster Termin. Offene Rechnungen und der nächste Termin bleiben leer, solange Rechnungen und Termine fehlen. Die letzte Sitzung ist das Datum der neuesten Sitzungsnotiz und bleibt leer, solange keine Sitzung existiert.
 
 Jede Änderung schreibt ein AuditEvent mit dem Anzeigenamen der Sitzung als Akteur und dem Zeitpunkt. Der Verlauf steht auf der Detailseite.
 
@@ -93,12 +93,31 @@ Jeder Patient kann einen Portal-Zugang haben (eigener Login, getrennt von Staff-
 
 ### 3.2 Behandlungsdokumentation
 
-- Anamnese-Bögen (konfigurierbare Formulare / Vorlagen)
-- Sitzungsnotizen mit Datum, Dauer, Inhalt, optionalen Positionen/Zeiten für die Abrechnung
-- Verlaufsdokumentation
-- Therapiepläne
+Anamnese-Bögen, Verlauf und Therapiepläne folgen später. Diese Fassung umfasst die Sitzungsnotiz. Die Übernahme in eine Rechnung folgt mit der Rechnungsstellung.
 
-Sitzungsnotizen können als Quelle für Rechnungspositionen dienen: „nicht abgerechnet“ Status, Übernahme von Text und Zeiten in die Rechnung.
+Eine Sitzungsnotiz gehört zu genau einem Patienten. Deaktivieren des Patienten lässt die Sitzungen bestehen. Die Übersicht findet sie weiter.
+
+Pflichtfelder:
+
+- Datum: Kalendertag der Sitzung, nicht vor dem 1. Januar 1900 und nicht nach dem heutigen Tag in Europe/Berlin.
+- Zeit: entweder die Dauer in ganzen Minuten von 1 bis 1440 oder Start- und Endzeit am selben Tag. Start und Ende sind Uhrzeiten `HH:MM`, das Ende liegt nach dem Start. Beides zugleich ist ungültig. Fehlt beides, ist die Sitzung ungültig. Bei einer Uhrzeit speichert die Anwendung die Differenz als Dauer in Minuten. Ohne Uhrzeit bleiben Start und Ende leer.
+- Inhalt: Freitext, mindestens ein Zeichen, höchstens 20 000 Zeichen.
+
+Abrechnung:
+
+- Status `unbilled` (nicht abgerechnet) oder `billed` (abgerechnet). Eine neue Sitzung ist nicht abgerechnet, solange der Status nicht ausdrücklich gesetzt wird.
+- Der Status kann auf abgerechnet oder zurück auf nicht abgerechnet gesetzt werden. Die spätere Rechnungsstellung setzt ihn auf abgerechnet.
+
+Listen:
+
+- Die Patientendetailseite zeigt die Sitzungen dieses Patienten, neueste zuerst: Datum absteigend, am selben Tag die spätere Startzeit zuerst, Sitzungen ohne Uhrzeit danach, bei Gleichstand die höhere Id zuerst.
+- Die Übersicht „Nicht abgerechnete Sitzungen“ zeigt Sitzungen aller Patienten. Voreingestellt ist der Status nicht abgerechnet. Filter sind der Zeitraum von/bis einschließlich, ein Patient und der Status (nicht abgerechnet, abgerechnet, alle). Eine Seite hat 30 Zeilen. Sortierung: Datum absteigend, dann Patientenname aufsteigend, dann Id absteigend.
+
+Darstellung und Protokoll:
+
+- Die Ansicht rendert den Inhalt als Markdown: Überschriften, Listen, fett, kursiv und Links. HTML im Inhalt wird nicht ausgeführt. Bilder werden nicht geladen.
+- Anlegen, Ändern, der Statuswechsel und Löschen schreiben ein AuditEvent mit Akteur, Zeitpunkt und dem Stand davor und danach. Löschen entfernt die Sitzung. Das AuditEvent bleibt.
+- Jeder angemeldete Mitarbeiter darf Sitzungen anlegen, ändern, als abgerechnet markieren und löschen. Das Patientenportal zeigt sie in dieser Fassung nicht.
 
 ### 3.3 Termine & CalDAV
 
@@ -172,7 +191,7 @@ Wie in OIM: Versand-Debugmodus fängt Mails ab und schreibt nach `/_debug/`. Zus
 
 ## 5. Offene Punkte / nächste Entscheidungen
 
-1. Genaues Datenmodell für Sitzungsnotizen → Rechnungspositionen (Felder, Preise, Mehrwertsteuer).
+1. Abbildung einer Sitzungsnotiz auf Rechnungspositionen (Preis, Menge, Mehrwertsteuer). Die Sitzung selbst steht in Abschnitt 3.2.
 2. CalDAV-Client: Anbindung an bestehende (z. B. Nextcloud, Google, Apple, grommunio)? - Ja!
 3. Erinnerungszeiten und Vorlagen für Terminerinnerungen. In den Admin-Einstellungen konfigurierbar.
 4. Umfang der Anamnese-Bögen: frei konfigurierbare Vorlagen.
@@ -184,6 +203,13 @@ Wie in OIM: Versand-Debugmodus fängt Mails ab und schreibt nach `/_debug/`. Zus
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.3 – 14. Dezember 2026
+
+- Sitzungsnotizen: ein Patient, Datum, Dauer oder Start und Ende, Markdown-Inhalt, Status nicht abgerechnet oder abgerechnet.
+- Liste auf der Patientendetailseite, neueste zuerst. Die Kennzahl letzte Sitzung zeigt dieses Datum.
+- Übersicht nicht abgerechneter Sitzungen mit Filter nach Zeitraum, Patient und Status.
+- Anlegen, Ändern, Statuswechsel und Löschen schreiben ein AuditEvent. Anamnese, Therapiepläne und die Rechnungsübernahme bleiben offen.
 
 ### 0.2 – 14. Dezember 2026
 

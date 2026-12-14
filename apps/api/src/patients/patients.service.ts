@@ -19,6 +19,7 @@ import { withDatabase } from '../prisma/database';
 import { PrismaService } from '../prisma/prisma.service';
 import type { PatientActiveDto } from './dto/patient-active.dto';
 import type { PatientWriteDto } from './dto/patient-write.dto';
+import { newestFirst } from '../sessions/session-rules';
 import {
   escapeLike,
   formatDateOnly,
@@ -100,10 +101,25 @@ export class PatientsService {
         where: { entityType: PATIENT_ENTITY, entityId: String(id) },
         orderBy: [{ at: 'desc' }, { id: 'desc' }],
       });
+      const sessions = await this.prisma.sessionNote.findMany({
+        where: { patientId: id },
+        select: { id: true, occurredOn: true, startsAt: true },
+      });
+      const latest = sessions
+        .map((session) => ({
+          id: session.id,
+          date: formatDateOnly(session.occurredOn),
+          startsAt: session.startsAt,
+        }))
+        .sort(newestFirst)[0];
       return {
         ...toRecord(row),
         audit: audit.map(toAudit),
-        indicators: { openInvoices: null, lastSession: null, nextAppointment: null },
+        indicators: {
+          openInvoices: null,
+          lastSession: latest?.date ?? null,
+          nextAppointment: null,
+        },
       };
     });
   }

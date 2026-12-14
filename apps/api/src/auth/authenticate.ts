@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { ADMINISTRATOR_ROLE, type AppConfig, type AuthUser } from '@onex/shared';
+import { ADMINISTRATOR_ROLE, type AppConfig, type AuthUser } from '@hp/shared';
 import type { PrismaService } from '../prisma/prisma.service';
 import { verifyPassword } from './password';
 

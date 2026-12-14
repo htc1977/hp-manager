@@ -1,16 +1,16 @@
 {
-  "name": "@onex/api",
+  "name": "@hp/api",
   "version": "0.1.0",
   "private": true,
   "files": [
     "dist"
   ],
   "scripts": {
-    "build": "export DATABASE_URL=\"${DATABASE_URL:-mysql://placeholder:placeholder@127.0.0.1:3306/onex}\" && prisma generate && prisma validate && tsc -p tsconfig.json",
+    "build": "export DATABASE_URL=\"${DATABASE_URL:-mysql://placeholder:placeholder@127.0.0.1:3306/hp}\" && prisma generate && prisma validate && tsc -p tsconfig.json",
     "dev": "tsx watch src/main.ts",
-    "predev": "pnpm --filter @onex/shared build",
+    "predev": "pnpm --filter @hp/shared build",
     "start": "node dist/main.js",
-    "test": "pnpm --filter @onex/shared build && export DATABASE_URL=\"${DATABASE_URL:-mysql://placeholder:placeholder@127.0.0.1:3306/onex}\" && prisma generate && tsx --test src/config/ensure-config.test.ts src/config/load-config.test.ts src/health/health.controller.test.ts src/health/health.http.test.ts src/prisma/database-url.test.ts src/prisma/prepare-database.test.ts src/prisma/seed-database.test.ts src/crypto/secret-box.test.ts src/auth/password.test.ts src/auth/user-rules.test.ts src/auth/session-cookie.test.ts src/auth/session.public.test.ts src/auth/staff.integration.test.ts",
+    "test": "pnpm --filter @hp/shared build && export DATABASE_URL=\"${DATABASE_URL:-mysql://placeholder:placeholder@127.0.0.1:3306/hp}\" && prisma generate && tsx --test src/config/ensure-config.test.ts src/config/load-config.test.ts src/health/health.controller.test.ts src/health/health.http.test.ts src/prisma/database-url.test.ts src/prisma/prepare-database.test.ts src/prisma/seed-database.test.ts src/crypto/secret-box.test.ts src/auth/password.test.ts src/auth/user-rules.test.ts src/auth/session-cookie.test.ts src/auth/session.public.test.ts src/auth/staff.integration.test.ts src/patients/patient-rules.test.ts src/patients/patients.integration.test.ts",
     "prisma:validate": "prisma validate",
     "db:seed": "prisma db seed"
   },
@@ -18,7 +18,7 @@
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
-    "@onex/shared": "workspace:*",
+    "@hp/shared": "workspace:*",
     "@nestjs/common": "^11.1.6",
     "@nestjs/core": "^11.1.6",
     "@nestjs/platform-express": "^11.1.6",

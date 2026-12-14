@@ -1,0 +1,365 @@
+import {
+  Inject,
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import {
+  PATIENT_PAGE_SIZE,
+  type PatientAuditChange,
+  type PatientDetail,
+  type PatientGender,
+  type PatientListItem,
+  type PatientListResponse,
+  type PatientOption,
+  type PatientRecord,
+} from '@hp/shared';
+import { Prisma } from '@prisma/client';
+import { withDatabase } from '../prisma/database';
+import { PrismaService } from '../prisma/prisma.service';
+import type { PatientActiveDto } from './dto/patient-active.dto';
+import type { PatientWriteDto } from './dto/patient-write.dto';
+import {
+  escapeLike,
+  formatDateOnly,
+  parseDateOnly,
+  patientFieldError,
+  todayInBerlin,
+  type PatientDraft,
+} from './patient-rules';
+
+const PATIENT_ENTITY = 'patient';
+
+const profileKeys = [
+  'name',
+  'salutation',
+  'street',
+  'houseNumber',
+  'postalCode',
+  'city',
+  'email',
+  'phone',
+  'birthDate',
+  'gender',
+  'notes',
+  'active',
+] as const;
+
+type ProfileKey = (typeof profileKeys)[number];
+type ProfileValue = string | boolean | null;
+type Profile = Record<ProfileKey, ProfileValue>;
+
+type PatientRow = Prisma.PatientGetPayload<Record<string, never>>;
+
+export type PatientListQuery = {
+  q: string;
+  activeOnly: boolean;
+  page: number;
+};
+
+@Injectable()
+export class PatientsService {
+  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+
+  list(query: PatientListQuery): Promise<PatientListResponse> {
+    return withDatabase(async () => {
+      const where = listWhere(query.q, query.activeOnly);
+      const total = await this.prisma.patient.count({ where });
+      const rows = await this.prisma.patient.findMany({
+        where,
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        skip: (query.page - 1) * PATIENT_PAGE_SIZE,
+        take: PATIENT_PAGE_SIZE,
+      });
+      return {
+        items: rows.map(toListItem),
+        total,
+        page: query.page,
+        pageSize: PATIENT_PAGE_SIZE,
+      };
+    });
+  }
+
+  /** Nur aktive Patienten. Das ist die Quelle der Auswahl für Termine und Rechnungen. */
+  listOptions(): Promise<PatientOption[]> {
+    return withDatabase(async () => {
+      const rows = await this.prisma.patient.findMany({
+        where: { active: true },
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        select: { id: true, name: true, email: true },
+      });
+      return rows;
+    });
+  }
+
+  detail(id: number): Promise<PatientDetail> {
+    return withDatabase(async () => {
+      const row = await this.prisma.patient.findUnique({ where: { id } });
+      if (!row) throw new NotFoundException('Patient nicht gefunden.');
+      const audit = await this.prisma.auditEvent.findMany({
+        where: { entityType: PATIENT_ENTITY, entityId: String(id) },
+        orderBy: [{ at: 'desc' }, { id: 'desc' }],
+      });
+      return {
+        ...toRecord(row),
+        audit: audit.map(toAudit),
+        indicators: { openInvoices: null, lastSession: null, nextAppointment: null },
+      };
+    });
+  }
+
+  create(input: PatientWriteDto, actor: string): Promise<PatientRecord> {
+    const draft = draftFrom(input);
+    return withDatabase(() =>
+      this.prisma.$transaction(async (tx) => {
+        const row = await tx.patient.create({
+          data: {
+            ...dataFrom(draft),
+            active: true,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          },
+        });
+        await tx.auditEvent.create({
+          data: {
+            actor,
+            at: new Date(),
+            entityType: PATIENT_ENTITY,
+            entityId: String(row.id),
+            before: Prisma.JsonNull,
+            after: profileOf(row),
+          },
+        });
+        return toRecord(row);
+      }),
+    );
+  }
+
+  update(id: number, input: PatientWriteDto, actor: string): Promise<PatientRecord> {
+    const draft = draftFrom(input);
+    return withDatabase(() =>
+      this.prisma.$transaction(async (tx) => {
+        const current = await this.requirePatient(tx, id);
+        const next = profileOf({
+          ...current,
+          ...dataFrom(draft),
+          birthDate: parseDateOnly(draft.birthDate),
+        });
+        const changed = profileDiff(profileOf(current), next);
+        if (!changed) return toRecord(current);
+        const row = await tx.patient.update({
+          where: { id },
+          data: { ...dataFrom(draft), updatedAt: new Date() },
+        });
+        await tx.auditEvent.create({
+          data: {
+            actor,
+            at: new Date(),
+            entityType: PATIENT_ENTITY,
+            entityId: String(id),
+            before: changed.before,
+            after: changed.after,
+          },
+        });
+        return toRecord(row);
+      }),
+    );
+  }
+
+  setActive(id: number, input: PatientActiveDto, actor: string): Promise<PatientRecord> {
+    return withDatabase(() =>
+      this.prisma.$transaction(async (tx) => {
+        const current = await this.requirePatient(tx, id);
+        if (current.active === input.active) return toRecord(current);
+        const row = await tx.patient.update({
+          where: { id },
+          data: { active: input.active, updatedAt: new Date() },
+        });
+        await tx.auditEvent.create({
+          data: {
+            actor,
+            at: new Date(),
+            entityType: PATIENT_ENTITY,
+            entityId: String(id),
+            before: { active: current.active },
+            after: { active: row.active },
+          },
+        });
+        return toRecord(row);
+      }),
+    );
+  }
+
+  private async requirePatient(tx: Prisma.TransactionClient, id: number): Promise<PatientRow> {
+    const current = await tx.patient.findUnique({ where: { id } });
+    if (!current) throw new NotFoundException('Patient nicht gefunden.');
+    return current;
+  }
+}
+
+function draftFrom(input: PatientWriteDto): PatientDraft {
+  const draft: PatientDraft = {
+    name: input.name,
+    salutation: input.salutation ?? '',
+    street: input.street,
+    houseNumber: input.houseNumber,
+    postalCode: input.postalCode,
+    city: input.city,
+    email: input.email,
+    phone: input.phone ?? '',
+    birthDate: input.birthDate,
+    gender: input.gender,
+    notes: input.notes ?? '',
+  };
+  const error = patientFieldError(draft, todayInBerlin());
+  if (error) throw new UnprocessableEntityException(error);
+  return draft;
+}
+
+function dataFrom(draft: PatientDraft): {
+  name: string;
+  salutation: string | null;
+  street: string;
+  houseNumber: string;
+  postalCode: string;
+  city: string;
+  email: string;
+  phone: string | null;
+  birthDate: Date;
+  gender: string;
+  notes: string | null;
+} {
+  return {
+    name: draft.name,
+    salutation: emptyToNull(draft.salutation),
+    street: draft.street,
+    houseNumber: draft.houseNumber,
+    postalCode: draft.postalCode,
+    city: draft.city,
+    email: draft.email,
+    phone: emptyToNull(draft.phone),
+    birthDate: parseDateOnly(draft.birthDate),
+    gender: draft.gender,
+    notes: emptyToNull(draft.notes),
+  };
+}
+
+function listWhere(q: string, activeOnly: boolean): Prisma.PatientWhereInput {
+  const where: Prisma.PatientWhereInput = {};
+  if (activeOnly) where.active = true;
+  const term = q.trim();
+  if (term.length > 0) {
+    const contains = escapeLike(term);
+    where.OR = [{ name: { contains } }, { email: { contains } }];
+  }
+  return where;
+}
+
+function toListItem(row: PatientRow): PatientListItem {
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    city: row.city,
+    birthDate: formatDateOnly(row.birthDate),
+    active: row.active,
+  };
+}
+
+function toRecord(row: PatientRow): PatientRecord {
+  return {
+    id: row.id,
+    name: row.name,
+    salutation: row.salutation ?? '',
+    street: row.street,
+    houseNumber: row.houseNumber,
+    postalCode: row.postalCode,
+    city: row.city,
+    email: row.email,
+    phone: row.phone ?? '',
+    birthDate: formatDateOnly(row.birthDate),
+    gender: row.gender as PatientGender,
+    notes: row.notes ?? '',
+    active: row.active,
+  };
+}
+
+function profileOf(row: {
+  name: string;
+  salutation: string | null;
+  street: string;
+  houseNumber: string;
+  postalCode: string;
+  city: string;
+  email: string;
+  phone: string | null;
+  birthDate: Date;
+  gender: string;
+  notes: string | null;
+  active: boolean;
+}): Profile {
+  return {
+    name: row.name,
+    salutation: row.salutation,
+    street: row.street,
+    houseNumber: row.houseNumber,
+    postalCode: row.postalCode,
+    city: row.city,
+    email: row.email,
+    phone: row.phone,
+    birthDate: formatDateOnly(row.birthDate),
+    gender: row.gender,
+    notes: row.notes,
+    active: row.active,
+  };
+}
+
+function profileDiff(
+  before: Profile,
+  after: Profile,
+): { before: Prisma.InputJsonObject; after: Prisma.InputJsonObject } | null {
+  const left: Record<string, ProfileValue> = {};
+  const right: Record<string, ProfileValue> = {};
+  for (const key of profileKeys) {
+    if (before[key] !== after[key]) {
+      left[key] = before[key];
+      right[key] = after[key];
+    }
+  }
+  if (Object.keys(right).length === 0) return null;
+  return {
+    before: left as Prisma.InputJsonObject,
+    after: right as Prisma.InputJsonObject,
+  };
+}
+
+function toAudit(row: {
+  id: number;
+  actor: string;
+  at: Date;
+  before: Prisma.JsonValue;
+  after: Prisma.JsonValue;
+}): PatientAuditChange {
+  return {
+    id: row.id,
+    actor: row.actor,
+    at: row.at.toISOString(),
+    before: jsonRecord(row.before),
+    after: jsonRecord(row.after),
+  };
+}
+
+function jsonRecord(value: Prisma.JsonValue): Record<string, ProfileValue> | null {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
+  const record: Record<string, ProfileValue> = {};
+  for (const [key, entry] of Object.entries(value)) {
+    if (typeof entry === 'string' || typeof entry === 'boolean' || entry === null) {
+      record[key] = entry;
+    }
+  }
+  return record;
+}
+
+function emptyToNull(value: string): string | null {
+  return value.length === 0 ? null : value;
+}

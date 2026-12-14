@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { AppConfig } from '@onex/shared';
+import type { AppConfig } from '@hp/shared';
 import { SESSION_COOKIE, sessionCookieOptions, sessionMaxAgeMs } from './session.middleware';
 
 const config = {

@@ -1,5 +1,5 @@
 import { Controller, Get, Inject } from '@nestjs/common';
-import { SERVICE_NAME, type AppConfig, type HealthResponse } from '@onex/shared';
+import { SERVICE_NAME, type AppConfig, type HealthResponse } from '@hp/shared';
 import { Public } from '../auth/public.decorator';
 import { APP_CONFIG } from '../config/app-config';
 

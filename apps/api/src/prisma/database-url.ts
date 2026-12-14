@@ -1,4 +1,4 @@
-import type { DatabaseConfig } from '@onex/shared';
+import type { DatabaseConfig } from '@hp/shared';
 
 /** Baut die Prisma-URL aus der YAML-Konfiguration. Passwort und Benutzer werden kodiert. */
 export function databaseUrl(database: DatabaseConfig): string {

@@ -10,7 +10,7 @@ import {
   type DatabaseConfig,
   type PathsConfig,
   type SecretsConfig,
-} from '@onex/shared';
+} from '@hp/shared';
 import { ensureConfigFile } from './ensure-config';
 
 export function loadConfig(): AppConfig {

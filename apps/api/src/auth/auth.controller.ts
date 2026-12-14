@@ -10,7 +10,7 @@ import {
   Res,
   UnauthorizedException,
 } from '@nestjs/common';
-import type { AuthUser } from '@onex/shared';
+import type { AuthUser } from '@hp/shared';
 import type { Request, Response } from 'express';
 import { resetPageBase } from './user-rules';
 import { AuthService } from './auth.service';

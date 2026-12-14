@@ -1,4 +1,4 @@
-# onex Heilpraktiker Praxisverwaltung — Beispielkonfiguration
+# Heilpraktiker Praxisverwaltung — Beispielkonfiguration
 #
 # Beim ersten Start kopiert die Anwendung diese Datei nach /config/config.yaml,
 # wenn dort noch keine Konfiguration liegt (leeres Docker-Volume).
@@ -22,7 +22,7 @@ database:
   port: 3306
   user: CHANGE_ME
   password: CHANGE_ME
-  database: onex
+  database: hp
 
 # Rechnungen, Dokumente und sonstige Daten. Absolute Pfade.
 # Fehlt der Block, gelten diese Werte.

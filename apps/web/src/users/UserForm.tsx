@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import type { RoleItem, UserListItem } from '@onex/shared';
+import type { RoleItem, UserListItem } from '@hp/shared';
 import { ApiError, api } from '../api';
 
 export function UserForm({
@@ -77,7 +77,7 @@ export function UserForm({
   if (loading) return <p>Formular wird geladen …</p>;
 
   return (
-    <form className="customer-form" onSubmit={onSubmit}>
+    <form className="record-form" onSubmit={onSubmit}>
       {error ? <p className="banner error">{error}</p> : null}
       <div className="form-grid flat">
         <label className="span-2">

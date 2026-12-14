@@ -1,4 +1,4 @@
-import { PASSWORD_RESET_NOTICE } from '@onex/shared';
+import { PASSWORD_RESET_NOTICE } from '@hp/shared';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { ApiError, api } from '../api';

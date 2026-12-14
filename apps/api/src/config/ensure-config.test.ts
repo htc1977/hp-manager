@@ -5,13 +5,13 @@ import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { ensureConfigFile } from './ensure-config';
 
-const previousExample = process.env.ONEX_CONFIG_EXAMPLE;
-const previousTarget = process.env.ONEX_CONFIG_PATH;
+const previousExample = process.env.HP_CONFIG_EXAMPLE;
+const previousTarget = process.env.HP_CONFIG_PATH;
 const directories: string[] = [];
 
 afterEach(() => {
-  restore('ONEX_CONFIG_EXAMPLE', previousExample);
-  restore('ONEX_CONFIG_PATH', previousTarget);
+  restore('HP_CONFIG_EXAMPLE', previousExample);
+  restore('HP_CONFIG_PATH', previousTarget);
   for (const directory of directories.splice(0)) {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -21,8 +21,8 @@ test('fehlendes Volume lässt die Beispielkonfiguration am Platz', () => {
   const root = tempDir();
   const example = join(root, 'config.example.yaml');
   writeFileSync(example, 'app: {}\n');
-  process.env.ONEX_CONFIG_EXAMPLE = example;
-  process.env.ONEX_CONFIG_PATH = join(root, 'missing', 'config.yaml');
+  process.env.HP_CONFIG_EXAMPLE = example;
+  process.env.HP_CONFIG_PATH = join(root, 'missing', 'config.yaml');
 
   assert.equal(ensureConfigFile(), example);
 });
@@ -34,8 +34,8 @@ test('leeres Konfigurationsverzeichnis erhält eine Kopie', () => {
   const target = join(configDir, 'config.yaml');
   writeFileSync(example, 'beispiel: true\n');
   mkdir(configDir);
-  process.env.ONEX_CONFIG_EXAMPLE = example;
-  process.env.ONEX_CONFIG_PATH = target;
+  process.env.HP_CONFIG_EXAMPLE = example;
+  process.env.HP_CONFIG_PATH = target;
 
   assert.equal(ensureConfigFile(), target);
   assert.equal(readFileSync(target, 'utf8'), 'beispiel: true\n');
@@ -49,15 +49,15 @@ test('eine vorhandene Konfiguration wird nicht überschrieben', () => {
   writeFileSync(example, 'beispiel: true\n');
   mkdir(configDir);
   writeFileSync(target, 'eigen: true\n');
-  process.env.ONEX_CONFIG_EXAMPLE = example;
-  process.env.ONEX_CONFIG_PATH = target;
+  process.env.HP_CONFIG_EXAMPLE = example;
+  process.env.HP_CONFIG_PATH = target;
 
   assert.equal(ensureConfigFile(), target);
   assert.equal(readFileSync(target, 'utf8'), 'eigen: true\n');
 });
 
 function tempDir(): string {
-  const directory = mkdtempSync(join(tmpdir(), 'onex-config-'));
+  const directory = mkdtempSync(join(tmpdir(), 'hp-config-'));
   directories.push(directory);
   return directory;
 }

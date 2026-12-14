@@ -1,6 +1,6 @@
-export const SERVICE_NAME = 'onex';
+export const SERVICE_NAME = 'hp';
 export const APP_VERSION = '0.1.0';
-export const DEFAULT_APP_TITLE = 'onex Praxisverwaltung';
+export const DEFAULT_APP_TITLE = 'Praxisverwaltung';
 
 export interface HealthResponse {
   status: 'ok';
@@ -123,4 +123,94 @@ export interface SmtpSettingsWrite {
 
 export interface MailDebugSettings {
   enabled: boolean;
+}
+
+export const PATIENT_PAGE_SIZE = 30;
+
+export const PATIENT_GENDERS = [
+  { key: 'weiblich', label: 'weiblich' },
+  { key: 'maennlich', label: 'männlich' },
+  { key: 'divers', label: 'divers' },
+  { key: 'keine_angabe', label: 'keine Angabe' },
+] as const;
+
+export type PatientGender = (typeof PATIENT_GENDERS)[number]['key'];
+
+export function patientGenderLabel(key: string): string {
+  return PATIENT_GENDERS.find((item) => item.key === key)?.label ?? key;
+}
+
+/** Stammdaten, wie sie Formular und Detail sprechen. Leere optionale Felder sind "". */
+export interface PatientRecord {
+  id: number;
+  name: string;
+  salutation: string;
+  street: string;
+  houseNumber: string;
+  postalCode: string;
+  city: string;
+  email: string;
+  phone: string;
+  /** ISO-Datum JJJJ-MM-TT. */
+  birthDate: string;
+  gender: PatientGender;
+  notes: string;
+  active: boolean;
+}
+
+export interface PatientWrite {
+  name: string;
+  salutation: string;
+  street: string;
+  houseNumber: string;
+  postalCode: string;
+  city: string;
+  email: string;
+  phone: string;
+  birthDate: string;
+  gender: string;
+  notes: string;
+}
+
+export interface PatientListItem {
+  id: number;
+  name: string;
+  email: string;
+  city: string;
+  birthDate: string;
+  active: boolean;
+}
+
+export interface PatientListResponse {
+  items: PatientListItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+/** Eintrag für Auswahlfelder neuer Termine und Rechnungen. Nur aktive Patienten. */
+export interface PatientOption {
+  id: number;
+  name: string;
+  email: string;
+}
+
+export interface PatientAuditChange {
+  id: number;
+  actor: string;
+  at: string;
+  before: Record<string, string | boolean | null> | null;
+  after: Record<string, string | boolean | null> | null;
+}
+
+/** Kennzahlen, die erst mit Sitzungen, Terminen und Rechnungen gefüllt werden. */
+export interface PatientIndicators {
+  openInvoices: null;
+  lastSession: null;
+  nextAppointment: null;
+}
+
+export interface PatientDetail extends PatientRecord {
+  audit: PatientAuditChange[];
+  indicators: PatientIndicators;
 }

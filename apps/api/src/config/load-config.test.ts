@@ -49,7 +49,7 @@ describe('Konfiguration', () => {
     assert.equal(config.app.port, 3000);
     assert.equal(config.app.timezone, 'Europe/Berlin');
     assert.equal(config.app.publicUrl, null);
-    assert.equal(config.database.database, 'onex');
+    assert.equal(config.database.database, 'hp');
     assert.equal(config.paths.documents, '/documents');
     assert.equal(config.auth.sessionTtlMinutes, 480);
     assert.equal(sessionSecretIsPlaceholder(config.auth.sessionSecret), true);
@@ -106,9 +106,9 @@ app:
 database:
   host: db
   port: 3306
-  user: onex
+  user: hp
   password: geheim
-  database: onex
+  database: hp
 secrets:
   encryptionKey: ${overrides.encryptionKey ?? 'CHANGE_ME_ENCRYPTION_KEY'}
 auth:

@@ -63,6 +63,29 @@ model PasswordResetToken {
   @@map("password_reset_token")
 }
 
+/// Stammdatensatz eines Patienten. Inaktiv statt gelöscht.
+model Patient {
+  id          Int      @id @default(autoincrement())
+  name        String   @db.VarChar(200)
+  salutation  String?  @db.VarChar(40)
+  street      String   @db.VarChar(200)
+  houseNumber String   @map("house_number") @db.VarChar(20)
+  postalCode  String   @map("postal_code") @db.VarChar(20)
+  city        String   @db.VarChar(120)
+  email       String   @db.VarChar(255)
+  phone       String?  @db.VarChar(60)
+  birthDate   DateTime @map("birth_date") @db.Date
+  gender      String   @db.VarChar(32)
+  notes       String?  @db.Text
+  active      Boolean  @default(true)
+  createdAt   DateTime @map("created_at")
+  updatedAt   DateTime @map("updated_at")
+
+  @@index([active, name], map: "patient_active_name")
+  @@index([email], map: "patient_email")
+  @@map("patient")
+}
+
 model AuditEvent {
   id         Int      @id @default(autoincrement())
   actor      String   @db.VarChar(200)

@@ -9,9 +9,9 @@ test('Benutzer und Passwort werden in der URL kodiert', () => {
       port: 3306,
       user: 'a@b',
       password: 'p/w',
-      database: 'onex',
+      database: 'hp',
     }),
-    'mysql://a%40b:p%2Fw@db.example.test:3306/onex',
+    'mysql://a%40b:p%2Fw@db.example.test:3306/hp',
   );
 });
 

@@ -1,0 +1,114 @@
+import { useEffect, useState } from 'react';
+import type { PatientDetail, PatientWrite } from '@hp/shared';
+import { Link, useParams } from 'react-router';
+import { ApiError, api } from '../api';
+import { PatientActiveSwitch } from './PatientActiveSwitch';
+import { PatientForm } from './PatientForm';
+import { auditLines, formatGermanTimestamp } from './format';
+
+export function PatientDetailPage() {
+  const { id } = useParams();
+  const [patient, setPatient] = useState<PatientDetail | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [formKey, setFormKey] = useState(0);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setError(null);
+    api<PatientDetail>(`/api/patients/${id}`, { signal: controller.signal })
+      .then(setPatient)
+      .catch((caught: unknown) => {
+        if (caught instanceof DOMException && caught.name === 'AbortError') return;
+        setPatient(null);
+        setError(caught instanceof ApiError ? caught.message : 'Der Patient ist nicht erreichbar.');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [id, reloadKey]);
+
+  async function onSubmit(value: PatientWrite) {
+    await api(`/api/patients/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(value),
+    });
+    const fresh = await api<PatientDetail>(`/api/patients/${id}`);
+    setPatient(fresh);
+    setFormKey((current) => current + 1);
+  }
+
+  return (
+    <section className="page">
+      <header className="page-head">
+        <div>
+          <p className="crumb">
+            <Link to="/patienten">Patienten</Link>
+          </p>
+          <h1>{patient?.name ?? 'Patient'}</h1>
+        </div>
+        {patient ? (
+          <PatientActiveSwitch
+            id={patient.id}
+            name={patient.name}
+            active={patient.active}
+            caption="Aktiv"
+            onChanged={() => setReloadKey((current) => current + 1)}
+            onError={setError}
+          />
+        ) : null}
+      </header>
+      {error ? <p className="banner error">{error}</p> : null}
+      {loading && !patient ? <p>Patient wird geladen …</p> : null}
+      {patient ? (
+        <>
+          <h2>Stammdaten</h2>
+          <div className="panel">
+            <PatientForm
+              key={formKey}
+              initial={patient}
+              submitLabel="Speichern"
+              onSubmit={onSubmit}
+            />
+          </div>
+          <h2>Kennzahlen</h2>
+          <div className="kpi-grid">
+            <Indicator title="Offene Rechnungen" />
+            <Indicator title="Letzte Sitzung" />
+            <Indicator title="Nächster Termin" />
+          </div>
+          <h2>Änderungen</h2>
+          {patient.audit.length === 0 ? (
+            <p className="muted">Noch keine Änderungen.</p>
+          ) : (
+            <ul className="audit">
+              {patient.audit.map((event) => (
+                <li key={event.id}>
+                  <p>
+                    <strong>{event.actor}</strong>
+                    <span className="muted"> · {formatGermanTimestamp(event.at)}</span>
+                  </p>
+                  {auditLines(event).map((line, index) => (
+                    <p key={`${event.id}-${index}`}>{line}</p>
+                  ))}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      ) : null}
+    </section>
+  );
+}
+
+function Indicator({ title }: { title: string }) {
+  return (
+    <article className="kpi">
+      <h3>{title}</h3>
+      <p className="muted">folgt</p>
+    </article>
+  );
+}

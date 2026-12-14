@@ -1,0 +1,61 @@
+# AGENTS.md
+
+Dauerhafter Kontext für neue Chats an der onex Heilpraktiker Praxisverwaltung. Fachliche Regeln stehen in [SPEC.md](SPEC.md). Diese Datei wiederholt sie nicht.
+
+## Projektziel
+
+Die Anwendung unterstützt Heilpraktiker und ihre Assistenten bei der Verwaltung von Patienten, Terminen, Behandlungen, Rechnungen, Rezepten und Dokumenten. Patienten erhalten ein Portal. Zielbild ist [SPEC.md](SPEC.md).
+
+Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
+
+## Maßgebliche Quelle
+
+- [SPEC.md](SPEC.md) ist die fachliche Quelle. Der aktuelle Stand ist **Spec 0.1**.
+- Weicht Code von der Spec ab, gilt die Spec. Eine bewusste Änderung wird zuerst in der Spec beschrieben, im Changelog eingetragen und mit einer höheren Spec-Version versehen.
+- Spec-Version und Anwendungsversion sind unabhängig. Die Anwendung folgt Semantic Versioning. Die erste produktive Version ist **1.0.0**. Jede veröffentlichte Anwendungsversion bekommt einen Eintrag in `CHANGELOG.md`.
+
+## Technischer Stack
+
+Getroffene Entscheidungen, nicht neu verhandeln:
+
+- Monorepo mit pnpm-Workspaces. API in NestJS (TypeScript), Oberfläche in React mit Vite und TypeScript, gemeinsame Typen in einem Shared-Package.
+- Eine Anwendung in Docker. Ein Volume für die Daten mit Unterverzeichnissen (z. B. `/config`, `/invoices`, `/documents`, `/data`). Das Image setzt `TZ=Europe/Berlin`.
+- Neue Datenbank MariaDB, `utf8mb4`, echte Fremdschlüssel. Schema und Migration unter `apps/api/prisma`, Provider MySQL. Geldbeträge sind Dezimalwerte, keine binären Gleitkommazahlen.
+- Laufzeitkonfiguration in `/config/config.yaml`: Anwendung, Datenbank, Verschlüsselungsschlüssel, Session-Geheimnis und Gültigkeit der Anmeldung. SMTP liegt in der Datenbank; Passwörter sind mit dem Schlüssel aus der Konfiguration verschlüsselt. Benutzerkonten liegen in der Datenbank. Die versionierte Vorlage ist `config/config.example.yaml`. Fehlt `/config/config.yaml` und ist `/config` vorhanden, wird die Vorlage dorthin kopiert. Eine vorhandene Datei wird nicht überschrieben.
+- Keine Secrets über Umgebungsvariablen und keine Produktiv-Zugangsdaten in der Beispielkonfiguration. Keine Passwörter in der Oberfläche.
+- Anmeldung ist eine serverseitige Session (HttpOnly-Cookie). Staff-Konten und Patientenportal-Konten sind getrennt. `GET /api/health` bleibt ohne Anmeldung und ohne Datenbank.
+
+## Wiederverwendung technischer Bausteine
+
+Technische Patterns und Implementierungsdetails für Mailversand, PDF-Erzeugung (inkl. Briefbogen, Schriften, GiroCode, ZUGFeRD), Auth/Session, sicherem Download-Link, Debug-Modus, Sidebar-Layout, Schiebereglern mit Sofortspeicherung, AuditEvent, Docker-Setup und ähnlichen Bausteinen sollen aus dem öffentlichen Repository https://github.com/htc1977/oim als Vorlage und Referenz dienen.
+
+- Lade bei Bedarf die relevanten Dateien oder Module direkt aus diesem Repository herunter und verwende sie als Referenz.
+- Übernimm nur die technischen Bausteine, die hier benötigt werden. Fachregeln kommen ausschließlich aus dieser SPEC.
+- Es gibt keine Altdaten-Migration und keine Übernahme von Domains, Hostings, Mailtraffic oder ähnlichen dortigen fachlichen Modulen.
+- Erfinde die Logik für die genannten technischen Bereiche nicht neu, wenn sie im Referenz-Repository bereits existiert.
+
+## Implementierungsstand
+
+Noch nichts gebaut. Greenfield. Der Seed enthält die Praxisstammdaten und grundlegende Einstellungen. Der Containerstart spielt ausstehende Migrationen ein und sät die Stammdaten, wenn noch keine Praxis existiert.
+
+## Fachliche Leitplanken
+
+Ausführlich in der Spec. Diese Grenzen nicht still verschieben:
+
+- Eine Praxis (kein Multi-Mandant in der ersten Version).
+- Rechnungen können Positionen und Zeiten aus Sitzungsnotizen übernehmen. Sitzungen haben einen Status „nicht abgerechnet“.
+- Heilbehandlungen sind umsatzsteuerfrei (§ 4 Nr. 14 Buchst. a UStG). Einzelne Positionen können trotzdem MwSt. ausweisen (z. B. Waren oder nicht-therapeutische Leistungen). Standard ist keine MwSt.
+- Termine werden per CalDAV mit bestehenden Kalendern synchronisiert. Externe Änderungen (Verschiebung/Löschung) werden erkannt und dem Benutzer zur Bestätigung vorgelegt, bevor Erinnerungen angepasst werden.
+- Patientenportal ist getrennt von Staff-Accounts und voll responsive.
+- Debug-Modus für Rechnungen, Mails und Patientenlogins ist zwingend vorhanden.
+- DSGVO-Features (Einwilligungen, Audit-Logs, Löschkonzept) sind Teil des Kerns.
+
+## Arbeitsweise
+
+Jeder neue fachliche Prompt startet in einem neuen Chat. `@SPEC.md` und `@AGENTS.md` werden angehängt. Eine lange Einleitung ist nicht nötig; diese Datei trägt den Kontext. Fachliche Regeln kommen aus der Spec, nicht aus dem Chat-Verlauf.
+
+1. Vor einer fachlichen Änderung [SPEC.md](SPEC.md) lesen, insbesondere Scope, Datenmodell und den betroffenen Ablauf.
+2. Spec zuerst anpassen, wenn sich eine Regel ändert. Changelog und Spec-Version mitziehen.
+3. Keine stillen Abweichungen an den Leitplanken oben.
+4. Bei technischen Bausteinen (Mail, PDF, Auth, UI-Patterns, Debug) den entsprechenden Code aus https://github.com/htc1977/oim als Referenz herunterladen und nutzen.
+5. Fachregeln kommen aus der Spec. Nicht nachbauen: Altdaten-Migration, Domains, Hostings, Mailtraffic, Lieferanten, Artikel oder andere fachliche Module aus dem Referenz-Repository, die hier nicht im Scope sind.

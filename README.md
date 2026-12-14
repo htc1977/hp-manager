@@ -22,4 +22,4 @@ Vor der ersten Anmeldung die Platzhalter in der Konfiguration ersetzen: Datenban
 pnpm test
 ```
 
-Die Integrationstests erwarten MariaDB auf `127.0.0.1:3306` und legen die Datenbank `hp_auth_test` an.
+Die Integrationstests erwarten MariaDB auf `127.0.0.1:3306` und legen je Suite eine eigene Testdatenbank an.

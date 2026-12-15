@@ -1,19 +1,25 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import type { PatientDocumentItem } from '@hp/shared';
+import {
+  templateUsesExtraText,
+  type DocumentTemplateOption,
+  type PatientDocumentItem,
+} from '@hp/shared';
 import { ApiError, api } from '../api';
-import { useConfirm } from '../components/confirm-dialog';
-import { Switch } from '../components/switch';
-import { formatGermanTimestamp } from './format';
+import { DocumentRows } from './DocumentRows';
 
 export function PatientDocuments({ patientId }: { patientId: number }) {
-  const confirm = useConfirm();
   const [items, setItems] = useState<PatientDocumentItem[] | null>(null);
+  const [templates, setTemplates] = useState<DocumentTemplateOption[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [pending, setPending] = useState(false);
   const [formKey, setFormKey] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
+  const [templateId, setTemplateId] = useState('');
+  const [generatedTitle, setGeneratedTitle] = useState('');
+  const [extra, setExtra] = useState('');
+  const [appliedName, setAppliedName] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -30,7 +36,35 @@ export function PatientDocuments({ patientId }: { patientId: number }) {
     return () => controller.abort();
   }, [patientId, reloadKey]);
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+  useEffect(() => {
+    const controller = new AbortController();
+    api<DocumentTemplateOption[]>('/api/document-templates/options', {
+      signal: controller.signal,
+    })
+      .then((rows) => setTemplates(rows.filter((row) => row.kind !== 'prescription')))
+      .catch((caught: unknown) => {
+        if (caught instanceof DOMException && caught.name === 'AbortError') return;
+        setError(
+          caught instanceof ApiError ? caught.message : 'Die Vorlagen sind nicht erreichbar.',
+        );
+      });
+    return () => controller.abort();
+  }, []);
+
+  const selected = templates.find((item) => String(item.id) === templateId) ?? null;
+  const documents = (items ?? []).filter((item) => item.kind !== 'prescription');
+
+  function chooseTemplate(nextId: string) {
+    const next = templates.find((item) => String(item.id) === nextId);
+    setTemplateId(nextId);
+    setGeneratedTitle((current) => {
+      if (!current.trim() || current === appliedName) return next?.name ?? '';
+      return current;
+    });
+    setAppliedName(next?.name ?? '');
+  }
+
+  async function onUpload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!file) {
       setError('Die Datei fehlt.');
@@ -56,34 +90,29 @@ export function PatientDocuments({ patientId }: { patientId: number }) {
     }
   }
 
-  async function setReleased(item: PatientDocumentItem, released: boolean) {
-    setError(null);
-    try {
-      const saved = await api<PatientDocumentItem>(
-        `/api/patients/${patientId}/documents/${item.id}`,
-        { method: 'PATCH', body: JSON.stringify({ released }) },
-      );
-      setItems((current) => current?.map((row) => (row.id === saved.id ? saved : row)) ?? null);
-    } catch (caught: unknown) {
-      setError(
-        caught instanceof ApiError ? caught.message : 'Die Freigabe wurde nicht gespeichert.',
-      );
+  async function onGenerate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selected) {
+      setError('Die Vorlage fehlt.');
+      return;
     }
-  }
-
-  async function remove(item: PatientDocumentItem) {
-    const accepted = await confirm({
-      title: 'Dokument entfernen',
-      description: `„${item.title}“ wird gelöscht.`,
-      confirmLabel: 'Entfernen',
-    });
-    if (!accepted) return;
+    setPending(true);
     setError(null);
     try {
-      await api(`/api/patients/${patientId}/documents/${item.id}`, { method: 'DELETE' });
-      setItems((current) => current?.filter((row) => row.id !== item.id) ?? null);
+      await api(`/api/patients/${patientId}/documents/from-template`, {
+        method: 'POST',
+        body: JSON.stringify({
+          templateId: selected.id,
+          title: generatedTitle,
+          text: extra,
+        }),
+      });
+      setExtra('');
+      setReloadKey((current) => current + 1);
     } catch (caught: unknown) {
-      setError(caught instanceof ApiError ? caught.message : 'Das Dokument wurde nicht entfernt.');
+      setError(caught instanceof ApiError ? caught.message : 'Das Dokument wurde nicht erzeugt.');
+    } finally {
+      setPending(false);
     }
   }
 
@@ -91,7 +120,7 @@ export function PatientDocuments({ patientId }: { patientId: number }) {
     <section>
       <h2>Dokumente</h2>
       {error ? <p className="banner error">{error}</p> : null}
-      <form key={formKey} className="form-grid flat" onSubmit={onSubmit}>
+      <form key={formKey} className="form-grid flat" onSubmit={onUpload}>
         <label className="span-2">
           Titel
           <input
@@ -117,29 +146,65 @@ export function PatientDocuments({ patientId }: { patientId: number }) {
         </div>
       </form>
       <p className="muted">PDF, PNG oder JPEG, höchstens 15 MiB. Die Freigabe speichert sofort.</p>
-      {!items ? <p className="muted">Dokumente werden geladen …</p> : null}
-      <ul className="portal-list">
-        {(items ?? []).map((item) => (
-          <li key={item.id} className="portal-card">
-            <div>
-              <strong>{item.title}</strong>
-              <span className="muted">{formatGermanTimestamp(item.createdAt)}</span>
-            </div>
-            <div className="switch-field">
-              <Switch
-                checked={item.released}
-                label={`${item.title} im Portal freigeben`}
-                onChange={(next) => void setReleased(item, next)}
-              />
-              <span>Im Portal</span>
-            </div>
-            <button type="button" className="button ghost" onClick={() => void remove(item)}>
-              Entfernen
+      <h3>Aus Vorlage</h3>
+      {templates.length === 0 ? (
+        <p className="muted">Keine aktive Vorlage für Brief, Attest oder Einverständnis.</p>
+      ) : (
+        <form className="form-grid flat" onSubmit={onGenerate}>
+          <label className="span-2">
+            Vorlage
+            <select
+              value={templateId}
+              onChange={(event) => chooseTemplate(event.target.value)}
+              required
+            >
+              <option value="">Bitte wählen</option>
+              {templates.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="span-2">
+            Titel
+            <input
+              value={generatedTitle}
+              onChange={(event) => setGeneratedTitle(event.target.value)}
+              required
+              maxLength={200}
+            />
+          </label>
+          <label className="span-2">
+            Zusatztext
+            <textarea value={extra} onChange={(event) => setExtra(event.target.value)} />
+          </label>
+          {selected && templateUsesExtraText(selected.body) ? (
+            <p className="muted span-2">Der Zusatztext ersetzt {'{{text}}'} in der Vorlage.</p>
+          ) : (
+            <p className="muted span-2">
+              Ohne {'{{text}}'} in der Vorlage wird der Zusatztext angehängt.
+            </p>
+          )}
+          {selected ? <pre className="protocol span-2">{selected.body}</pre> : null}
+          <div className="span-2 form-actions">
+            <button className="button" type="submit" disabled={pending}>
+              {pending ? 'Wird erzeugt …' : 'Dokument erzeugen'}
             </button>
-          </li>
-        ))}
-      </ul>
-      {items && items.length === 0 ? <p className="muted">Noch keine Dokumente.</p> : null}
+          </div>
+        </form>
+      )}
+      {!items ? <p className="muted">Dokumente werden geladen …</p> : null}
+      <DocumentRows
+        patientId={patientId}
+        items={documents}
+        onReleased={(saved) =>
+          setItems((current) => current?.map((row) => (row.id === saved.id ? saved : row)) ?? null)
+        }
+        onRemoved={(id) => setItems((current) => current?.filter((row) => row.id !== id) ?? null)}
+        onError={setError}
+      />
+      {items && documents.length === 0 ? <p className="muted">Noch keine Dokumente.</p> : null}
     </section>
   );
 }

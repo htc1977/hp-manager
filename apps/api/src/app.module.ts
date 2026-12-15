@@ -16,7 +16,7 @@ import { UsersModule } from './users/users.module';
 
 /**
  * Eine Composition Root. CoreModule stellt Konfiguration und Prisma einmal bereit.
- * Die Session schützt die API. Patienten, Sitzungen, Anamnesen, Therapiepläne, Rechnungen und Dokumente sind für jeden angemeldeten Mitarbeiter erreichbar. Das Portal hat eine eigene Sitzung. Der Download-Link ist öffentlich.
+ * Die Session schützt die API. Patienten, Sitzungen, Anamnesen, Therapiepläne, Rechnungen, Vorlagen und Dokumente sind für jeden angemeldeten Mitarbeiter erreichbar. Vorlagen pflegt nur die Administration. Das Portal hat eine eigene Sitzung. Der Download-Link ist öffentlich.
  */
 @Module({
   imports: [

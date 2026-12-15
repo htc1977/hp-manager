@@ -1,5 +1,12 @@
 import { Inject, Injectable, NotFoundException, StreamableFile } from '@nestjs/common';
-import type { AppConfig, PortalAppointment, PortalDocument, PortalInvoice } from '@hp/shared';
+import {
+  isDocumentTemplateKind,
+  type AppConfig,
+  type DocumentTemplateKind,
+  type PortalAppointment,
+  type PortalDocument,
+  type PortalInvoice,
+} from '@hp/shared';
 import { APP_CONFIG } from '../config/app-config';
 import { readStoredDocument } from '../documents/documents.service';
 import { fileOf } from '../invoices/invoices.service';
@@ -70,13 +77,14 @@ export class PortalContentService {
       const rows = await this.prisma.patientDocument.findMany({
         where: { patientId, released: true },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        select: { id: true, title: true, fileName: true, createdAt: true },
+        select: { id: true, title: true, fileName: true, createdAt: true, kind: true },
       });
       return rows.map((row) => ({
         id: row.id,
         title: row.title,
         fileName: row.fileName,
         createdAt: row.createdAt.toISOString(),
+        kind: portalKind(row.kind),
       }));
     });
   }
@@ -96,4 +104,8 @@ export class PortalContentService {
       row.fileName,
     );
   }
+}
+
+function portalKind(kind: string | null): DocumentTemplateKind | null {
+  return kind && isDocumentTemplateKind(kind) ? kind : null;
 }

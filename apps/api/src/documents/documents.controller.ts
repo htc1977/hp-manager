@@ -25,6 +25,7 @@ import { parseDto } from '../http/parse-dto';
 import { DocumentUploadFilter } from './document-upload.filter';
 import { DocumentsService, type UploadedBytes } from './documents.service';
 import { DocumentReleaseDto } from './dto/document-release.dto';
+import { DocumentFromTemplateDto, PrescriptionCreateDto } from './dto/document-template.dto';
 
 const patientId = new ParseIntPipe({
   exceptionFactory: () => new BadRequestException('Die Patienten-Id ist ungültig.'),
@@ -59,6 +60,39 @@ export class DocumentsController {
     @Req() request: Request,
   ) {
     return this.documents.create(id, title, file, actorFrom(request));
+  }
+
+  @Post('patients/:id/documents/from-template')
+  @HttpCode(HttpStatus.CREATED)
+  async fromTemplate(
+    @Param('id', patientId) id: number,
+    @Body() body: unknown,
+    @Req() request: Request,
+  ) {
+    return this.documents.createFromTemplate(
+      id,
+      await parseDto(DocumentFromTemplateDto, body),
+      actorFrom(request),
+    );
+  }
+
+  @Post('patients/:id/prescriptions')
+  @HttpCode(HttpStatus.CREATED)
+  async prescription(
+    @Param('id', patientId) id: number,
+    @Body() body: unknown,
+    @Req() request: Request,
+  ) {
+    return this.documents.createPrescription(
+      id,
+      await parseDto(PrescriptionCreateDto, body),
+      actorFrom(request),
+    );
+  }
+
+  @Get('patients/:id/documents/:documentId/file')
+  file(@Param('id', patientId) id: number, @Param('documentId', documentId) docId: number) {
+    return this.documents.file(id, docId);
   }
 
   @Patch('patients/:id/documents/:documentId')

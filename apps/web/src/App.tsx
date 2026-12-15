@@ -24,6 +24,8 @@ import { AnamnesisDetailPage } from './anamnesis/AnamnesisDetailPage';
 import { AnamnesisFormPage } from './anamnesis/AnamnesisFormPage';
 import { TemplateFormPage } from './anamnesis/TemplateFormPage';
 import { TemplateListPage } from './anamnesis/TemplateListPage';
+import { DocumentTemplateFormPage } from './templates/TemplateFormPage';
+import { TemplateListPage as DocumentTemplateListPage } from './templates/TemplateListPage';
 import { TherapyDetailPage } from './therapy/TherapyDetailPage';
 import { TherapyFormPage } from './therapy/TherapyFormPage';
 import { PortalAnamnesisPage } from './portal/PortalAnamnesisPage';
@@ -73,6 +75,12 @@ export function App() {
           <Route path="/rechnungen/:id" element={<InvoiceDetailPage />} />
           <Route element={<RequireAdmin />}>
             <Route path="/administration/benutzer" element={<UserAdminPage />} />
+            <Route path="/administration/vorlagen" element={<DocumentTemplateListPage />} />
+            <Route path="/administration/vorlagen/neu" element={<DocumentTemplateFormPage />} />
+            <Route
+              path="/administration/vorlagen/:templateId"
+              element={<DocumentTemplateFormPage />}
+            />
             <Route path="/administration/anamnese-vorlagen" element={<TemplateListPage />} />
             <Route path="/administration/anamnese-vorlagen/neu" element={<TemplateFormPage />} />
             <Route

@@ -4,6 +4,9 @@ Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist
 
 ## 0.1.0 – 14. Dezember 2026
 
+- Vorlagen unter Administration für Briefe, Atteste, Einverständnisse und Rezepte. Aus einer Vorlage entsteht ein PDF am Patienten. Eine geänderte Vorlage gilt nur für neue Dokumente.
+- Rezepte mit PDF, in der Patientenakte und im Portal, sobald sie freigegeben sind.
+- Dokumente lassen sich hochladen oder aus einer Vorlage erzeugen. Im Portal bleiben nur freigegebene sichtbar und herunterladbar.
 - Patientenportal: Anmeldung nur noch mit Einmalcode per E-Mail. Die Einladung bestätigt die Adresse, ein Passwort gibt es nicht. Der Code gilt zehn Minuten und nur einmal. Im Versand-Debugmodus bleibt die Code-Mail in der Ablage.
 - Patientenportal mit eigenem Login, getrennt von den Mitarbeiterkonten. Einladung per E-Mail. Eigene Termine, Rechnungen und freigegebene Dokumente.
 - Im Portal sieht der Patient nur eigene Termine, Rechnungen und freigegebene Dokumente und kann Rechnungen und Dokumente herunterladen.

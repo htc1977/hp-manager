@@ -4,6 +4,8 @@ import { Link, useParams } from 'react-router';
 import { ApiError, api } from '../api';
 import { PatientAppointments } from '../appointments/PatientAppointments';
 import { formatBerlinDateTime } from '../appointments/format';
+import { PatientDocuments } from './PatientDocuments';
+import { PatientPortalAccess } from './PatientPortalAccess';
 import { PatientActiveSwitch } from './PatientActiveSwitch';
 import { PatientForm } from './PatientForm';
 import { PatientAnamneses } from '../anamnesis/PatientAnamneses';
@@ -109,6 +111,8 @@ export function PatientDetailPage() {
           <PatientSessions patientId={patient.id} />
           <PatientAnamneses patientId={patient.id} />
           <PatientTherapyPlans patientId={patient.id} />
+          <PatientPortalAccess patientId={patient.id} />
+          <PatientDocuments patientId={patient.id} />
           <h2>Änderungen</h2>
           {patient.audit.length === 0 ? (
             <p className="muted">Noch keine Änderungen.</p>

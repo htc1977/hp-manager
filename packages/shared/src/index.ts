@@ -401,6 +401,16 @@ export {
   type ReminderStatus,
 } from './invoice';
 export {
+  DOCUMENT_MAX_BYTES,
+  DOCUMENT_TITLE_MAX,
+  type PatientDocumentItem,
+  type PortalAccountState,
+  type PortalAccountStatus,
+  type PortalAppointment,
+  type PortalDocument,
+  type PortalInvoice,
+} from './portal';
+export {
   THERAPY_CONTENT_MAX,
   THERAPY_TITLE_MAX,
   type TherapyAuditChange,

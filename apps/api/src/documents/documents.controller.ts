@@ -1,0 +1,84 @@
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Inject,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Req,
+  UploadedFile,
+  UseFilters,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { DOCUMENT_MAX_BYTES } from '@hp/shared';
+import type { Request } from 'express';
+import multer from 'multer';
+import { actorFrom } from '../audit/actor';
+import { parseDto } from '../http/parse-dto';
+import { DocumentUploadFilter } from './document-upload.filter';
+import { DocumentsService, type UploadedBytes } from './documents.service';
+import { DocumentReleaseDto } from './dto/document-release.dto';
+
+const patientId = new ParseIntPipe({
+  exceptionFactory: () => new BadRequestException('Die Patienten-Id ist ungültig.'),
+});
+
+const documentId = new ParseIntPipe({
+  exceptionFactory: () => new BadRequestException('Die Dokument-Id ist ungültig.'),
+});
+
+@Controller()
+@UseFilters(DocumentUploadFilter)
+export class DocumentsController {
+  constructor(@Inject(DocumentsService) private readonly documents: DocumentsService) {}
+
+  @Get('patients/:id/documents')
+  list(@Param('id', patientId) id: number) {
+    return this.documents.list(id);
+  }
+
+  @Post('patients/:id/documents')
+  @HttpCode(HttpStatus.CREATED)
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: multer.memoryStorage(),
+      limits: { fileSize: DOCUMENT_MAX_BYTES },
+    }),
+  )
+  create(
+    @Param('id', patientId) id: number,
+    @UploadedFile() file: UploadedBytes | undefined,
+    @Body('title') title: unknown,
+    @Req() request: Request,
+  ) {
+    return this.documents.create(id, title, file, actorFrom(request));
+  }
+
+  @Patch('patients/:id/documents/:documentId')
+  async setReleased(
+    @Param('id', patientId) id: number,
+    @Param('documentId', documentId) docId: number,
+    @Body() body: unknown,
+    @Req() request: Request,
+  ) {
+    const parsed = await parseDto(DocumentReleaseDto, body);
+    return this.documents.setReleased(id, docId, parsed.released, actorFrom(request));
+  }
+
+  @Delete('patients/:id/documents/:documentId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  remove(
+    @Param('id', patientId) id: number,
+    @Param('documentId', documentId) docId: number,
+    @Req() request: Request,
+  ) {
+    return this.documents.remove(id, docId, actorFrom(request));
+  }
+}

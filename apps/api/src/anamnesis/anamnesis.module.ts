@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
 import { SmtpMailer } from '../mail/smtp-mailer';
-import { PortalController } from '../portal/portal.controller';
 import { AnamnesisController, AnamnesisTemplateController } from './anamnesis.controller';
 import { AnamnesisService } from './anamnesis.service';
 
 @Module({
-  controllers: [AnamnesisTemplateController, AnamnesisController, PortalController],
+  controllers: [AnamnesisTemplateController, AnamnesisController],
   providers: [AnamnesisService, SmtpMailer],
+  exports: [AnamnesisService],
 })
 export class AnamnesisModule {}

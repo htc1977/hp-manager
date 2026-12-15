@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   PORTAL_LOGIN_TTL_MS,
+  portalAccountInviteMail,
   portalInviteMail,
   portalLoginExpiresAt,
   portalPageBase,
+  portalPasswordResetMail,
   usablePatientEmail,
 } from './portal-mail';
 
@@ -27,5 +29,19 @@ describe('Portal-Einladung', () => {
     assert.equal(usablePatientEmail(''), false);
     const sent = new Date('2026-12-15T10:00:00.000Z');
     assert.equal(portalLoginExpiresAt(sent).getTime() - sent.getTime(), PORTAL_LOGIN_TTL_MS);
+  });
+
+  it('beschreibt Konto-Einladung und Passwort-Reset', () => {
+    const invite = portalAccountInviteMail({
+      patientName: 'Mira Holz',
+      url: 'https://praxis.test/portal/einladung?token=abc',
+    });
+    assert.match(invite.text, /sieben Tage/);
+    assert.match(invite.html, /portal\/einladung\?token=abc/);
+    const reset = portalPasswordResetMail(
+      'https://praxis.test/portal/passwort-zuruecksetzen?token=xyz',
+    );
+    assert.match(reset.text, /15 Minuten/);
+    assert.match(reset.text, /token=xyz/);
   });
 });

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { PortalPrincipal } from '@hp/shared';
-import { Navigate, Outlet } from 'react-router';
+import { Navigate, Outlet, useLocation, useNavigate } from 'react-router';
 import { ApiError, api } from '../api';
 
 export function PortalShell() {
@@ -44,9 +44,53 @@ export function PortalShell() {
             Abmelden
           </button>
         </header>
+        <PortalNav />
         <Outlet />
       </div>
     </main>
+  );
+}
+
+const areas = [
+  ['termine', 'Termine'],
+  ['rechnungen', 'Rechnungen'],
+  ['dokumente', 'Dokumente'],
+  ['anamnesen', 'Anamnesen'],
+] as const;
+
+function PortalNav() {
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (location.pathname !== '/portal' || location.hash.length < 2) return;
+    document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'start' });
+  }, [location.pathname, location.hash]);
+
+  function open(id: string) {
+    if (location.pathname === '/portal') {
+      document.getElementById(id)?.scrollIntoView({ block: 'start' });
+      window.history.replaceState(null, '', `/portal#${id}`);
+      return;
+    }
+    navigate(`/portal#${id}`);
+  }
+
+  return (
+    <nav className="portal-nav" aria-label="Bereiche">
+      {areas.map(([id, label]) => (
+        <a
+          key={id}
+          href={`/portal#${id}`}
+          onClick={(event) => {
+            event.preventDefault();
+            open(id);
+          }}
+        >
+          {label}
+        </a>
+      ))}
+    </nav>
   );
 }
 

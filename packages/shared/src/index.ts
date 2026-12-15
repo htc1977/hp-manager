@@ -401,6 +401,28 @@ export {
   type ReminderStatus,
 } from './invoice';
 export {
+  DOCUMENT_TEMPLATE_BODY_MAX,
+  DOCUMENT_TEMPLATE_KIND_KEYS,
+  DOCUMENT_TEMPLATE_KINDS,
+  DOCUMENT_TEMPLATE_NAME_MAX,
+  DOCUMENT_TEMPLATE_PLACEHOLDERS,
+  documentTemplateKindLabel,
+  isDocumentTemplateKind,
+  templateUsesExtraText,
+  type DocumentFromTemplate,
+  type DocumentOrigin,
+  type DocumentTemplateAuditChange,
+  type DocumentTemplateAuditValue,
+  type DocumentTemplateCreate,
+  type DocumentTemplateDetail,
+  type DocumentTemplateKind,
+  type DocumentTemplateListItem,
+  type DocumentTemplateOption,
+  type DocumentTemplateRecord,
+  type DocumentTemplateWrite,
+  type PrescriptionCreate,
+} from './documents';
+export {
   DOCUMENT_MAX_BYTES,
   DOCUMENT_TITLE_MAX,
   type PatientDocumentItem,

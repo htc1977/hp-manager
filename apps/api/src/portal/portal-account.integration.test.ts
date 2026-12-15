@@ -594,13 +594,14 @@ function pair(setCookie: string): string {
 }
 
 function tokenFrom(raw: string, page: string): string {
-  const decoded = raw
-    .replace(/=\r?\n/g, '')
-    .replace(/=([0-9A-Fa-f]{2})/g, (_, hex: string) =>
-      String.fromCharCode(Number.parseInt(hex, 16)),
-    );
-  const match = decoded.match(new RegExp(`portal/${page}\\?token=([A-Za-z0-9_-]+)`));
-  return match?.[1] ?? '';
+  const pattern = new RegExp(`portal/${page}\\?token=([A-Za-z0-9_-]+)`);
+  const unfolded = raw.replace(/=\r?\n/g, '');
+  const source = /quoted-printable/i.test(raw)
+    ? unfolded.replace(/=([0-9A-Fa-f]{2})/g, (_, hex: string) =>
+        String.fromCharCode(Number.parseInt(hex, 16)),
+      )
+    : unfolded;
+  return source.match(pattern)?.[1] ?? '';
 }
 
 async function messageOf(response: Response): Promise<string> {
@@ -644,6 +645,25 @@ function startSink(): Promise<{ port: number; messages: string[]; close: () => P
     });
   });
 }
+
+describe('Token aus der Portal-Mail', () => {
+  it('behält einen Token, der mit Hex-Zeichen beginnt', () => {
+    const raw = ['To: debug.portal@praxis.test', '', 'portal/einladung?token=abCD12_xyz', ''].join(
+      '\n',
+    );
+    assert.equal(tokenFrom(raw, 'einladung'), 'abCD12_xyz');
+  });
+
+  it('liest denselben Token aus quoted-printable', () => {
+    const raw = [
+      'Content-Transfer-Encoding: quoted-printable',
+      '',
+      'portal/einladung?token=3DabCD12_xyz',
+      '',
+    ].join('\n');
+    assert.equal(tokenFrom(raw, 'einladung'), 'abCD12_xyz');
+  });
+});
 
 function restore(name: 'HP_CONFIG_PATH' | 'HP_WEB_ROOT' | 'TZ', value: string | undefined): void {
   if (value === undefined) {

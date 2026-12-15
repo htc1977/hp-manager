@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.9 (Stand: 15. Dezember 2026)
+SPEC Version: 0.10 (Stand: 15. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -317,7 +317,7 @@ Das Portal zeigt nur Daten dieses Patienten.
 
 - Termine: Titel, Beginn, Ende und Ort. Interne Notizen, Aufgaben und Kalenderdaten erscheinen nicht. Extern gelöschte Termine erscheinen nicht. Kein Anlegen und kein Ändern.
 - Rechnungen: Nummer, Ausstellungsdatum, Titel und Bruttobetrag. Die PDF lässt sich herunterladen, ohne den Code aus Abschnitt 3.4. Eine fremde oder unbekannte Rechnung wird abgelehnt. Der öffentliche Download mit Code bleibt bestehen.
-- Dokumente: nur freigegebene. Die Datei lässt sich herunterladen. Ein nicht freigegebenes oder fremdes Dokument wird abgelehnt.
+- Dokumente: nur freigegebene, auch Rezepte. Die Datei lässt sich herunterladen. Ein nicht freigegebenes oder fremdes Dokument wird abgelehnt.
 - Anamnesen: wie in Abschnitt 3.2.
 
 Stammdaten, Sitzungsnotizen, Therapiepläne und Rechnungen lassen sich im Portal nicht ändern. Einwilligungen folgen mit den übrigen DSGVO-Funktionen. Online-Terminbuchung gibt es nicht.
@@ -326,7 +326,7 @@ Die Seiten sind auf schmalen Displays in einer Spalte bedienbar. Navigation, Lis
 
 **Dokumente am Patienten**
 
-Ein Dokument gehört zu genau einem Patienten. Pflicht sind ein Titel von 1 bis 200 Zeichen und eine Datei. Erlaubt sind PDF, PNG und JPEG, höchstens 15 MiB. Der Schalter „Im Portal freigeben“ ist zunächst aus. Anlegen, der Schalter und das Entfernen schreiben ein AuditEvent. Jeder angemeldete Mitarbeiter darf Dokumente anlegen, freigeben und entfernen. Deaktivieren des Patienten lässt die Dokumente bestehen.
+Ein Dokument gehört zu genau einem Patienten. Pflicht sind ein Titel von 1 bis 200 Zeichen und eine Datei. Erlaubt sind PDF, PNG und JPEG, höchstens 15 MiB. Der Schalter „Im Portal freigeben“ ist zunächst aus. Anlegen, der Schalter und das Entfernen schreiben ein AuditEvent. Jeder angemeldete Mitarbeiter darf Dokumente anlegen, freigeben, herunterladen und entfernen. Deaktivieren des Patienten lässt die Dokumente bestehen. Eine Datei kann hochgeladen oder aus einer Vorlage erzeugt werden. Erzeugte Dokumente und Rezepte folgen Abschnitt 3.9 und denselben Regeln für Freigabe, Download und Entfernen.
 
 ### 3.6 Rollen
 
@@ -344,6 +344,43 @@ Ein Dokument gehört zu genau einem Patienten. Pflicht sind ein Titel von 1 bis 
 ### 3.8 Debug-Modus
 
 Wie in OIM: Versand-Debugmodus fängt Mails ab und schreibt nach `/_debug/`. Zusätzlich Test-Patienten und Test-Logins möglich.
+
+### 3.9 Vorlagen und Rezepte
+
+Vier Arten: Brief, Attest, Einverständnis und Rezept.
+
+Eine Vorlage gehört zu genau einer Art. Die Art wird beim Anlegen festgelegt und lässt sich danach nicht wechseln. Der Name hat 1 bis 200 Zeichen und ist innerhalb der Art eindeutig, ohne Groß- und Kleinschreibung. Der Text hat 1 bis 20 000 Zeichen. Zeilenumbrüche bleiben erhalten.
+
+Platzhalter im Text:
+
+- `{{patient.name}}`, `{{patient.salutation}}`, `{{patient.address}}`, `{{patient.birthDate}}`, `{{patient.email}}`, `{{patient.phone}}`
+- `{{practice.name}}`, `{{practice.address}}`
+- `{{date}}` der heutige Tag in Europe/Berlin
+- `{{text}}` der beim Erzeugen eingegebene Zusatztext
+
+`{{patient.address}}` ist Straße und Hausnummer, dann PLZ und Ort. `{{practice.address}}` ist Straße, PLZ und Ort. Das Geburtsdatum und `{{date}}` stehen als TT.MM.JJJJ. Ein leeres Feld wird zur leeren Zeichenkette. Ein unbekannter Platzhalter bleibt stehen. Leerzeichen innerhalb der Klammern sind erlaubt.
+
+Aktiv oder inaktiv. Eine neue Vorlage ist aktiv. Der Schieberegler speichert sofort. Hartes Löschen gibt es nicht. Deaktivieren nimmt die Vorlage aus der Auswahl für neue Dokumente. Bestehende Dokumente bleiben.
+
+Nur die Rolle Administrator pflegt die Vorlagen, unter Administration. Anlegen, Ändern und der Aktiv-Schalter schreiben ein AuditEvent mit Akteur, Zeitpunkt und dem Stand davor und danach. Eine unveränderte Speicherung schreibt keins.
+
+**Dokument aus einer Vorlage**
+
+Jeder angemeldete Mitarbeiter erzeugt aus einer aktiven Vorlage ein Dokument für einen Patienten. Eine inaktive Vorlage wird abgelehnt, auch über die Schnittstelle.
+
+Der Titel hat 1 bis 200 Zeichen. Fehlt er, gilt der Name der Vorlage. Der Zusatztext ist optional und hat höchstens 20 000 Zeichen. Er ersetzt `{{text}}`. Enthält die Vorlage diesen Platzhalter nicht und ist der Zusatztext nicht leer, hängt die Anwendung ihn als eigenen Absatz an.
+
+Beim Erzeugen liest die Anwendung den aktuellen Text der Vorlage, ersetzt die Platzhalter und speichert den ersetzten Text, den Namen der Vorlage, die Art und eine PDF. Die PDF trägt den Briefbogen aus den Praxisdaten, die Anschrift des Patienten, das Datum, die Art, den Titel und den ersetzten Text. Sie liegt als Dokument am Patienten. Die Freigabe ist zunächst aus.
+
+Eine spätere Änderung der Vorlage ändert bestehende Dokumente nicht. PDF und gespeicherter Text bleiben. Ein neu erzeugtes Dokument verwendet den neuen Text.
+
+Deaktivieren des Patienten lässt die Dokumente bestehen. Neue Dokumente sind weiter möglich. Das Erzeugen schreibt ein AuditEvent.
+
+**Rezept**
+
+Ein Rezept ist ein Dokument der Art Rezept. Es entsteht aus einer aktiven Rezeptvorlage oder ohne Vorlage aus Titel und Text. Ohne Vorlage ist der Text Pflicht, hat 1 bis 20 000 Zeichen und ist der Inhalt. Platzhalter außer `{{text}}` werden auch dann ersetzt. Mit Vorlage ist der Text der Zusatztext und darf leer sein. Die PDF und die Zuordnung folgen den Regeln oben. Das Rezept steht in der Patientenakte. Ist es freigegeben, erscheint es im Portal unter den Dokumenten und lässt sich herunterladen. Ein nicht freigegebenes Rezept erscheint dort nicht.
+
+Rechnungspositionsvorlagen, die GebüH-Automatik und die Lagerverwaltung gehören nicht zu dieser Fassung.
 
 ---
 
@@ -371,6 +408,14 @@ Wie in OIM: Versand-Debugmodus fängt Mails ab und schreibt nach `/_debug/`. Zus
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.10 – 15. Dezember 2026
+
+- Vorlagen unter Administration für Brief, Attest, Einverständnis und Rezept. Name und Text, Aktiv-Schalter, kein hartes Löschen. Platzhalter für Patient, Praxis, Datum und Zusatztext.
+- Aus einer aktiven Vorlage entsteht ein PDF-Dokument am Patienten. Der ersetzte Text und die Datei bleiben gespeichert. Eine spätere Änderung der Vorlage lässt alte Dokumente unverändert.
+- Ein Rezept ist ein Dokument der Art Rezept, aus einer Vorlage oder aus Titel und Text. Es steht in der Patientenakte und im Portal nur, wenn es freigegeben ist.
+- Hochgeladene und erzeugte Dokumente folgen derselben Freigabe. Nicht freigegebene Dokumente erscheinen im Portal nicht.
+- Anlegen und Ändern schreiben ein AuditEvent. Rechnungspositionsvorlagen, GebüH und Lagerverwaltung bleiben außen vor.
 
 ### 0.9 – 15. Dezember 2026
 

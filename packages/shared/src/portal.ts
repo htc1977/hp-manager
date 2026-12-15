@@ -1,3 +1,5 @@
+import type { DocumentOrigin, DocumentTemplateKind } from './documents';
+
 /** Termin, wie ihn das Portal zeigt. Ohne Notiz, Aufgabe und Kalenderdaten. */
 export interface PortalAppointment {
   id: number;
@@ -22,6 +24,8 @@ export interface PortalDocument {
   title: string;
   fileName: string;
   createdAt: string;
+  /** Art eines erzeugten Dokuments. Bei einem Upload leer. */
+  kind: DocumentTemplateKind | null;
 }
 
 /** Dokument auf der Patientenseite. Der Speicherpfad steht hier nicht. */
@@ -31,6 +35,9 @@ export interface PatientDocumentItem {
   fileName: string;
   released: boolean;
   createdAt: string;
+  origin: DocumentOrigin;
+  kind: DocumentTemplateKind | null;
+  templateName: string | null;
 }
 
 export type PortalAccountState = 'none' | 'invited' | 'active';

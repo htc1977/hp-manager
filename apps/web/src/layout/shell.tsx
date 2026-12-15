@@ -6,6 +6,7 @@ import {
   CalendarClock,
   ChevronRight,
   ClipboardList,
+  FileText,
   LayoutDashboard,
   ListTodo,
   LogOut,
@@ -50,6 +51,7 @@ const links = [
 
 const adminLinks = [
   { to: '/administration/benutzer', label: 'Benutzer', icon: Shield },
+  { to: '/administration/vorlagen', label: 'Vorlagen', icon: FileText },
   { to: '/administration/anamnese-vorlagen', label: 'Anamnese-Vorlagen', icon: ClipboardList },
   { to: '/administration/kalender', label: 'Kalender', icon: CalendarClock },
   { to: '/administration/smtp', label: 'SMTP-Versand', icon: Mail },

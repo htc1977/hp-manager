@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import type {
-  PortalAnamnesisItem,
-  PortalAppointment,
-  PortalDocument,
-  PortalInvoice,
+import {
+  documentTemplateKindLabel,
+  type PortalAnamnesisItem,
+  type PortalAppointment,
+  type PortalDocument,
+  type PortalInvoice,
 } from '@hp/shared';
 import { Link } from 'react-router';
 import { ApiError, api } from '../api';
@@ -104,6 +105,9 @@ function Documents() {
           <li key={item.id} className="portal-card">
             <div>
               <strong>{item.title}</strong>
+              {item.kind ? (
+                <span className="pill">{documentTemplateKindLabel(item.kind)}</span>
+              ) : null}
               <span className="muted">{formatGermanTimestamp(item.createdAt)}</span>
             </div>
             <button

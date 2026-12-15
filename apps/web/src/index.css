@@ -257,6 +257,17 @@ td.actions {
   resize: vertical;
 }
 
+.form-grid textarea.tall {
+  min-height: 14rem;
+}
+
+.choice-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 1rem;
+}
+
 .form-grid.flat {
   padding: 0;
 }
@@ -846,6 +857,7 @@ fieldset.choice legend {
 @media (min-width: 720px) {
   .portal-card {
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
   }

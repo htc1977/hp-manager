@@ -272,12 +272,35 @@ model PatientDocument {
   fileName    String   @map("file_name") @db.VarChar(255)
   mimeType    String   @map("mime_type") @db.VarChar(100)
   storagePath String   @map("storage_path") @db.VarChar(500)
-  released    Boolean  @default(false)
-  createdAt   DateTime @map("created_at")
-  updatedAt   DateTime @map("updated_at")
+  released     Boolean           @default(false)
+  origin       String            @default("upload") @db.VarChar(16)
+  kind         String?           @db.VarChar(32)
+  templateId   Int?              @map("template_id")
+  template     DocumentTemplate? @relation(fields: [templateId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  templateName String?           @map("template_name") @db.VarChar(200)
+  renderedBody String?           @map("rendered_body") @db.MediumText
+  createdAt    DateTime          @map("created_at")
+  updatedAt    DateTime          @map("updated_at")
 
   @@index([patientId, createdAt], map: "patient_document_patient")
+  @@index([templateId], map: "patient_document_template")
   @@map("patient_document")
+}
+
+/// Textvorlage für Brief, Attest, Einverständnis oder Rezept.
+model DocumentTemplate {
+  id        Int               @id @default(autoincrement())
+  kind      String            @db.VarChar(32)
+  name      String            @db.VarChar(200)
+  body      String            @db.MediumText
+  active    Boolean           @default(true)
+  createdAt DateTime          @map("created_at")
+  updatedAt DateTime          @map("updated_at")
+  documents PatientDocument[]
+
+  @@unique([kind, name], map: "document_template_kind_name")
+  @@index([kind, active, name], map: "document_template_kind_active")
+  @@map("document_template")
 }
 
 /// Therapieplan eines Patienten.

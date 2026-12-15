@@ -8,11 +8,19 @@ import {
   StreamableFile,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import type { AppConfig, PatientDocumentItem } from '@hp/shared';
+import {
+  isDocumentTemplateKind,
+  todayInBerlin,
+  type AppConfig,
+  type DocumentTemplateKind,
+  type PatientDocumentItem,
+} from '@hp/shared';
 import { Prisma } from '@prisma/client';
 import { APP_CONFIG } from '../config/app-config';
+import { formatDateOnly } from '../patients/patient-rules';
 import { withDatabase } from '../prisma/database';
 import { PrismaService } from '../prisma/prisma.service';
+import { renderDocumentPdf } from './document-pdf';
 import {
   attachmentDisposition,
   detectDocument,
@@ -20,6 +28,8 @@ import {
   documentTitleError,
   pathInside,
 } from './document-rules';
+import { extraTextError, fillTemplate, generatedFileName } from './document-template-rules';
+import type { DocumentFromTemplateDto, PrescriptionCreateDto } from './dto/document-template.dto';
 
 const ENTITY = 'patient_document';
 
@@ -78,6 +88,7 @@ export class DocumentsService {
               mimeType: kind.mime,
               storagePath: stored,
               released: false,
+              origin: 'upload',
               createdAt: now,
               updatedAt: now,
             },
@@ -131,6 +142,115 @@ export class DocumentsService {
     );
   }
 
+  async file(patientId: number, id: number): Promise<StreamableFile> {
+    const row = await withDatabase(() =>
+      this.prisma.patientDocument.findFirst({
+        where: { id, patientId },
+        select: { storagePath: true, mimeType: true, fileName: true },
+      }),
+    );
+    if (!row) throw new NotFoundException('Dokument nicht gefunden.');
+    return readStoredDocument(
+      this.config.paths.documents,
+      row.storagePath,
+      row.mimeType,
+      row.fileName,
+    );
+  }
+
+  async createFromTemplate(
+    patientId: number,
+    input: DocumentFromTemplateDto,
+    actor: string,
+  ): Promise<PatientDocumentItem> {
+    const text = input.text ?? '';
+    const textError = extraTextError(text, false);
+    if (textError) throw new UnprocessableEntityException(textError);
+    const prepared = await withDatabase(() => this.prepareTemplate(patientId, input.templateId));
+    const title = (input.title ?? '').trim() || prepared.template.name;
+    const titleError = documentTitleError(title);
+    if (titleError) throw new UnprocessableEntityException(titleError);
+    const today = todayInBerlin();
+    const rendered = fillTemplate(prepared.template.body, {
+      patient: prepared.patient,
+      practice: prepared.practice,
+      today,
+      text,
+    });
+    return this.storeGenerated({
+      patientId,
+      title,
+      kind: prepared.kind,
+      templateId: prepared.template.id,
+      templateName: prepared.template.name,
+      renderedBody: rendered,
+      actor,
+      today,
+      patient: prepared.patient,
+      practice: prepared.practice,
+    });
+  }
+
+  async createPrescription(
+    patientId: number,
+    input: PrescriptionCreateDto,
+    actor: string,
+  ): Promise<PatientDocumentItem> {
+    const titleError = documentTitleError(input.title);
+    if (titleError) throw new UnprocessableEntityException(titleError);
+    const text = input.text ?? '';
+    const templateId = input.templateId ?? null;
+    if (templateId === null) {
+      const textError = extraTextError(text, true);
+      if (textError) throw new UnprocessableEntityException(textError);
+      const prepared = await withDatabase(() => this.prepareParties(patientId));
+      const today = todayInBerlin();
+      const rendered = fillTemplate(text, {
+        patient: prepared.patient,
+        practice: prepared.practice,
+        today,
+        text: '',
+      });
+      return this.storeGenerated({
+        patientId,
+        title: input.title.trim(),
+        kind: 'prescription',
+        templateId: null,
+        templateName: null,
+        renderedBody: rendered,
+        actor,
+        today,
+        patient: prepared.patient,
+        practice: prepared.practice,
+      });
+    }
+    const textError = extraTextError(text, false);
+    if (textError) throw new UnprocessableEntityException(textError);
+    const prepared = await withDatabase(() => this.prepareTemplate(patientId, templateId));
+    if (prepared.kind !== 'prescription') {
+      throw new UnprocessableEntityException('Die Vorlage ist kein Rezept.');
+    }
+    const today = todayInBerlin();
+    const rendered = fillTemplate(prepared.template.body, {
+      patient: prepared.patient,
+      practice: prepared.practice,
+      today,
+      text,
+    });
+    return this.storeGenerated({
+      patientId,
+      title: input.title.trim(),
+      kind: 'prescription',
+      templateId: prepared.template.id,
+      templateName: prepared.template.name,
+      renderedBody: rendered,
+      actor,
+      today,
+      patient: prepared.patient,
+      practice: prepared.practice,
+    });
+  }
+
   async remove(patientId: number, id: number, actor: string): Promise<void> {
     const stored = await withDatabase(() =>
       this.prisma.$transaction(async (tx) => {
@@ -151,6 +271,107 @@ export class DocumentsService {
       }),
     );
     await rm(stored, { force: true });
+  }
+
+  private async prepareTemplate(patientId: number, templateId: number): Promise<PreparedDocument> {
+    const parties = await this.prepareParties(patientId);
+    const template = await this.prisma.documentTemplate.findUnique({ where: { id: templateId } });
+    if (!template) throw new NotFoundException('Vorlage nicht gefunden.');
+    if (!template.active) throw new UnprocessableEntityException('Die Vorlage ist nicht aktiv.');
+    if (!isDocumentTemplateKind(template.kind)) {
+      throw new UnprocessableEntityException('Die Art ist ungültig.');
+    }
+    return { ...parties, template, kind: template.kind };
+  }
+
+  private async prepareParties(patientId: number): Promise<PreparedParties> {
+    const patient = await this.prisma.patient.findUnique({ where: { id: patientId } });
+    if (!patient) throw new NotFoundException('Patient nicht gefunden.');
+    const practice = await this.prisma.practice.findFirst({ orderBy: { id: 'asc' } });
+    if (!practice) throw new UnprocessableEntityException('Die Praxis fehlt.');
+    const birthDate = formatDateOnly(patient.birthDate);
+    return {
+      patient: {
+        name: patient.name,
+        salutation: patient.salutation ?? '',
+        street: patient.street,
+        houseNumber: patient.houseNumber,
+        postalCode: patient.postalCode,
+        city: patient.city,
+        email: patient.email,
+        phone: patient.phone ?? '',
+        birthDate,
+      },
+      practice: {
+        name: practice.name,
+        street: practice.street,
+        postalCode: practice.postalCode,
+        city: practice.city,
+        email: practice.email,
+        phone: practice.phone,
+      },
+    };
+  }
+
+  private async storeGenerated(input: {
+    patientId: number;
+    title: string;
+    kind: DocumentTemplateKind;
+    templateId: number | null;
+    templateName: string | null;
+    renderedBody: string;
+    actor: string;
+    today: string;
+    patient: PreparedParties['patient'];
+    practice: PreparedParties['practice'];
+  }): Promise<PatientDocumentItem> {
+    const pdf = await renderDocumentPdf({
+      practice: input.practice,
+      patient: input.patient,
+      kind: input.kind,
+      title: input.title,
+      date: dotted(input.today),
+      body: input.renderedBody,
+    });
+    const stored = await this.writeFile(input.patientId, '.pdf', pdf);
+    try {
+      return await withDatabase(() =>
+        this.prisma.$transaction(async (tx) => {
+          const now = new Date();
+          const row = await tx.patientDocument.create({
+            data: {
+              patientId: input.patientId,
+              title: input.title,
+              fileName: generatedFileName(input.title),
+              mimeType: 'application/pdf',
+              storagePath: stored,
+              released: false,
+              origin: 'generated',
+              kind: input.kind,
+              templateId: input.templateId,
+              templateName: input.templateName,
+              renderedBody: input.renderedBody,
+              createdAt: now,
+              updatedAt: now,
+            },
+          });
+          await tx.auditEvent.create({
+            data: {
+              actor: input.actor,
+              at: now,
+              entityType: ENTITY,
+              entityId: String(row.id),
+              before: Prisma.JsonNull,
+              after: profileOf(row),
+            },
+          });
+          return toItem(row);
+        }),
+      );
+    } catch (error) {
+      await rm(stored, { force: true });
+      throw error;
+    }
   }
 
   private async requirePatient(patientId: number): Promise<void> {
@@ -191,12 +412,42 @@ export async function readStoredDocument(
   });
 }
 
+type PreparedParties = {
+  patient: {
+    name: string;
+    salutation: string;
+    street: string;
+    houseNumber: string;
+    postalCode: string;
+    city: string;
+    email: string;
+    phone: string;
+    birthDate: string;
+  };
+  practice: {
+    name: string;
+    street: string;
+    postalCode: string;
+    city: string;
+    email: string;
+    phone: string;
+  };
+};
+
+type PreparedDocument = PreparedParties & {
+  template: { id: number; name: string; body: string };
+  kind: DocumentTemplateKind;
+};
+
 function toItem(row: {
   id: number;
   title: string;
   fileName: string;
   released: boolean;
   createdAt: Date;
+  origin: string;
+  kind: string | null;
+  templateName: string | null;
 }): PatientDocumentItem {
   return {
     id: row.id,
@@ -204,6 +455,9 @@ function toItem(row: {
     fileName: row.fileName,
     released: row.released,
     createdAt: row.createdAt.toISOString(),
+    origin: row.origin === 'generated' ? 'generated' : 'upload',
+    kind: row.kind && isDocumentTemplateKind(row.kind) ? row.kind : null,
+    templateName: row.templateName,
   };
 }
 
@@ -211,8 +465,24 @@ function profileOf(row: {
   title: string;
   fileName: string;
   released: boolean;
+  origin: string;
+  kind: string | null;
+  templateName: string | null;
 }): Prisma.InputJsonObject {
-  return { title: row.title, fileName: row.fileName, released: row.released };
+  return {
+    title: row.title,
+    fileName: row.fileName,
+    released: row.released,
+    origin: row.origin,
+    kind: row.kind,
+    templateName: row.templateName,
+  };
+}
+
+function dotted(iso: string): string {
+  const [year, month, day] = iso.split('-');
+  if (!year || !month || !day) return iso;
+  return `${day}.${month}.${year}`;
 }
 
 function safeOriginalName(name: string, extension: string): string {

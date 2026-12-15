@@ -5,6 +5,7 @@ import { ApiError, api } from '../api';
 import { PatientAppointments } from '../appointments/PatientAppointments';
 import { formatBerlinDateTime } from '../appointments/format';
 import { PatientDocuments } from './PatientDocuments';
+import { PatientPrescriptions } from './PatientPrescriptions';
 import { PatientPortalAccess } from './PatientPortalAccess';
 import { PatientActiveSwitch } from './PatientActiveSwitch';
 import { PatientForm } from './PatientForm';
@@ -112,6 +113,7 @@ export function PatientDetailPage() {
           <PatientAnamneses patientId={patient.id} />
           <PatientTherapyPlans patientId={patient.id} />
           <PatientPortalAccess patientId={patient.id} />
+          <PatientPrescriptions patientId={patient.id} />
           <PatientDocuments patientId={patient.id} />
           <h2>Änderungen</h2>
           {patient.audit.length === 0 ? (

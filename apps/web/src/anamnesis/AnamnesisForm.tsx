@@ -1,0 +1,220 @@
+import { useState, type FormEvent } from 'react';
+import {
+  ANAMNESIS_DATE_MAX,
+  ANAMNESIS_DATE_MIN,
+  ANAMNESIS_TEXT_MAX,
+  todayInBerlin,
+  type AnamnesisAnswers,
+  type AnamnesisField,
+  type AnamnesisTemplateOption,
+} from '@hp/shared';
+import { ApiError } from '../api';
+
+export function AnamnesisForm({
+  templates,
+  locked,
+  initial,
+  submitLabel,
+  onSubmit,
+  onCancel,
+}: {
+  templates?: AnamnesisTemplateOption[];
+  locked?: { templateName: string; fields: AnamnesisField[] };
+  initial?: { date?: string; templateId?: number; answers?: AnamnesisAnswers };
+  submitLabel: string;
+  onSubmit: (value: {
+    templateId: number;
+    date: string;
+    answers: AnamnesisAnswers;
+  }) => Promise<void>;
+  onCancel?: () => void;
+}) {
+  const [templateId, setTemplateId] = useState(
+    locked ? (initial?.templateId ?? 0) : (initial?.templateId ?? 0),
+  );
+  const [date, setDate] = useState(initial?.date ?? todayInBerlin());
+  const [answers, setAnswers] = useState<AnamnesisAnswers>(initial?.answers ?? {});
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const fields = locked?.fields ?? templates?.find((item) => item.id === templateId)?.fields ?? [];
+
+  function setAnswer(key: string, value: string | string[]) {
+    setAnswers((current) => ({ ...current, [key]: value }));
+  }
+
+  async function onFormSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!locked && templateId === 0) {
+      setError('Die Vorlage fehlt.');
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    const payload: AnamnesisAnswers = {};
+    for (const field of fields) {
+      const value = answers[field.key];
+      payload[field.key] =
+        field.type === 'multiselect' ? (Array.isArray(value) ? value : []) : textOf(value);
+    }
+    try {
+      await onSubmit({ templateId, date, answers: payload });
+    } catch (caught: unknown) {
+      setError(
+        caught instanceof ApiError
+          ? caught.message
+          : 'Die Anamnese konnte nicht gespeichert werden.',
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!locked && templates && templates.length === 0) {
+    return <p className="muted">Es gibt keine aktive Anamnese-Vorlage.</p>;
+  }
+
+  return (
+    <form onSubmit={onFormSubmit}>
+      {error ? <p className="banner error">{error}</p> : null}
+      <div className="form-grid flat">
+        {locked ? (
+          <p className="span-2">
+            Vorlage: <strong>{locked.templateName}</strong>
+          </p>
+        ) : (
+          <label className="span-2">
+            Vorlage
+            <select
+              value={templateId === 0 ? '' : String(templateId)}
+              required
+              onChange={(event) => {
+                setTemplateId(Number(event.target.value));
+                setAnswers({});
+              }}
+            >
+              <option value="">Bitte wählen</option>
+              {(templates ?? []).map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <label>
+          Datum
+          <input
+            type="date"
+            value={date}
+            required
+            onChange={(event) => setDate(event.target.value)}
+          />
+        </label>
+        {fields.map((field) => (
+          <FieldInput
+            key={field.key}
+            field={field}
+            value={answers[field.key]}
+            onChange={(value) => setAnswer(field.key, value)}
+          />
+        ))}
+      </div>
+      <div className="form-actions">
+        {onCancel ? (
+          <button type="button" className="button ghost" onClick={onCancel} disabled={saving}>
+            Abbrechen
+          </button>
+        ) : null}
+        <button type="submit" className="button" disabled={saving || (!locked && templateId === 0)}>
+          {saving ? 'Speichert …' : submitLabel}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function FieldInput({
+  field,
+  value,
+  onChange,
+}: {
+  field: AnamnesisField;
+  value: string | string[] | undefined;
+  onChange: (value: string | string[]) => void;
+}) {
+  const caption = field.required ? `${field.label} (Pflicht)` : field.label;
+  if (field.type === 'text') {
+    return (
+      <label className="span-2">
+        {caption}
+        <textarea
+          rows={5}
+          maxLength={ANAMNESIS_TEXT_MAX}
+          required={field.required}
+          value={textOf(value)}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      </label>
+    );
+  }
+  if (field.type === 'date') {
+    return (
+      <label>
+        {caption}
+        <input
+          type="date"
+          min={ANAMNESIS_DATE_MIN}
+          max={ANAMNESIS_DATE_MAX}
+          required={field.required}
+          value={textOf(value)}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      </label>
+    );
+  }
+  if (field.type === 'select') {
+    return (
+      <label>
+        {caption}
+        <select
+          required={field.required}
+          value={textOf(value)}
+          onChange={(event) => onChange(event.target.value)}
+        >
+          <option value="">{field.required ? 'Bitte wählen' : 'keine Angabe'}</option>
+          {field.options.map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  }
+  const selected = Array.isArray(value) ? value : [];
+  return (
+    <fieldset className="span-2 choice">
+      <legend>{caption}</legend>
+      {field.options.map((option) => (
+        <label key={option} className="checkline">
+          <input
+            type="checkbox"
+            checked={selected.includes(option)}
+            onChange={(event) => {
+              const next = event.target.checked
+                ? [...selected, option]
+                : selected.filter((item) => item !== option);
+              onChange(next);
+            }}
+          />
+          {option}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+function textOf(value: string | string[] | undefined): string {
+  return typeof value === 'string' ? value : '';
+}

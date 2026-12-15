@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.4 (Stand: 15. Dezember 2026)
+SPEC Version: 0.5 (Stand: 15. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -93,7 +93,7 @@ Jeder Patient kann einen Portal-Zugang haben (eigener Login, getrennt von Staff-
 
 ### 3.2 Behandlungsdokumentation
 
-Anamnese-Bögen, Verlauf und Therapiepläne folgen später. Diese Fassung umfasst die Sitzungsnotiz. Die Übernahme in eine Rechnung folgt mit der Rechnungsstellung.
+Die Behandlungsdokumentation umfasst die Sitzungsnotiz, den Anamnese-Bogen und den Therapieplan. Die Übernahme in eine Rechnung folgt mit der Rechnungsstellung.
 
 Eine Sitzungsnotiz gehört zu genau einem Patienten. Deaktivieren des Patienten lässt die Sitzungen bestehen. Die Übersicht findet sie weiter.
 
@@ -118,6 +118,54 @@ Darstellung und Protokoll:
 - Die Ansicht rendert den Inhalt als Markdown: Überschriften, Listen, fett, kursiv und Links. HTML im Inhalt wird nicht ausgeführt. Bilder werden nicht geladen.
 - Anlegen, Ändern, der Statuswechsel und Löschen schreiben ein AuditEvent mit Akteur, Zeitpunkt und dem Stand davor und danach. Löschen entfernt die Sitzung. Das AuditEvent bleibt.
 - Jeder angemeldete Mitarbeiter darf Sitzungen anlegen, ändern, als abgerechnet markieren und löschen. Das Patientenportal zeigt sie in dieser Fassung nicht.
+
+#### Anamnese-Bögen
+
+Ein Anamnese-Bogen ist eine Vorlage mit frei definierbaren Feldern. Die Administration pflegt die Vorlagen. Jeder angemeldete Mitarbeiter füllt sie bei einem Patienten aus.
+
+Vorlage:
+
+- Name, 1 bis 200 Zeichen, eindeutig ohne Groß- und Kleinschreibung.
+- Aktiv oder inaktiv. Eine neue Vorlage ist aktiv. Der Schieberegler speichert sofort.
+- Mindestens ein Feld, höchstens 40. Die Reihenfolge ist die Reihenfolge im Bogen.
+
+Ein Feld hat eine Beschriftung von 1 bis 200 Zeichen. Innerhalb der Vorlage ist die Beschriftung eindeutig, ohne Groß- und Kleinschreibung. Der Feldtyp ist Text, Auswahl, Datum oder Mehrfachauswahl. Ein Feld kann Pflicht sein.
+
+- Text: bis 10 000 Zeichen. Eine leere optionale Antwort bleibt leer.
+- Auswahl: zwei bis 20 Möglichkeiten, je 1 bis 200 Zeichen, eindeutig innerhalb des Feldes ohne Groß- und Kleinschreibung. Die Antwort ist genau eine Möglichkeit. Eine optionale Antwort darf leer bleiben.
+- Datum: Kalendertag vom 1. Januar 1900 bis zum 31. Dezember 2100. Eine optionale Antwort darf leer bleiben.
+- Mehrfachauswahl: dieselben Regeln für die Möglichkeiten. Die Antwort ist eine Teilmenge ohne Doppelte, in der Reihenfolge der Vorlage.
+
+Bei Text und Datum speichert die Vorlage keine Möglichkeiten. Hartes Löschen einer Vorlage gibt es nicht. Deaktivieren nimmt sie aus der Auswahl für neue Anamnesen. Bestehende Anamnesen bleiben.
+
+Eine ausgefüllte Anamnese gehört zu genau einem Patienten und zu genau einer Vorlage. Dieselbe Vorlage darf bei einem Patienten mehrfach verwendet werden. Deaktivieren des Patienten lässt die Anamnesen bestehen. Neue Anamnesen sind weiter möglich.
+
+Beim Ausfüllen speichert die Anwendung den Namen und die Felder der Vorlage. Eine spätere Änderung der Vorlage ändert bestehende Anamnesen nicht. Die Vorlage einer bestehenden Anamnese lässt sich nicht wechseln. Eine inaktive Vorlage lässt sich für eine neue Anamnese nicht wählen, auch nicht über die Schnittstelle. Eine bestehende Anamnese bleibt änderbar.
+
+Pflicht beim Ausfüllen und beim Ändern:
+
+- Datum: Kalendertag der Erhebung, nicht vor dem 1. Januar 1900 und nicht nach dem heutigen Tag in Europe/Berlin.
+- Jede Pflichtantwort. Optionale Antworten dürfen leer sein.
+
+Die Patientenseite zeigt alle Anamnesen dieses Patienten, neueste zuerst: Datum absteigend, am selben Tag die höhere Id zuerst. Die Zeile zeigt Datum, Vorlagenname und einen Auszug der ersten gefüllten Textantwort.
+
+Anlegen und Ändern einer Vorlage, der Aktiv-Schalter und Anlegen und Ändern einer ausgefüllten Anamnese schreiben ein AuditEvent mit Akteur, Zeitpunkt und dem Stand davor und danach. Eine unveränderte Speicherung schreibt keins. Jeder angemeldete Mitarbeiter darf Anamnesen anlegen und ändern. Vorlagen pflegt nur die Rolle Administrator. Das Patientenportal zeigt sie in dieser Fassung nicht.
+
+#### Therapiepläne
+
+Ein Therapieplan gehört zu genau einem Patienten. Deaktivieren des Patienten lässt die Pläne bestehen. Neue Pläne sind weiter möglich. Der Patient lässt sich danach nicht wechseln.
+
+Pflichtfelder:
+
+- Titel, 1 bis 200 Zeichen.
+- Datum: Kalendertag, nicht vor dem 1. Januar 1900 und nicht nach dem heutigen Tag in Europe/Berlin.
+- Inhalt: Freitext, mindestens ein Zeichen, höchstens 20 000 Zeichen.
+
+Die Ansicht rendert den Inhalt als Markdown wie bei der Sitzungsnotiz. HTML wird nicht ausgeführt. Bilder werden nicht geladen.
+
+Die Patientenseite zeigt alle Therapiepläne dieses Patienten, neueste zuerst: Datum absteigend, am selben Tag die höhere Id zuerst.
+
+Anlegen und Ändern schreiben ein AuditEvent mit Akteur, Zeitpunkt und dem Stand davor und danach. Eine unveränderte Speicherung schreibt keins. Jeder angemeldete Mitarbeiter darf Therapiepläne anlegen und ändern. Das Patientenportal zeigt sie in dieser Fassung nicht. Hartes Löschen gibt es in dieser Fassung nicht.
 
 ### 3.3 Termine & CalDAV
 
@@ -233,15 +281,21 @@ Wie in OIM: Versand-Debugmodus fängt Mails ab und schreibt nach `/_debug/`. Zus
 1. Abbildung einer Sitzungsnotiz auf Rechnungspositionen (Preis, Menge, Mehrwertsteuer). Die Sitzung selbst steht in Abschnitt 3.2.
 2. CalDAV-Client: Anbindung an bestehende (z. B. Nextcloud, Google, Apple, grommunio)? - Ja!
 3. Erinnerungszeiten und Vorlagen für Terminerinnerungen. In den Admin-Einstellungen konfigurierbar.
-4. Umfang der Anamnese-Bögen: frei konfigurierbare Vorlagen.
-5. Statistik-Dashboard: Schöne Auswertung mit ansprechenden Grafiken, wo es sinnvoll ist
-6. Portal: Passwort-Reset und Einladungsflow für Patienten.
+4. Statistik-Dashboard: Schöne Auswertung mit ansprechenden Grafiken, wo es sinnvoll ist
+5. Portal: Passwort-Reset und Einladungsflow für Patienten.
 
 ---
 
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.5 – 15. Dezember 2026
+
+- Anamnese-Vorlagen unter Administration: Name, Aktiv-Schalter, Felder vom Typ Text, Auswahl, Datum oder Mehrfachauswahl.
+- Deaktivieren nimmt die Vorlage aus der Auswahl für neue Anamnesen. Eine ausgefüllte Anamnese behält Name und Felder der Vorlage.
+- Mehrere Anamnesen je Patient, auf der Detailseite neueste zuerst. Anlegen und Ändern schreiben ein AuditEvent.
+- Therapiepläne mit Titel, Datum und Markdown-Inhalt, einem Patienten zugeordnet, auf der Detailseite sichtbar. Anlegen und Ändern schreiben ein AuditEvent.
 
 ### 0.4 – 15. Dezember 2026
 

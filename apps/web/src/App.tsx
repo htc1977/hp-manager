@@ -20,6 +20,12 @@ import { PatientListPage } from './patients/PatientListPage';
 import { SessionDetailPage } from './sessions/SessionDetailPage';
 import { SessionFormPage } from './sessions/SessionFormPage';
 import { SessionListPage } from './sessions/SessionListPage';
+import { AnamnesisDetailPage } from './anamnesis/AnamnesisDetailPage';
+import { AnamnesisFormPage } from './anamnesis/AnamnesisFormPage';
+import { TemplateFormPage } from './anamnesis/TemplateFormPage';
+import { TemplateListPage } from './anamnesis/TemplateListPage';
+import { TherapyDetailPage } from './therapy/TherapyDetailPage';
+import { TherapyFormPage } from './therapy/TherapyFormPage';
 import { UserAdminPage } from './users/UserAdminPage';
 
 export function App() {
@@ -35,6 +41,10 @@ export function App() {
           <Route path="/patienten/neu" element={<PatientFormPage />} />
           <Route path="/patienten/:id/sitzungen/neu" element={<SessionFormPage />} />
           <Route path="/patienten/:id/sitzungen/:sessionId" element={<SessionDetailPage />} />
+          <Route path="/patienten/:id/anamnesen/neu" element={<AnamnesisFormPage />} />
+          <Route path="/patienten/:id/anamnesen/:anamnesisId" element={<AnamnesisDetailPage />} />
+          <Route path="/patienten/:id/therapieplaene/neu" element={<TherapyFormPage />} />
+          <Route path="/patienten/:id/therapieplaene/:planId" element={<TherapyDetailPage />} />
           <Route path="/patienten/:id" element={<PatientDetailPage />} />
           <Route path="/sitzungen" element={<SessionListPage />} />
           <Route path="/termine" element={<AppointmentListPage />} />
@@ -43,6 +53,12 @@ export function App() {
           <Route path="/aufgaben" element={<TaskListPage />} />
           <Route element={<RequireAdmin />}>
             <Route path="/administration/benutzer" element={<UserAdminPage />} />
+            <Route path="/administration/anamnese-vorlagen" element={<TemplateListPage />} />
+            <Route path="/administration/anamnese-vorlagen/neu" element={<TemplateFormPage />} />
+            <Route
+              path="/administration/anamnese-vorlagen/:templateId"
+              element={<TemplateFormPage />}
+            />
             <Route path="/administration/smtp" element={<SmtpPage />} />
             <Route path="/administration/kalender" element={<CaldavPage />} />
             <Route path="/administration/versand-debug" element={<MailDebugPage />} />

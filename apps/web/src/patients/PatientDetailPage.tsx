@@ -6,7 +6,9 @@ import { PatientAppointments } from '../appointments/PatientAppointments';
 import { formatBerlinDateTime } from '../appointments/format';
 import { PatientActiveSwitch } from './PatientActiveSwitch';
 import { PatientForm } from './PatientForm';
+import { PatientAnamneses } from '../anamnesis/PatientAnamneses';
 import { PatientSessions } from '../sessions/PatientSessions';
+import { PatientTherapyPlans } from '../therapy/PatientTherapyPlans';
 import { auditLines, formatGermanDate, formatGermanTimestamp } from './format';
 
 export function PatientDetailPage() {
@@ -101,6 +103,8 @@ export function PatientDetailPage() {
           </div>
           <PatientAppointments patientId={patient.id} />
           <PatientSessions patientId={patient.id} />
+          <PatientAnamneses patientId={patient.id} />
+          <PatientTherapyPlans patientId={patient.id} />
           <h2>Änderungen</h2>
           {patient.audit.length === 0 ? (
             <p className="muted">Noch keine Änderungen.</p>

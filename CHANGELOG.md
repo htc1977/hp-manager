@@ -28,3 +28,7 @@ Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist
 - CalDAV-Zugang in der Administration. Das Passwort liegt verschlüsselt, die Oberfläche zeigt es nicht.
 - Abgleich über die UID, manuell oder alle 15 Minuten. Externe Verschiebung und Löschung erzeugen eine Aufgabe und warten auf Übernehmen, Ablehnen, Anpassen, Reaktivieren oder Kenntnisnahme.
 - Ein zweiter Abgleich erzeugt keine doppelten Termine oder Aufgaben. Jeder Lauf schreibt ein Protokoll.
+- Anamnese-Vorlagen unter Administration mit Feldern vom Typ Text, Auswahl, Datum und Mehrfachauswahl. Vorlagen lassen sich aktivieren und deaktivieren.
+- Anamnesen ausfüllen und ändern. Die Patientenseite zeigt sie neueste zuerst. Eine deaktivierte Vorlage ist für neue Anamnesen nicht wählbar.
+- Therapiepläne anlegen, ändern und einem Patienten zuordnen. Die Patientenseite zeigt sie neueste zuerst.
+- Anlegen und Ändern von Vorlagen, Anamnesen und Therapieplänen schreiben ein AuditEvent.

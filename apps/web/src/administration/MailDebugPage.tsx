@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { MailDebugSettings } from '@hp/shared';
 import { ApiError, api } from '../api';
 import { SwitchField } from '../components/switch';
+import { publishMailDebug } from './mail-debug-event';
 
 export function MailDebugPage() {
   const [enabled, setEnabled] = useState(false);
@@ -12,7 +13,10 @@ export function MailDebugPage() {
   useEffect(() => {
     const controller = new AbortController();
     api<MailDebugSettings>('/api/admin/mail-debug', { signal: controller.signal })
-      .then((row) => setEnabled(row.enabled))
+      .then((row) => {
+        setEnabled(row.enabled);
+        publishMailDebug(row.enabled);
+      })
       .catch((caught: unknown) => {
         if (caught instanceof DOMException && caught.name === 'AbortError') return;
         setError(
@@ -36,6 +40,7 @@ export function MailDebugPage() {
         body: JSON.stringify({ enabled: next }),
       });
       setEnabled(saved.enabled);
+      publishMailDebug(saved.enabled);
     } catch (caught: unknown) {
       setEnabled(previous);
       setError(

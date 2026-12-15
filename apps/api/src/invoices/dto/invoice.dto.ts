@@ -1,0 +1,139 @@
+import { Transform, Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsBoolean,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+import { LINE_COUNT_MAX } from '../invoice-rules';
+
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+
+const blankToNull = ({ value }: { value: unknown }) => {
+  if (value === undefined || value === null) return null;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return trimmed.length === 0 ? null : trimmed;
+  }
+  return value;
+};
+
+export class InvoicePracticeDto {
+  @Transform(trim)
+  @IsString()
+  name!: string;
+
+  @Transform(trim)
+  @IsString()
+  street!: string;
+
+  @Transform(trim)
+  @IsString()
+  postalCode!: string;
+
+  @Transform(trim)
+  @IsString()
+  city!: string;
+
+  @Transform(trim)
+  @IsString()
+  email!: string;
+
+  @Transform(trim)
+  @IsString()
+  phone!: string;
+}
+
+export class InvoiceLineDto {
+  @Transform(trim)
+  @IsString()
+  text!: string;
+
+  @Transform(trim)
+  @IsString()
+  quantity!: string;
+
+  @Transform(trim)
+  @IsString()
+  unit!: string;
+
+  @Transform(trim)
+  @IsString()
+  unitPrice!: string;
+
+  @IsBoolean()
+  vat!: boolean;
+
+  @Transform(blankToNull)
+  @IsOptional()
+  @IsInt()
+  sessionNoteId?: number | null;
+}
+
+export class InvoiceCreateDto {
+  @ValidateNested()
+  @Type(() => InvoicePracticeDto)
+  practice!: InvoicePracticeDto;
+
+  @IsInt()
+  @Min(1)
+  patientId!: number;
+
+  @Transform(trim)
+  @IsString()
+  @MaxLength(200)
+  title!: string;
+
+  @ArrayMinSize(1)
+  @ArrayMaxSize(LINE_COUNT_MAX)
+  @ValidateNested({ each: true })
+  @Type(() => InvoiceLineDto)
+  lines!: InvoiceLineDto[];
+}
+
+export class InvoiceSettingsDto {
+  @IsBoolean()
+  smallBusiness!: boolean;
+
+  @IsBoolean()
+  allowPositionVat!: boolean;
+
+  @IsBoolean()
+  zugferdEnabled!: boolean;
+
+  @IsInt()
+  @Min(0)
+  @Max(365)
+  paymentTermDays!: number;
+
+  @Transform(trim)
+  @IsString()
+  @MaxLength(200)
+  accountHolder!: string;
+
+  @Transform(trim)
+  @IsString()
+  @MaxLength(42)
+  iban!: string;
+
+  @Transform(trim)
+  @IsString()
+  @MaxLength(11)
+  bic!: string;
+
+  @Transform(trim)
+  @IsString()
+  @MaxLength(20)
+  vatId!: string;
+}
+
+export class ReminderDoneDto {
+  @IsString()
+  status!: string;
+}

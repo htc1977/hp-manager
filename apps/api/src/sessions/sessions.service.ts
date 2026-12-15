@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   Inject,
   Injectable,
   NotFoundException,
@@ -202,6 +203,15 @@ export class SessionsService {
     return withDatabase(() =>
       this.prisma.$transaction(async (tx) => {
         const current = await this.requireSession(tx, id);
+        const linked = await tx.invoiceLine.findFirst({
+          where: { sessionNoteId: id },
+          select: { id: true },
+        });
+        if (linked) {
+          throw new ConflictException(
+            'Die Sitzung hängt an einer Rechnung und kann nicht gelöscht werden.',
+          );
+        }
         await tx.auditEvent.create({
           data: {
             actor,

@@ -1,0 +1,283 @@
+import { formatDateOnly, parseDateOnly } from '../patients/patient-rules';
+
+export const LINE_TEXT_MAX = 2_000;
+export const LINE_COUNT_MAX = 40;
+export const VAT_PERCENT = 19;
+
+const QUANTITY = /^(\d{1,7})(?:\.(\d{1,3}))?$/;
+const MONEY = /^(\d{1,7})(?:\.(\d{1,2}))?$/;
+
+export type VatMode = {
+  smallBusiness: boolean;
+  allowPositionVat: boolean;
+};
+
+export type DraftLine = {
+  text: string;
+  quantity: string;
+  unit: string;
+  unitPrice: string;
+  vat: boolean;
+  sessionNoteId: number | null;
+};
+
+export type PricedLine = {
+  text: string;
+  quantity: string;
+  unit: string;
+  unitPrice: string;
+  vat: boolean;
+  lineNet: string;
+  sessionNoteId: number | null;
+};
+
+export type PricedInvoice = {
+  lines: PricedLine[];
+  exemptNet: string;
+  taxableNet: string;
+  vatAmount: string;
+  grossAmount: string;
+  taxNote: string;
+};
+
+export function germanDate(iso: string): string {
+  const [year, month, day] = iso.split('-');
+  if (!year || !month || !day) return iso;
+  return `${day}.${month}.${year}`;
+}
+
+export function addCalendarDays(iso: string, days: number): string {
+  const date = parseDateOnly(iso);
+  date.setUTCDate(date.getUTCDate() + days);
+  return formatDateOnly(date);
+}
+
+export function invoiceNumber(year: number, sequence: number): string {
+  return `RE-${year}-${String(sequence).padStart(4, '0')}`;
+}
+
+export function plainSessionText(content: string): string {
+  return content
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/[#>*_`[\]]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Vorschlag für die übernommene Position. Die Menge bleibt die Dauer. */
+export function sessionPositionText(input: {
+  date: string;
+  durationMinutes: number;
+  content: string;
+}): string {
+  const plain = plainSessionText(input.content);
+  const head = `Sitzung am ${germanDate(input.date)} (${input.durationMinutes} Min.)`;
+  const text = plain.length > 0 ? `${head}. ${plain}` : `${head}.`;
+  if (text.length <= LINE_TEXT_MAX) return text;
+  return `${text.slice(0, LINE_TEXT_MAX - 1).trimEnd()}…`;
+}
+
+export function formatQuantity(value: string): string {
+  const [whole, fraction = ''] = value.split('.');
+  const trimmed = fraction.replace(/0+$/, '');
+  return trimmed.length === 0 ? (whole ?? '0') : `${whole}.${trimmed}`;
+}
+
+export function formatCents(cents: bigint): string {
+  const sign = cents < 0n ? '-' : '';
+  const absolute = cents < 0n ? -cents : cents;
+  const whole = absolute / 100n;
+  const fraction = (absolute % 100n).toString().padStart(2, '0');
+  return `${sign}${whole}.${fraction}`;
+}
+
+export function formatEuro(cents: bigint): string {
+  const [whole, fraction] = formatCents(cents).split('.');
+  const grouped = (whole ?? '0').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return `${grouped},${fraction} €`;
+}
+
+/** Teilt und rundet halbe Einheiten weg von null. */
+export function divRoundHalfAway(numerator: bigint, denominator: bigint): bigint {
+  const negative = numerator < 0n;
+  const absolute = negative ? -numerator : numerator;
+  const quotient = absolute / denominator;
+  const remainder = absolute % denominator;
+  const rounded = remainder * 2n >= denominator ? quotient + 1n : quotient;
+  return negative ? -rounded : rounded;
+}
+
+export function priceInvoice(lines: DraftLine[], mode: VatMode): PricedInvoice | string {
+  if (lines.length === 0) return 'Die Rechnung braucht mindestens eine Position.';
+  if (lines.length > LINE_COUNT_MAX) return `Höchstens ${LINE_COUNT_MAX} Positionen.`;
+  const seen = new Set<number>();
+  const priced: PricedLine[] = [];
+  for (const [index, line] of lines.entries()) {
+    const label = `Position ${index + 1}`;
+    const text = line.text.trim();
+    if (text.length === 0 || text.length > LINE_TEXT_MAX) {
+      return `${label}: der Text fehlt oder ist zu lang.`;
+    }
+    const quantity = parseQuantity(line.quantity);
+    if (quantity === null) return `${label}: die Menge ist ungültig.`;
+    const unit = line.unit.trim();
+    if (unit.length === 0 || unit.length > 20)
+      return `${label}: die Einheit fehlt oder ist zu lang.`;
+    const unitPrice = parseMoney(line.unitPrice);
+    if (unitPrice === null) return `${label}: der Einzelpreis ist ungültig.`;
+    if (line.vat && (mode.smallBusiness || !mode.allowPositionVat)) {
+      return mode.smallBusiness
+        ? `${label}: im Kleingewerbe weist keine Position MwSt. aus.`
+        : `${label}: MwSt. auf Positionen ist in den Einstellungen aus.`;
+    }
+    if (line.sessionNoteId !== null) {
+      if (!Number.isInteger(line.sessionNoteId) || line.sessionNoteId < 1) {
+        return `${label}: die Sitzung ist ungültig.`;
+      }
+      if (seen.has(line.sessionNoteId)) {
+        return 'Eine Sitzung darf nur eine Position ergeben.';
+      }
+      seen.add(line.sessionNoteId);
+    }
+    const lineNet = divRoundHalfAway(quantity.milli * unitPrice.cents, 1000n);
+    priced.push({
+      text,
+      quantity: formatQuantity(quantity.canonical),
+      unit,
+      unitPrice: formatCents(unitPrice.cents),
+      vat: line.vat,
+      lineNet: formatCents(lineNet),
+      sessionNoteId: line.sessionNoteId,
+    });
+  }
+  let exempt = 0n;
+  let taxable = 0n;
+  for (const line of priced) {
+    const net = parseMoney(line.lineNet);
+    if (net === null) return 'Die Summe ist ungültig.';
+    if (line.vat) taxable += net.cents;
+    else exempt += net.cents;
+  }
+  const vat = divRoundHalfAway(taxable * BigInt(VAT_PERCENT), 100n);
+  const gross = exempt + taxable + vat;
+  return {
+    lines: priced,
+    exemptNet: formatCents(exempt),
+    taxableNet: formatCents(taxable),
+    vatAmount: formatCents(vat),
+    grossAmount: formatCents(gross),
+    taxNote: taxNote(mode.smallBusiness, exempt > 0n, taxable > 0n),
+  };
+}
+
+export function taxNote(smallBusiness: boolean, exempt: boolean, taxable: boolean): string {
+  if (smallBusiness) return 'Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.';
+  const parts: string[] = [];
+  if (exempt) {
+    parts.push('Heilbehandlungen sind gemäß § 4 Nr. 14 Buchst. a UStG umsatzsteuerfrei.');
+  }
+  if (taxable) parts.push('Positionen mit Umsatzsteuer unterliegen dem Regelsteuersatz von 19 %.');
+  return parts.join(' ');
+}
+
+export function practiceError(input: {
+  name: string;
+  street: string;
+  postalCode: string;
+  city: string;
+}): string | null {
+  if (input.name.trim().length === 0 || input.name.trim().length > 200) {
+    return 'Der Name der Praxis fehlt oder ist zu lang.';
+  }
+  if (input.street.trim().length === 0 || input.street.trim().length > 200) {
+    return 'Die Straße der Praxis fehlt.';
+  }
+  if (!/^\d{4,5}$/.test(input.postalCode.trim())) return 'Die PLZ der Praxis ist ungültig.';
+  if (input.city.trim().length === 0 || input.city.trim().length > 120) {
+    return 'Der Ort der Praxis fehlt.';
+  }
+  return null;
+}
+
+export function ibanError(value: string): string | null {
+  const compact = value.replace(/\s+/g, '').toUpperCase();
+  if (compact.length === 0) return null;
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(compact) || !ibanChecksum(compact)) {
+    return 'Die IBAN ist ungültig.';
+  }
+  return null;
+}
+
+export function bicError(value: string): string | null {
+  const compact = value.replace(/\s+/g, '').toUpperCase();
+  if (compact.length === 0) return null;
+  if (!/^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(compact)) {
+    return 'Der BIC ist ungültig.';
+  }
+  return null;
+}
+
+/**
+ * GiroCode nach EPC069-12. Ohne Bankdaten oder ohne positiven Betrag entsteht keiner.
+ */
+export function giroCodeText(input: {
+  bic: string;
+  accountHolder: string;
+  iban: string;
+  grossAmount: string;
+  reference: string;
+}): string | null {
+  const bic = input.bic.replace(/\s+/g, '').toUpperCase();
+  const iban = input.iban.replace(/\s+/g, '').toUpperCase();
+  const name = oneLine(input.accountHolder).slice(0, 70);
+  const reference = oneLine(input.reference).slice(0, 140);
+  const money = parseMoney(input.grossAmount);
+  if (!bic || !iban || !name || !reference || money === null || money.cents <= 0n) return null;
+  if (ibanError(iban) || bicError(bic)) return null;
+  return [
+    'BCD',
+    '002',
+    '1',
+    'SCT',
+    bic,
+    name,
+    iban,
+    `EUR${formatCents(money.cents)}`,
+    '',
+    '',
+    reference,
+    '',
+  ].join('\n');
+}
+
+function oneLine(value: string): string {
+  return value.replace(/[\r\n]+/g, ' ').trim();
+}
+
+function ibanChecksum(iban: string): boolean {
+  const rearranged = `${iban.slice(4)}${iban.slice(0, 4)}`;
+  let rest = 0;
+  for (const char of rearranged) {
+    const digits = char >= 'A' && char <= 'Z' ? String(char.charCodeAt(0) - 55) : char;
+    for (const digit of digits) rest = (rest * 10 + Number(digit)) % 97;
+  }
+  return rest === 1;
+}
+
+function parseQuantity(value: string): { milli: bigint; canonical: string } | null {
+  const match = QUANTITY.exec(value.trim());
+  if (!match) return null;
+  const whole = match[1] ?? '0';
+  const fraction = (match[2] ?? '').padEnd(3, '0');
+  const milli = BigInt(whole) * 1000n + BigInt(fraction);
+  if (milli <= 0n) return null;
+  return { milli, canonical: `${whole}.${fraction}` };
+}
+
+function parseMoney(value: string): { cents: bigint } | null {
+  const match = MONEY.exec(value.trim());
+  if (!match) return null;
+  const whole = match[1] ?? '0';
+  const fraction = (match[2] ?? '').padEnd(2, '0');
+  return { cents: BigInt(whole) * 100n + BigInt(fraction) };
+}

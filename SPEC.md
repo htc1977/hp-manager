@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.6 (Stand: 15. Dezember 2026)
+SPEC Version: 0.7 (Stand: 15. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -83,7 +83,7 @@ Optional: Telefon, Anrede, Notizen. Einwilligungen folgen mit den übrigen DSGVO
 
 Die Liste filtert standardmäßig auf aktive Patienten. Die Suche trifft einen Teil des Namens oder der E-Mail, ohne Groß- und Kleinschreibung. Eine Seite enthält 30 Zeilen.
 
-Die Detailseite zeigt die Stammdaten, den Aktiv-Schalter, die Sitzungen und Kennzahlen: offene Rechnungen, letzte Sitzung, nächster Termin. Offene Rechnungen bleiben leer, solange Rechnungen fehlen. Die letzte Sitzung ist das Datum der neuesten Sitzungsnotiz und bleibt leer, solange keine Sitzung existiert. Der nächste Termin ist der früheste Beginn ab jetzt. Bei einem extern geänderten Termin zählt die vorgeschlagene Zeit, sonst der bestätigte Beginn. Extern gelöschte Termine zählen nicht. Die Kennzahl bleibt leer, wenn kein solcher Termin existiert.
+Die Detailseite zeigt die Stammdaten, den Aktiv-Schalter, die Sitzungen und Kennzahlen: offene Rechnungen, letzte Sitzung, nächster Termin. Offene Rechnungen zählen Rechnungen dieses Patienten, deren Zahlungserinnerung nicht erledigt ist. Ohne solche Rechnung ist der Wert 0. Die letzte Sitzung ist das Datum der neuesten Sitzungsnotiz und bleibt leer, solange keine Sitzung existiert. Der nächste Termin ist der früheste Beginn ab jetzt. Bei einem extern geänderten Termin zählt die vorgeschlagene Zeit, sonst der bestätigte Beginn. Extern gelöschte Termine zählen nicht. Die Kennzahl bleibt leer, wenn kein solcher Termin existiert.
 
 Jede Änderung schreibt ein AuditEvent mit dem Anzeigenamen der Sitzung als Akteur und dem Zeitpunkt. Der Verlauf steht auf der Detailseite.
 
@@ -106,7 +106,7 @@ Pflichtfelder:
 Abrechnung:
 
 - Status `unbilled` (nicht abgerechnet) oder `billed` (abgerechnet). Eine neue Sitzung ist nicht abgerechnet, solange der Status nicht ausdrücklich gesetzt wird.
-- Der Status kann auf abgerechnet oder zurück auf nicht abgerechnet gesetzt werden. Die spätere Rechnungsstellung setzt ihn auf abgerechnet.
+- Der Status kann auf abgerechnet oder zurück auf nicht abgerechnet gesetzt werden. Die Ausstellung einer Rechnung mit dieser Sitzung setzt den Status auf abgerechnet. Die Sitzung gehört danach höchstens einer Rechnung. Eine zweite Übernahme wird abgelehnt und nicht mehr angeboten, auch wenn der Status danach wieder auf nicht abgerechnet gestellt wird.
 
 Listen:
 
@@ -243,15 +243,43 @@ Schlägt das Zurückschreiben fehl, bleibt der bisherige Status bestehen.
 
 ### 3.4 Rechnungen
 
-Wiederverwendung der OIM-Ausstellungsstrecke (PDF, YAML, Mail, Debug-Modus, GiroCode, ZUGFeRD schaltbar).
+Die technische Strecke folgt OIM: PDF mit Briefbogen und GiroCode, YAML-Archiv, Mail, Versand-Debugmodus und ZUGFeRD, das sich abschalten lässt. Der sichere Download verlangt einen Code per Mail. GebüH-Automatik und die Rechnungsansicht im Patientenportal gehören nicht zu dieser Fassung. Die Übersicht nicht abgerechneter Sitzungen bleibt die Liste aus Abschnitt 3.2.
 
-Neu:
+**Aussteller und Berechtigung**
 
-- Positionen können aus Sitzungsnotizen übernommen werden (Text, Dauer/Menge, optional Preis).
-- Anzeige, welche Sitzungen noch nicht abgerechnet wurden.
-- Manuelle Zahlungserinnerungen mit Status (gesendet, offen, erledigt).
-- Patientenportal-Download (ähnlich dem sicheren Download-Link aus OIM, mit Code per Mail).
-- Kleingewerbe kann Rechnungen ohne MwSt. ausstellen, dies ist in den Administrationseinstellungen zu hinterlegen. Heilpraktikerrechnungen sind für therapeutische Heilbehandlungen gemäß § 4 Nr. 14 Buchst. a UStG umsatzsteuerfrei – es darf keine Mehrwertsteuer ausgewiesen werden. Entscheidend ist der therapeutische Zweck, nicht allein die Berufsbezeichnung. ⁠ Wellness-Angebote, Coaching oder Warenverkauf ohne konkreten Heilzweck unterliegen dagegen der regulären 19 % USt und müssen separat ausgewiesen werden. Daher muss es trotzdem möglich sein, für einzelne Positionen die MwSt zu aktivieren, jedoch ist sie standardmäßig nicht aktiv.
+Die Praxis ist die Ausstellerin. Name, Straße, PLZ und Ort stehen auf der Rechnung. E-Mail und Telefon der Praxis sind optional. Administrator und Heilpraktiker stellen aus, ändern die Praxisdaten dabei mit und versenden Erinnerungen. Der Assistent sieht Rechnungen und lädt die PDF, stellt aber nicht aus und erinnert nicht.
+
+**Rechnung**
+
+Eine Rechnung gehört zu einem aktiven Patienten mit gültiger E-Mail. Sie hat einen Titel und mindestens eine, höchstens 40 Positionen. Das Ausstellungsdatum ist der heutige Tag in Europe/Berlin. Die Nummer lautet `RE-Jahr-laufendeNummer`, vierstellig je Kalenderjahr, beginnend bei 1. Eine Lücke nach einem fehlgeschlagenen Versand ist zulässig. Das Zahlungsziel kommt aus der Administration, Standard 14 Tage, zulässig 0 bis 365.
+
+**Position**
+
+Eine Position hat Text, Menge, Einheit und Einzelpreis. Der Einzelpreis ist netto, mit zwei Nachkommastellen, nicht negativ. Die Menge ist größer als null und hat höchstens drei Nachkommastellen. Die Einheit hat höchstens 20 Zeichen. Fehlt sie, gilt „Stück“.
+
+Eine Position kann eine nicht abgerechnete Sitzung desselben Patienten übernehmen. Der vorgeschlagene Text nennt den Sitzungstag, die Dauer und den Inhalt. Die Menge ist die Dauer in Minuten, die Einheit ist „Min.“. Der Preis wird dazu erfasst. Der Text darf vor dem Ausstellen geändert werden, die Menge nicht. Mit der Ausstellung wird die Sitzung abgerechnet. Ist sie schon abgerechnet oder schon einer Rechnung zugeordnet, lehnt die Anwendung die Übernahme ab.
+
+**Umsatzsteuer**
+
+Heilbehandlungen sind umsatzsteuerfrei (§ 4 Nr. 14 Buchst. a UStG). Eine Position weist standardmäßig keine MwSt. aus. In der Administration lässt sich MwSt. auf einzelnen Positionen erlauben oder sperren. Der Schalter ist standardmäßig an, die Position selbst bleibt aus. Ist er an, kann eine Position 19 % tragen. Die Steuer wird je Steuersatz auf die Nettosumme dieses Satzes gerechnet und kaufmännisch auf Cent gerundet, halbe Cent weg von null. Steuerfreie und steuerpflichtige Positionen stehen auf derselben Rechnung mit getrennten Summen.
+
+Kleingewerbe nach § 19 UStG ist ein Schalter in der Administration, standardmäßig aus. Ist er an, weist keine Position MwSt. aus und die Rechnung nennt § 19 UStG. Ist er aus und eine Position steuerfrei, nennt die Rechnung § 4 Nr. 14 Buchst. a UStG.
+
+**Ausstellung**
+
+Die Ausstellung speichert die Rechnung, schreibt PDF und YAML und versendet die Mail mit dem Download-Link. Schlägt der Versand fehl, entsteht keine Rechnung und keine Sitzung wird abgerechnet. Im Versand-Debugmodus geht keine Mail an die Patientenadresse. PDF und YAML liegen dann unter `{Rechnungen}/_debug/{Jahr}/`, die Mail unter `/_debug/`. Sonst liegen PDF und YAML unter `{Rechnungen}/{Jahr}/` und die Mail geht an die Patientenadresse.
+
+Das YAML hat Version 1 und enthält Aussteller, Patient, Positionen, Steuersätze und Summen. Die PDF trägt den Briefbogen aus den Praxisdaten, die Positionen, die Summen und den gesetzlichen Hinweis. Liegen Kontoinhaber, IBAN, BIC und ein positiver Bruttobetrag vor, enthält sie einen GiroCode nach EPC069-12. ZUGFeRD ist standardmäßig aus. Ist es an, hängt die Anwendung `factur-x.xml` im Profil EN 16931 an die PDF. Dafür brauchen Praxis und Patient eine Anschrift. Bankverbindung und USt-IdNr. sind optional und liegen in der Administration.
+
+**Download**
+
+Der Link ist öffentlich, ohne Mitarbeiter-Anmeldung, und gilt für genau diese Rechnung. Der Aufruf sendet einen sechsstelligen Code an die Rechnungs-E-Mail. Der Code gilt 15 Minuten. Ein neuer Code in der ersten Minute ersetzt den laufenden nicht. Fünf Fehlversuche sperren ihn. Danach ist die PDF herunterladbar, für 30 Minuten in diesem Browser. Im Versand-Debugmodus liegt auch die Code-Mail unter `/_debug/` und geht nicht an die Patientenadresse.
+
+**Zahlungserinnerung**
+
+Der Status ist offen, gesendet oder erledigt. Eine neue Rechnung ist offen. Der manuelle Versand setzt den Status auf gesendet und verschickt eine Mail, im Debugmodus nur die Ablage. Erledigt schließt die Rechnung ohne weiteren Versand. Eine erledigte Rechnung zählt nicht als offen. Eine Erinnerung an eine erledigte Rechnung wird abgelehnt.
+
+Ausstellung, der Statuswechsel und die Abrechnung der übernommenen Sitzung schreiben ein AuditEvent.
 
 ### 3.5 Patientenportal
 
@@ -298,17 +326,25 @@ Wie in OIM: Versand-Debugmodus fängt Mails ab und schreibt nach `/_debug/`. Zus
 
 ## 5. Offene Punkte / nächste Entscheidungen
 
-1. Abbildung einer Sitzungsnotiz auf Rechnungspositionen (Preis, Menge, Mehrwertsteuer). Die Sitzung selbst steht in Abschnitt 3.2.
-2. CalDAV-Client: Anbindung an bestehende (z. B. Nextcloud, Google, Apple, grommunio)? - Ja!
-3. Erinnerungszeiten und Vorlagen für Terminerinnerungen. In den Admin-Einstellungen konfigurierbar.
-4. Statistik-Dashboard: Schöne Auswertung mit ansprechenden Grafiken, wo es sinnvoll ist
-5. Portal: allgemeiner Passwort-Reset. Der einmalige Anmeldelink einer Anamnese-Zuweisung steht in Abschnitt 3.2.
+1. CalDAV-Client: Anbindung an bestehende (z. B. Nextcloud, Google, Apple, grommunio)? - Ja!
+2. Erinnerungszeiten und Vorlagen für Terminerinnerungen. In den Admin-Einstellungen konfigurierbar.
+3. Statistik-Dashboard: Schöne Auswertung mit ansprechenden Grafiken, wo es sinnvoll ist
+4. Portal: allgemeiner Passwort-Reset. Der einmalige Anmeldelink einer Anamnese-Zuweisung steht in Abschnitt 3.2. Die Rechnungsansicht im Portal folgt später. Der sichere Download steht in Abschnitt 3.4.
 
 ---
 
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.7 – 15. Dezember 2026
+
+- Rechnungen mit Praxis, Patient, Titel und Positionen. Administrator und Heilpraktiker stellen aus.
+- Eine Position übernimmt Text und Dauer einer nicht abgerechneten Sitzung. Die Menge ist die Dauer in Minuten. Die Ausstellung markiert die Sitzung als abgerechnet. Eine zweite Übernahme wird abgelehnt.
+- Heilbehandlungen sind umsatzsteuerfrei. MwSt. von 19 % ist je Position schaltbar und in der Administration sperrbar. Kleingewerbe nach § 19 UStG weist keine MwSt. aus.
+- Die Ausstellung schreibt PDF und YAML und versendet die Mail mit Download-Link. Im Versand-Debugmodus entstehen Dateien statt einer Mail an den Patienten.
+- Der Download sendet einen Code an die Rechnungs-E-Mail. Danach ist die PDF ladbar.
+- Manuelle Zahlungserinnerungen mit den Status offen, gesendet und erledigt. Offene Rechnungen auf der Patientenseite zählen alle außer erledigt.
 
 ### 0.6 – 15. Dezember 2026
 

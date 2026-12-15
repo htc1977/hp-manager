@@ -6,6 +6,7 @@ import { SessionAuthGuard } from './auth/session-auth.guard';
 import { CaldavModule } from './caldav/caldav.module';
 import { CoreModule } from './core.module';
 import { HealthController } from './health/health.controller';
+import { InvoicesModule } from './invoices/invoices.module';
 import { PatientsModule } from './patients/patients.module';
 import { SessionsModule } from './sessions/sessions.module';
 import { TherapyModule } from './therapy/therapy.module';
@@ -13,7 +14,7 @@ import { UsersModule } from './users/users.module';
 
 /**
  * Eine Composition Root. CoreModule stellt Konfiguration und Prisma einmal bereit.
- * Die Session schützt die API. Patienten, Sitzungen, Anamnesen und Therapiepläne sind für jeden angemeldeten Mitarbeiter erreichbar.
+ * Die Session schützt die API. Patienten, Sitzungen, Anamnesen, Therapiepläne und Rechnungen sind für jeden angemeldeten Mitarbeiter erreichbar. Der Download-Link ist öffentlich.
  */
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { UsersModule } from './users/users.module';
     UsersModule,
     PatientsModule,
     SessionsModule,
+    InvoicesModule,
     AnamnesisModule,
     TherapyModule,
     CaldavModule,

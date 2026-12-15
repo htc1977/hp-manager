@@ -1,0 +1,159 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import type { InvoiceSettings } from '@hp/shared';
+import { ApiError, api } from '../api';
+import { SwitchField } from '../components/switch';
+
+const EMPTY: InvoiceSettings = {
+  smallBusiness: false,
+  allowPositionVat: true,
+  zugferdEnabled: false,
+  paymentTermDays: 14,
+  accountHolder: '',
+  iban: '',
+  bic: '',
+  vatId: '',
+};
+
+export function InvoiceSettingsPage() {
+  const [settings, setSettings] = useState<InvoiceSettings>(EMPTY);
+  const [ready, setReady] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api<InvoiceSettings>('/api/admin/invoice-settings', { signal: controller.signal })
+      .then(setSettings)
+      .catch((caught: unknown) => {
+        if (caught instanceof DOMException && caught.name === 'AbortError') return;
+        setError(
+          caught instanceof ApiError ? caught.message : 'Die Einstellungen sind nicht erreichbar.',
+        );
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setReady(true);
+      });
+    return () => controller.abort();
+  }, []);
+
+  async function save(next: InvoiceSettings) {
+    const previous = settings;
+    setSettings(next);
+    setSaving(true);
+    setError(null);
+    try {
+      const stored = await api<InvoiceSettings>('/api/admin/invoice-settings', {
+        method: 'PUT',
+        body: JSON.stringify(next),
+      });
+      setSettings(stored);
+    } catch (caught: unknown) {
+      setSettings(previous);
+      setError(
+        caught instanceof ApiError ? caught.message : 'Die Einstellung wurde nicht gespeichert.',
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function onBank(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    await save({
+      ...settings,
+      paymentTermDays: Number(data.get('paymentTermDays')),
+      accountHolder: String(data.get('accountHolder') ?? ''),
+      iban: String(data.get('iban') ?? ''),
+      bic: String(data.get('bic') ?? ''),
+      vatId: String(data.get('vatId') ?? ''),
+    });
+  }
+
+  return (
+    <section className="page">
+      <header className="page-head">
+        <div>
+          <h1>Rechnung</h1>
+          <p className="muted">
+            Schalter speichern sofort. Heilbehandlungen bleiben ohne MwSt., bis eine Position sie
+            ausweist.
+          </p>
+        </div>
+      </header>
+      {error ? <p className="banner error">{error}</p> : null}
+      <div className="field-stack">
+        <SwitchField
+          checked={settings.smallBusiness}
+          disabled={!ready || saving}
+          label={
+            settings.smallBusiness
+              ? 'Kleingewerbe nach § 19 UStG ausschalten'
+              : 'Kleingewerbe nach § 19 UStG einschalten'
+          }
+          onChange={(smallBusiness) =>
+            save({
+              ...settings,
+              smallBusiness,
+              allowPositionVat: smallBusiness ? false : settings.allowPositionVat,
+            })
+          }
+        />
+        <SwitchField
+          checked={settings.allowPositionVat && !settings.smallBusiness}
+          disabled={!ready || saving || settings.smallBusiness}
+          label={
+            settings.allowPositionVat
+              ? 'MwSt. auf einzelnen Positionen sperren'
+              : 'MwSt. auf einzelnen Positionen erlauben'
+          }
+          onChange={(allowPositionVat) => save({ ...settings, allowPositionVat })}
+        />
+        <SwitchField
+          checked={settings.zugferdEnabled}
+          disabled={!ready || saving}
+          label={settings.zugferdEnabled ? 'ZUGFeRD ausschalten' : 'ZUGFeRD einschalten'}
+          onChange={(zugferdEnabled) => save({ ...settings, zugferdEnabled })}
+        />
+      </div>
+      <form className="panel" onSubmit={onBank}>
+        <div className="form-grid flat">
+          <label>
+            Zahlungsziel in Tagen
+            <input
+              name="paymentTermDays"
+              type="number"
+              min={0}
+              max={365}
+              defaultValue={settings.paymentTermDays}
+              key={`days-${settings.paymentTermDays}`}
+            />
+          </label>
+          <label>
+            Kontoinhaber
+            <input
+              name="accountHolder"
+              defaultValue={settings.accountHolder}
+              key={settings.accountHolder}
+            />
+          </label>
+          <label>
+            IBAN
+            <input name="iban" defaultValue={settings.iban} key={settings.iban} />
+          </label>
+          <label>
+            BIC
+            <input name="bic" defaultValue={settings.bic} key={settings.bic} />
+          </label>
+          <label>
+            USt-IdNr.
+            <input name="vatId" defaultValue={settings.vatId} key={settings.vatId} />
+          </label>
+        </div>
+        <button className="button" type="submit" disabled={!ready || saving}>
+          Bankverbindung speichern
+        </button>
+      </form>
+    </section>
+  );
+}

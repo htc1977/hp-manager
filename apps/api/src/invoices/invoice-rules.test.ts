@@ -1,0 +1,195 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { embedFacturXXml } from './embed-factur-x';
+import { buildFacturX, FACTURX_EN16931_GUIDELINE } from './factur-x';
+import { renderInvoicePdf } from './invoice-pdf';
+import {
+  giroCodeText,
+  priceInvoice,
+  sessionPositionText,
+  type PricedInvoice,
+} from './invoice-rules';
+
+const openVat = { smallBusiness: false, allowPositionVat: true };
+
+describe('Rechnungssummen', () => {
+  it('rechnet gemischte Positionen je Steuersatz', () => {
+    const priced = priceInvoice(
+      [
+        {
+          text: 'Behandlung',
+          quantity: '1',
+          unit: 'Stück',
+          unitPrice: '100.00',
+          vat: false,
+          sessionNoteId: null,
+        },
+        {
+          text: 'Öl',
+          quantity: '2',
+          unit: 'Stück',
+          unitPrice: '10.00',
+          vat: true,
+          sessionNoteId: null,
+        },
+      ],
+      openVat,
+    ) as PricedInvoice;
+    assert.equal(priced.exemptNet, '100.00');
+    assert.equal(priced.taxableNet, '20.00');
+    assert.equal(priced.vatAmount, '3.80');
+    assert.equal(priced.grossAmount, '123.80');
+    assert.match(priced.taxNote, /§ 4 Nr\. 14/);
+    assert.match(priced.taxNote, /19 %/);
+  });
+
+  it('lehnt MwSt. im Kleingewerbe ab', () => {
+    const priced = priceInvoice(
+      [
+        {
+          text: 'Ware',
+          quantity: '1',
+          unit: 'Stück',
+          unitPrice: '10.00',
+          vat: true,
+          sessionNoteId: null,
+        },
+      ],
+      { smallBusiness: true, allowPositionVat: false },
+    );
+    assert.equal(typeof priced, 'string');
+  });
+
+  it('übernimmt Dauer und Text einer Sitzung', () => {
+    const text = sessionPositionText({
+      date: '2026-06-01',
+      durationMinutes: 50,
+      content: '## Befund\n\nWärmflasche',
+    });
+    assert.match(text, /01\.06\.2026/);
+    assert.match(text, /50 Min/);
+    assert.match(text, /Wärmflasche/);
+  });
+
+  it('baut einen GiroCode nur mit Bankdaten und Betrag', () => {
+    const text = giroCodeText({
+      bic: 'COBADEFFXXX',
+      accountHolder: 'Praxis Nord',
+      iban: 'DE89370400440532013000',
+      grossAmount: '123.80',
+      reference: 'RE-2026-0001',
+    });
+    assert.ok(text);
+    assert.match(text, /^BCD\n002\n1\nSCT\n/);
+    assert.match(text ?? '', /EUR123\.80/);
+    assert.equal(
+      giroCodeText({
+        bic: '',
+        accountHolder: 'Praxis',
+        iban: '',
+        grossAmount: '10.00',
+        reference: 'RE-2026-0001',
+      }),
+      null,
+    );
+  });
+
+  it('schreibt Factur-X mit steuerfreier und steuerpflichtiger Position', async () => {
+    const priced = priceInvoice(
+      [
+        {
+          text: 'Behandlung',
+          quantity: '1',
+          unit: 'Min.',
+          unitPrice: '80.00',
+          vat: false,
+          sessionNoteId: 4,
+        },
+        {
+          text: 'Öl',
+          quantity: '1',
+          unit: 'Stück',
+          unitPrice: '10.00',
+          vat: true,
+          sessionNoteId: null,
+        },
+      ],
+      openVat,
+    ) as PricedInvoice;
+    const built = buildFacturX({
+      number: 'RE-2026-0001',
+      issuedOn: '2026-12-15',
+      dueOn: '2026-12-29',
+      parties: {
+        practice: {
+          name: 'Praxis Nord',
+          street: 'Waldweg 1',
+          postalCode: '10115',
+          city: 'Berlin',
+          email: '',
+          phone: '',
+        },
+        patient: {
+          name: 'Mara Feld',
+          salutation: 'Frau',
+          street: 'Lindenweg',
+          houseNumber: '4',
+          postalCode: '10115',
+          city: 'Berlin',
+          email: 'mara.feld@praxis.test',
+        },
+      },
+      lines: priced.lines,
+      exemptNet: priced.exemptNet,
+      taxableNet: priced.taxableNet,
+      vatAmount: priced.vatAmount,
+      grossAmount: priced.grossAmount,
+      smallBusiness: false,
+      iban: 'DE89370400440532013000',
+      bic: 'COBADEFFXXX',
+      accountHolder: 'Praxis Nord',
+      vatId: null,
+    });
+    assert.deepEqual(built.problems, []);
+    assert.match(built.xml, new RegExp(FACTURX_EN16931_GUIDELINE));
+    assert.match(built.xml, /<ram:CategoryCode>E<\/ram:CategoryCode>/);
+    assert.match(built.xml, /<ram:CategoryCode>S<\/ram:CategoryCode>/);
+    assert.match(built.xml, /unitCode="MIN"/);
+    assert.match(built.xml, /91\.90/);
+    const visual = await renderInvoicePdf({
+      number: 'RE-2026-0001',
+      title: 'Behandlung',
+      issuedOn: '2026-12-15',
+      dueOn: '2026-12-29',
+      parties: {
+        practice: {
+          name: 'Praxis Nord',
+          street: 'Waldweg 1',
+          postalCode: '10115',
+          city: 'Berlin',
+          email: '',
+          phone: '',
+        },
+        patient: {
+          name: 'Mara Feld',
+          salutation: 'Frau',
+          street: 'Lindenweg',
+          houseNumber: '4',
+          postalCode: '10115',
+          city: 'Berlin',
+          email: 'mara.feld@praxis.test',
+        },
+      },
+      lines: priced.lines,
+      exemptNet: priced.exemptNet,
+      taxableNet: priced.taxableNet,
+      vatAmount: priced.vatAmount,
+      grossAmount: priced.grossAmount,
+      taxNote: priced.taxNote,
+      giroText: null,
+      vatId: '',
+    });
+    const embedded = await embedFacturXXml(visual, built.xml, 'Rechnung RE-2026-0001');
+    assert.match(embedded.toString('latin1'), /factur-x\.xml/);
+  });
+});

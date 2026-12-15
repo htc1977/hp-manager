@@ -88,6 +88,10 @@ table.data td {
   vertical-align: middle;
 }
 
+table.data td.pre {
+  white-space: pre-wrap;
+}
+
 .switch {
   width: 2.4rem;
   height: 1.35rem;
@@ -147,6 +151,11 @@ table.data td {
 .banner.error {
   background: #f8ece8;
   color: #8d3b32;
+}
+
+.banner.note {
+  background: #eef4ea;
+  color: #24533a;
 }
 
 .banner.debug {

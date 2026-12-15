@@ -12,6 +12,7 @@ import {
   Mail,
   Menu,
   NotebookPen,
+  Receipt,
   PanelLeftClose,
   PanelLeftOpen,
   Shield,
@@ -20,6 +21,7 @@ import {
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
+import { MAIL_DEBUG_CHANGED } from '../administration/mail-debug-event';
 import { api } from '../api';
 import { useAuth } from '../auth/auth-context';
 import { useConfirm } from '../components/confirm-dialog';
@@ -43,6 +45,7 @@ const links = [
   { to: '/termine', label: 'Termine', icon: Calendar },
   { to: '/aufgaben', label: 'Aufgaben', icon: ListTodo },
   { to: '/sitzungen', label: 'Sitzungen', icon: NotebookPen },
+  { to: '/rechnungen', label: 'Rechnungen', icon: Receipt },
 ];
 
 const adminLinks = [
@@ -50,6 +53,7 @@ const adminLinks = [
   { to: '/administration/anamnese-vorlagen', label: 'Anamnese-Vorlagen', icon: ClipboardList },
   { to: '/administration/kalender', label: 'Kalender', icon: CalendarClock },
   { to: '/administration/smtp', label: 'SMTP-Versand', icon: Mail },
+  { to: '/administration/rechnung', label: 'Rechnung', icon: Receipt },
   { to: '/administration/versand-debug', label: 'Versand-Debugmodus', icon: Bug },
 ];
 
@@ -88,6 +92,15 @@ export function Shell() {
       .catch(() => setDebugOn(false));
     return () => controller.abort();
   }, [isAdmin]);
+
+  useEffect(() => {
+    function onDebug(event: Event) {
+      const enabled = (event as CustomEvent<boolean>).detail;
+      if (typeof enabled === 'boolean') setDebugOn(enabled);
+    }
+    window.addEventListener(MAIL_DEBUG_CHANGED, onDebug);
+    return () => window.removeEventListener(MAIL_DEBUG_CHANGED, onDebug);
+  }, []);
 
   function toggleCollapsed() {
     setCollapsed((current) => {
@@ -172,7 +185,7 @@ export function Shell() {
         </header>
         {debugOn ? (
           <p className="banner debug">
-            Versand-Debugmodus ist aktiv. Belegmails werden später abgefangen.
+            Versand-Debugmodus ist aktiv. Mails und neue Rechnungen werden abgefangen.
           </p>
         ) : null}
         <main className="min-w-0 flex-1 px-4 py-6 md:px-10 md:py-10">

@@ -54,9 +54,33 @@ export class SmtpMailer {
   }
 
   /** Portal-Einladung. Im Versand-Debugmodus entsteht eine Datei unter `/_debug` und kein SMTP-Versand. */
-  async sendPortalInvite(mail: OutgoingMail): Promise<void> {
+  sendPortalInvite(mail: OutgoingMail): Promise<void> {
+    return this.sendOutgoing(mail, 'portal');
+  }
+
+  /**
+   * Belegmail. Im Versand-Debugmodus entsteht eine Datei unter `/_debug`.
+   * Die Patientenadresse steht in der Datei und erhält nichts.
+   */
+  sendOutgoing(mail: OutgoingMail, filePrefix: string): Promise<void> {
+    return this.deliver(mail, filePrefix);
+  }
+
+  /** Schlägt fehl, wenn ohne Debugmodus kein SMTP-Zugang hinterlegt ist. */
+  async assertConfigured(): Promise<void> {
+    await this.smtp.requireConnection();
+  }
+
+  async debugEnabled(): Promise<boolean> {
+    return withDatabase(async () => {
+      const row = await this.prisma.mailDebugSettings.findUnique({ where: { singleton: 1 } });
+      return row?.enabled ?? false;
+    });
+  }
+
+  private async deliver(mail: OutgoingMail, filePrefix: string): Promise<void> {
     if (await this.debugEnabled()) {
-      await this.writeDebug(mail);
+      await this.writeDebug(mail, filePrefix);
       return;
     }
     const account = await this.smtp.requireConnection();
@@ -79,22 +103,15 @@ export class SmtpMailer {
     } finally {
       transport.close();
     }
-    this.logger.log(`Portal-Einladung an ${mail.to} übergeben.`);
+    this.logger.log(`Mail „${mail.subject}“ an ${mail.to} übergeben.`);
   }
 
-  private async debugEnabled(): Promise<boolean> {
-    return withDatabase(async () => {
-      const row = await this.prisma.mailDebugSettings.findUnique({ where: { singleton: 1 } });
-      return row?.enabled ?? false;
-    });
-  }
-
-  private async writeDebug(mail: OutgoingMail): Promise<void> {
+  private async writeDebug(mail: OutgoingMail, filePrefix: string): Promise<void> {
     await mkdir(MAIL_DEBUG_DIR, { recursive: true });
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const name = `portal-${stamp}-${randomBytes(4).toString('hex')}.txt`;
+    const name = `${filePrefix}-${stamp}-${randomBytes(4).toString('hex')}.txt`;
     const body = [`To: ${mail.to}`, `Subject: ${mail.subject}`, '', mail.text, ''].join('\n');
     await writeFile(join(MAIL_DEBUG_DIR, name), body, 'utf8');
-    this.logger.log(`Portal-Einladung im Debugmodus abgelegt (${name}).`);
+    this.logger.log(`Mail im Debugmodus abgelegt (${name}).`);
   }
 }

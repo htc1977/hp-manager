@@ -213,9 +213,9 @@ export interface PatientAuditChange {
   after: Record<string, string | boolean | null> | null;
 }
 
-/** Offene Rechnungen folgen mit der Rechnungsstellung. */
+/** Rechnungen, deren Zahlungserinnerung nicht erledigt ist. */
 export interface PatientIndicators {
-  openInvoices: null;
+  openInvoices: number;
   /** ISO-Datum der neuesten Sitzung. Leer, solange keine Sitzung existiert. */
   lastSession: string | null;
   /** ISO-Zeitpunkt. Leer, wenn kein relevanter Termin ab jetzt existiert. */
@@ -380,6 +380,26 @@ export {
   type AnamnesisTemplateWrite,
   type AnamnesisWrite,
 } from './anamnesis';
+export {
+  INVOICE_PAGE_SIZE,
+  INVOICE_TITLE_MAX,
+  INVOICE_VAT_PERCENT,
+  REMINDER_STATUSES,
+  canIssueInvoices,
+  reminderStatusLabel,
+  type BillableSession,
+  type InvoiceDetail,
+  type InvoiceLineRecord,
+  type InvoiceListItem,
+  type InvoiceListResponse,
+  type InvoiceParties,
+  type InvoicePartyPatient,
+  type InvoicePractice,
+  type InvoiceSettings,
+  type InvoiceSetup,
+  type InvoiceTotals,
+  type ReminderStatus,
+} from './invoice';
 export {
   THERAPY_CONTENT_MAX,
   THERAPY_TITLE_MAX,

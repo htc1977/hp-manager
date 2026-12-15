@@ -120,7 +120,9 @@ export class PatientsService {
         ...toRecord(row),
         audit: audit.map(toAudit),
         indicators: {
-          openInvoices: null,
+          openInvoices: await this.prisma.invoice.count({
+            where: { patientId: id, reminderStatus: { not: 'done' } },
+          }),
           lastSession: latest?.date ?? null,
           nextAppointment: nextAppointmentAt(appointments),
         },

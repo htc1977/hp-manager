@@ -30,11 +30,17 @@ import { PortalAnamnesisPage } from './portal/PortalAnamnesisPage';
 import { PortalHomePage } from './portal/PortalHomePage';
 import { PortalLoginPage } from './portal/PortalLoginPage';
 import { PortalShell } from './portal/PortalShell';
+import { InvoiceDetailPage } from './invoices/InvoiceDetailPage';
+import { InvoiceDownloadPage } from './invoices/InvoiceDownloadPage';
+import { InvoiceFormPage } from './invoices/InvoiceFormPage';
+import { InvoiceListPage } from './invoices/InvoiceListPage';
+import { InvoiceSettingsPage } from './invoices/InvoiceSettingsPage';
 import { UserAdminPage } from './users/UserAdminPage';
 
 export function App() {
   return (
     <Routes>
+      <Route path="/rechnung/:token" element={<InvoiceDownloadPage />} />
       <Route path="/portal/anmelden" element={<PortalLoginPage />} />
       <Route path="/portal" element={<PortalShell />}>
         <Route index element={<PortalHomePage />} />
@@ -60,6 +66,9 @@ export function App() {
           <Route path="/termine/neu" element={<AppointmentFormPage />} />
           <Route path="/termine/:id" element={<AppointmentDetailPage />} />
           <Route path="/aufgaben" element={<TaskListPage />} />
+          <Route path="/rechnungen" element={<InvoiceListPage />} />
+          <Route path="/rechnungen/neu" element={<InvoiceFormPage />} />
+          <Route path="/rechnungen/:id" element={<InvoiceDetailPage />} />
           <Route element={<RequireAdmin />}>
             <Route path="/administration/benutzer" element={<UserAdminPage />} />
             <Route path="/administration/anamnese-vorlagen" element={<TemplateListPage />} />
@@ -70,6 +79,7 @@ export function App() {
             />
             <Route path="/administration/smtp" element={<SmtpPage />} />
             <Route path="/administration/kalender" element={<CaldavPage />} />
+            <Route path="/administration/rechnung" element={<InvoiceSettingsPage />} />
             <Route path="/administration/versand-debug" element={<MailDebugPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

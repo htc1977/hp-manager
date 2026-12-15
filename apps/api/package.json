@@ -10,7 +10,7 @@
     "dev": "tsx watch src/main.ts",
     "predev": "pnpm --filter @hp/shared build",
     "start": "node dist/main.js",
-    "test": "pnpm --filter @hp/shared build && export DATABASE_URL=\"${DATABASE_URL:-mysql://placeholder:placeholder@127.0.0.1:3306/hp}\" && prisma generate && tsx --test --test-concurrency=1 src/config/ensure-config.test.ts src/config/load-config.test.ts src/health/health.controller.test.ts src/health/health.http.test.ts src/prisma/database-url.test.ts src/prisma/prepare-database.test.ts src/prisma/seed-database.test.ts src/crypto/secret-box.test.ts src/auth/password.test.ts src/auth/user-rules.test.ts src/auth/session-cookie.test.ts src/auth/session.public.test.ts src/auth/staff.integration.test.ts src/patients/patient-rules.test.ts src/patients/patients.integration.test.ts src/sessions/session-rules.test.ts src/sessions/sessions.integration.test.ts src/anamnesis/anamnesis-rules.test.ts src/therapy/therapy-rules.test.ts src/portal/portal-mail.test.ts src/anamnesis/documentation.integration.test.ts src/portal/portal.integration.test.ts src/caldav/ics.test.ts src/caldav/revision.test.ts src/appointments/appointment-rules.test.ts src/appointments/appointments.integration.test.ts",
+    "test": "pnpm --filter @hp/shared build && export DATABASE_URL=\"${DATABASE_URL:-mysql://placeholder:placeholder@127.0.0.1:3306/hp}\" && prisma generate && tsx --test --test-concurrency=1 src/config/ensure-config.test.ts src/config/load-config.test.ts src/health/health.controller.test.ts src/health/health.http.test.ts src/prisma/database-url.test.ts src/prisma/prepare-database.test.ts src/prisma/seed-database.test.ts src/crypto/secret-box.test.ts src/auth/password.test.ts src/auth/user-rules.test.ts src/auth/session-cookie.test.ts src/auth/session.public.test.ts src/auth/staff.integration.test.ts src/patients/patient-rules.test.ts src/patients/patients.integration.test.ts src/sessions/session-rules.test.ts src/sessions/sessions.integration.test.ts src/anamnesis/anamnesis-rules.test.ts src/therapy/therapy-rules.test.ts src/portal/portal-mail.test.ts src/anamnesis/documentation.integration.test.ts src/portal/portal.integration.test.ts src/caldav/ics.test.ts src/caldav/revision.test.ts src/appointments/appointment-rules.test.ts src/appointments/appointments.integration.test.ts src/invoices/invoice-rules.test.ts src/download/download-rules.test.ts src/invoices/invoices.integration.test.ts",
     "prisma:validate": "prisma validate",
     "db:seed": "prisma db seed"
   },
@@ -30,7 +30,10 @@
     "js-yaml": "^4.1.0",
     "mysql2": "^3.24.6",
     "nodemailer": "^10.2.1",
+    "pdf-lib": "1.17.1",
+    "pdfkit": "0.17.2",
     "prisma": "^6.19.3",
+    "qrcode": "1.5.4",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2"
   },
@@ -40,6 +43,8 @@
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^22.18.6",
     "@types/nodemailer": "^8.0.2",
+    "@types/pdfkit": "0.13.9",
+    "@types/qrcode": "1.5.6",
     "smtp-server": "^3.18.1",
     "tsx": "^4.20.5",
     "typescript": "^5.9.2"

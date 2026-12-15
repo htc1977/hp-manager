@@ -36,3 +36,9 @@ Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist
 - Im Portal füllt der Patient den Bogen auf schmalen Displays aus. Antworten werden sofort gespeichert. „Anamnese beendet“ legt eine Version mit Zeitstempel an.
 - Mitarbeiter sehen an der Anamnese die Versionen und die Änderungen zwischen zwei Versionen.
 - Das Suchfeld „Patienten suchen“ in den Termin- und Sitzungslisten steht auf einer Höhe mit den benachbarten Feldern.
+- Rechnungen mit Praxis, Patient, Titel und Positionen. Positionen entstehen manuell oder aus nicht abgerechneten Sitzungen. Die Menge ist die Dauer in Minuten. Übernommene Sitzungen werden abgerechnet. Eine zweite Übernahme wird abgelehnt.
+- Heilbehandlungen ohne MwSt. Einzelne Positionen können 19 % ausweisen. Kleingewerbe und der Positionsschalter liegen in der Administration.
+- Ausstellung schreibt PDF und YAML und versendet die Mail. Der Versand-Debugmodus legt Mail, PDF und YAML ab und schreibt nicht an die Patientenadresse.
+- Sicherer Download: der Link sendet einen Code an die Rechnungs-E-Mail, danach ist die PDF ladbar. Das gilt auch im Debugmodus.
+- Manuelle Zahlungserinnerung setzt den Status auf gesendet. Erledigt nimmt die Rechnung aus den offenen Rechnungen des Patienten.
+- GiroCode, wenn Bankverbindung und Betrag vorliegen. ZUGFeRD lässt sich in der Administration einschalten.

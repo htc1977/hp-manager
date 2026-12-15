@@ -1,0 +1,841 @@
+import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  StreamableFile,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import {
+  INVOICE_PAGE_SIZE,
+  type AppConfig,
+  type BillableSession,
+  type InvoiceDetail,
+  type InvoiceLineRecord,
+  type InvoiceListResponse,
+  type InvoiceParties,
+  type InvoicePractice,
+  type InvoiceSettings,
+  type ReminderStatus,
+} from '@hp/shared';
+import { Prisma } from '@prisma/client';
+import { diffRecords } from '../audit/record';
+import { APP_CONFIG } from '../config/app-config';
+import { SmtpMailer } from '../mail/smtp-mailer';
+import { usablePatientEmail } from '../portal/portal-mail';
+import { formatDateOnly, parseDateOnly } from '../patients/patient-rules';
+import { withDatabase } from '../prisma/database';
+import { PrismaService } from '../prisma/prisma.service';
+import { embedFacturXXml } from './embed-factur-x';
+import { buildFacturX } from './factur-x';
+import { invoiceArchivePath, removeArchiveFiles, writeArchiveFile } from './invoice-archive';
+import { invoiceMail, reminderMail } from './invoice-mail';
+import { renderInvoicePdf } from './invoice-pdf';
+import {
+  addCalendarDays,
+  formatQuantity,
+  giroCodeText,
+  invoiceNumber,
+  practiceError,
+  priceInvoice,
+  sessionPositionText,
+  taxNote,
+  type PricedInvoice,
+} from './invoice-rules';
+import { InvoiceSettingsService } from './invoice-settings.service';
+import { invoiceYaml } from './invoice-yaml';
+import type { InvoiceCreateDto } from './dto/invoice.dto';
+
+const INVOICE_ENTITY = 'invoice';
+const SESSION_ENTITY = 'session_note';
+const PRACTICE_ENTITY = 'practice';
+
+type IssuedRow = {
+  id: number;
+  number: string;
+  token: string;
+  sessionIds: number[];
+  pdfPath: string;
+  yamlPath: string;
+};
+
+@Injectable()
+export class InvoicesService {
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(InvoiceSettingsService) private readonly settings: InvoiceSettingsService,
+    @Inject(SmtpMailer) private readonly mailer: SmtpMailer,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+  ) {}
+
+  setup(): Promise<{ practice: InvoicePractice; settings: InvoiceSettings }> {
+    return withDatabase(async () => {
+      const practice = await this.prisma.practice.findFirst({ orderBy: { id: 'asc' } });
+      const settings = await this.settings.read();
+      return {
+        practice: practice ? practiceOf(practice) : emptyPractice(),
+        settings,
+      };
+    });
+  }
+
+  billableSessions(patientId: number): Promise<BillableSession[]> {
+    return withDatabase(async () => {
+      const rows = await this.prisma.sessionNote.findMany({
+        where: { patientId, billingStatus: 'unbilled', invoiceLine: { is: null } },
+        orderBy: [{ occurredOn: 'desc' }, { id: 'desc' }],
+      });
+      return rows.map((row) => {
+        const date = formatDateOnly(row.occurredOn);
+        return {
+          id: row.id,
+          date,
+          durationMinutes: row.durationMinutes,
+          text: sessionPositionText({
+            date,
+            durationMinutes: row.durationMinutes,
+            content: row.content,
+          }),
+          quantity: String(row.durationMinutes),
+          unit: 'Min.' as const,
+        };
+      });
+    });
+  }
+
+  list(query: {
+    patientId: number | null;
+    reminder: ReminderStatus | 'all';
+    page: number;
+  }): Promise<InvoiceListResponse> {
+    return withDatabase(async () => {
+      const where: Prisma.InvoiceWhereInput = {};
+      if (query.patientId !== null) where.patientId = query.patientId;
+      if (query.reminder !== 'all') where.reminderStatus = query.reminder;
+      const [total, rows] = await Promise.all([
+        this.prisma.invoice.count({ where }),
+        this.prisma.invoice.findMany({
+          where,
+          include: { patient: { select: { name: true } } },
+          orderBy: [{ issuedOn: 'desc' }, { id: 'desc' }],
+          skip: (query.page - 1) * INVOICE_PAGE_SIZE,
+          take: INVOICE_PAGE_SIZE,
+        }),
+      ]);
+      return {
+        items: rows.map((row) => ({
+          id: row.id,
+          number: row.number,
+          patientId: row.patientId,
+          patientName: row.patient.name,
+          title: row.title,
+          issuedOn: formatDateOnly(row.issuedOn),
+          dueOn: formatDateOnly(row.dueOn),
+          grossAmount: row.grossAmount.toFixed(2),
+          reminderStatus: row.reminderStatus as ReminderStatus,
+        })),
+        total,
+        page: query.page,
+        pageSize: INVOICE_PAGE_SIZE,
+      };
+    });
+  }
+
+  detail(id: number): Promise<InvoiceDetail> {
+    return withDatabase(() => this.loadDetail(this.prisma, id));
+  }
+
+  async pdf(id: number): Promise<StreamableFile> {
+    const row = await withDatabase(() =>
+      this.prisma.invoice.findUnique({
+        where: { id },
+        select: { number: true, pdfPath: true },
+      }),
+    );
+    if (!row) throw new NotFoundException('Rechnung nicht gefunden.');
+    return fileOf(row.pdfPath, row.number);
+  }
+
+  async create(input: InvoiceCreateDto, actor: string, pageBase: string): Promise<InvoiceDetail> {
+    if (!/^https?:\/\/[^/\s]+(?::\d+)?$/i.test(pageBase)) {
+      throw new UnprocessableEntityException('Die Adresse für den Download-Link fehlt.');
+    }
+    const practice = normalizePractice(input.practice);
+    const settings = await this.settings.read();
+    const title = input.title.trim();
+    if (title.length === 0) {
+      throw new UnprocessableEntityException('Der Titel fehlt.');
+    }
+    const draft = input.lines.map((line) => ({
+      text: line.text,
+      quantity: line.quantity,
+      unit: line.unit.trim().length === 0 ? 'Stück' : line.unit.trim(),
+      unitPrice: line.unitPrice,
+      vat: line.vat,
+      sessionNoteId: line.sessionNoteId ?? null,
+    }));
+    const priced = priceInvoice(draft, settings);
+    if (typeof priced === 'string') throw new UnprocessableEntityException(priced);
+    const debug = await this.mailer.debugEnabled();
+    if (!debug) {
+      try {
+        await this.mailer.assertConfigured();
+      } catch (error) {
+        throw new UnprocessableEntityException(failureText(error));
+      }
+    }
+    const issuedOn = berlinToday();
+    const dueOn = addCalendarDays(issuedOn, settings.paymentTermDays);
+    const prepared = await this.prepareLines(input.patientId, priced);
+    prepared.parties = { ...prepared.parties, practice };
+    if (settings.zugferdEnabled) {
+      const probe = buildFacturX({
+        number: 'RE-0000-0000',
+        issuedOn,
+        dueOn,
+        parties: prepared.parties,
+        lines: prepared.priced.lines,
+        exemptNet: prepared.priced.exemptNet,
+        taxableNet: prepared.priced.taxableNet,
+        vatAmount: prepared.priced.vatAmount,
+        grossAmount: prepared.priced.grossAmount,
+        smallBusiness: settings.smallBusiness,
+        iban: settings.iban || null,
+        bic: settings.bic || null,
+        accountHolder: settings.accountHolder || null,
+        vatId: settings.vatId || null,
+      });
+      if (probe.problems.length > 0) {
+        throw new UnprocessableEntityException(probe.problems[0] ?? 'ZUGFeRD ist unvollständig.');
+      }
+    }
+    const issued = await this.persist({
+      actor,
+      patientId: input.patientId,
+      title,
+      issuedOn,
+      dueOn,
+      practice,
+      parties: prepared.parties,
+      priced: prepared.priced,
+      settings,
+      debug,
+      sessionIds: prepared.sessionIds,
+    });
+    const url = `${pageBase}/rechnung/${issued.token}`;
+    try {
+      await this.writeFiles({
+        issued,
+        title,
+        issuedOn,
+        dueOn,
+        parties: prepared.parties,
+        priced: prepared.priced,
+        settings,
+        debug,
+      });
+      const message = invoiceMail({
+        patientName: prepared.parties.patient.name,
+        number: issued.number,
+        issuedOn,
+        dueOn,
+        title,
+        grossAmount: prepared.priced.grossAmount,
+        url,
+      });
+      await this.mailer.sendOutgoing(
+        { to: prepared.parties.patient.email, ...message },
+        'rechnung',
+      );
+    } catch (error) {
+      await this.revert(issued, prepared.previousPractice);
+      throw new UnprocessableEntityException(
+        `${failureText(error)} Die Rechnung wurde nicht ausgestellt.`,
+      );
+    }
+    await this.auditIssue({
+      actor,
+      invoiceId: issued.id,
+      number: issued.number,
+      patientId: input.patientId,
+      title,
+      gross: prepared.priced.grossAmount,
+      sessionIds: prepared.sessionIds,
+      practiceId: prepared.practiceId,
+      beforePractice: prepared.previousPractice,
+      practice,
+    });
+    return this.detail(issued.id);
+  }
+
+  async remind(id: number, actor: string, pageBase: string): Promise<InvoiceDetail> {
+    if (!/^https?:\/\/[^/\s]+(?::\d+)?$/i.test(pageBase)) {
+      throw new UnprocessableEntityException('Die Adresse für den Download-Link fehlt.');
+    }
+    const row = await withDatabase(() =>
+      this.prisma.invoice.findUnique({
+        where: { id },
+        include: { patient: { select: { name: true, email: true } } },
+      }),
+    );
+    if (!row) throw new NotFoundException('Rechnung nicht gefunden.');
+    if (row.reminderStatus === 'done') {
+      throw new UnprocessableEntityException('Die Zahlungserinnerung ist bereits erledigt.');
+    }
+    const parties = readParties(row.parties);
+    const message = reminderMail({
+      patientName: parties.patient.name || row.patient.name,
+      number: row.number,
+      issuedOn: formatDateOnly(row.issuedOn),
+      dueOn: formatDateOnly(row.dueOn),
+      grossAmount: row.grossAmount.toFixed(2),
+      url: `${pageBase}/rechnung/${row.downloadToken}`,
+    });
+    try {
+      await this.mailer.sendOutgoing({ to: row.patient.email, ...message }, 'erinnerung');
+    } catch (error) {
+      throw new UnprocessableEntityException(failureText(error));
+    }
+    if (row.reminderStatus !== 'sent') {
+      await withDatabase(() =>
+        this.prisma.$transaction(async (tx) => {
+          await tx.invoice.update({
+            where: { id },
+            data: { reminderStatus: 'sent' },
+          });
+          await tx.auditEvent.create({
+            data: {
+              actor,
+              at: new Date(),
+              entityType: INVOICE_ENTITY,
+              entityId: String(id),
+              before: { reminderStatus: row.reminderStatus },
+              after: { reminderStatus: 'sent' },
+            },
+          });
+        }),
+      );
+    }
+    return this.detail(id);
+  }
+
+  async markDone(id: number, actor: string): Promise<InvoiceDetail> {
+    await withDatabase(() =>
+      this.prisma.$transaction(async (tx) => {
+        const row = await tx.invoice.findUnique({
+          where: { id },
+          select: { reminderStatus: true },
+        });
+        if (!row) throw new NotFoundException('Rechnung nicht gefunden.');
+        if (row.reminderStatus === 'done') return;
+        await tx.invoice.update({ where: { id }, data: { reminderStatus: 'done' } });
+        await tx.auditEvent.create({
+          data: {
+            actor,
+            at: new Date(),
+            entityType: INVOICE_ENTITY,
+            entityId: String(id),
+            before: { reminderStatus: row.reminderStatus },
+            after: { reminderStatus: 'done' },
+          },
+        });
+      }),
+    );
+    return this.detail(id);
+  }
+
+  private async prepareLines(patientId: number, priced: PricedInvoice) {
+    return withDatabase(async () => {
+      const patient = await this.prisma.patient.findUnique({ where: { id: patientId } });
+      if (!patient) throw new NotFoundException('Patient nicht gefunden.');
+      if (!patient.active) {
+        throw new UnprocessableEntityException('Für eine Rechnung muss der Patient aktiv sein.');
+      }
+      if (!usablePatientEmail(patient.email)) {
+        throw new UnprocessableEntityException(
+          'Der Patient hat keine gültige E-Mail-Adresse. Es wurde keine Rechnung ausgestellt.',
+        );
+      }
+      const practiceRow = await this.prisma.practice.findFirst({ orderBy: { id: 'asc' } });
+      if (!practiceRow) throw new UnprocessableEntityException('Die Praxis fehlt.');
+      const lines = priced.lines.map((line) => ({ ...line }));
+      for (const line of lines) {
+        if (line.sessionNoteId === null) continue;
+        const session = await this.prisma.sessionNote.findUnique({
+          where: { id: line.sessionNoteId },
+        });
+        if (!session || session.patientId !== patient.id) {
+          throw new UnprocessableEntityException('Die Sitzung gehört nicht zu diesem Patienten.');
+        }
+        if (session.billingStatus !== 'unbilled') {
+          throw new ConflictException('Diese Sitzung ist bereits abgerechnet.');
+        }
+        const linked = await this.prisma.invoiceLine.findUnique({
+          where: { sessionNoteId: session.id },
+          select: { id: true },
+        });
+        if (linked) {
+          throw new ConflictException('Diese Sitzung ist bereits einer Rechnung zugeordnet.');
+        }
+        if (formatQuantity(line.quantity) !== String(session.durationMinutes)) {
+          throw new UnprocessableEntityException(
+            'Die Menge entspricht nicht der Dauer der Sitzung.',
+          );
+        }
+        line.unit = 'Min.';
+      }
+      const parties: InvoiceParties = {
+        practice: practiceOf(practiceRow),
+        patient: {
+          name: patient.name,
+          salutation: patient.salutation ?? '',
+          street: patient.street,
+          houseNumber: patient.houseNumber,
+          postalCode: patient.postalCode,
+          city: patient.city,
+          email: patient.email.trim(),
+        },
+      };
+      return {
+        parties,
+        priced: { ...priced, lines },
+        sessionIds: lines.flatMap((line) =>
+          line.sessionNoteId === null ? [] : [line.sessionNoteId],
+        ),
+        practiceId: practiceRow.id,
+        previousPractice: practiceOf(practiceRow),
+      };
+    });
+  }
+
+  private persist(input: {
+    actor: string;
+    patientId: number;
+    title: string;
+    issuedOn: string;
+    dueOn: string;
+    practice: InvoicePractice;
+    parties: InvoiceParties;
+    priced: PricedInvoice;
+    settings: InvoiceSettings;
+    debug: boolean;
+    sessionIds: number[];
+  }): Promise<IssuedRow> {
+    const parties: InvoiceParties = {
+      practice: input.practice,
+      patient: input.parties.patient,
+    };
+    return withDatabase(() =>
+      this.prisma.$transaction(async (tx) => {
+        const year = todayYear(input.issuedOn);
+        const sequence = await nextSequence(tx, year);
+        const number = invoiceNumber(year, sequence);
+        const token = randomUUID();
+        const root = this.config.paths.invoices;
+        const pdfPath = invoiceArchivePath({
+          root,
+          debug: input.debug,
+          year,
+          number,
+          extension: 'pdf',
+        });
+        const yamlPath = invoiceArchivePath({
+          root,
+          debug: input.debug,
+          year,
+          number,
+          extension: 'yaml',
+        });
+        for (const sessionId of input.sessionIds) {
+          const updated = await tx.sessionNote.updateMany({
+            where: { id: sessionId, patientId: input.patientId, billingStatus: 'unbilled' },
+            data: { billingStatus: 'billed', updatedAt: new Date() },
+          });
+          if (updated.count !== 1) {
+            throw new ConflictException('Diese Sitzung ist bereits abgerechnet.');
+          }
+        }
+        const invoice = await tx.invoice.create({
+          data: {
+            patientId: input.patientId,
+            number,
+            sequence,
+            issuedOn: parseDateOnly(input.issuedOn),
+            dueOn: parseDateOnly(input.dueOn),
+            title: input.title,
+            reminderStatus: 'open',
+            exemptNet: input.priced.exemptNet,
+            taxableNet: input.priced.taxableNet,
+            vatAmount: input.priced.vatAmount,
+            grossAmount: input.priced.grossAmount,
+            smallBusiness: input.settings.smallBusiness,
+            parties: parties as unknown as Prisma.InputJsonValue,
+            pdfPath,
+            yamlPath,
+            downloadToken: token,
+            createdAt: new Date(),
+            lines: {
+              create: input.priced.lines.map((line, index) => ({
+                position: index + 1,
+                text: line.text,
+                quantity: line.quantity,
+                unit: line.unit,
+                unitPrice: line.unitPrice,
+                vat: line.vat,
+                lineNet: line.lineNet,
+                sessionNoteId: line.sessionNoteId,
+              })),
+            },
+          },
+        });
+        await tx.practice.update({
+          where: { id: (await tx.practice.findFirstOrThrow({ orderBy: { id: 'asc' } })).id },
+          data: {
+            name: input.practice.name,
+            street: input.practice.street,
+            postalCode: input.practice.postalCode,
+            city: input.practice.city,
+            email: input.practice.email,
+            phone: input.practice.phone,
+          },
+        });
+        return {
+          id: invoice.id,
+          number,
+          token,
+          sessionIds: input.sessionIds,
+          pdfPath,
+          yamlPath,
+        };
+      }),
+    );
+  }
+
+  private async writeFiles(input: {
+    issued: IssuedRow;
+    title: string;
+    issuedOn: string;
+    dueOn: string;
+    parties: InvoiceParties;
+    priced: PricedInvoice;
+    settings: InvoiceSettings;
+    debug: boolean;
+  }): Promise<void> {
+    const parties: InvoiceParties = {
+      practice: input.parties.practice,
+      patient: input.parties.patient,
+    };
+    const stored = await this.prisma.invoice.findUnique({
+      where: { id: input.issued.id },
+      select: { parties: true },
+    });
+    const issuedParties = stored ? readParties(stored.parties) : parties;
+    const giro = giroCodeText({
+      bic: input.settings.bic,
+      accountHolder: input.settings.accountHolder || issuedParties.practice.name,
+      iban: input.settings.iban,
+      grossAmount: input.priced.grossAmount,
+      reference: input.issued.number,
+    });
+    let pdf = await renderInvoicePdf({
+      number: input.issued.number,
+      title: input.title,
+      issuedOn: input.issuedOn,
+      dueOn: input.dueOn,
+      parties: issuedParties,
+      lines: input.priced.lines,
+      exemptNet: input.priced.exemptNet,
+      taxableNet: input.priced.taxableNet,
+      vatAmount: input.priced.vatAmount,
+      grossAmount: input.priced.grossAmount,
+      taxNote: input.priced.taxNote,
+      giroText: giro,
+      vatId: input.settings.vatId,
+    });
+    if (input.settings.zugferdEnabled) {
+      const factur = buildFacturX({
+        number: input.issued.number,
+        issuedOn: input.issuedOn,
+        dueOn: input.dueOn,
+        parties: issuedParties,
+        lines: input.priced.lines,
+        exemptNet: input.priced.exemptNet,
+        taxableNet: input.priced.taxableNet,
+        vatAmount: input.priced.vatAmount,
+        grossAmount: input.priced.grossAmount,
+        smallBusiness: input.settings.smallBusiness,
+        iban: input.settings.iban || null,
+        bic: input.settings.bic || null,
+        accountHolder: input.settings.accountHolder || null,
+        vatId: input.settings.vatId || null,
+      });
+      if (factur.problems.length > 0) {
+        throw new Error(factur.problems[0] ?? 'ZUGFeRD ist unvollständig.');
+      }
+      pdf = await embedFacturXXml(pdf, factur.xml, `Rechnung ${input.issued.number}`);
+    }
+    const yaml = invoiceYaml({
+      number: input.issued.number,
+      sequence: Number(input.issued.number.slice(-4)),
+      issuedOn: input.issuedOn,
+      dueOn: input.dueOn,
+      title: input.title,
+      smallBusiness: input.settings.smallBusiness,
+      taxNote: input.priced.taxNote,
+      parties: issuedParties,
+      lines: input.priced.lines,
+      exemptNet: input.priced.exemptNet,
+      taxableNet: input.priced.taxableNet,
+      vatAmount: input.priced.vatAmount,
+      grossAmount: input.priced.grossAmount,
+      iban: input.settings.iban,
+      bic: input.settings.bic,
+      accountHolder: input.settings.accountHolder,
+    });
+    await writeArchiveFile(input.issued.pdfPath, pdf);
+    await writeArchiveFile(input.issued.yamlPath, yaml);
+  }
+
+  private async revert(issued: IssuedRow, practice: InvoicePractice): Promise<void> {
+    await removeArchiveFiles([issued.pdfPath, issued.yamlPath]);
+    await this.prisma.invoice.delete({ where: { id: issued.id } }).catch(() => undefined);
+    if (issued.sessionIds.length > 0) {
+      await this.prisma.sessionNote.updateMany({
+        where: { id: { in: issued.sessionIds } },
+        data: { billingStatus: 'unbilled', updatedAt: new Date() },
+      });
+    }
+    const row = await this.prisma.practice.findFirst({ orderBy: { id: 'asc' } });
+    if (!row) return;
+    await this.prisma.practice.update({
+      where: { id: row.id },
+      data: {
+        name: practice.name,
+        street: practice.street,
+        postalCode: practice.postalCode,
+        city: practice.city,
+        email: practice.email,
+        phone: practice.phone,
+      },
+    });
+  }
+
+  private async auditIssue(input: {
+    actor: string;
+    invoiceId: number;
+    number: string;
+    patientId: number;
+    title: string;
+    gross: string;
+    sessionIds: number[];
+    practiceId: number;
+    beforePractice: InvoicePractice;
+    practice: InvoicePractice;
+  }): Promise<void> {
+    await withDatabase(() =>
+      this.prisma.$transaction(async (tx) => {
+        await tx.auditEvent.create({
+          data: {
+            actor: input.actor,
+            at: new Date(),
+            entityType: INVOICE_ENTITY,
+            entityId: String(input.invoiceId),
+            before: Prisma.JsonNull,
+            after: {
+              number: input.number,
+              patientId: String(input.patientId),
+              title: input.title,
+              grossAmount: input.gross,
+            },
+          },
+        });
+        for (const sessionId of input.sessionIds) {
+          await tx.auditEvent.create({
+            data: {
+              actor: input.actor,
+              at: new Date(),
+              entityType: SESSION_ENTITY,
+              entityId: String(sessionId),
+              before: { billingStatus: 'unbilled' },
+              after: { billingStatus: 'billed' },
+            },
+          });
+        }
+        const changed = diffRecords(
+          practiceFlat(input.beforePractice),
+          practiceFlat(input.practice),
+        );
+        if (changed) {
+          await tx.auditEvent.create({
+            data: {
+              actor: input.actor,
+              at: new Date(),
+              entityType: PRACTICE_ENTITY,
+              entityId: String(input.practiceId),
+              before: changed.before,
+              after: changed.after,
+            },
+          });
+        }
+      }),
+    );
+  }
+
+  private async loadDetail(
+    db: PrismaService | Prisma.TransactionClient,
+    id: number,
+  ): Promise<InvoiceDetail> {
+    const row = await db.invoice.findUnique({
+      where: { id },
+      include: {
+        patient: { select: { name: true } },
+        lines: { orderBy: { position: 'asc' } },
+      },
+    });
+    if (!row) throw new NotFoundException('Rechnung nicht gefunden.');
+    const parties = readParties(row.parties);
+    const lines: InvoiceLineRecord[] = row.lines.map((line) => ({
+      id: line.id,
+      position: line.position,
+      text: line.text,
+      quantity: formatQuantity(line.quantity.toFixed(3)),
+      unit: line.unit,
+      unitPrice: line.unitPrice.toFixed(2),
+      vat: line.vat,
+      lineNet: line.lineNet.toFixed(2),
+      sessionNoteId: line.sessionNoteId,
+    }));
+    const exemptNet = row.exemptNet.toFixed(2);
+    const taxableNet = row.taxableNet.toFixed(2);
+    return {
+      id: row.id,
+      number: row.number,
+      patientId: row.patientId,
+      patientName: row.patient.name,
+      title: row.title,
+      issuedOn: formatDateOnly(row.issuedOn),
+      dueOn: formatDateOnly(row.dueOn),
+      reminderStatus: row.reminderStatus as ReminderStatus,
+      parties,
+      lines,
+      totals: {
+        exemptNet,
+        taxableNet,
+        vatAmount: row.vatAmount.toFixed(2),
+        grossAmount: row.grossAmount.toFixed(2),
+      },
+      smallBusiness: row.smallBusiness,
+      taxNote: taxNote(row.smallBusiness, exemptNet !== '0.00', taxableNet !== '0.00'),
+      downloadPath: `/rechnung/${row.downloadToken}`,
+    };
+  }
+}
+
+export async function fileOf(path: string, number: string): Promise<StreamableFile> {
+  if (!existsSync(path)) {
+    throw new NotFoundException('Die Rechnung liegt nicht als Datei vor.');
+  }
+  const bytes = await readFile(path);
+  return new StreamableFile(bytes, {
+    type: 'application/pdf',
+    disposition: `attachment; filename="${number}.pdf"`,
+  });
+}
+
+function normalizePractice(input: InvoicePractice): InvoicePractice {
+  const practice = {
+    name: input.name.trim(),
+    street: input.street.trim(),
+    postalCode: input.postalCode.trim(),
+    city: input.city.trim(),
+    email: input.email.trim(),
+    phone: input.phone.trim(),
+  };
+  const problem = practiceError(practice);
+  if (problem) throw new UnprocessableEntityException(problem);
+  if (practice.email.length > 0 && !usablePatientEmail(practice.email)) {
+    throw new UnprocessableEntityException('Die E-Mail der Praxis ist ungültig.');
+  }
+  if (practice.phone.length > 60) {
+    throw new UnprocessableEntityException('Die Telefonnummer der Praxis ist zu lang.');
+  }
+  return practice;
+}
+
+function practiceOf(row: {
+  name: string;
+  street: string;
+  postalCode: string;
+  city: string;
+  email: string;
+  phone: string;
+}): InvoicePractice {
+  return {
+    name: row.name,
+    street: row.street,
+    postalCode: row.postalCode,
+    city: row.city,
+    email: row.email,
+    phone: row.phone,
+  };
+}
+
+function emptyPractice(): InvoicePractice {
+  return { name: '', street: '', postalCode: '', city: '', email: '', phone: '' };
+}
+
+function practiceFlat(practice: InvoicePractice): Record<string, string | boolean | null> {
+  return { ...practice };
+}
+
+function readParties(value: Prisma.JsonValue): InvoiceParties {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new UnprocessableEntityException('Die Rechnungsparteien fehlen.');
+  }
+  const record = value as { practice?: InvoicePractice; patient?: InvoiceParties['patient'] };
+  if (!record.practice || !record.patient) {
+    throw new UnprocessableEntityException('Die Rechnungsparteien fehlen.');
+  }
+  return { practice: record.practice, patient: record.patient };
+}
+
+async function nextSequence(tx: Prisma.TransactionClient, year: number): Promise<number> {
+  const existing = await tx.invoiceYearSequence.findUnique({ where: { year } });
+  if (!existing) {
+    try {
+      await tx.invoiceYearSequence.create({ data: { year, lastValue: 1 } });
+      return 1;
+    } catch (error) {
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') {
+        throw error;
+      }
+    }
+  }
+  const updated = await tx.invoiceYearSequence.update({
+    where: { year },
+    data: { lastValue: { increment: 1 } },
+  });
+  return updated.lastValue;
+}
+
+function berlinToday(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Berlin',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
+
+function failureText(error: unknown): string {
+  const raw = error instanceof Error ? error.message : 'Der Versand ist fehlgeschlagen.';
+  const cleaned = raw.replace(/\s+/g, ' ').trim().slice(0, 400);
+  return cleaned.length > 0 ? cleaned : 'Der Versand ist fehlgeschlagen.';
+}
+
+export function todayYear(issuedOn: string): number {
+  return Number(issuedOn.slice(0, 4));
+}

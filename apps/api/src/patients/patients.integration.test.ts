@@ -199,7 +199,7 @@ describe('Patienten', { concurrency: 1 }, () => {
     assert.equal(change.actor, 'Verwaltung');
     assert.equal(Number.isNaN(Date.parse(change.at)), false);
     assert.equal(change.before?.name, 'Dirk Sommer');
-    assert.equal(body.indicators.openInvoices, null);
+    assert.equal(body.indicators.openInvoices, 0);
     assert.equal(body.indicators.lastSession, null);
     assert.equal(body.indicators.nextAppointment, null);
   });

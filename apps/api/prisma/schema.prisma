@@ -85,6 +85,7 @@ model Patient {
   anamneses         Anamnesis[]
   therapyPlans      TherapyPlan[]
   portalLoginTokens PortalLoginToken[]
+  invoices          Invoice[]
 
   @@index([active, name], map: "patient_active_name")
   @@index([email], map: "patient_email")
@@ -101,9 +102,10 @@ model SessionNote {
   startsAt        String?  @map("starts_at") @db.VarChar(5)
   endsAt          String?  @map("ends_at") @db.VarChar(5)
   content         String   @db.MediumText
-  billingStatus   String   @default("unbilled") @map("billing_status") @db.VarChar(16)
-  createdAt       DateTime @map("created_at")
-  updatedAt       DateTime @map("updated_at")
+  billingStatus   String       @default("unbilled") @map("billing_status") @db.VarChar(16)
+  createdAt       DateTime     @map("created_at")
+  updatedAt       DateTime     @map("updated_at")
+  invoiceLine     InvoiceLine?
 
   @@index([patientId, occurredOn], map: "session_note_patient_date")
   @@index([billingStatus, occurredOn], map: "session_note_billing_date")
@@ -302,4 +304,105 @@ model MailDebugSettings {
   enabled   Boolean @default(false)
 
   @@map("mail_debug_settings")
+}
+
+/// MwSt., Bankverbindung und ZUGFeRD. Genau eine Zeile.
+model InvoiceSettings {
+  id               Int     @id @default(autoincrement())
+  singleton        Int     @unique @default(1)
+  smallBusiness    Boolean @default(false) @map("small_business")
+  allowPositionVat Boolean @default(true) @map("allow_position_vat")
+  zugferdEnabled   Boolean @default(false) @map("zugferd_enabled")
+  paymentTermDays  Int     @default(14) @map("payment_term_days")
+  accountHolder    String  @default("") @map("account_holder") @db.VarChar(200)
+  iban             String  @default("") @db.VarChar(34)
+  bic              String  @default("") @db.VarChar(11)
+  vatId            String  @default("") @map("vat_id") @db.VarChar(20)
+
+  @@map("invoice_settings")
+}
+
+/// Laufnummer je Kalenderjahr. Die Rechnung zeigt sie vierstellig.
+model InvoiceYearSequence {
+  year      Int @id
+  lastValue Int @map("last_value")
+
+  @@map("invoice_year_sequence")
+}
+
+/// Ausgestellte Rechnung. Parteien und Summen sind der Stand bei der Ausstellung.
+model Invoice {
+  id             Int       @id @default(autoincrement())
+  patientId      Int       @map("patient_id")
+  patient        Patient   @relation(fields: [patientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  number         String    @unique @db.VarChar(20)
+  sequence       Int
+  issuedOn       DateTime  @map("issued_on") @db.Date
+  dueOn          DateTime  @map("due_on") @db.Date
+  title          String    @db.VarChar(200)
+  reminderStatus String    @default("open") @map("reminder_status") @db.VarChar(16)
+  exemptNet      Decimal   @map("exempt_net") @db.Decimal(12, 2)
+  taxableNet     Decimal   @map("taxable_net") @db.Decimal(12, 2)
+  vatAmount      Decimal   @map("vat_amount") @db.Decimal(12, 2)
+  grossAmount    Decimal   @map("gross_amount") @db.Decimal(12, 2)
+  smallBusiness  Boolean   @map("small_business")
+  parties        Json
+  pdfPath        String    @map("pdf_path") @db.VarChar(500)
+  yamlPath       String    @map("yaml_path") @db.VarChar(500)
+  downloadToken  String    @unique @map("download_token") @db.VarChar(36)
+  createdAt      DateTime  @map("created_at")
+  lines          InvoiceLine[]
+  downloadCodes  InvoiceDownloadCode[]
+  downloadSessions InvoiceDownloadSession[]
+
+  @@index([patientId, issuedOn], map: "invoice_patient_issued")
+  @@index([reminderStatus], map: "invoice_reminder")
+  @@map("invoice")
+}
+
+/// Eine Position. Eine Sitzung hängt an höchstens einer Position.
+model InvoiceLine {
+  id            Int          @id @default(autoincrement())
+  invoiceId     Int          @map("invoice_id")
+  invoice       Invoice      @relation(fields: [invoiceId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  position      Int
+  text          String       @db.Text
+  quantity      Decimal      @db.Decimal(10, 3)
+  unit          String       @db.VarChar(20)
+  unitPrice     Decimal      @map("unit_price") @db.Decimal(12, 2)
+  vat           Boolean
+  lineNet       Decimal      @map("line_net") @db.Decimal(12, 2)
+  sessionNoteId Int?         @unique @map("session_note_id")
+  sessionNote   SessionNote? @relation(fields: [sessionNoteId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([invoiceId, position], map: "invoice_line_invoice")
+  @@map("invoice_line")
+}
+
+/// Einmaliger Code für den Rechnungsdownload. Gespeichert wird nur der Hash.
+model InvoiceDownloadCode {
+  id         Int       @id @default(autoincrement())
+  invoiceId  Int       @map("invoice_id")
+  invoice    Invoice   @relation(fields: [invoiceId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  codeHash   String    @map("code_hash") @db.VarChar(64)
+  expiresAt  DateTime  @map("expires_at")
+  attempts   Int       @default(0)
+  consumedAt DateTime? @map("consumed_at")
+  createdAt  DateTime  @map("created_at")
+
+  @@index([invoiceId, createdAt], map: "invoice_download_code_invoice")
+  @@map("invoice_download_code")
+}
+
+/// Browser-Freigabe nach richtigem Code. Das Cookie trägt den Klartext, die Tabelle den Hash.
+model InvoiceDownloadSession {
+  id        Int      @id @default(autoincrement())
+  invoiceId Int      @map("invoice_id")
+  invoice   Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  tokenHash String   @unique @map("token_hash") @db.VarChar(64)
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @map("created_at")
+
+  @@index([invoiceId], map: "invoice_download_session_invoice")
+  @@map("invoice_download_session")
 }

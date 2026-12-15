@@ -16,6 +16,10 @@ export function HomePage() {
         <Link className="text-link" to="/sitzungen">
           Nicht abgerechnete Sitzungen
         </Link>
+        {' · '}
+        <Link className="text-link" to="/rechnungen">
+          Rechnungen
+        </Link>
       </p>
       <h2>Offene Aufgaben</h2>
       <TaskList limit={5} />

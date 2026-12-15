@@ -81,7 +81,11 @@ export function PatientDetailPage() {
           </div>
           <h2>Kennzahlen</h2>
           <div className="kpi-grid">
-            <Indicator title="Offene Rechnungen" value={null} empty="folgt" />
+            <Indicator
+              title="Offene Rechnungen"
+              value={String(patient.indicators.openInvoices)}
+              empty="0"
+            />
             <Indicator
               title="Letzte Sitzung"
               value={

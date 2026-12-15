@@ -9,3 +9,12 @@ coverage
 .env
 .env.*
 config/config.yaml
+
+# Testdaten und Testdateien
+**/*.test.ts
+**/*.spec.ts
+**/__tests__/
+**/__fixtures__/
+**/fixtures/
+**/testdata/
+test/

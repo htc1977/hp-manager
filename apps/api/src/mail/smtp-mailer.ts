@@ -4,7 +4,6 @@ import { randomBytes } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import nodemailer from 'nodemailer';
 import { passwordResetMail } from '../auth/password';
-import { portalPasswordResetMail } from '../portal/portal-mail';
 import { withDatabase } from '../prisma/database';
 import { PrismaService } from '../prisma/prisma.service';
 import { SmtpAccess } from './smtp-access';
@@ -32,12 +31,6 @@ export class SmtpMailer {
   async sendReset(to: string, url: string): Promise<void> {
     await this.sendSmtp(to, passwordResetMail(url));
     this.logger.log(`Passwort-Reset an ${to} übergeben.`);
-  }
-
-  /** Portal-Passwort. Das ist keine Belegmail und folgt dem Versand-Debugmodus nicht. */
-  async sendPortalPassword(to: string, url: string): Promise<void> {
-    await this.sendSmtp(to, portalPasswordResetMail(url));
-    this.logger.log(`Portal-Passwort an ${to} übergeben.`);
   }
 
   /** Portal-Einladung. Im Versand-Debugmodus entsteht eine Datei unter `/_debug` und kein SMTP-Versand. */

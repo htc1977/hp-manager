@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.8 (Stand: 15. Dezember 2026)
+SPEC Version: 0.9 (Stand: 15. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -287,19 +287,25 @@ Eigener Login-Bereich, getrennt von den Mitarbeiterkonten. Die Sitzung folgt der
 
 **Konto**
 
-Höchstens ein Portal-Konto je Patient. Die Anmeldung verwendet die E-Mail-Adresse des Patienten und ein Passwort. Dieselbe Adresse ist höchstens das Login eines Portal-Kontos. Ändert ein Mitarbeiter die E-Mail eines Patienten mit Konto auf eine schon vergebene Portal-Adresse, wird die Änderung abgelehnt. Ein inaktiver Patient kann sich nicht anmelden und erhält keine Einladung.
+Höchstens ein Portal-Konto je Patient. Patienten haben kein Passwort. Die Anmeldung erfolgt ausschließlich über einen Einmalcode per E-Mail. Dieselbe Adresse ist höchstens das Login eines Portal-Kontos. Ändert ein Mitarbeiter die E-Mail eines Patienten mit Konto auf eine schon vergebene Portal-Adresse, wird die Änderung abgelehnt. Ein inaktiver Patient kann sich nicht anmelden und erhält keine Einladung.
 
 **Einladung**
 
-Ein angemeldeter Mitarbeiter sendet die Einladung von der Patientenseite. Ohne gültige E-Mail gibt es keine Einladung und keine Mail. Die Mail enthält einen einmaligen Link zum Festlegen des Passworts. Der Link gilt sieben Tage. Der Patient legt das Passwort fest und meldet sich danach mit E-Mail und Passwort an.
+Ein angemeldeter Mitarbeiter sendet die Einladung von der Patientenseite. Ohne gültige E-Mail gibt es keine Einladung und keine Mail. Die Mail enthält einen einmaligen Link zur Bestätigung der E-Mail-Adresse. Der Link gilt sieben Tage und nur einmal. Der Patient bestätigt die Adresse. Es wird kein Passwort gesetzt. Danach meldet er sich mit einem Einmalcode an.
 
-Eine erneute Einladung vor dem Festlegen des Passworts ersetzt den bisherigen Link. Ist das Konto schon eingerichtet, ändert eine neue Einladung das Passwort nicht und geht nicht hinaus.
+Eine erneute Einladung vor der Bestätigung ersetzt den bisherigen Link. Ist die Adresse schon bestätigt, ändert eine neue Einladung nichts und geht nicht hinaus.
 
-Schlägt der Versand fehl, bleibt der bisherige Stand. Es entsteht kein neues Konto und kein neuer Link. Ist der Versand-Debugmodus an, schreibt die Anwendung die Mail nach `/_debug/` und behandelt sie als zugestellt. Die Einladung schreibt ein AuditEvent mit dem Mitarbeiter als Akteur. Das Festlegen des Passworts schreibt ein AuditEvent mit dem Namen des Patienten.
+Schlägt der Versand fehl, bleibt der bisherige Stand. Es entsteht kein neues Konto und kein neuer Link. Ist der Versand-Debugmodus an, schreibt die Anwendung die Mail nach `/_debug/` und behandelt sie als zugestellt. Die Einladung schreibt ein AuditEvent mit dem Mitarbeiter als Akteur. Die Bestätigung schreibt ein AuditEvent mit dem Namen des Patienten.
 
-**Passwort zurücksetzen**
+**Anmeldung**
 
-Der Patient fordert einen Link an die E-Mail seines Kontos an. Die Antwort nennt nicht, ob ein Konto existiert. Nur ein eingerichtetes Konto eines aktiven Patienten erhält eine Mail. Der Link gilt 15 Minuten und nur einmal. Innerhalb der Gültigkeit setzt er ein neues Passwort. Danach ist der Link verbraucht. Ein abgelaufener oder schon benutzter Link wird abgelehnt. Der Versand folgt nicht dem Debugmodus, wie beim Mitarbeiter. Das neue Passwort schreibt ein AuditEvent mit dem Namen des Patienten.
+Der Patient gibt seine E-Mail-Adresse ein. Die Antwort ist immer dieselbe und nennt nicht, ob ein Konto existiert. Nur ein bestätigtes Konto eines aktiven Patienten erhält eine Mail. Die Mail enthält einen sechsstelligen Code. Der Code gilt zehn Minuten und nur einmal. Gespeichert wird nur der Hash. Ein neuer Code macht ältere unbenutzte Codes desselben Kontos ungültig.
+
+Fünf falsche Eingaben sperren den laufenden Code. Ein falscher, abgelaufener, gesperrter oder schon benutzter Code wird abgelehnt. Es entsteht keine Sitzung. Nach dem richtigen Code entsteht eine serverseitige Sitzung über das HttpOnly-Cookie, getrennt von den Mitarbeiterkonten. Der Code ist danach verbraucht. Die Antwort bei einem Fehlversuch ist immer dieselbe.
+
+Im Versand-Debugmodus liegt die Code-Mail unter `/_debug/` und geht nicht an die Patientenadresse. Die Antwort an den Patienten bleibt dieselbe.
+
+Ein Passwort-Reset für Patienten gibt es nicht. Die Mitarbeiter-Anmeldung mit Passwort bleibt.
 
 **Anamnese-Link**
 
@@ -365,6 +371,13 @@ Wie in OIM: Versand-Debugmodus fängt Mails ab und schreibt nach `/_debug/`. Zus
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.9 – 15. Dezember 2026
+
+- Patienten haben kein Passwort. Die Anmeldung erfolgt mit einem sechsstelligen Einmalcode per E-Mail. Der Code gilt zehn Minuten und nur einmal. Fünf Fehlversuche sperren ihn. Die Antwort nennt nicht, ob ein Konto existiert.
+- Die Einladung enthält einen einmaligen Link zur Bestätigung der E-Mail, sieben Tage gültig. Danach ist die Anmeldung nur per Code möglich. Ein Passwort-Reset für Patienten entfällt.
+- Im Versand-Debugmodus liegt die Code-Mail unter `/_debug/` und geht nicht an die Patientenadresse.
+- Der Anamnese-Link, die Portal-Sitzung und die Sicht auf Termine, Rechnungen und Dokumente bleiben. Die Mitarbeiter-Anmeldung mit Passwort bleibt.
 
 ### 0.8 – 15. Dezember 2026
 

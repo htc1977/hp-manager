@@ -5,8 +5,8 @@ import {
   portalAccountInviteMail,
   portalInviteMail,
   portalLoginExpiresAt,
+  portalOtpMail,
   portalPageBase,
-  portalPasswordResetMail,
   usablePatientEmail,
 } from './portal-mail';
 
@@ -31,17 +31,21 @@ describe('Portal-Einladung', () => {
     assert.equal(portalLoginExpiresAt(sent).getTime() - sent.getTime(), PORTAL_LOGIN_TTL_MS);
   });
 
-  it('beschreibt Konto-Einladung und Passwort-Reset', () => {
+  it('beschreibt Konto-Einladung und Anmeldecode', () => {
     const invite = portalAccountInviteMail({
       patientName: 'Mira Holz',
       url: 'https://praxis.test/portal/einladung?token=abc',
     });
     assert.match(invite.text, /sieben Tage/);
+    assert.match(invite.text, /bestätigen/);
+    assert.equal(invite.text.includes('Passwort'), false);
     assert.match(invite.html, /portal\/einladung\?token=abc/);
-    const reset = portalPasswordResetMail(
-      'https://praxis.test/portal/passwort-zuruecksetzen?token=xyz',
-    );
-    assert.match(reset.text, /15 Minuten/);
-    assert.match(reset.text, /token=xyz/);
+    const code = portalOtpMail({ code: '123456', minutes: 10, debug: false });
+    assert.match(code.text, /123456/);
+    assert.match(code.text, /10 Minuten/);
+    assert.match(code.text, /nur einmal/);
+    const debug = portalOtpMail({ code: '654321', minutes: 10, debug: true });
+    assert.match(debug.subject, /DEBUG/);
+    assert.match(debug.text, /keine Mail an die Patientenadresse/);
   });
 });

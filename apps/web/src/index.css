@@ -788,16 +788,35 @@ fieldset.choice legend {
   background: #fff;
 }
 
+.portal-form input[name='code'] {
+  letter-spacing: 0.35em;
+  font-variant-numeric: tabular-nums;
+}
+
 .portal-form .button {
   width: 100%;
 }
 
 .portal-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
   margin: 0.8rem 0 0;
 }
 
 .portal-links a:not(.button) {
   font-weight: 600;
+}
+
+.portal-links button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 2.75rem;
 }
 
 .portal-card {

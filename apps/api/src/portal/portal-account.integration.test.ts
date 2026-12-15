@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -103,7 +103,7 @@ after(async () => {
 });
 
 describe('Patientenportal', { concurrency: 1 }, () => {
-  it('lädt ein, lässt das Passwort setzen und zeigt nur eigene Daten', async () => {
+  it('bestätigt die E-Mail, meldet per Code an und zeigt nur eigene Daten', async () => {
     const cookie = await adminCookie();
     const mira = await createPatient(cookie, 'Mira Holz', 'mira.holz@praxis.test');
     const lars = await createPatient(cookie, 'Lars Holm', 'lars.holm@praxis.test');
@@ -130,46 +130,83 @@ describe('Patientenportal', { concurrency: 1 }, () => {
     assert.equal(again.status, 200);
     const secondToken = tokenFrom(sink.messages[0] ?? '', 'einladung');
     assert.notEqual(secondToken, firstToken);
-    const stale = await post('/api/portal/register', {
-      token: firstToken,
-      password: 'neues-portal-passwort',
-      passwordRepeat: 'neues-portal-passwort',
-    });
+    const stale = await post('/api/portal/confirm', { token: firstToken });
     assert.equal(stale.status, 422);
 
-    const mismatch = await post('/api/portal/register', {
-      token: secondToken,
-      password: 'neues-portal-passwort',
-      passwordRepeat: 'anders',
+    sink.messages.length = 0;
+    const beforeConfirm = await post('/api/portal/login-code', {
+      email: 'mira.holz@praxis.test',
     });
-    assert.equal(mismatch.status, 422);
-    const registered = await post('/api/portal/register', {
-      token: secondToken,
-      password: 'neues-portal-passwort',
-      passwordRepeat: 'neues-portal-passwort',
-    });
-    assert.equal(registered.status, 204);
-    const reused = await post('/api/portal/register', {
-      token: secondToken,
-      password: 'neues-portal-passwort',
-      passwordRepeat: 'neues-portal-passwort',
-    });
+    assert.equal(beforeConfirm.status, 200);
+    const notice = ((await beforeConfirm.json()) as { message: string }).message;
+    assert.equal(sink.messages.length, 0);
+
+    const confirmed = await post('/api/portal/confirm', { token: secondToken });
+    assert.equal(confirmed.status, 204);
+    const reused = await post('/api/portal/confirm', { token: secondToken });
     assert.equal(reused.status, 422);
 
-    const tooEarly = await post('/api/portal/login', {
+    sink.messages.length = 0;
+    const unknown = await post('/api/portal/login-code', { email: 'niemand@praxis.test' });
+    assert.equal(unknown.status, 200);
+    assert.equal(((await unknown.json()) as { message: string }).message, notice);
+    assert.equal(sink.messages.length, 0);
+
+    const requested = await post('/api/portal/login-code', { email: 'Mira.Holz@praxis.test' });
+    assert.equal(requested.status, 200);
+    assert.equal(((await requested.json()) as { message: string }).message, notice);
+    assert.equal(sink.messages.length, 1);
+    const code = codeFrom(sink.messages[0] ?? '');
+    assert.match(code, /^\d{6}$/);
+    const wrongCode = code === '000000' ? '000001' : '000000';
+    const wrong = await post('/api/portal/login', {
       email: 'mira.holz@praxis.test',
-      password: 'falsch',
+      code: wrongCode,
     });
-    assert.equal(tooEarly.status, 401);
+    assert.equal(wrong.status, 401);
+    assert.equal(sessionCookie(wrong), undefined);
+
+    await prisma.portalLoginCode.updateMany({
+      where: { account: { patientId: mira.id }, usedAt: null },
+      data: { expiresAt: new Date('2020-01-01T00:00:00.000Z') },
+    });
+    const expired = await post('/api/portal/login', {
+      email: 'mira.holz@praxis.test',
+      code,
+    });
+    assert.equal(expired.status, 401);
+    assert.equal(sessionCookie(expired), undefined);
+
+    sink.messages.length = 0;
+    const freshRequest = await post('/api/portal/login-code', { email: 'mira.holz@praxis.test' });
+    assert.equal(freshRequest.status, 200);
+    const fresh = codeFrom(sink.messages[0] ?? '');
+    const byPassword = await post('/api/portal/login', {
+      email: 'mira.holz@praxis.test',
+      password: 'irgendein-passwort',
+    });
+    assert.equal(byPassword.status, 400);
+    assert.equal(sessionCookie(byPassword), undefined);
     const login = await post('/api/portal/login', {
-      email: 'Mira.Holz@praxis.test',
-      password: 'neues-portal-passwort',
+      email: 'mira.holz@praxis.test',
+      code: fresh,
     });
     assert.equal(login.status, 200);
     const principal = (await login.json()) as PortalPrincipal;
     assert.equal(principal.patientId, mira.id);
     const portalCookie = sessionCookie(login);
     assert.ok(portalCookie);
+    assert.match(portalCookie, /httponly/i);
+    const spent = await post('/api/portal/login', {
+      email: 'mira.holz@praxis.test',
+      code: fresh,
+    });
+    assert.equal(spent.status, 401);
+    assert.equal(sessionCookie(spent), undefined);
+    const resetGone = await post('/api/portal/password-reset', {
+      email: 'mira.holz@praxis.test',
+    });
+    assert.equal(resetGone.status, 404);
 
     const staffBlocked = await fetch(`${base}/api/patients/${mira.id}`, {
       headers: { cookie: pair(portalCookie) },
@@ -242,64 +279,54 @@ describe('Patientenportal', { concurrency: 1 }, () => {
     assert.match(await messageOf(active), /schon eingerichtet/);
   });
 
-  it('setzt das Passwort nur innerhalb der Gültigkeit zurück', async () => {
+  it('sperrt den Code nach fünf Fehlversuchen und lässt einen neuen zu', async () => {
     const cookie = await adminCookie();
     const patient = await createPatient(cookie, 'Ruth Kern', 'ruth.kern@praxis.test');
     sink.messages.length = 0;
     const invited = await send(`/api/patients/${patient.id}/portal-invite`, cookie, 'POST');
     assert.equal(invited.status, 200);
     const token = tokenFrom(sink.messages[0] ?? '', 'einladung');
-    const registered = await post('/api/portal/register', {
-      token,
-      password: 'erstes-portal-passwort',
-      passwordRepeat: 'erstes-portal-passwort',
-    });
-    assert.equal(registered.status, 204);
+    assert.equal((await post('/api/portal/confirm', { token })).status, 204);
 
     sink.messages.length = 0;
-    const unknown = await post('/api/portal/password-reset', { email: 'niemand@praxis.test' });
-    assert.equal(unknown.status, 200);
-    assert.equal(sink.messages.length, 0);
-    const requested = await post('/api/portal/password-reset', { email: 'ruth.kern@praxis.test' });
-    assert.equal(requested.status, 200);
-    const resetToken = tokenFrom(sink.messages[0] ?? '', 'passwort-zuruecksetzen');
-    assert.ok(resetToken);
-    await prisma.portalPasswordResetToken.update({
-      where: { tokenHash: hashToken(resetToken) },
-      data: { expiresAt: new Date('2020-01-01T00:00:00.000Z') },
+    await post('/api/portal/login-code', { email: 'ruth.kern@praxis.test' });
+    const first = codeFrom(sink.messages[0] ?? '');
+    sink.messages.length = 0;
+    await post('/api/portal/login-code', { email: 'ruth.kern@praxis.test' });
+    const second = codeFrom(sink.messages[0] ?? '');
+    assert.notEqual(second, first);
+    const replaced = await post('/api/portal/login', {
+      email: 'ruth.kern@praxis.test',
+      code: first,
     });
-    const expired = await post('/api/portal/password-reset/confirm', {
-      token: resetToken,
-      password: 'zweites-portal-passwort',
-      passwordRepeat: 'zweites-portal-passwort',
+    assert.equal(replaced.status, 401);
+    assert.equal(sessionCookie(replaced), undefined);
+
+    const wrong = second === '111111' ? '222222' : '111111';
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const rejected = await post('/api/portal/login', {
+        email: 'ruth.kern@praxis.test',
+        code: wrong,
+      });
+      assert.equal(rejected.status, 401);
+      assert.equal(sessionCookie(rejected), undefined);
+    }
+    const locked = await post('/api/portal/login', {
+      email: 'ruth.kern@praxis.test',
+      code: second,
     });
-    assert.equal(expired.status, 422);
+    assert.equal(locked.status, 401);
+    assert.equal(sessionCookie(locked), undefined);
 
     sink.messages.length = 0;
-    await post('/api/portal/password-reset', { email: 'ruth.kern@praxis.test' });
-    const fresh = tokenFrom(sink.messages[0] ?? '', 'passwort-zuruecksetzen');
-    const confirmed = await post('/api/portal/password-reset/confirm', {
-      token: fresh,
-      password: 'zweites-portal-passwort',
-      passwordRepeat: 'zweites-portal-passwort',
-    });
-    assert.equal(confirmed.status, 204);
-    const spent = await post('/api/portal/password-reset/confirm', {
-      token: fresh,
-      password: 'drittes-portal-passwort',
-      passwordRepeat: 'drittes-portal-passwort',
-    });
-    assert.equal(spent.status, 422);
-    const oldLogin = await post('/api/portal/login', {
+    await post('/api/portal/login-code', { email: 'ruth.kern@praxis.test' });
+    const fresh = codeFrom(sink.messages[0] ?? '');
+    const login = await post('/api/portal/login', {
       email: 'ruth.kern@praxis.test',
-      password: 'erstes-portal-passwort',
+      code: fresh,
     });
-    assert.equal(oldLogin.status, 401);
-    const newLogin = await post('/api/portal/login', {
-      email: 'ruth.kern@praxis.test',
-      password: 'zweites-portal-passwort',
-    });
-    assert.equal(newLogin.status, 200);
+    assert.equal(login.status, 200);
+    assert.ok(sessionCookie(login));
   });
 
   it('legt ohne Mail kein Konto an und lehnt doppelte oder fehlende Adressen ab', async () => {
@@ -370,6 +397,33 @@ describe('Patientenportal', { concurrency: 1 }, () => {
       const raw = readFileSync(join(MAIL_DEBUG_DIR, created[0] ?? ''), 'utf8');
       assert.match(raw, /debug\.portal@praxis\.test/);
       assert.match(raw, /portal\/einladung\?token=/);
+      const token = tokenFrom(raw, 'einladung');
+      assert.equal((await post('/api/portal/confirm', { token })).status, 204);
+      const beforeCode = new Set(readdirSync(MAIL_DEBUG_DIR));
+      sink.messages.length = 0;
+      const requested = await post('/api/portal/login-code', {
+        email: 'debug.portal@praxis.test',
+      });
+      assert.equal(requested.status, 200);
+      assert.equal(sink.messages.length, 0);
+      const codeFiles = readdirSync(MAIL_DEBUG_DIR).filter((name) => !beforeCode.has(name));
+      assert.equal(codeFiles.length, 1);
+      const codeRaw = readFileSync(join(MAIL_DEBUG_DIR, codeFiles[0] ?? ''), 'utf8');
+      assert.match(codeRaw, /debug\.portal@praxis\.test/);
+      assert.match(codeRaw, /keine Mail an die Patientenadresse/);
+      const code = codeFrom(codeRaw);
+      const login = await post('/api/portal/login', {
+        email: 'debug.portal@praxis.test',
+        code,
+      });
+      assert.equal(login.status, 200);
+      assert.match(sessionCookie(login) ?? '', /httponly/i);
+      const spent = await post('/api/portal/login', {
+        email: 'debug.portal@praxis.test',
+        code,
+      });
+      assert.equal(spent.status, 401);
+      assert.equal(sessionCookie(spent), undefined);
     } finally {
       await send('/api/admin/mail-debug', cookie, 'PUT', { enabled: false });
     }
@@ -457,8 +511,14 @@ async function uploadDocument(
   return created;
 }
 
-function hashToken(token: string): string {
-  return createHash('sha256').update(token).digest('hex');
+function codeFrom(raw: string): string {
+  const decoded = raw
+    .replace(/=\r?\n/g, '')
+    .replace(/=([0-9A-Fa-f]{2})/g, (_, hex: string) =>
+      String.fromCharCode(Number.parseInt(hex, 16)),
+    );
+  const match = decoded.match(/lautet (\d{6})/);
+  return match?.[1] ?? '';
 }
 
 function provisionDatabase(): void {

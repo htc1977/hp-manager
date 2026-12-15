@@ -6,19 +6,9 @@ import {
   UnauthorizedException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { PASSWORD_RESET_NOTICE, type PortalAccountStatus, type PortalPrincipal } from '@hp/shared';
+import type { PortalAccountStatus, PortalPrincipal } from '@hp/shared';
 import { Prisma } from '@prisma/client';
-import {
-  hashPassword,
-  hashResetToken,
-  newResetToken,
-  passwordError,
-  repeatedPasswordError,
-  RESET_TOKEN_INVALID,
-  resetExpiresAt,
-  resetTokenUsable,
-  verifyPassword,
-} from '../auth/password';
+import { hashResetToken, newResetToken, resetTokenUsable } from '../auth/password';
 import { emailError, emailKeyOf } from '../auth/user-rules';
 import { SmtpMailer } from '../mail/smtp-mailer';
 import { withDatabase } from '../prisma/database';
@@ -33,12 +23,22 @@ import {
   PORTAL_REGISTER_INACTIVE,
   portalAccountInviteMail,
   portalLoginExpiresAt,
+  portalOtpMail,
   portalPageBase,
   usablePatientEmail,
 } from './portal-mail';
+import {
+  PORTAL_LOGIN_FAILED,
+  PORTAL_OTP_ATTEMPTS,
+  PORTAL_OTP_MINUTES,
+  PORTAL_OTP_NOTICE,
+  checkPortalCode,
+  hashPortalCode,
+  portalCodeExpiresAt,
+  randomPortalCode,
+} from './portal-otp';
 
 const ENTITY = 'portal_account';
-const LOGIN_FAILED = 'Anmeldung fehlgeschlagen.';
 
 type PreparedInvite = {
   accountId: number;
@@ -67,7 +67,7 @@ export class PortalAccountService {
       if (!patient) throw new NotFoundException('Patient nicht gefunden.');
       const account = await this.prisma.portalAccount.findUnique({ where: { patientId } });
       if (!account) return { state: 'none' };
-      return { state: account.passwordHash ? 'active' : 'invited' };
+      return { state: account.activatedAt ? 'active' : 'invited' };
     });
   }
 
@@ -106,9 +106,7 @@ export class PortalAccountService {
     return { state: 'invited' };
   }
 
-  async register(token: string, password: string, passwordRepeat: string): Promise<void> {
-    const secretError = repeatedPasswordError(password, passwordRepeat);
-    if (secretError) throw new UnprocessableEntityException(secretError);
+  async confirm(token: string): Promise<void> {
     const now = new Date();
     await withDatabase(() =>
       this.prisma.$transaction(async (tx) => {
@@ -116,7 +114,7 @@ export class PortalAccountService {
           where: { tokenHash: hashResetToken(token) },
           include: { account: { include: { patient: true } } },
         });
-        if (!row || !resetTokenUsable(row, now) || row.account.passwordHash) {
+        if (!row || !resetTokenUsable(row, now) || row.account.activatedAt) {
           throw new UnprocessableEntityException(PORTAL_LINK_INVALID);
         }
         if (!row.account.patient.active) {
@@ -139,11 +137,7 @@ export class PortalAccountService {
         }
         await tx.portalAccount.update({
           where: { id: row.accountId },
-          data: {
-            emailKey,
-            passwordHash: await hashPassword(password),
-            activatedAt: now,
-          },
+          data: { emailKey, activatedAt: now },
         });
         await tx.portalInviteToken.updateMany({
           where: { accountId: row.accountId, usedAt: null },
@@ -156,111 +150,109 @@ export class PortalAccountService {
             entityType: ENTITY,
             entityId: String(row.accountId),
             before: Prisma.JsonNull,
-            after: { passwordSet: true },
+            after: { emailConfirmed: true },
           },
         });
       }),
     );
   }
 
-  async login(email: string, password: string): Promise<PortalPrincipal> {
-    const fail = new UnauthorizedException(LOGIN_FAILED);
-    if (emailError(email) || passwordError(password)) throw fail;
+  async requestCode(email: string): Promise<string> {
+    if (!emailError(email)) {
+      await this.issueCode(email);
+    }
+    return PORTAL_OTP_NOTICE;
+  }
+
+  async login(email: string, code: string): Promise<PortalPrincipal> {
+    const fail = new UnauthorizedException(PORTAL_LOGIN_FAILED);
+    if (emailError(email)) throw fail;
+    const now = new Date();
+    const result = await withDatabase(() =>
+      this.prisma.$transaction(async (tx) => {
+        const account = await tx.portalAccount.findUnique({
+          where: { emailKey: emailKeyOf(email) },
+          include: { patient: { select: { id: true, name: true, active: true } } },
+        });
+        if (!account?.activatedAt || !account.patient.active) return { ok: false as const };
+        const row = await tx.portalLoginCode.findFirst({
+          where: { accountId: account.id },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        });
+        const check = checkPortalCode(row, code.trim(), now);
+        if (!check.ok || !row) {
+          if (row && !check.ok && check.countAttempt) {
+            await tx.portalLoginCode.update({
+              where: { id: row.id },
+              data: { attempts: { increment: 1 } },
+            });
+          }
+          return { ok: false as const };
+        }
+        const consumed = await tx.portalLoginCode.updateMany({
+          where: {
+            id: row.id,
+            usedAt: null,
+            attempts: { lt: PORTAL_OTP_ATTEMPTS },
+            expiresAt: { gt: now },
+          },
+          data: { usedAt: now },
+        });
+        if (consumed.count !== 1) return { ok: false as const };
+        return {
+          ok: true as const,
+          principal: { patientId: account.patient.id, name: account.patient.name },
+        };
+      }),
+    );
+    if (!result.ok) throw fail;
+    return result.principal;
+  }
+
+  private async issueCode(email: string): Promise<void> {
     const account = await withDatabase(() =>
       this.prisma.portalAccount.findUnique({
         where: { emailKey: emailKeyOf(email) },
-        include: { patient: { select: { id: true, name: true, active: true } } },
-      }),
-    );
-    if (!account?.passwordHash || !account.patient.active) throw fail;
-    const matches = await verifyPassword(password, account.passwordHash);
-    if (!matches) throw fail;
-    return { patientId: account.patient.id, name: account.patient.name };
-  }
-
-  async requestReset(email: string, pageBase: string, now = new Date()): Promise<void> {
-    if (emailError(email) || !portalPageBase(pageBase)) return;
-    await withDatabase(async () => {
-      const account = await this.prisma.portalAccount.findUnique({
-        where: { emailKey: emailKeyOf(email) },
         include: { patient: { select: { email: true, active: true } } },
-      });
-      if (!account?.passwordHash || !account.patient.active) return;
-      if (!usablePatientEmail(account.patient.email)) return;
-      const issued = newResetToken();
-      await this.prisma.$transaction(async (tx) => {
-        await tx.portalPasswordResetToken.updateMany({
-          where: { accountId: account.id, usedAt: null },
-          data: { usedAt: now },
-        });
-        await tx.portalPasswordResetToken.create({
-          data: {
-            accountId: account.id,
-            tokenHash: issued.tokenHash,
-            expiresAt: resetExpiresAt(now),
-            createdAt: now,
-          },
-        });
-      });
-      const url = `${pageBase}/portal/passwort-zuruecksetzen?token=${encodeURIComponent(issued.token)}`;
-      try {
-        await this.mail.sendPortalPassword(account.patient.email.trim(), url);
-      } catch (error) {
-        const name = error instanceof Error ? error.name : 'Versand';
-        this.logger.error(`Portal-Passwort an ${account.patient.email} fehlgeschlagen (${name}).`);
-      }
-    });
-  }
-
-  async confirmReset(
-    token: string,
-    password: string,
-    passwordRepeat: string,
-    now = new Date(),
-  ): Promise<void> {
-    const secretError = repeatedPasswordError(password, passwordRepeat);
-    if (secretError) throw new UnprocessableEntityException(secretError);
-    await withDatabase(() =>
-      this.prisma.$transaction(async (tx) => {
-        const row = await tx.portalPasswordResetToken.findUnique({
-          where: { tokenHash: hashResetToken(token) },
-          include: { account: { include: { patient: true } } },
-        });
-        if (!row || !resetTokenUsable(row, now) || !row.account.passwordHash) {
-          throw new UnprocessableEntityException(RESET_TOKEN_INVALID);
-        }
-        if (!row.account.patient.active) {
-          throw new UnprocessableEntityException(RESET_TOKEN_INVALID);
-        }
-        const consumed = await tx.portalPasswordResetToken.updateMany({
-          where: { id: row.id, usedAt: null, expiresAt: { gt: now } },
-          data: { usedAt: now },
-        });
-        if (consumed.count !== 1) throw new UnprocessableEntityException(RESET_TOKEN_INVALID);
-        await tx.portalAccount.update({
-          where: { id: row.accountId },
-          data: { passwordHash: await hashPassword(password) },
-        });
-        await tx.portalPasswordResetToken.updateMany({
-          where: { accountId: row.accountId, usedAt: null },
-          data: { usedAt: now },
-        });
-        await tx.auditEvent.create({
-          data: {
-            actor: row.account.patient.name,
-            at: now,
-            entityType: ENTITY,
-            entityId: String(row.accountId),
-            before: Prisma.JsonNull,
-            after: { passwordChanged: true },
-          },
-        });
       }),
     );
-  }
-
-  resetNotice(): string {
-    return PASSWORD_RESET_NOTICE;
+    if (!account?.activatedAt || !account.patient.active) return;
+    if (!usablePatientEmail(account.patient.email)) return;
+    const now = new Date();
+    const code = randomPortalCode();
+    const created = await withDatabase(() =>
+      this.prisma.portalLoginCode.create({
+        data: {
+          accountId: account.id,
+          codeHash: hashPortalCode(code),
+          expiresAt: portalCodeExpiresAt(now),
+          createdAt: now,
+        },
+      }),
+    );
+    const debug = await this.mail.debugEnabled();
+    try {
+      await this.mail.sendOutgoing(
+        {
+          to: account.patient.email.trim(),
+          ...portalOtpMail({ code, minutes: PORTAL_OTP_MINUTES, debug }),
+        },
+        'portal-code',
+      );
+    } catch (error) {
+      await withDatabase(() =>
+        this.prisma.portalLoginCode.delete({ where: { id: created.id } }),
+      ).catch(() => undefined);
+      const name = error instanceof Error ? error.name : 'Versand';
+      this.logger.error(`Portal-Code an ${account.patient.email} fehlgeschlagen (${name}).`);
+      return;
+    }
+    await withDatabase(() =>
+      this.prisma.portalLoginCode.updateMany({
+        where: { accountId: account.id, usedAt: null, id: { not: created.id } },
+        data: { usedAt: now },
+      }),
+    );
   }
 
   private async prepareInvite(patientId: number): Promise<PreparedInvite> {
@@ -277,7 +269,7 @@ export class PortalAccountService {
         throw new UnprocessableEntityException(PORTAL_EMAIL_TAKEN);
       }
       let account = await tx.portalAccount.findUnique({ where: { patientId: patient.id } });
-      if (account?.passwordHash) throw new UnprocessableEntityException(PORTAL_ALREADY_ACTIVE);
+      if (account?.activatedAt) throw new UnprocessableEntityException(PORTAL_ALREADY_ACTIVE);
       const now = new Date();
       let created = false;
       if (!account) {

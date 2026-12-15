@@ -27,11 +27,9 @@ import { TemplateListPage } from './anamnesis/TemplateListPage';
 import { TherapyDetailPage } from './therapy/TherapyDetailPage';
 import { TherapyFormPage } from './therapy/TherapyFormPage';
 import { PortalAnamnesisPage } from './portal/PortalAnamnesisPage';
-import { PortalForgotPage } from './portal/PortalForgotPage';
 import { PortalHomePage } from './portal/PortalHomePage';
 import { PortalInvitePage } from './portal/PortalInvitePage';
 import { PortalLoginPage } from './portal/PortalLoginPage';
-import { PortalResetPage } from './portal/PortalResetPage';
 import { PortalShell } from './portal/PortalShell';
 import { InvoiceDetailPage } from './invoices/InvoiceDetailPage';
 import { InvoiceDownloadPage } from './invoices/InvoiceDownloadPage';
@@ -46,8 +44,6 @@ export function App() {
       <Route path="/rechnung/:token" element={<InvoiceDownloadPage />} />
       <Route path="/portal/anmelden" element={<PortalLoginPage />} />
       <Route path="/portal/einladung" element={<PortalInvitePage />} />
-      <Route path="/portal/passwort-vergessen" element={<PortalForgotPage />} />
-      <Route path="/portal/passwort-zuruecksetzen" element={<PortalResetPage />} />
       <Route path="/portal" element={<PortalShell />}>
         <Route index element={<PortalHomePage />} />
         <Route path="anamnesen/:id" element={<PortalAnamnesisPage />} />

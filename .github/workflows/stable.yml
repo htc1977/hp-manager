@@ -1,0 +1,26 @@
+name: stable
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: image-stable
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    name: Image stable
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Veröffentlichen
+        uses: ./.github/actions/publish-image
+        with:
+          tag: stable
+          registry_username: ${{ vars.REGISTRY_USERNAME || github.actor }}
+          registry_password: ${{ secrets.REGISTRY_PASSWORD || secrets.GITHUB_TOKEN }}

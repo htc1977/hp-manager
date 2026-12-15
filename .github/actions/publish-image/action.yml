@@ -5,6 +5,14 @@ inputs:
   tag:
     description: Image-Tag, nightly oder stable
     required: true
+  registry:
+    description: Registry-Host. Leer bedeutet ghcr.io.
+    required: false
+    default: ''
+  image:
+    description: Image-Name ohne Host. Leer bedeutet der Repository-Name.
+    required: false
+    default: ''
   registry_username:
     description: Benutzer für die Registry-Anmeldung
     required: true
@@ -22,8 +30,8 @@ runs:
       id: target
       shell: bash
       env:
-        CONTAINER_REGISTRY: ${{ vars.CONTAINER_REGISTRY }}
-        CONTAINER_IMAGE: ${{ vars.CONTAINER_IMAGE }}
+        CONTAINER_REGISTRY: ${{ inputs.registry }}
+        CONTAINER_IMAGE: ${{ inputs.image }}
         INPUT_TAG: ${{ inputs.tag }}
       run: |
         set -eu

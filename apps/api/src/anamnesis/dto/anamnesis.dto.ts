@@ -17,6 +17,11 @@ export class AnamnesisTemplateActiveDto {
   active!: boolean;
 }
 
+export class AnamnesisAssignDto {
+  @IsInt({ message: 'Die Vorlage fehlt.' })
+  templateId!: number;
+}
+
 export class AnamnesisCreateDto {
   @IsInt({ message: 'Die Vorlage fehlt.' })
   templateId!: number;

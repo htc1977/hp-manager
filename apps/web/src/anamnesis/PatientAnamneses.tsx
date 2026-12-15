@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { AnamnesisListItem } from '@hp/shared';
+import type { AnamnesisListItem, AnamnesisRecord, AnamnesisTemplateOption } from '@hp/shared';
 import { Link } from 'react-router';
 import { ApiError, api } from '../api';
 import { formatGermanDate } from '../patients/format';
@@ -7,7 +7,13 @@ import { formatGermanDate } from '../patients/format';
 export function PatientAnamneses({ patientId }: { patientId: number }) {
   const [items, setItems] = useState<AnamnesisListItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [assigning, setAssigning] = useState(false);
+  const [templates, setTemplates] = useState<AnamnesisTemplateOption[] | null>(null);
+  const [templateId, setTemplateId] = useState(0);
+  const [sending, setSending] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -25,17 +31,103 @@ export function PatientAnamneses({ patientId }: { patientId: number }) {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [patientId]);
+  }, [patientId, reloadKey]);
+
+  function openAssign() {
+    setAssigning(true);
+    setError(null);
+    setNotice(null);
+    if (templates) return;
+    api<AnamnesisTemplateOption[]>('/api/anamnesis-templates/options')
+      .then((rows) => {
+        setTemplates(rows);
+        setTemplateId(rows[0]?.id ?? 0);
+      })
+      .catch((caught: unknown) => {
+        setError(
+          caught instanceof ApiError ? caught.message : 'Die Vorlagen sind nicht erreichbar.',
+        );
+      });
+  }
+
+  async function assign() {
+    if (templateId === 0 || sending) return;
+    setSending(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await api<AnamnesisRecord>(`/api/patients/${patientId}/anamneses/assign`, {
+        method: 'POST',
+        body: JSON.stringify({ templateId }),
+      });
+      setNotice('Die E-Mail mit dem Portal-Link ist unterwegs.');
+      setAssigning(false);
+      setReloadKey((value) => value + 1);
+    } catch (caught: unknown) {
+      setError(
+        caught instanceof ApiError
+          ? caught.message
+          : 'Die Anamnese konnte nicht zugewiesen werden.',
+      );
+    } finally {
+      setSending(false);
+    }
+  }
 
   return (
     <section id="anamnesen">
       <div className="page-head">
         <h2>Anamnesen</h2>
-        <Link className="button" to={`/patienten/${patientId}/anamnesen/neu`}>
-          Anamnese ausfüllen
-        </Link>
+        <div className="head-actions">
+          <button type="button" className="button ghost" onClick={openAssign}>
+            Anamnese zuweisen
+          </button>
+          <Link className="button" to={`/patienten/${patientId}/anamnesen/neu`}>
+            Anamnese ausfüllen
+          </Link>
+        </div>
       </div>
+      {notice ? <p className="banner note">{notice}</p> : null}
       {error ? <p className="banner error">{error}</p> : null}
+      {assigning ? (
+        <div className="panel assign-panel">
+          {templates && templates.length === 0 ? (
+            <p className="muted">Es gibt keine aktive Anamnese-Vorlage.</p>
+          ) : (
+            <div className="form-grid flat">
+              <label className="span-2">
+                Vorlage
+                <select
+                  aria-label="Vorlage"
+                  value={templateId === 0 ? '' : String(templateId)}
+                  onChange={(event) => setTemplateId(Number(event.target.value))}
+                >
+                  {templates === null ? <option value="">Vorlagen werden geladen …</option> : null}
+                  {(templates ?? []).map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
+          <p className="muted">Der Patient erhält eine E-Mail mit dem Link zum Portal.</p>
+          <div className="form-actions">
+            <button type="button" className="button ghost" onClick={() => setAssigning(false)}>
+              Abbrechen
+            </button>
+            <button
+              type="button"
+              className="button"
+              disabled={sending || templateId === 0}
+              onClick={() => void assign()}
+            >
+              {sending ? 'Wird gesendet …' : 'Zuweisen'}
+            </button>
+          </div>
+        </div>
+      ) : null}
       <div className="table-wrap">
         <table className="data">
           <thead>
@@ -53,7 +145,10 @@ export function PatientAnamneses({ patientId }: { patientId: number }) {
                     {formatGermanDate(item.date)}
                   </Link>
                 </td>
-                <td>{item.templateName}</td>
+                <td>
+                  {item.templateName}
+                  {item.portal ? <span className="muted"> · Portal</span> : null}
+                </td>
                 <td>{item.excerpt || '—'}</td>
               </tr>
             ))}

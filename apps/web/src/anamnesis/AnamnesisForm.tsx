@@ -111,14 +111,12 @@ export function AnamnesisForm({
             onChange={(event) => setDate(event.target.value)}
           />
         </label>
-        {fields.map((field) => (
-          <FieldInput
-            key={field.key}
-            field={field}
-            value={answers[field.key]}
-            onChange={(value) => setAnswer(field.key, value)}
-          />
-        ))}
+        <AnamnesisFieldInputs
+          fields={fields}
+          answers={answers}
+          onChange={setAnswer}
+          enforceRequired
+        />
       </div>
       <div className="form-actions">
         {onCancel ? (
@@ -134,16 +132,41 @@ export function AnamnesisForm({
   );
 }
 
+export function AnamnesisFieldInputs({
+  fields,
+  answers,
+  onChange,
+  enforceRequired = false,
+}: {
+  fields: AnamnesisField[];
+  answers: AnamnesisAnswers;
+  onChange: (key: string, value: string | string[]) => void;
+  enforceRequired?: boolean;
+}) {
+  return fields.map((field) => (
+    <FieldInput
+      key={field.key}
+      field={field}
+      value={answers[field.key]}
+      enforceRequired={enforceRequired}
+      onChange={(value) => onChange(field.key, value)}
+    />
+  ));
+}
+
 function FieldInput({
   field,
   value,
   onChange,
+  enforceRequired,
 }: {
   field: AnamnesisField;
   value: string | string[] | undefined;
   onChange: (value: string | string[]) => void;
+  enforceRequired: boolean;
 }) {
   const caption = field.required ? `${field.label} (Pflicht)` : field.label;
+  const required = enforceRequired && field.required;
   if (field.type === 'text') {
     return (
       <label className="span-2">
@@ -151,7 +174,7 @@ function FieldInput({
         <textarea
           rows={5}
           maxLength={ANAMNESIS_TEXT_MAX}
-          required={field.required}
+          required={required}
           value={textOf(value)}
           onChange={(event) => onChange(event.target.value)}
         />
@@ -166,7 +189,7 @@ function FieldInput({
           type="date"
           min={ANAMNESIS_DATE_MIN}
           max={ANAMNESIS_DATE_MAX}
-          required={field.required}
+          required={required}
           value={textOf(value)}
           onChange={(event) => onChange(event.target.value)}
         />
@@ -178,7 +201,7 @@ function FieldInput({
       <label>
         {caption}
         <select
-          required={field.required}
+          required={required}
           value={textOf(value)}
           onChange={(event) => onChange(event.target.value)}
         >

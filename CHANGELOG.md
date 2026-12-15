@@ -32,3 +32,7 @@ Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist
 - Anamnesen ausfüllen und ändern. Die Patientenseite zeigt sie neueste zuerst. Eine deaktivierte Vorlage ist für neue Anamnesen nicht wählbar.
 - Therapiepläne anlegen, ändern und einem Patienten zuordnen. Die Patientenseite zeigt sie neueste zuerst.
 - Anlegen und Ändern von Vorlagen, Anamnesen und Therapieplänen schreiben ein AuditEvent.
+- Anamnese-Bögen können einem Patienten zugewiesen werden. Die E-Mail enthält einen einmaligen Link zur Portal-Anmeldung. Ohne gültige Adresse wird nichts zugewiesen und nichts versendet.
+- Im Portal füllt der Patient den Bogen auf schmalen Displays aus. Antworten werden sofort gespeichert. „Anamnese beendet“ legt eine Version mit Zeitstempel an.
+- Mitarbeiter sehen an der Anamnese die Versionen und die Änderungen zwischen zwei Versionen.
+- Das Suchfeld „Patienten suchen“ in den Termin- und Sitzungslisten steht auf einer Höhe mit den benachbarten Feldern.

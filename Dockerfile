@@ -73,7 +73,7 @@ COPY docker/entrypoint.sh /opt/hp/entrypoint.sh
 COPY docker/apply-database-env.mjs /opt/hp/apply-database-env.mjs
 
 RUN chmod +x /opt/hp/entrypoint.sh \
-  && mkdir -p /config /invoices /documents /data
+  && mkdir -p /config /invoices /documents /data /_debug
 
 EXPOSE 3000
 

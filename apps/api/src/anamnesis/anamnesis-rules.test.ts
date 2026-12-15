@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { AnamnesisField } from '@hp/shared';
+import { compareAnamnesisAnswers } from '@hp/shared';
 import {
   anamnesisDraft,
   anamnesisExcerpt,
   answersError,
+  emptyAnswers,
   templateDraft,
   templateError,
+  workingAnswers,
+  workingAnswersError,
 } from './anamnesis-rules';
 
 const today = '2026-12-15';
@@ -85,5 +89,22 @@ describe('Anamnese-Antworten', () => {
     assert.equal(draft.answers.f1, 'Schmerz');
     assert.deepEqual(draft.answers.f4, ['Kopf', 'Rücken']);
     assert.equal(anamnesisExcerpt(fields, draft.answers), 'Schmerz');
+  });
+
+  it('erlaubt leere Pflichtfelder im Arbeitsstand und vergleicht Versionen', () => {
+    assert.equal(workingAnswersError(fields, {}), null);
+    assert.equal(answersError(fields, '2026-06-01', {}, today), '„Beschwerden“ fehlt.');
+    const blank = emptyAnswers(fields);
+    assert.equal(blank.f1, '');
+    assert.deepEqual(blank.f4, []);
+    assert.equal(
+      workingAnswersError(fields, { f2: 'mittel' }),
+      '„Schlaf“ enthält eine unbekannte Auswahl.',
+    );
+    const next = workingAnswers(fields, { f1: 'Druck', f4: ['Rücken'] });
+    const changes = compareAnamnesisAnswers(fields, blank, next);
+    assert.equal(changes.find((change) => change.key === 'f1')?.changed, true);
+    assert.equal(changes.find((change) => change.key === 'f2')?.changed, false);
+    assert.equal(changes.find((change) => change.key === 'f4')?.after, 'Rücken');
   });
 });

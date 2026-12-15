@@ -5,6 +5,7 @@ import { ApiError, api } from '../api';
 import { formatGermanDate, formatGermanTimestamp } from '../patients/format';
 import { AnamnesisAnswersView } from './AnamnesisAnswers';
 import { AnamnesisForm } from './AnamnesisForm';
+import { AnamnesisVersions } from './AnamnesisVersions';
 import { anamnesisAuditLines } from './format';
 
 export function AnamnesisDetailPage() {
@@ -84,11 +85,15 @@ export function AnamnesisDetailPage() {
       {anamnesis && !editing ? (
         <>
           <AnamnesisAnswersView fields={anamnesis.fields} answers={anamnesis.answers} />
-          <div className="form-actions">
-            <button type="button" className="button" onClick={() => setEditing(true)}>
-              Bearbeiten
-            </button>
-          </div>
+          {anamnesis.portal ? (
+            <AnamnesisVersions anamnesis={anamnesis} />
+          ) : (
+            <div className="form-actions">
+              <button type="button" className="button" onClick={() => setEditing(true)}>
+                Bearbeiten
+              </button>
+            </div>
+          )}
           <h2>Änderungen</h2>
           {anamnesis.audit.length === 0 ? (
             <p className="muted">Noch keine Änderungen.</p>

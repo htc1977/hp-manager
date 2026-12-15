@@ -12,11 +12,15 @@ import {
   Post,
   Req,
 } from '@nestjs/common';
+import type { AppConfig } from '@hp/shared';
 import type { Request } from 'express';
 import { actorFrom } from '../audit/actor';
+import { resetPageBase } from '../auth/user-rules';
+import { APP_CONFIG } from '../config/app-config';
 import { parseDto } from '../http/parse-dto';
 import { requireAdministrator } from '../users/access';
 import {
+  AnamnesisAssignDto,
   AnamnesisCreateDto,
   AnamnesisTemplateActiveDto,
   AnamnesisTemplateWriteDto,
@@ -90,7 +94,10 @@ export class AnamnesisTemplateController {
 
 @Controller()
 export class AnamnesisController {
-  constructor(@Inject(AnamnesisService) private readonly anamnesis: AnamnesisService) {}
+  constructor(
+    @Inject(AnamnesisService) private readonly anamnesis: AnamnesisService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+  ) {}
 
   @Get('anamnesis-templates/options')
   options() {
@@ -100,6 +107,22 @@ export class AnamnesisController {
   @Get('patients/:patientId/anamneses')
   listForPatient(@Param('patientId', patientIdPipe) patientId: number) {
     return this.anamnesis.listForPatient(patientId);
+  }
+
+  @Post('patients/:patientId/anamneses/assign')
+  @HttpCode(HttpStatus.CREATED)
+  async assign(
+    @Param('patientId', patientIdPipe) patientId: number,
+    @Body() body: unknown,
+    @Req() request: Request,
+  ) {
+    const parsed = await parseDto(AnamnesisAssignDto, body);
+    return this.anamnesis.assign(
+      patientId,
+      parsed.templateId,
+      pageBase(request, this.config),
+      actorFrom(request),
+    );
   }
 
   @Post('patients/:patientId/anamneses')
@@ -129,4 +152,14 @@ export class AnamnesisController {
   ) {
     return this.anamnesis.update(id, await parseDto(AnamnesisUpdateDto, body), actorFrom(request));
   }
+}
+
+function pageBase(request: Request, config: AppConfig): string {
+  if (config.app.publicUrl) return config.app.publicUrl;
+  const forwarded = request.get('x-forwarded-proto')?.split(',')[0]?.trim();
+  return resetPageBase({
+    origin: request.get('origin'),
+    protocol: forwarded || request.protocol,
+    host: request.get('host'),
+  });
 }

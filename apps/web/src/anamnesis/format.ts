@@ -1,5 +1,5 @@
 import type { AnamnesisAuditChange, AnamnesisAuditValue, AnamnesisField } from '@hp/shared';
-import { formatGermanDate } from '../patients/format';
+import { formatGermanDate, formatGermanTimestamp } from '../patients/format';
 
 const fixedLabels: Record<string, string> = {
   date: 'Datum',
@@ -7,6 +7,7 @@ const fixedLabels: Record<string, string> = {
   name: 'Name',
   active: 'Aktiv',
   fields: 'Felder',
+  versionAt: 'Version',
 };
 
 export function anamnesisAuditLines(
@@ -14,6 +15,7 @@ export function anamnesisAuditLines(
   fields: AnamnesisField[] = [],
 ): string[] {
   if (!event.before && event.after) {
+    if (event.after.versionAt) return ['Version angelegt'];
     return [event.after.templateName ? 'Anamnese angelegt' : 'Vorlage angelegt'];
   }
   const labels = { ...fixedLabels };
@@ -59,6 +61,7 @@ function show(
 ): string {
   if (value === undefined || value === null || value === '') return '—';
   if (typeof value === 'boolean') return value ? 'ja' : 'nein';
+  if (key === 'versionAt') return formatGermanTimestamp(value);
   const dated =
     key === 'date' || fields.some((field) => field.key === key && field.type === 'date');
   if (dated && /^\d{4}-\d{2}-\d{2}$/.test(value)) return formatGermanDate(value);

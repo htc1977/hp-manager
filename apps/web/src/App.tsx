@@ -26,11 +26,20 @@ import { TemplateFormPage } from './anamnesis/TemplateFormPage';
 import { TemplateListPage } from './anamnesis/TemplateListPage';
 import { TherapyDetailPage } from './therapy/TherapyDetailPage';
 import { TherapyFormPage } from './therapy/TherapyFormPage';
+import { PortalAnamnesisPage } from './portal/PortalAnamnesisPage';
+import { PortalHomePage } from './portal/PortalHomePage';
+import { PortalLoginPage } from './portal/PortalLoginPage';
+import { PortalShell } from './portal/PortalShell';
 import { UserAdminPage } from './users/UserAdminPage';
 
 export function App() {
   return (
     <Routes>
+      <Route path="/portal/anmelden" element={<PortalLoginPage />} />
+      <Route path="/portal" element={<PortalShell />}>
+        <Route index element={<PortalHomePage />} />
+        <Route path="anamnesen/:id" element={<PortalAnamnesisPage />} />
+      </Route>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/passwort-vergessen" element={<ForgotPasswordPage />} />
       <Route path="/passwort-zuruecksetzen" element={<ResetPasswordPage />} />

@@ -24,6 +24,7 @@ body {
 
 .page-head {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
   gap: 1rem;
@@ -153,6 +154,21 @@ table.data td {
   border-radius: 0;
   background: #f4ead2;
   color: #6a4b16;
+}
+
+.banner.note {
+  background: #f4ead2;
+  color: #6a4b16;
+}
+
+.head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.assign-panel {
+  margin-bottom: 1rem;
 }
 
 .icon-action,
@@ -334,13 +350,15 @@ a.row-link:hover,
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem 1rem;
-  align-items: center;
+  align-items: flex-end;
   margin-bottom: 1rem;
 }
 
 .toolbar input[type='search'],
 .toolbar input[type='date'],
 .toolbar select {
+  box-sizing: border-box;
+  height: 2.45rem;
   border: 1px solid var(--color-line);
   border-radius: 0.35rem;
   padding: 0.45rem 0.55rem;
@@ -348,7 +366,7 @@ a.row-link:hover,
   font: inherit;
 }
 
-.toolbar input[type='search'] {
+.toolbar > input[type='search'] {
   flex: 1 1 16rem;
   min-width: 12rem;
 }
@@ -367,7 +385,25 @@ a.row-link:hover,
   min-width: 12rem;
 }
 
+.picker-chosen {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  height: 2.45rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.35rem;
+  padding: 0 0.25rem 0 0.55rem;
+  background: #fff;
+}
+
+.picker-chosen .button {
+  padding: 0.2rem 0.55rem;
+}
+
 .picker input[type='search'] {
+  flex: 0 0 auto;
   width: 100%;
   min-width: 0;
 }
@@ -673,6 +709,78 @@ fieldset.choice legend {
 
   .kpi-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+.portal-shell {
+  min-height: 100dvh;
+  box-sizing: border-box;
+  padding: 1rem 1rem 2.5rem;
+}
+
+.portal-shell .page {
+  width: min(40rem, 100%);
+  margin: 0 auto;
+}
+
+.portal-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.portal-list a {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.85rem 0.9rem;
+  background: #fff;
+  border: 1px solid var(--color-line);
+  border-radius: 0.5rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.portal-fill input:not([type='checkbox']):not([type='radio']),
+.portal-fill select,
+.portal-fill textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font-size: 1rem;
+}
+
+.portal-fill .checkline {
+  justify-content: flex-start;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 2.75rem;
+  align-items: center;
+}
+
+.portal-fill .checkline input {
+  flex: 0 0 auto;
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.portal-fill .button.finish {
+  width: 100%;
+}
+
+.save-state {
+  min-height: 1.2rem;
+  margin: 0.6rem 0 0;
+}
+
+tr.diff-changed {
+  background: #fff6df;
+}
+
+@media (min-width: 720px) {
+  .portal-fill .button.finish {
+    width: auto;
   }
 }
 

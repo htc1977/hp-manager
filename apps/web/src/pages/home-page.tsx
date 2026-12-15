@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { TaskList } from '../appointments/TaskList';
 import { useAuth } from '../auth/auth-context';
 
 export function HomePage() {
@@ -8,11 +9,16 @@ export function HomePage() {
       <h1>Übersicht</h1>
       <p className="lead">Guten Tag{user ? `, ${user.displayName}` : ''}.</p>
       <p>
+        <Link className="text-link" to="/termine">
+          Termine
+        </Link>
+        {' · '}
         <Link className="text-link" to="/sitzungen">
           Nicht abgerechnete Sitzungen
         </Link>
       </p>
-      <p className="muted">Termine und Belege folgen in den nächsten Ausbaustufen.</p>
+      <h2>Offene Aufgaben</h2>
+      <TaskList limit={5} />
     </section>
   );
 }

@@ -1,0 +1,185 @@
+export const APPOINTMENT_PAGE_SIZE = 30;
+export const APPOINTMENT_TITLE_MAX = 200;
+export const APPOINTMENT_LOCATION_MAX = 200;
+export const APPOINTMENT_NOTES_MAX = 4_000;
+
+export const APPOINTMENT_STATUSES = [
+  { key: 'confirmed', label: 'bestätigt' },
+  { key: 'externally_changed', label: 'extern geändert' },
+  { key: 'externally_deleted', label: 'extern gelöscht' },
+] as const;
+
+export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number]['key'];
+
+export function appointmentStatusLabel(key: string): string {
+  return APPOINTMENT_STATUSES.find((item) => item.key === key)?.label ?? key;
+}
+
+export const APPOINTMENT_TASK_KINDS = [
+  { key: 'moved', label: 'verschoben' },
+  { key: 'deleted', label: 'gelöscht' },
+] as const;
+
+export type AppointmentTaskKind = (typeof APPOINTMENT_TASK_KINDS)[number]['key'];
+
+export function appointmentTaskKindLabel(key: string): string {
+  return APPOINTMENT_TASK_KINDS.find((item) => item.key === key)?.label ?? key;
+}
+
+export const APPOINTMENT_DECISIONS = [
+  'accept',
+  'reject',
+  'adjust',
+  'reactivate',
+  'acknowledge',
+] as const;
+
+export type AppointmentDecision = (typeof APPOINTMENT_DECISIONS)[number];
+
+/** CalDAV aus der Administration. Das Passwort steht hier nicht. */
+export interface CaldavSettingsView {
+  calendarUrl: string;
+  username: string;
+  passwordSet: boolean;
+}
+
+export interface CaldavSettingsWrite {
+  calendarUrl: string;
+  username: string;
+  password: string | null;
+}
+
+export interface CaldavTestResult {
+  ok: true;
+  displayName: string;
+}
+
+export const CALDAV_SYNC_JOB = 'caldav_sync';
+export const CALDAV_SYNC_LABEL = 'CalDAV-Abgleich';
+export const CALDAV_SYNC_SCHEDULE_LABEL = 'alle 15 Minuten';
+
+export type SyncTrigger = 'manual' | 'schedule';
+export type SyncRunStatus = 'running' | 'succeeded' | 'succeeded_with_warnings' | 'failed';
+
+export function syncRunStatusLabel(status: string): string {
+  switch (status) {
+    case 'succeeded':
+      return 'Erfolg';
+    case 'succeeded_with_warnings':
+      return 'Erfolg mit Warnungen';
+    case 'failed':
+      return 'Fehler';
+    case 'running':
+      return 'läuft';
+    default:
+      return status;
+  }
+}
+
+export interface SyncRunView {
+  id: number;
+  job: string;
+  trigger: SyncTrigger;
+  status: SyncRunStatus;
+  startedAt: string;
+  finishedAt: string | null;
+  createdCount: number;
+  updatedCount: number;
+  externalCount: number;
+  protocol: string | null;
+}
+
+export interface CaldavJobView {
+  job: typeof CALDAV_SYNC_JOB;
+  label: string;
+  scheduleLabel: string;
+  enabled: boolean;
+  running: boolean;
+  lastRun: SyncRunView | null;
+}
+
+export interface CaldavJobOverview {
+  job: CaldavJobView;
+  runs: SyncRunView[];
+}
+
+/** Termin, wie Formular und Detail ihn sprechen. Zeitpunkte sind ISO-UTC. */
+export interface AppointmentRecord {
+  id: number;
+  patientId: number;
+  patientName: string;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  location: string;
+  notes: string;
+  status: AppointmentStatus;
+  uid: string;
+  proposedStartsAt: string | null;
+  proposedEndsAt: string | null;
+  pendingSync: boolean;
+  syncWarning: string | null;
+}
+
+export interface AppointmentWrite {
+  patientId: number;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  location: string;
+  notes: string;
+}
+
+export interface AppointmentListItem {
+  id: number;
+  patientId: number;
+  patientName: string;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  status: AppointmentStatus;
+  openTask: boolean;
+}
+
+export interface AppointmentListResponse {
+  items: AppointmentListItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface AppointmentTaskItem {
+  id: number;
+  appointmentId: number;
+  patientId: number;
+  patientName: string;
+  title: string;
+  kind: AppointmentTaskKind;
+  status: 'open' | 'done';
+  message: string;
+  startsAt: string;
+  endsAt: string;
+  proposedStartsAt: string | null;
+  proposedEndsAt: string | null;
+  createdAt: string;
+}
+
+export interface AppointmentTaskListResponse {
+  items: AppointmentTaskItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface AppointmentAuditChange {
+  id: number;
+  actor: string;
+  at: string;
+  before: Record<string, string | null> | null;
+  after: Record<string, string | null> | null;
+}
+
+export interface AppointmentDetail extends AppointmentRecord {
+  openTask: AppointmentTaskItem | null;
+  audit: AppointmentAuditChange[];
+}

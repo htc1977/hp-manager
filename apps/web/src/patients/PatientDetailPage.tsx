@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import type { PatientDetail, PatientWrite } from '@hp/shared';
 import { Link, useParams } from 'react-router';
 import { ApiError, api } from '../api';
+import { PatientAppointments } from '../appointments/PatientAppointments';
+import { formatBerlinDateTime } from '../appointments/format';
 import { PatientActiveSwitch } from './PatientActiveSwitch';
 import { PatientForm } from './PatientForm';
 import { PatientSessions } from '../sessions/PatientSessions';
@@ -87,8 +89,17 @@ export function PatientDetailPage() {
               }
               empty="keine"
             />
-            <Indicator title="Nächster Termin" value={null} empty="folgt" />
+            <Indicator
+              title="Nächster Termin"
+              value={
+                patient.indicators.nextAppointment
+                  ? formatBerlinDateTime(patient.indicators.nextAppointment)
+                  : null
+              }
+              empty="keine"
+            />
           </div>
+          <PatientAppointments patientId={patient.id} />
           <PatientSessions patientId={patient.id} />
           <h2>Änderungen</h2>
           {patient.audit.length === 0 ? (

@@ -1,8 +1,13 @@
 import { ADMINISTRATOR_ROLE } from '@hp/shared';
 import { Navigate, Outlet, Route, Routes } from 'react-router';
 import { useAuth } from './auth/auth-context';
+import { CaldavPage } from './administration/CaldavPage';
 import { MailDebugPage } from './administration/MailDebugPage';
 import { SmtpPage } from './administration/SmtpPage';
+import { AppointmentDetailPage } from './appointments/AppointmentDetailPage';
+import { AppointmentFormPage } from './appointments/AppointmentFormPage';
+import { AppointmentListPage } from './appointments/AppointmentListPage';
+import { TaskListPage } from './appointments/TaskListPage';
 import { ModalProvider } from './layout/Modal';
 import { Shell } from './layout/shell';
 import { ForgotPasswordPage } from './pages/forgot-password-page';
@@ -32,9 +37,14 @@ export function App() {
           <Route path="/patienten/:id/sitzungen/:sessionId" element={<SessionDetailPage />} />
           <Route path="/patienten/:id" element={<PatientDetailPage />} />
           <Route path="/sitzungen" element={<SessionListPage />} />
+          <Route path="/termine" element={<AppointmentListPage />} />
+          <Route path="/termine/neu" element={<AppointmentFormPage />} />
+          <Route path="/termine/:id" element={<AppointmentDetailPage />} />
+          <Route path="/aufgaben" element={<TaskListPage />} />
           <Route element={<RequireAdmin />}>
             <Route path="/administration/benutzer" element={<UserAdminPage />} />
             <Route path="/administration/smtp" element={<SmtpPage />} />
+            <Route path="/administration/kalender" element={<CaldavPage />} />
             <Route path="/administration/versand-debug" element={<MailDebugPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

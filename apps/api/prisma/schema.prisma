@@ -81,6 +81,7 @@ model Patient {
   createdAt    DateTime      @map("created_at")
   updatedAt    DateTime      @map("updated_at")
   sessionNotes SessionNote[]
+  appointments Appointment[]
 
   @@index([active, name], map: "patient_active_name")
   @@index([email], map: "patient_email")
@@ -104,6 +105,51 @@ model SessionNote {
   @@index([patientId, occurredOn], map: "session_note_patient_date")
   @@index([billingStatus, occurredOn], map: "session_note_billing_date")
   @@map("session_note")
+}
+
+/// Termin der Praxis. Die UID bleibt über den CalDAV-Abgleich stabil.
+model Appointment {
+  id               Int               @id @default(autoincrement())
+  patientId        Int               @map("patient_id")
+  patient          Patient           @relation(fields: [patientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  title            String            @db.VarChar(200)
+  startsAt         DateTime          @map("starts_at")
+  endsAt           DateTime          @map("ends_at")
+  location         String            @default("") @db.VarChar(200)
+  notes            String            @default("") @db.Text
+  status           String            @default("confirmed") @db.VarChar(32)
+  uid              String            @unique @db.VarChar(255)
+  remoteHref       String?           @map("remote_href") @db.VarChar(500)
+  caldavEtag       String?           @map("caldav_etag") @db.VarChar(500)
+  caldavSequence   Int               @default(0) @map("caldav_sequence")
+  remoteModifiedAt DateTime?         @map("remote_modified_at")
+  needsPush        Boolean           @default(true) @map("needs_push")
+  proposedStartsAt DateTime?         @map("proposed_starts_at")
+  proposedEndsAt   DateTime?         @map("proposed_ends_at")
+  createdAt        DateTime          @map("created_at")
+  updatedAt        DateTime          @map("updated_at")
+  tasks            AppointmentTask[]
+
+  @@index([patientId, startsAt], map: "appointment_patient_start")
+  @@index([status, startsAt], map: "appointment_status_start")
+  @@map("appointment")
+}
+
+/// Offene Aufgabe zu einer externen Änderung. Höchstens eine ist offen.
+model AppointmentTask {
+  id            Int         @id @default(autoincrement())
+  appointmentId Int         @map("appointment_id")
+  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  kind          String      @db.VarChar(16)
+  status        String      @default("open") @db.VarChar(16)
+  message       String      @db.VarChar(500)
+  resolution    String?     @db.VarChar(32)
+  createdAt     DateTime    @map("created_at")
+  resolvedAt    DateTime?   @map("resolved_at")
+
+  @@index([appointmentId, status], map: "appointment_task_appointment")
+  @@index([status, createdAt], map: "appointment_task_status")
+  @@map("appointment_task")
 }
 
 model AuditEvent {
@@ -132,6 +178,43 @@ model SmtpSettings {
   fromName       String  @default("") @map("from_name") @db.VarChar(200)
 
   @@map("smtp_settings")
+}
+
+/// Ein CalDAV-Kalender. Das Passwort liegt verschlüsselt.
+model CaldavSettings {
+  id             Int    @id @default(autoincrement())
+  singleton      Int    @unique @default(1)
+  calendarUrl    String @map("calendar_url") @db.VarChar(500)
+  username       String @db.VarChar(255)
+  passwordCipher String @map("password_cipher") @db.Text
+
+  @@map("caldav_settings")
+}
+
+/// Schalter des periodischen Abgleichs. Aus, bis die Administration ihn einschaltet.
+model CronJob {
+  id      Int     @id @default(autoincrement())
+  job     String  @unique @db.VarChar(64)
+  enabled Boolean @default(false)
+
+  @@map("cron_job")
+}
+
+/// Protokoll eines Abgleichlaufs.
+model SyncRun {
+  id            Int       @id @default(autoincrement())
+  job           String    @db.VarChar(64)
+  trigger       String    @db.VarChar(16)
+  status        String    @db.VarChar(32)
+  startedAt     DateTime  @map("started_at")
+  finishedAt    DateTime? @map("finished_at")
+  createdCount  Int       @default(0) @map("created_count")
+  updatedCount  Int       @default(0) @map("updated_count")
+  externalCount Int       @default(0) @map("external_count")
+  protocol      String?   @db.Text
+
+  @@index([job, startedAt], map: "sync_run_job_started")
+  @@map("sync_run")
 }
 
 model MailDebugSettings {

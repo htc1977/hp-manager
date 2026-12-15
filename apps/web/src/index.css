@@ -531,6 +531,49 @@ a.text-link {
   margin: 0;
 }
 
+.pill {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 0.1rem 0.55rem;
+  background: #efe8df;
+  font-size: 0.85rem;
+}
+
+.pill.warn {
+  background: #f4ead2;
+  color: #6a4b16;
+}
+
+.pill.bad {
+  background: #f8ece8;
+  color: #8d3b32;
+}
+
+.protocol {
+  white-space: pre-wrap;
+  margin: 0;
+  font: inherit;
+}
+
+.facts {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0 0 1.2rem;
+}
+
+.facts dt {
+  color: #6f655b;
+  font-size: 0.85rem;
+}
+
+.facts dd {
+  margin: 0.15rem 0 0;
+}
+
+.decision h2 {
+  margin-top: 0;
+}
+
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

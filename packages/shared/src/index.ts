@@ -213,13 +213,59 @@ export interface PatientAuditChange {
   after: Record<string, string | boolean | null> | null;
 }
 
-/** Offene Rechnungen und der nächste Termin folgen mit den jeweiligen Modulen. */
+/** Offene Rechnungen folgen mit der Rechnungsstellung. */
 export interface PatientIndicators {
   openInvoices: null;
   /** ISO-Datum der neuesten Sitzung. Leer, solange keine Sitzung existiert. */
   lastSession: string | null;
-  nextAppointment: null;
+  /** ISO-Zeitpunkt. Leer, wenn kein relevanter Termin ab jetzt existiert. */
+  nextAppointment: string | null;
 }
+
+export {
+  APPOINTMENT_DECISIONS,
+  APPOINTMENT_LOCATION_MAX,
+  APPOINTMENT_NOTES_MAX,
+  APPOINTMENT_PAGE_SIZE,
+  APPOINTMENT_STATUSES,
+  APPOINTMENT_TASK_KINDS,
+  APPOINTMENT_TITLE_MAX,
+  CALDAV_SYNC_JOB,
+  CALDAV_SYNC_LABEL,
+  CALDAV_SYNC_SCHEDULE_LABEL,
+  appointmentStatusLabel,
+  appointmentTaskKindLabel,
+  syncRunStatusLabel,
+  type AppointmentAuditChange,
+  type AppointmentDecision,
+  type AppointmentDetail,
+  type AppointmentListItem,
+  type AppointmentListResponse,
+  type AppointmentRecord,
+  type AppointmentStatus,
+  type AppointmentTaskItem,
+  type AppointmentTaskKind,
+  type AppointmentTaskListResponse,
+  type AppointmentWrite,
+  type CaldavJobOverview,
+  type CaldavJobView,
+  type CaldavSettingsView,
+  type CaldavSettingsWrite,
+  type CaldavTestResult,
+  type SyncRunStatus,
+  type SyncRunView,
+  type SyncTrigger,
+} from './appointments';
+export {
+  berlinParts,
+  caldavSyncSlot,
+  formatBerlinInput,
+  nextBerlinDay,
+  parseAppointmentInstant,
+  startOfBerlinDay,
+  zonedInstant,
+  type BerlinParts,
+} from './time';
 
 export const SESSION_PAGE_SIZE = 30;
 export const SESSION_CONTENT_MAX = 20_000;

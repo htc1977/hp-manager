@@ -1,17 +1,47 @@
+# Praxisverwaltung.
+# CHANGE_ME ist ein lokaler Platzhalter, kein Produktiv-Zugang.
+# Eigene Werte stehen in einer nicht eingecheckten .env, siehe .env.example.
+
 name: hp
 
 services:
-  app:
-    build: .
-    ports:
-      - '3000:3000'
+  mariadb:
+    image: mariadb:11.4
+    restart: unless-stopped
     environment:
       TZ: Europe/Berlin
+      MARIADB_DATABASE: ${MARIADB_DATABASE:-hp}
+      MARIADB_USER: ${MARIADB_USER:-hp}
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD:-CHANGE_ME}
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:-CHANGE_ME}
     volumes:
-      - config:/config
-      - invoices:/invoices
-      - documents:/documents
-      - data:/data
+      - mariadb:/var/lib/mysql
+    healthcheck:
+      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 40s
+
+  app:
+    image: ${HP_IMAGE:-hp-manager:local}
+    build: .
+    restart: unless-stopped
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    ports:
+      - '${HP_PORT:-3000}:3000'
+    environment:
+      TZ: Europe/Berlin
+      HP_DATA_ROOT: /volumes/hp
+      HP_DATABASE_HOST: mariadb
+      HP_DATABASE_PORT: '3306'
+      HP_DATABASE_USER: ${MARIADB_USER:-hp}
+      HP_DATABASE_PASSWORD: ${MARIADB_PASSWORD:-CHANGE_ME}
+      HP_DATABASE_NAME: ${MARIADB_DATABASE:-hp}
+    volumes:
+      - data:/volumes/hp
     healthcheck:
       test:
         [
@@ -23,10 +53,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 15s
+      start_period: 40s
 
 volumes:
-  config:
-  invoices:
-  documents:
   data:
+  mariadb:

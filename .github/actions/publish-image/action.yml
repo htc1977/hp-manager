@@ -1,0 +1,67 @@
+name: Publish container image
+description: Baut das Produktions-Image und schiebt es in die konfigurierte Registry.
+
+inputs:
+  tag:
+    description: Image-Tag, nightly oder stable
+    required: true
+  registry_username:
+    description: Benutzer für die Registry-Anmeldung
+    required: true
+  registry_password:
+    description: Token für die Registry-Anmeldung
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Buildx
+      uses: docker/setup-buildx-action@v4
+
+    - name: Image-Ziel
+      id: target
+      shell: bash
+      env:
+        CONTAINER_REGISTRY: ${{ vars.CONTAINER_REGISTRY }}
+        CONTAINER_IMAGE: ${{ vars.CONTAINER_IMAGE }}
+        INPUT_TAG: ${{ inputs.tag }}
+      run: |
+        set -eu
+        registry="${CONTAINER_REGISTRY:-ghcr.io}"
+        registry="${registry#https://}"
+        registry="${registry#http://}"
+        registry="${registry%/}"
+        image="${CONTAINER_IMAGE:-}"
+        if [ -z "$image" ]; then
+          image=$(printf '%s' "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')
+        fi
+        image="${image#/}"
+        ref="${registry}/${image}:${INPUT_TAG}"
+        if [ "$registry" = "ghcr.io" ]; then
+          ref=$(printf '%s' "$ref" | tr '[:upper:]' '[:lower:]')
+        fi
+        echo "registry=${registry}" >> "$GITHUB_OUTPUT"
+        echo "ref=${ref}" >> "$GITHUB_OUTPUT"
+
+    - name: Anmelden
+      uses: docker/login-action@v4
+      with:
+        registry: ${{ steps.target.outputs.registry }}
+        username: ${{ inputs.registry_username }}
+        password: ${{ inputs.registry_password }}
+
+    - name: Bauen und veröffentlichen
+      uses: docker/build-push-action@v7
+      with:
+        context: .
+        push: true
+        platforms: linux/amd64
+        tags: ${{ steps.target.outputs.ref }}
+        labels: |
+          org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          org.opencontainers.image.revision=${{ github.sha }}
+          org.opencontainers.image.title=hp-manager
+        cache-from: type=gha,scope=hp-image
+        cache-to: type=gha,mode=max,scope=hp-image
+        provenance: false
+        sbom: false

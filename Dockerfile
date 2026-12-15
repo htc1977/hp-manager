@@ -26,8 +26,11 @@ RUN set -eu; \
   mkdir -p /out/node_modules/.prisma; \
   cp -a "$src" /out/node_modules/.prisma/client
 # Eine Query-Engine und eine Schema-Engine bleiben. Der Rest der Prisma-CLI entfällt.
-RUN sh /src/docker/prune-prisma.sh /out
+# Source Maps lädt die Laufzeit nicht.
+RUN sh /src/docker/prune-prisma.sh /out \
+  && find /out -type f -name '*.map' -delete
 
+# Finale Stufe: kein pnpm, kein Quellbaum, keine Dev-Abhängigkeiten.
 FROM node:22-bookworm-slim AS runtime
 
 ENV NODE_ENV=production
@@ -43,7 +46,17 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends tzdata ca-certificates \
   && rm -rf /var/lib/apt/lists/* \
   && ln -snf /usr/share/zoneinfo/Europe/Berlin /etc/localtime \
-  && echo Europe/Berlin > /etc/timezone
+  && echo Europe/Berlin > /etc/timezone \
+  && rm -rf \
+    /usr/local/lib/node_modules/npm \
+    /usr/local/lib/node_modules/corepack \
+    /opt/yarn-v1.22.22 \
+  && rm -f \
+    /usr/local/bin/npm \
+    /usr/local/bin/npx \
+    /usr/local/bin/corepack \
+    /usr/local/bin/yarn \
+    /usr/local/bin/yarnpkg
 
 WORKDIR /opt/hp/api
 COPY --from=build /out/ ./
@@ -57,6 +70,7 @@ RUN test -f node_modules/prisma/build/index.js \
 COPY --from=build /src/apps/web/dist /opt/hp/web
 COPY config/config.example.yaml /opt/hp/config.example.yaml
 COPY docker/entrypoint.sh /opt/hp/entrypoint.sh
+COPY docker/apply-database-env.mjs /opt/hp/apply-database-env.mjs
 
 RUN chmod +x /opt/hp/entrypoint.sh \
   && mkdir -p /config /invoices /documents /data

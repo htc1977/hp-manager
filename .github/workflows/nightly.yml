@@ -25,5 +25,7 @@ jobs:
         uses: ./.github/actions/publish-image
         with:
           tag: nightly
+          registry: ${{ vars.CONTAINER_REGISTRY }}
+          image: ${{ vars.CONTAINER_IMAGE }}
           registry_username: ${{ vars.REGISTRY_USERNAME || github.actor }}
           registry_password: ${{ secrets.REGISTRY_PASSWORD || secrets.GITHUB_TOKEN }}

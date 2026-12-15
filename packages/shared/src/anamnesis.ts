@@ -99,6 +99,8 @@ export interface AnamnesisRecord {
   date: string;
   fields: AnamnesisField[];
   answers: AnamnesisAnswers;
+  /** Vom Patienten im Portal auszufüllen. */
+  portal: boolean;
 }
 
 export interface AnamnesisListItem {
@@ -108,8 +110,73 @@ export interface AnamnesisListItem {
   templateName: string;
   date: string;
   excerpt: string;
+  portal: boolean;
+}
+
+/** Abgeschlossener Stand einer Portal-Anamnese. */
+export interface AnamnesisVersion {
+  id: number;
+  /** ISO-Zeitpunkt. */
+  at: string;
+  answers: AnamnesisAnswers;
 }
 
 export interface AnamnesisDetail extends AnamnesisRecord {
   audit: AnamnesisAuditChange[];
+  /** Neueste zuerst. */
+  versions: AnamnesisVersion[];
+}
+
+export interface AnamnesisAnswerChange {
+  key: string;
+  label: string;
+  before: string;
+  after: string;
+  changed: boolean;
+}
+
+/** Gegenüberstellung zweier Stände. Geänderte Antworten stehen an `changed`. */
+export function compareAnamnesisAnswers(
+  fields: AnamnesisField[],
+  before: AnamnesisAnswers,
+  after: AnamnesisAnswers,
+): AnamnesisAnswerChange[] {
+  return fields.map((field) => {
+    const left = answerDisplay(field, before);
+    const right = answerDisplay(field, after);
+    return {
+      key: field.key,
+      label: field.label,
+      before: left,
+      after: right,
+      changed: left !== right,
+    };
+  });
+}
+
+function answerDisplay(field: AnamnesisField, answers: AnamnesisAnswers): string {
+  const value = answers[field.key];
+  if (field.type === 'multiselect') return Array.isArray(value) ? value.join(' · ') : '';
+  return typeof value === 'string' ? value : '';
+}
+
+/** Angemeldeter Patient. Getrennt von der Mitarbeiter-Sitzung. */
+export interface PortalPrincipal {
+  patientId: number;
+  name: string;
+}
+
+export interface PortalAnamnesisItem {
+  id: number;
+  templateName: string;
+  versionCount: number;
+  /** ISO-Zeitpunkt der letzten Version, sonst null. */
+  lastVersionAt: string | null;
+}
+
+export interface PortalAnamnesis {
+  id: number;
+  templateName: string;
+  fields: AnamnesisField[];
+  answers: AnamnesisAnswers;
 }

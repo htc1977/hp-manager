@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
+import { IS_PORTAL } from '../portal/portal.decorator';
 import { IS_PUBLIC } from './public.decorator';
 
 @Injectable()
@@ -25,6 +26,14 @@ export class SessionAuthGuard implements CanActivate {
       throw new UnauthorizedException();
     }
     const request = context.switchToHttp().getRequest<Request>();
+    const portalRoute = this.reflector.getAllAndOverride<boolean>(IS_PORTAL, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (portalRoute) {
+      if (request.session?.portal) return true;
+      throw new UnauthorizedException();
+    }
     if (request.session?.user) {
       return true;
     }

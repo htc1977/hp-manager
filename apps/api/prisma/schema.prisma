@@ -82,8 +82,9 @@ model Patient {
   updatedAt    DateTime        @map("updated_at")
   sessionNotes SessionNote[]
   appointments Appointment[]
-  anamneses    Anamnesis[]
-  therapyPlans TherapyPlan[]
+  anamneses         Anamnesis[]
+  therapyPlans      TherapyPlan[]
+  portalLoginTokens PortalLoginToken[]
 
   @@index([active, name], map: "patient_active_name")
   @@index([email], map: "patient_email")
@@ -179,12 +180,40 @@ model Anamnesis {
   recordedOn   DateTime          @map("recorded_on") @db.Date
   fields       Json
   answers      Json
+  portal       Boolean           @default(false)
   createdAt    DateTime          @map("created_at")
   updatedAt    DateTime          @map("updated_at")
+  versions     AnamnesisVersion[]
 
   @@index([patientId, recordedOn], map: "anamnesis_patient_date")
   @@index([templateId], map: "anamnesis_template")
   @@map("anamnesis")
+}
+
+/// Abgeschlossener Stand einer Portal-Anamnese. Während des Ausfüllens entsteht keine Zeile.
+model AnamnesisVersion {
+  id          Int       @id @default(autoincrement())
+  anamnesisId Int       @map("anamnesis_id")
+  anamnesis   Anamnesis @relation(fields: [anamnesisId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  answers     Json
+  createdAt   DateTime  @map("created_at")
+
+  @@index([anamnesisId, createdAt], map: "anamnesis_version_anamnesis")
+  @@map("anamnesis_version")
+}
+
+/// Einmaliger Anmeldelink für das Patientenportal. Der Klartext steht nur in der Mail.
+model PortalLoginToken {
+  id        Int       @id @default(autoincrement())
+  patientId Int       @map("patient_id")
+  patient   Patient   @relation(fields: [patientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  tokenHash String    @unique(map: "portal_login_token_hash") @map("token_hash") @db.VarChar(64)
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @map("created_at")
+
+  @@index([patientId], map: "portal_login_token_patient")
+  @@map("portal_login_token")
 }
 
 /// Therapieplan eines Patienten.

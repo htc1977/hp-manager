@@ -1,6 +1,7 @@
 import {
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -16,10 +17,25 @@ import {
   type AnamnesisTemplateListItem,
   type AnamnesisTemplateOption,
   type AnamnesisTemplateRecord,
+  type AnamnesisVersion,
+  type PortalAnamnesis,
+  type PortalAnamnesisItem,
+  type PortalPrincipal,
 } from '@hp/shared';
 import { Prisma } from '@prisma/client';
+import { hashResetToken, newResetToken } from '../auth/password';
 import { diffRecords, toAuditChange } from '../audit/record';
+import { SmtpMailer } from '../mail/smtp-mailer';
 import { formatDateOnly, parseDateOnly } from '../patients/patient-rules';
+import {
+  PORTAL_LINK_INVALID,
+  PORTAL_MAIL_FAILED,
+  PORTAL_MAIL_MISSING,
+  portalInviteMail,
+  portalLoginExpiresAt,
+  portalPageBase,
+  usablePatientEmail,
+} from '../portal/portal-mail';
 import { withDatabase } from '../prisma/database';
 import { PrismaService } from '../prisma/prisma.service';
 import type {
@@ -32,11 +48,14 @@ import {
   anamnesisExcerpt,
   answerText,
   answersError,
+  emptyAnswers,
   fieldsSummary,
   parseStoredAnswers,
   parseStoredFields,
   templateDraft,
   templateError,
+  workingAnswers,
+  workingAnswersError,
 } from './anamnesis-rules';
 
 const TEMPLATE_ENTITY = 'anamnesis_template';
@@ -50,7 +69,12 @@ type TemplateProfile = {
 
 @Injectable()
 export class AnamnesisService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(AnamnesisService.name);
+
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(SmtpMailer) private readonly mail: SmtpMailer,
+  ) {}
 
   listTemplates(): Promise<AnamnesisTemplateListItem[]> {
     return withDatabase(async () => {
@@ -221,7 +245,254 @@ export class AnamnesisService {
         where: { entityType: ANAMNESIS_ENTITY, entityId: String(id) },
         orderBy: [{ at: 'desc' }, { id: 'desc' }],
       });
-      return { ...toRecord(row), audit: audit.map(toAuditChange) };
+      const versions = await this.prisma.anamnesisVersion.findMany({
+        where: { anamnesisId: id },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      });
+      const fields = parseStoredFields(row.fields);
+      return {
+        ...toRecord(row),
+        audit: audit.map(toAuditChange),
+        versions: versions.map((version) => toVersion(fields, version)),
+      };
+    });
+  }
+
+  assign(
+    patientId: number,
+    templateId: number,
+    pageBase: string,
+    actor: string,
+  ): Promise<AnamnesisRecord> {
+    if (!portalPageBase(pageBase)) {
+      throw new UnprocessableEntityException('Der Portal-Link konnte nicht gebildet werden.');
+    }
+    return withDatabase(async () => {
+      const prepared = await this.prisma.$transaction(async (tx) => {
+        const patient = await tx.patient.findUnique({ where: { id: patientId } });
+        if (!patient) throw new NotFoundException('Patient nicht gefunden.');
+        if (!usablePatientEmail(patient.email)) {
+          throw new UnprocessableEntityException(PORTAL_MAIL_MISSING);
+        }
+        const template = await tx.anamnesisTemplate.findUnique({ where: { id: templateId } });
+        if (!template) throw new NotFoundException('Vorlage nicht gefunden.');
+        if (!template.active) {
+          throw new UnprocessableEntityException('Die Vorlage ist nicht mehr wählbar.');
+        }
+        const fields = parseStoredFields(template.fields);
+        const answers = emptyAnswers(fields);
+        const now = new Date();
+        const issued = newResetToken();
+        const row = await tx.anamnesis.create({
+          data: {
+            patientId,
+            templateId: template.id,
+            templateName: template.name,
+            recordedOn: parseDateOnly(todayInBerlin()),
+            fields: asJson(fields),
+            answers: asJson(answers),
+            portal: true,
+            createdAt: now,
+            updatedAt: now,
+          },
+          include: anamnesisInclude,
+        });
+        const token = await tx.portalLoginToken.create({
+          data: {
+            patientId,
+            tokenHash: issued.tokenHash,
+            expiresAt: portalLoginExpiresAt(now),
+            createdAt: now,
+          },
+        });
+        await tx.auditEvent.create({
+          data: {
+            actor,
+            at: now,
+            entityType: ANAMNESIS_ENTITY,
+            entityId: String(row.id),
+            before: Prisma.JsonNull,
+            after: anamnesisProfile(formatDateOnly(row.recordedOn), template.name, fields, answers),
+          },
+        });
+        return {
+          row,
+          tokenId: token.id,
+          token: issued.token,
+          email: patient.email.trim(),
+          patientName: patient.name,
+          templateName: template.name,
+        };
+      });
+      const url = `${pageBase}/portal/anmelden?token=${encodeURIComponent(prepared.token)}`;
+      const message = portalInviteMail({
+        patientName: prepared.patientName,
+        templateName: prepared.templateName,
+        url,
+      });
+      try {
+        await this.mail.sendPortalInvite({ to: prepared.email, ...message });
+      } catch (error) {
+        await this.discardAssignment(prepared.row.id, prepared.tokenId);
+        const name = error instanceof Error ? error.name : 'Versand';
+        this.logger.error(`Portal-Einladung an ${prepared.email} fehlgeschlagen (${name}).`);
+        throw new UnprocessableEntityException(PORTAL_MAIL_FAILED);
+      }
+      return toRecord(prepared.row);
+    });
+  }
+
+  listPortal(patientId: number): Promise<PortalAnamnesisItem[]> {
+    return withDatabase(async () => {
+      const rows = await this.prisma.anamnesis.findMany({
+        where: { patientId, portal: true },
+        include: {
+          versions: {
+            select: { createdAt: true },
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          },
+        },
+        orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+      });
+      return rows.map((row) => ({
+        id: row.id,
+        templateName: row.templateName,
+        versionCount: row.versions.length,
+        lastVersionAt: row.versions[0] ? row.versions[0].createdAt.toISOString() : null,
+      }));
+    });
+  }
+
+  readPortal(patientId: number, id: number): Promise<PortalAnamnesis> {
+    return withDatabase(async () => {
+      const row = await this.prisma.anamnesis.findFirst({
+        where: { id, patientId, portal: true },
+      });
+      if (!row) throw new NotFoundException('Anamnese nicht gefunden.');
+      const fields = parseStoredFields(row.fields);
+      return {
+        id: row.id,
+        templateName: row.templateName,
+        fields,
+        answers: parseStoredAnswers(fields, row.answers),
+      };
+    });
+  }
+
+  savePortalAnswers(patientId: number, id: number, answers: unknown): Promise<PortalAnamnesis> {
+    return withDatabase(() =>
+      this.prisma.$transaction(async (tx) => {
+        const current = await this.requirePortal(tx, patientId, id);
+        const fields = parseStoredFields(current.fields);
+        const error = workingAnswersError(fields, answers);
+        if (error) throw new UnprocessableEntityException(error);
+        const next = workingAnswers(fields, answers);
+        const stored = parseStoredAnswers(fields, current.answers);
+        if (sameAnswers(stored, next)) {
+          return {
+            id: current.id,
+            templateName: current.templateName,
+            fields,
+            answers: stored,
+          };
+        }
+        const row = await tx.anamnesis.update({
+          where: { id },
+          data: { answers: asJson(next), updatedAt: new Date() },
+        });
+        return {
+          id: row.id,
+          templateName: row.templateName,
+          fields,
+          answers: next,
+        };
+      }),
+    );
+  }
+
+  finishPortal(patientId: number, id: number, answers: unknown): Promise<PortalAnamnesisItem> {
+    return withDatabase(() =>
+      this.prisma.$transaction(async (tx) => {
+        const current = await this.requirePortal(tx, patientId, id);
+        const patient = await tx.patient.findUnique({
+          where: { id: patientId },
+          select: { name: true },
+        });
+        if (!patient) throw new NotFoundException('Patient nicht gefunden.');
+        const fields = parseStoredFields(current.fields);
+        const error = workingAnswersError(fields, answers);
+        if (error) throw new UnprocessableEntityException(error);
+        const next = workingAnswers(fields, answers);
+        const stored = parseStoredAnswers(fields, current.answers);
+        const previous = await tx.anamnesisVersion.findFirst({
+          where: { anamnesisId: id },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        });
+        const now = new Date();
+        await tx.anamnesisVersion.create({
+          data: { anamnesisId: id, answers: asJson(next), createdAt: now },
+        });
+        await tx.anamnesis.update({
+          where: { id },
+          data: { answers: asJson(next), updatedAt: now },
+        });
+        const before = versionProfile(
+          fields,
+          stored,
+          previous ? previous.createdAt.toISOString() : null,
+        );
+        const after = versionProfile(fields, next, now.toISOString());
+        const changed = diffRecords(before, after);
+        if (changed) {
+          await tx.auditEvent.create({
+            data: {
+              actor: patient.name,
+              at: now,
+              entityType: ANAMNESIS_ENTITY,
+              entityId: String(id),
+              before: changed.before,
+              after: changed.after,
+            },
+          });
+        }
+        const versionCount = await tx.anamnesisVersion.count({ where: { anamnesisId: id } });
+        return {
+          id,
+          templateName: current.templateName,
+          versionCount,
+          lastVersionAt: now.toISOString(),
+        };
+      }),
+    );
+  }
+
+  redeemPortalLink(token: string, now = new Date()): Promise<PortalPrincipal> {
+    return withDatabase(() =>
+      this.prisma.$transaction(async (tx) => {
+        const row = await tx.portalLoginToken.findUnique({
+          where: { tokenHash: hashResetToken(token) },
+          include: { patient: { select: { id: true, name: true } } },
+        });
+        if (!row || row.usedAt !== null || row.expiresAt.getTime() <= now.getTime()) {
+          throw new UnprocessableEntityException(PORTAL_LINK_INVALID);
+        }
+        const consumed = await tx.portalLoginToken.updateMany({
+          where: { id: row.id, usedAt: null, expiresAt: { gt: now } },
+          data: { usedAt: now },
+        });
+        if (consumed.count !== 1) throw new UnprocessableEntityException(PORTAL_LINK_INVALID);
+        return { patientId: row.patient.id, name: row.patient.name };
+      }),
+    );
+  }
+
+  private async discardAssignment(anamnesisId: number, tokenId: number): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.portalLoginToken.deleteMany({ where: { id: tokenId } });
+      await tx.auditEvent.deleteMany({
+        where: { entityType: ANAMNESIS_ENTITY, entityId: String(anamnesisId) },
+      });
+      await tx.anamnesis.delete({ where: { id: anamnesisId } });
     });
   }
 
@@ -330,6 +601,16 @@ export class AnamnesisService {
     if (!current) throw new NotFoundException('Anamnese nicht gefunden.');
     return current;
   }
+
+  private async requirePortal(
+    tx: Prisma.TransactionClient,
+    patientId: number,
+    id: number,
+  ): Promise<Prisma.AnamnesisGetPayload<object>> {
+    const current = await tx.anamnesis.findFirst({ where: { id, patientId, portal: true } });
+    if (!current) throw new NotFoundException('Anamnese nicht gefunden.');
+    return current;
+  }
 }
 
 const anamnesisInclude = { patient: { select: { name: true } } } satisfies Prisma.AnamnesisInclude;
@@ -371,6 +652,7 @@ function toListItem(row: AnamnesisRow): AnamnesisListItem {
     templateName: row.templateName,
     date: formatDateOnly(row.recordedOn),
     excerpt: anamnesisExcerpt(fields, answers),
+    portal: row.portal,
   };
 }
 
@@ -385,7 +667,34 @@ function toRecord(row: AnamnesisRow): AnamnesisRecord {
     date: formatDateOnly(row.recordedOn),
     fields,
     answers: parseStoredAnswers(fields, row.answers),
+    portal: row.portal,
   };
+}
+
+function toVersion(
+  fields: AnamnesisField[],
+  row: { id: number; answers: Prisma.JsonValue; createdAt: Date },
+): AnamnesisVersion {
+  return {
+    id: row.id,
+    at: row.createdAt.toISOString(),
+    answers: parseStoredAnswers(fields, row.answers),
+  };
+}
+
+function versionProfile(
+  fields: AnamnesisField[],
+  answers: AnamnesisAnswers,
+  versionAt: string | null,
+): Record<string, AnamnesisAuditValue> {
+  const profile: Record<string, AnamnesisAuditValue> = {};
+  for (const field of fields) profile[field.key] = answerText(field, answers);
+  if (versionAt) profile.versionAt = versionAt;
+  return profile;
+}
+
+function sameAnswers(left: AnamnesisAnswers, right: AnamnesisAnswers): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
 }
 
 function anamnesisProfile(

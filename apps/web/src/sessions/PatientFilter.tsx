@@ -39,22 +39,26 @@ export function PatientFilter({
 
   if (selected) {
     return (
-      <div className="checkline">
-        <span>{selected.name}</span>
-        <button type="button" className="button ghost" onClick={() => onSelect(null)}>
-          Patient zurücksetzen
-        </button>
-      </div>
+      <label className="field picker">
+        Patient
+        <span className="picker-chosen">
+          <span>{selected.name}</span>
+          <button type="button" className="button ghost" onClick={() => onSelect(null)}>
+            Zurücksetzen
+          </button>
+        </span>
+      </label>
     );
   }
 
   return (
-    <div className="picker">
+    <label className="field picker">
+      Patient
       <input
         type="search"
         name="patient"
-        aria-label="Patient suchen"
-        placeholder="Patient suchen"
+        aria-label="Patienten suchen"
+        placeholder="Patienten suchen"
         value={searchInput}
         onChange={(event) => setSearchInput(event.target.value)}
       />
@@ -78,6 +82,6 @@ export function PatientFilter({
           ))}
         </ul>
       ) : null}
-    </div>
+    </label>
   );
 }

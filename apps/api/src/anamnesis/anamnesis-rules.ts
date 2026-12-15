@@ -49,7 +49,25 @@ export function answersError(
   answers: unknown,
   today: string,
 ): string | null {
-  return recordedDateError(date, today) ?? answersOnlyError(fields, answers);
+  return recordedDateError(date, today) ?? answersOnlyError(fields, answers, true);
+}
+
+/**
+ * Verstoß an einer Zwischenantwort oder null.
+ * Pflichtfelder dürfen leer sein. Ein gesetzter Wert muss zum Feldtyp passen.
+ */
+export function workingAnswersError(fields: AnamnesisField[], answers: unknown): string | null {
+  return answersOnlyError(fields, answers, false);
+}
+
+/** Leere Antworten zu den Feldern. Pflichtfelder bleiben leer. */
+export function emptyAnswers(fields: AnamnesisField[]): AnamnesisAnswers {
+  return normalizeAnswers(fields, {});
+}
+
+/** Nur aufrufen, wenn `workingAnswersError` null ist. */
+export function workingAnswers(fields: AnamnesisField[], answers: unknown): AnamnesisAnswers {
+  return normalizeAnswers(fields, answers);
 }
 
 /** Nur aufrufen, wenn `answersError` null ist. */
@@ -75,7 +93,8 @@ export function parseStoredFields(value: unknown): AnamnesisField[] {
 }
 
 export function parseStoredAnswers(fields: AnamnesisField[], value: unknown): AnamnesisAnswers {
-  if (answersOnlyError(fields, value)) throw new Error('Gespeicherte Antworten sind ungültig.');
+  if (answersOnlyError(fields, value, false))
+    throw new Error('Gespeicherte Antworten sind ungültig.');
   return normalizeAnswers(fields, value);
 }
 
@@ -203,23 +222,32 @@ function freshKey(used: Set<string>): string {
   return key;
 }
 
-function answersOnlyError(fields: AnamnesisField[], answers: unknown): string | null {
+function answersOnlyError(
+  fields: AnamnesisField[],
+  answers: unknown,
+  requireFilled: boolean,
+): string | null {
   if (!isRecord(answers)) return 'Die Antworten sind ungültig.';
   for (const field of fields) {
-    const error = oneAnswerError(field, answers[field.key]);
+    const error = oneAnswerError(field, answers[field.key], requireFilled);
     if (error) return error;
   }
   return null;
 }
 
-function oneAnswerError(field: AnamnesisField, value: unknown): string | null {
-  if (field.type === 'multiselect') return multiError(field, value);
+function oneAnswerError(
+  field: AnamnesisField,
+  value: unknown,
+  requireFilled: boolean,
+): string | null {
+  if (field.type === 'multiselect') return multiError(field, value, requireFilled);
   if (value === undefined || value === null || value === '') {
-    return field.required ? `„${field.label}“ fehlt.` : null;
+    return requireFilled && field.required ? `„${field.label}“ fehlt.` : null;
   }
   if (typeof value !== 'string') return `„${field.label}“ ist ungültig.`;
   const trimmed = value.trim();
-  if (trimmed.length === 0) return field.required ? `„${field.label}“ fehlt.` : null;
+  if (trimmed.length === 0)
+    return requireFilled && field.required ? `„${field.label}“ fehlt.` : null;
   if (field.type === 'text') {
     return trimmed.length > ANAMNESIS_TEXT_MAX ? `„${field.label}“ ist zu lang.` : null;
   }
@@ -234,12 +262,12 @@ function oneAnswerError(field: AnamnesisField, value: unknown): string | null {
   return null;
 }
 
-function multiError(field: AnamnesisField, value: unknown): string | null {
+function multiError(field: AnamnesisField, value: unknown, requireFilled: boolean): string | null {
   if (value === undefined || value === null) {
-    return field.required ? `„${field.label}“ fehlt.` : null;
+    return requireFilled && field.required ? `„${field.label}“ fehlt.` : null;
   }
   if (!Array.isArray(value)) return `„${field.label}“ ist ungültig.`;
-  if (value.length === 0) return field.required ? `„${field.label}“ fehlt.` : null;
+  if (value.length === 0) return requireFilled && field.required ? `„${field.label}“ fehlt.` : null;
   const seen = new Set<string>();
   for (const entry of value) {
     if (typeof entry !== 'string') return `„${field.label}“ ist ungültig.`;

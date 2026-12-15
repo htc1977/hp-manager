@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.5 (Stand: 15. Dezember 2026)
+SPEC Version: 0.6 (Stand: 15. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -149,7 +149,27 @@ Pflicht beim Ausfüllen und beim Ändern:
 
 Die Patientenseite zeigt alle Anamnesen dieses Patienten, neueste zuerst: Datum absteigend, am selben Tag die höhere Id zuerst. Die Zeile zeigt Datum, Vorlagenname und einen Auszug der ersten gefüllten Textantwort.
 
-Anlegen und Ändern einer Vorlage, der Aktiv-Schalter und Anlegen und Ändern einer ausgefüllten Anamnese schreiben ein AuditEvent mit Akteur, Zeitpunkt und dem Stand davor und danach. Eine unveränderte Speicherung schreibt keins. Jeder angemeldete Mitarbeiter darf Anamnesen anlegen und ändern. Vorlagen pflegt nur die Rolle Administrator. Das Patientenportal zeigt sie in dieser Fassung nicht.
+Anlegen und Ändern einer Vorlage, der Aktiv-Schalter, Anlegen und Ändern einer ausgefüllten Anamnese, die Zuweisung an einen Patienten und „Anamnese beendet“ schreiben ein AuditEvent mit Akteur, Zeitpunkt und dem Stand davor und danach. Eine unveränderte Speicherung schreibt keins. Das sofortige Speichern einzelner Antworten im Portal schreibt keins. Jeder angemeldete Mitarbeiter darf Anamnesen anlegen, ändern und zuweisen. Vorlagen pflegt nur die Rolle Administrator.
+
+**Zuweisung an den Patienten**
+
+Ein angemeldeter Mitarbeiter weist eine aktive Vorlage einem Patienten zu. Dabei entsteht eine Anamnese mit leeren Antworten. Name und Felder werden festgehalten. Das Datum ist der Tag der Zuweisung in Europe/Berlin. Dieselbe Vorlage darf mehrfach zugewiesen werden. Eine inaktive Vorlage ist nicht zuweisbar. Deaktivieren des Patienten lässt die Zuweisung bestehen.
+
+Die E-Mail des Patienten muss gültig sein. Fehlt sie oder ist sie ungültig, wird die Zuweisung abgelehnt. Es entsteht keine Anamnese und es geht keine Mail hinaus.
+
+Ist die Adresse gültig, geht eine E-Mail mit einem persönlichen Link zur Portal-Anmeldung hinaus. Der Link gilt sieben Tage und nur einmal. Er meldet genau diesen Patienten an. Die Sitzung ist von der Mitarbeiter-Sitzung getrennt und folgt der konfigurierten Gültigkeit. Steht in der Konfiguration eine öffentliche Adresse, verwendet der Link diese, sonst die Adresse des Aufrufs.
+
+Schlägt der Versand fehl, wird die Zuweisung nicht gespeichert. Ist der Versand-Debugmodus an, schreibt die Anwendung die Mail nach `/_debug/` und behandelt sie als zugestellt.
+
+**Ausfüllen im Portal**
+
+Das Portal zeigt diesem Patienten nur die ihm zugewiesenen Anamnesen. Die Seite ist auf schmalen Displays in einer Spalte bedienbar. Felder, Auswahl und die Schaltfläche bleiben ohne seitliches Verschieben erreichbar.
+
+Jede Änderung einer Antwort wird sofort gespeichert. Während des Ausfüllens gibt es keinen Speichern-Button. Pflichtfelder dürfen leer bleiben, bis der Patient den Bogen abschließt. Ein gesetzter Wert muss zum Feldtyp passen. Das sofortige Speichern legt keine Version an.
+
+Die Schaltfläche „Anamnese beendet“ übernimmt den aktuellen Stand als neue Version mit Zeitstempel und kehrt zur Auswahl zurück. Die Antworten bleiben auf dem Bogen. Der Patient kann ihn danach weiter ändern. Jedes weitere Bestätigen legt eine weitere Version an, auch wenn die Antworten gleich geblieben sind. Akteur des AuditEvents ist der Name des Patienten.
+
+Mitarbeiter sehen an der Anamnese die Versionen mit Zeitstempel. Zwei Versionen lassen sich gegenüberstellen. Geänderte Antworten sind hervorgehoben. Vor der zweiten Version gibt es keinen Vergleich. Der aktuelle Stand kann von der letzten Version abweichen, solange der Patient nach einem Abschluss weiter geschrieben und noch nicht erneut beendet hat. Eine vom Mitarbeiter selbst ausgefüllte Anamnese hat keine solchen Versionen.
 
 #### Therapiepläne
 
@@ -235,14 +255,14 @@ Neu:
 
 ### 3.5 Patientenportal
 
-Eigener Login-Bereich für Patienten:
+Eigener Login-Bereich für Patienten, getrennt von den Mitarbeiterkonten:
 
 - Termine einsehen (nur eigene)
 - Rechnungen herunterladen
 - Dokumente einsehen/herunterladen
 - Voll responsive / mobile-fähig
 
-Kein Schreibzugriff auf Stammdaten oder Behandlungen durch Patienten (außer ggf. eigene Einwilligungen bestätigen).
+In dieser Fassung meldet sich der Patient über den einmaligen Link aus der Zuweisungsmail an und füllt die zugewiesenen Anamnese-Bögen aus. Termine, Rechnungen und Dokumente zeigt das Portal noch nicht. Stammdaten bleiben nur für Mitarbeiter schreibbar. Einwilligungen folgen mit den übrigen DSGVO-Funktionen.
 
 ### 3.6 Rollen
 
@@ -282,13 +302,22 @@ Wie in OIM: Versand-Debugmodus fängt Mails ab und schreibt nach `/_debug/`. Zus
 2. CalDAV-Client: Anbindung an bestehende (z. B. Nextcloud, Google, Apple, grommunio)? - Ja!
 3. Erinnerungszeiten und Vorlagen für Terminerinnerungen. In den Admin-Einstellungen konfigurierbar.
 4. Statistik-Dashboard: Schöne Auswertung mit ansprechenden Grafiken, wo es sinnvoll ist
-5. Portal: Passwort-Reset und Einladungsflow für Patienten.
+5. Portal: allgemeiner Passwort-Reset. Der einmalige Anmeldelink einer Anamnese-Zuweisung steht in Abschnitt 3.2.
 
 ---
 
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.6 – 15. Dezember 2026
+
+- Eine aktive Anamnese-Vorlage kann einem Patienten zugewiesen werden. Ohne gültige E-Mail gibt es keine Zuweisung und keine Mail.
+- Die Mail enthält einen einmaligen Link zur Portal-Anmeldung, sieben Tage gültig. Die Sitzung ist von der Mitarbeiter-Sitzung getrennt.
+- Schlägt der Versand fehl, bleibt die Zuweisung aus. Der Versand-Debugmodus schreibt die Mail nach `/_debug/`.
+- Im Portal füllt der Patient den Bogen aus. Jede Antwort wird sofort gespeichert, ohne Speichern-Button und ohne Version.
+- „Anamnese beendet“ legt eine Version mit Zeitstempel an und kehrt zur Auswahl zurück. Die Antworten bleiben. Jedes weitere Beenden legt eine weitere Version an.
+- Mitarbeiter sehen die Versionen und hervorgehobene Änderungen zwischen zwei Versionen.
 
 ### 0.5 – 15. Dezember 2026
 

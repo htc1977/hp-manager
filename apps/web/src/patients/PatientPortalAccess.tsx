@@ -63,8 +63,11 @@ export function PatientPortalAccess({ patientId }: { patientId: number }) {
 }
 
 function labelOf(state: PortalAccountStatus['state'] | undefined): string {
-  if (state === 'active') return 'Das Portal-Konto ist eingerichtet.';
-  if (state === 'invited') return 'Die Einladung ist verschickt. Das Passwort fehlt noch.';
+  if (state === 'active') {
+    return 'Das Portal-Konto ist eingerichtet. Die Anmeldung erfolgt mit einem Einmalcode.';
+  }
+  if (state === 'invited')
+    return 'Die Einladung ist verschickt. Die E-Mail ist noch nicht bestätigt.';
   if (state === 'none') return 'Noch keine Einladung.';
   return 'Portal-Konto wird geladen …';
 }

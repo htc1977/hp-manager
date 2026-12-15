@@ -26,11 +26,14 @@ import type { Request, Response } from 'express';
 import { AnamnesisService } from '../anamnesis/anamnesis.service';
 import { Public } from '../auth/public.decorator';
 import { clearSessionCookie } from '../auth/session.middleware';
-import { resetPageBase } from '../auth/user-rules';
 import { APP_CONFIG } from '../config/app-config';
 import { parseDto } from '../http/parse-dto';
-import { ResetConfirmDto, ResetRequestDto } from '../users/dto/password.dto';
-import { PortalAnswersDto, PortalLoginDto, PortalRegisterDto } from './dto/portal.dto';
+import {
+  PortalAnswersDto,
+  PortalConfirmDto,
+  PortalLoginCodeDto,
+  PortalLoginDto,
+} from './dto/portal.dto';
 import { PortalAccountService } from './portal-account.service';
 import { PortalContentService } from './portal-content.service';
 import { Portal } from './portal.decorator';
@@ -54,6 +57,14 @@ export class PortalController {
   ) {}
 
   @Public()
+  @Post('login-code')
+  @HttpCode(200)
+  async requestCode(@Body() body: unknown): Promise<{ message: string }> {
+    const parsed = await parseDto(PortalLoginCodeDto, body);
+    return { message: await this.accounts.requestCode(parsed.email) };
+  }
+
+  @Public()
   @Post('login')
   @HttpCode(200)
   async login(@Body() body: unknown, @Req() request: Request): Promise<PortalPrincipal> {
@@ -65,28 +76,11 @@ export class PortalController {
   }
 
   @Public()
-  @Post('register')
+  @Post('confirm')
   @HttpCode(204)
-  async register(@Body() body: unknown): Promise<void> {
-    const parsed = await parseDto(PortalRegisterDto, body);
-    await this.accounts.register(parsed.token, parsed.password, parsed.passwordRepeat);
-  }
-
-  @Public()
-  @Post('password-reset')
-  @HttpCode(200)
-  async requestReset(@Body() body: unknown, @Req() request: Request): Promise<{ message: string }> {
-    const parsed = await parseDto(ResetRequestDto, body);
-    await this.accounts.requestReset(parsed.email, pageBase(request, this.config));
-    return { message: this.accounts.resetNotice() };
-  }
-
-  @Public()
-  @Post('password-reset/confirm')
-  @HttpCode(204)
-  async confirmReset(@Body() body: unknown): Promise<void> {
-    const parsed = await parseDto(ResetConfirmDto, body);
-    await this.accounts.confirmReset(parsed.token, parsed.password, parsed.passwordRepeat);
+  async confirm(@Body() body: unknown): Promise<void> {
+    const parsed = await parseDto(PortalConfirmDto, body);
+    await this.accounts.confirm(parsed.token);
   }
 
   @Get('appointments')
@@ -165,8 +159,8 @@ export class PortalController {
     if (parsed.token && parsed.token.length > 0) {
       return this.anamnesis.redeemPortalLink(parsed.token);
     }
-    if (parsed.email && parsed.password) {
-      return this.accounts.login(parsed.email, parsed.password);
+    if (parsed.email && parsed.code) {
+      return this.accounts.login(parsed.email, parsed.code);
     }
     throw new UnauthorizedException('Anmeldung fehlgeschlagen.');
   }
@@ -181,16 +175,6 @@ function principalOf(request: Request): PortalPrincipal {
   const portal = request.session.portal;
   if (!portal) throw new UnauthorizedException();
   return portal;
-}
-
-function pageBase(request: Request, config: AppConfig): string {
-  if (config.app.publicUrl) return config.app.publicUrl;
-  const forwarded = request.get('x-forwarded-proto')?.split(',')[0]?.trim();
-  return resetPageBase({
-    origin: request.get('origin'),
-    protocol: forwarded || request.protocol,
-    host: request.get('host'),
-  });
 }
 
 function regenerateSession(request: Request): Promise<void> {

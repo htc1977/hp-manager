@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { PortalPrincipal } from '@hp/shared';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { ApiError, api } from '../api';
 
 const pendingLogins = new Map<string, Promise<PortalPrincipal>>();
@@ -21,7 +21,9 @@ export function PortalLoginPage() {
   const navigate = useNavigate();
   const token = params.get('token')?.trim() ?? '';
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [step, setStep] = useState<'email' | 'code'>('email');
+  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -44,6 +46,31 @@ export function PortalLoginPage() {
     };
   }, [token, navigate]);
 
+  async function requestCode() {
+    setPending(true);
+    setError(null);
+    try {
+      const result = await api<{ message: string }>('/api/portal/login-code', {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      });
+      setNotice(result.message);
+      setCode('');
+      setStep('code');
+    } catch (caught: unknown) {
+      setError(
+        caught instanceof ApiError ? caught.message : 'Der Code konnte nicht angefordert werden.',
+      );
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function onRequest(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    await requestCode();
+  }
+
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPending(true);
@@ -51,7 +78,7 @@ export function PortalLoginPage() {
     try {
       await api<PortalPrincipal>('/api/portal/login', {
         method: 'POST',
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, code }),
       });
       navigate('/portal', { replace: true });
     } catch (caught: unknown) {
@@ -72,10 +99,10 @@ export function PortalLoginPage() {
           ) : (
             <p>Anmeldung läuft …</p>
           )
-        ) : (
-          <form className="portal-form" onSubmit={onSubmit}>
+        ) : step === 'email' ? (
+          <form className="portal-form" onSubmit={onRequest}>
             <p className="muted">
-              Melden Sie sich mit der E-Mail-Adresse an, an die die Einladung ging.
+              Geben Sie die E-Mail-Adresse ein, an die die Einladung ging. Wir senden einen Code.
             </p>
             {error ? <p className="banner error">{error}</p> : null}
             <label htmlFor="email">
@@ -90,23 +117,45 @@ export function PortalLoginPage() {
                 onChange={(event) => setEmail(event.target.value)}
               />
             </label>
-            <label htmlFor="password">
-              Passwort
+            <button className="button" type="submit" disabled={pending}>
+              {pending ? 'Wird gesendet …' : 'Code senden'}
+            </button>
+          </form>
+        ) : (
+          <form className="portal-form" onSubmit={onSubmit}>
+            {notice ? <p className="banner note">{notice}</p> : null}
+            {error ? <p className="banner error">{error}</p> : null}
+            <label htmlFor="code">
+              Einmalcode
               <input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete="current-password"
+                id="code"
+                name="code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6}"
+                maxLength={6}
                 required
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
+                value={code}
+                onChange={(event) => setCode(event.target.value)}
               />
             </label>
             <button className="button" type="submit" disabled={pending}>
               {pending ? 'Wird angemeldet …' : 'Anmelden'}
             </button>
             <p className="portal-links">
-              <Link to="/portal/passwort-vergessen">Passwort vergessen</Link>
+              <button type="button" disabled={pending} onClick={() => void requestCode()}>
+                Code erneut senden
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setStep('email');
+                  setError(null);
+                  setCode('');
+                }}
+              >
+                Andere E-Mail-Adresse
+              </button>
             </p>
           </form>
         )}

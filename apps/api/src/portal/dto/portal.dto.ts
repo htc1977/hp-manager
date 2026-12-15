@@ -1,8 +1,15 @@
 import { Transform } from 'class-transformer';
 import { IsObject, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
-import { RESET_TOKEN_INVALID } from '../../auth/password';
+import { PORTAL_LINK_INVALID } from '../portal-mail';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+
+export class PortalLoginCodeDto {
+  @Transform(trim)
+  @IsString()
+  @MaxLength(255)
+  email!: string;
+}
 
 export class PortalLoginDto {
   @Transform(trim)
@@ -13,25 +20,20 @@ export class PortalLoginDto {
   @Transform(trim)
   @IsOptional()
   @IsString()
+  @MaxLength(255)
   email?: string;
 
+  @Transform(trim)
   @IsOptional()
   @IsString()
-  password?: string;
+  @MaxLength(32)
+  code?: string;
 }
 
-export class PortalRegisterDto {
+export class PortalConfirmDto {
   @IsString()
-  @MinLength(1, { message: RESET_TOKEN_INVALID })
+  @MinLength(1, { message: PORTAL_LINK_INVALID })
   token!: string;
-
-  @IsString()
-  @MinLength(1, { message: 'Das Passwort fehlt.' })
-  @MaxLength(200, { message: 'Das Passwort fehlt.' })
-  password!: string;
-
-  @IsString()
-  passwordRepeat!: string;
 }
 
 export class PortalAnswersDto {

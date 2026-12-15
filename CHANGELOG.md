@@ -4,6 +4,10 @@ Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist
 
 ## 0.1.0 – 14. Dezember 2026
 
+- Übersicht mit Umsatz, offenen Rechnungen, Auslastung und häufigen Behandlungen. Die Grafiken filtern nach Kalenderjahr.
+- Einwilligungen mit Version und Zeitpunkt. Zugriffe auf die Patientenakte stehen im Audit neben den Änderungen.
+- Löschvormerkung und Löschlauf nach Frist. Das Protokoll bleibt, Name und Anschrift nicht. Auftragsverarbeiter unter Datenschutz.
+- Assistent ohne Rechnungsausstellung, Benutzerverwaltung und Löschung. Heilpraktiker mit vollen fachlichen Rechten, Administration nur für den Administrator.
 - Vorlagen unter Administration für Briefe, Atteste, Einverständnisse und Rezepte. Aus einer Vorlage entsteht ein PDF am Patienten. Eine geänderte Vorlage gilt nur für neue Dokumente.
 - Rezepte mit PDF, in der Patientenakte und im Portal, sobald sie freigegeben sind.
 - Dokumente lassen sich hochladen oder aus einer Vorlage erzeugen. Im Portal bleiben nur freigegebene sichtbar und herunterladbar.

@@ -10,6 +10,7 @@ export function PatientActiveSwitch({
   onChanged,
   onError,
   caption,
+  disabled = false,
 }: {
   id: number;
   name: string;
@@ -17,6 +18,7 @@ export function PatientActiveSwitch({
   onChanged: (active: boolean) => void;
   onError: (message: string) => void;
   caption?: string;
+  disabled?: boolean;
 }) {
   const [checked, setChecked] = useState(active);
   const [saving, setSaving] = useState(false);
@@ -49,7 +51,7 @@ export function PatientActiveSwitch({
   const control = (
     <Switch
       checked={checked}
-      disabled={saving}
+      disabled={saving || disabled}
       label={checked ? `${name} deaktivieren` : `${name} aktivieren`}
       onChange={onChange}
     />

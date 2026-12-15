@@ -7,6 +7,8 @@ import {
 import {
   PATIENT_PAGE_SIZE,
   type PatientAuditChange,
+  type PatientAuditKind,
+  type PatientDeletion,
   type PatientDetail,
   type PatientGender,
   type PatientListItem,
@@ -21,6 +23,7 @@ import { withDatabase } from '../prisma/database';
 import { PrismaService } from '../prisma/prisma.service';
 import type { PatientActiveDto } from './dto/patient-active.dto';
 import type { PatientWriteDto } from './dto/patient-write.dto';
+import { PENDING_DELETION } from '../privacy/privacy-rules';
 import { newestFirst } from '../sessions/session-rules';
 import {
   escapeLike,
@@ -95,10 +98,21 @@ export class PatientsService {
     });
   }
 
-  detail(id: number): Promise<PatientDetail> {
+  detail(id: number, actor: string): Promise<PatientDetail> {
     return withDatabase(async () => {
       const row = await this.prisma.patient.findUnique({ where: { id } });
       if (!row) throw new NotFoundException('Patient nicht gefunden.');
+      await this.prisma.auditEvent.create({
+        data: {
+          actor,
+          at: new Date(),
+          kind: 'access',
+          entityType: PATIENT_ENTITY,
+          entityId: String(id),
+          before: Prisma.JsonNull,
+          after: Prisma.JsonNull,
+        },
+      });
       const audit = await this.prisma.auditEvent.findMany({
         where: { entityType: PATIENT_ENTITY, entityId: String(id) },
         orderBy: [{ at: 'desc' }, { id: 'desc' }],
@@ -121,6 +135,7 @@ export class PatientsService {
       return {
         ...toRecord(row),
         audit: audit.map(toAudit),
+        deletion: toDeletion(row),
         indicators: {
           openInvoices: await this.prisma.invoice.count({
             where: { patientId: id, reminderStatus: { not: 'done' } },
@@ -164,6 +179,7 @@ export class PatientsService {
     return withDatabase(() =>
       this.prisma.$transaction(async (tx) => {
         const current = await this.requirePatient(tx, id);
+        if (current.deletionRequestedAt) throw new UnprocessableEntityException(PENDING_DELETION);
         const next = profileOf({
           ...current,
           ...dataFrom(draft),
@@ -195,6 +211,7 @@ export class PatientsService {
     return withDatabase(() =>
       this.prisma.$transaction(async (tx) => {
         const current = await this.requirePatient(tx, id);
+        if (current.deletionRequestedAt) throw new UnprocessableEntityException(PENDING_DELETION);
         if (current.active === input.active) return toRecord(current);
         const row = await tx.patient.update({
           where: { id },
@@ -305,6 +322,7 @@ function toListItem(row: PatientRow): PatientListItem {
     city: row.city,
     birthDate: formatDateOnly(row.birthDate),
     active: row.active,
+    pendingDeletion: row.deletionRequestedAt !== null,
   };
 }
 
@@ -375,10 +393,20 @@ function profileDiff(
   };
 }
 
+function toDeletion(row: PatientRow): PatientDeletion | null {
+  if (!row.deletionRequestedAt || !row.purgeAfter) return null;
+  return {
+    requestedAt: row.deletionRequestedAt.toISOString(),
+    purgeAfter: formatDateOnly(row.purgeAfter),
+    requestedBy: row.deletionRequestedBy ?? '',
+  };
+}
+
 function toAudit(row: {
   id: number;
   actor: string;
   at: Date;
+  kind: string;
   before: Prisma.JsonValue;
   after: Prisma.JsonValue;
 }): PatientAuditChange {
@@ -386,9 +414,17 @@ function toAudit(row: {
     id: row.id,
     actor: row.actor,
     at: row.at.toISOString(),
+    kind: auditKind(row.kind),
     before: jsonRecord(row.before),
     after: jsonRecord(row.after),
   };
+}
+
+function auditKind(value: string): PatientAuditKind {
+  if (value === 'access' || value === 'deletion_requested' || value === 'deletion_revoked') {
+    return value;
+  }
+  return 'change';
 }
 
 function jsonRecord(value: Prisma.JsonValue): Record<string, ProfileValue> | null {

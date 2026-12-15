@@ -13,6 +13,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { diffRecords, toAuditChange } from '../audit/record';
 import { formatDateOnly, parseDateOnly } from '../patients/patient-rules';
+import { requireOpenPatient } from '../privacy/open-patient';
 import { withDatabase } from '../prisma/database';
 import { PrismaService } from '../prisma/prisma.service';
 import type { TherapyPlanWriteDto } from './dto/therapy-write.dto';
@@ -65,7 +66,7 @@ export class TherapyService {
     const draft = draftOrThrow(input);
     return withDatabase(() =>
       this.prisma.$transaction(async (tx) => {
-        await this.requirePatient(tx, patientId);
+        await requireOpenPatient(tx, patientId);
         const row = await tx.therapyPlan.create({
           data: {
             patientId,

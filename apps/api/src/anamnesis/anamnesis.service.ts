@@ -36,6 +36,7 @@ import {
   portalPageBase,
   usablePatientEmail,
 } from '../portal/portal-mail';
+import { assertPatientOpen, requireOpenPatient } from '../privacy/open-patient';
 import { withDatabase } from '../prisma/database';
 import { PrismaService } from '../prisma/prisma.service';
 import type {
@@ -271,6 +272,7 @@ export class AnamnesisService {
       const prepared = await this.prisma.$transaction(async (tx) => {
         const patient = await tx.patient.findUnique({ where: { id: patientId } });
         if (!patient) throw new NotFoundException('Patient nicht gefunden.');
+        assertPatientOpen(patient);
         if (!usablePatientEmail(patient.email)) {
           throw new UnprocessableEntityException(PORTAL_MAIL_MISSING);
         }
@@ -499,7 +501,7 @@ export class AnamnesisService {
   create(patientId: number, input: AnamnesisCreateDto, actor: string): Promise<AnamnesisRecord> {
     return withDatabase(() =>
       this.prisma.$transaction(async (tx) => {
-        await this.requirePatient(tx, patientId);
+        await requireOpenPatient(tx, patientId);
         const template = await tx.anamnesisTemplate.findUnique({
           where: { id: input.templateId },
         });

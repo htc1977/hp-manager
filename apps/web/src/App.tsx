@@ -1,4 +1,4 @@
-import { ADMINISTRATOR_ROLE } from '@hp/shared';
+import { canAdminister } from '@hp/shared';
 import { Navigate, Outlet, Route, Routes } from 'react-router';
 import { useAuth } from './auth/auth-context';
 import { CaldavPage } from './administration/CaldavPage';
@@ -38,6 +38,7 @@ import { InvoiceDownloadPage } from './invoices/InvoiceDownloadPage';
 import { InvoiceFormPage } from './invoices/InvoiceFormPage';
 import { InvoiceListPage } from './invoices/InvoiceListPage';
 import { InvoiceSettingsPage } from './invoices/InvoiceSettingsPage';
+import { PrivacyPage } from './privacy/PrivacyPage';
 import { UserAdminPage } from './users/UserAdminPage';
 
 export function App() {
@@ -70,6 +71,7 @@ export function App() {
           <Route path="/termine/neu" element={<AppointmentFormPage />} />
           <Route path="/termine/:id" element={<AppointmentDetailPage />} />
           <Route path="/aufgaben" element={<TaskListPage />} />
+          <Route path="/datenschutz" element={<PrivacyPage />} />
           <Route path="/rechnungen" element={<InvoiceListPage />} />
           <Route path="/rechnungen/neu" element={<InvoiceFormPage />} />
           <Route path="/rechnungen/:id" element={<InvoiceDetailPage />} />
@@ -124,7 +126,7 @@ function RequireAuth() {
 
 function RequireAdmin() {
   const { user } = useAuth();
-  if (user?.role !== ADMINISTRATOR_ROLE) {
+  if (!user || !canAdminister(user.role)) {
     return <Navigate to="/" replace />;
   }
   return <Outlet />;

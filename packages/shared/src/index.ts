@@ -75,6 +75,20 @@ export function roleLabel(key: string): string {
   return STAFF_ROLES.find((role) => role.key === key)?.label ?? key;
 }
 
+/** Benutzer, Vorlagen, SMTP, Kalender, Rechnungseinstellungen, Debug, Fristen. */
+export function canAdminister(role: string): boolean {
+  return role === ADMINISTRATOR_ROLE;
+}
+
+export function canManageUsers(role: string): boolean {
+  return canAdminister(role);
+}
+
+/** Löschvormerkung und Löschlauf. Der Assistent bleibt außen vor. */
+export function canErasePatients(role: string): boolean {
+  return role === ADMINISTRATOR_ROLE || role === HEILPRAKTIKER_ROLE;
+}
+
 export const PASSWORD_RESET_NOTICE =
   'Wenn ein Konto zu dieser Adresse existiert, ist eine E-Mail unterwegs. Der Link gilt 15 Minuten.';
 
@@ -189,6 +203,7 @@ export interface PatientListItem {
   city: string;
   birthDate: string;
   active: boolean;
+  pendingDeletion: boolean;
 }
 
 export interface PatientListResponse {
@@ -205,12 +220,22 @@ export interface PatientOption {
   email: string;
 }
 
+export type PatientAuditKind = 'change' | 'access' | 'deletion_requested' | 'deletion_revoked';
+
 export interface PatientAuditChange {
   id: number;
   actor: string;
   at: string;
+  kind: PatientAuditKind;
   before: Record<string, string | boolean | null> | null;
   after: Record<string, string | boolean | null> | null;
+}
+
+/** Gesetzte Löschvormerkung. Das Fristende ist ein Kalendertag. */
+export interface PatientDeletion {
+  requestedAt: string;
+  purgeAfter: string;
+  requestedBy: string;
 }
 
 /** Rechnungen, deren Zahlungserinnerung nicht erledigt ist. */
@@ -342,6 +367,7 @@ export interface SessionDetail extends SessionRecord {
 export interface PatientDetail extends PatientRecord {
   audit: PatientAuditChange[];
   indicators: PatientIndicators;
+  deletion: PatientDeletion | null;
 }
 
 export {
@@ -442,3 +468,32 @@ export {
   type TherapyPlanRecord,
   type TherapyPlanWrite,
 } from './therapy';
+export {
+  CONSENT_DECISIONS,
+  CONSENT_SUBJECT_MAX,
+  CONSENT_VERSION_MAX,
+  DEFAULT_RETENTION_DAYS,
+  DEFAULT_WEEKLY_CAPACITY_MINUTES,
+  MAX_RETENTION_DAYS,
+  MAX_WEEKLY_CAPACITY_MINUTES,
+  MIN_RETENTION_DAYS,
+  MIN_WEEKLY_CAPACITY_MINUTES,
+  PROCESSOR_NAME_MAX,
+  PROCESSOR_NOTES_MAX,
+  PROCESSOR_PURPOSE_MAX,
+  consentDecisionLabel,
+  type ConsentDecision,
+  type ConsentRecord,
+  type ConsentWrite,
+  type DeletionProtocolItem,
+  type PrivacySettings,
+  type ProcessorRecord,
+  type ProcessorWrite,
+  type PurgeResult,
+} from './privacy';
+export {
+  STATISTICS_TREATMENT_LIMIT,
+  type StatisticsMonth,
+  type StatisticsReport,
+  type TreatmentCount,
+} from './statistics';

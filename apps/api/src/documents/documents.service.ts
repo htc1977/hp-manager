@@ -17,6 +17,7 @@ import {
 } from '@hp/shared';
 import { Prisma } from '@prisma/client';
 import { APP_CONFIG } from '../config/app-config';
+import { assertPatientOpen, requireOpenPatient } from '../privacy/open-patient';
 import { formatDateOnly } from '../patients/patient-rules';
 import { withDatabase } from '../prisma/database';
 import { PrismaService } from '../prisma/prisma.service';
@@ -74,7 +75,7 @@ export class DocumentsService {
     const kind = detectDocument(file.buffer);
     if (!kind)
       throw new UnprocessableEntityException('Die Datei muss ein PDF, PNG oder JPEG sein.');
-    await withDatabase(() => this.requirePatient(patientId));
+    await withDatabase(() => requireOpenPatient(this.prisma, patientId));
     const stored = await this.writeFile(patientId, kind.extension, file.buffer);
     try {
       return await withDatabase(() =>
@@ -287,6 +288,7 @@ export class DocumentsService {
   private async prepareParties(patientId: number): Promise<PreparedParties> {
     const patient = await this.prisma.patient.findUnique({ where: { id: patientId } });
     if (!patient) throw new NotFoundException('Patient nicht gefunden.');
+    assertPatientOpen(patient);
     const practice = await this.prisma.practice.findFirst({ orderBy: { id: 'asc' } });
     if (!practice) throw new UnprocessableEntityException('Die Praxis fehlt.');
     const birthDate = formatDateOnly(patient.birthDate);

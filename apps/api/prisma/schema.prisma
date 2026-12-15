@@ -77,20 +77,25 @@ model Patient {
   birthDate    DateTime      @map("birth_date") @db.Date
   gender       String        @db.VarChar(32)
   notes        String?       @db.Text
-  active       Boolean         @default(true)
-  createdAt    DateTime        @map("created_at")
-  updatedAt    DateTime        @map("updated_at")
-  sessionNotes SessionNote[]
-  appointments Appointment[]
-  anamneses         Anamnesis[]
-  therapyPlans      TherapyPlan[]
-  portalLoginTokens PortalLoginToken[]
-  invoices          Invoice[]
-  portalAccount     PortalAccount?
-  documents         PatientDocument[]
+  active                Boolean   @default(true)
+  deletionRequestedAt   DateTime? @map("deletion_requested_at")
+  deletionRequestedBy   String?   @map("deletion_requested_by") @db.VarChar(200)
+  purgeAfter            DateTime? @map("purge_after") @db.Date
+  createdAt             DateTime  @map("created_at")
+  updatedAt             DateTime  @map("updated_at")
+  sessionNotes          SessionNote[]
+  appointments          Appointment[]
+  anamneses             Anamnesis[]
+  therapyPlans          TherapyPlan[]
+  portalLoginTokens     PortalLoginToken[]
+  invoices              Invoice[]
+  portalAccount         PortalAccount?
+  documents             PatientDocument[]
+  consents              PatientConsent[]
 
   @@index([active, name], map: "patient_active_name")
   @@index([email], map: "patient_email")
+  @@index([purgeAfter], map: "patient_purge_after")
   @@map("patient")
 }
 
@@ -322,6 +327,7 @@ model AuditEvent {
   id         Int      @id @default(autoincrement())
   actor      String   @db.VarChar(200)
   at         DateTime
+  kind       String   @default("change") @db.VarChar(32)
   entityType String   @map("entity_type") @db.VarChar(64)
   entityId   String   @map("entity_id") @db.VarChar(64)
   before     Json?
@@ -490,4 +496,64 @@ model InvoiceDownloadSession {
 
   @@index([invoiceId], map: "invoice_download_session_invoice")
   @@map("invoice_download_session")
+}
+
+/// Einwilligung eines Patienten. Eine neue Zeile überschreibt keine frühere.
+model PatientConsent {
+  id         Int      @id @default(autoincrement())
+  patientId  Int      @map("patient_id")
+  patient    Patient  @relation(fields: [patientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  subject    String   @db.VarChar(200)
+  version    String   @db.VarChar(40)
+  decision   String   @db.VarChar(16)
+  recordedAt DateTime @map("recorded_at")
+  actor      String   @db.VarChar(200)
+
+  @@index([patientId, recordedAt], map: "patient_consent_patient")
+  @@map("patient_consent")
+}
+
+/// Protokoll einer endgültigen Löschung. Ohne Name, Anschrift und E-Mail.
+model DeletionProtocol {
+  id           Int      @id @default(autoincrement())
+  patientId    Int      @map("patient_id")
+  requestedAt  DateTime @map("requested_at")
+  purgeAfter   DateTime @map("purge_after") @db.Date
+  purgedAt     DateTime @map("purged_at")
+  actor        String   @db.VarChar(200)
+  requestedBy  String   @map("requested_by") @db.VarChar(200)
+  sessions     Int
+  appointments Int
+  anamneses    Int
+  therapyPlans Int      @map("therapy_plans")
+  documents    Int
+  invoices     Int
+  consents     Int
+
+  @@index([purgedAt], map: "deletion_protocol_purged")
+  @@map("deletion_protocol")
+}
+
+/// Auftragsverarbeiter. Die Notiz darf leer sein.
+model ProcessorRecord {
+  id           Int      @id @default(autoincrement())
+  name         String   @db.VarChar(200)
+  purpose      String   @db.VarChar(500)
+  contractedOn DateTime @map("contracted_on") @db.Date
+  notes        String   @default("") @db.Text
+  createdAt    DateTime @map("created_at")
+  updatedAt    DateTime @map("updated_at")
+
+  @@index([name], map: "processor_record_name")
+  @@map("processor_record")
+}
+
+/// Aufbewahrung und Wochenkapazität. Genau eine Zeile, sobald sie gespeichert wird.
+model PrivacySettings {
+  id                    Int @id @default(autoincrement())
+  singleton             Int @unique @default(1)
+  retentionDays         Int @default(3650) @map("retention_days")
+  weeklyCapacityMinutes Int @default(2400) @map("weekly_capacity_minutes")
+
+  @@map("privacy_settings")
 }

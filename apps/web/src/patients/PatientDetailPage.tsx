@@ -12,6 +12,8 @@ import { PatientForm } from './PatientForm';
 import { PatientAnamneses } from '../anamnesis/PatientAnamneses';
 import { PatientSessions } from '../sessions/PatientSessions';
 import { PatientTherapyPlans } from '../therapy/PatientTherapyPlans';
+import { PatientConsents } from '../privacy/PatientConsents';
+import { PatientDeletionPanel } from '../privacy/PatientDeletion';
 import { auditLines, formatGermanDate, formatGermanTimestamp } from './format';
 
 export function PatientDetailPage() {
@@ -64,6 +66,7 @@ export function PatientDetailPage() {
             name={patient.name}
             active={patient.active}
             caption="Aktiv"
+            disabled={patient.deletion !== null}
             onChanged={() => setReloadKey((current) => current + 1)}
             onError={setError}
           />
@@ -73,15 +76,24 @@ export function PatientDetailPage() {
       {loading && !patient ? <p>Patient wird geladen …</p> : null}
       {patient ? (
         <>
+          <PatientDeletionPanel
+            patientId={patient.id}
+            patientName={patient.name}
+            deletion={patient.deletion}
+            onChanged={() => setReloadKey((current) => current + 1)}
+            onError={setError}
+          />
           <h2>Stammdaten</h2>
           <div className="panel">
             <PatientForm
               key={formKey}
               initial={patient}
               submitLabel="Speichern"
+              readOnly={patient.deletion !== null}
               onSubmit={onSubmit}
             />
           </div>
+          <PatientConsents patientId={patient.id} locked={patient.deletion !== null} />
           <h2>Kennzahlen</h2>
           <div className="kpi-grid">
             <Indicator

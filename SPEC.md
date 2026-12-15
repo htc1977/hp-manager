@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.10 (Stand: 15. Dezember 2026)
+SPEC Version: 0.11 (Stand: 15. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -69,7 +69,7 @@ Nicht im Scope (vorerst):
 
 ### 3.1 Patienten
 
-Ein Patient ist der zentrale Stammdatensatz. Hartes Löschen gibt es nicht. Deaktivieren setzt `active` auf falsch, aktivieren setzt es zurück. Der Aktiv-Schalter ist ein Schieberegler und speichert sofort.
+Ein Patient ist der zentrale Stammdatensatz. Hartes Löschen aus der Akte gibt es nicht. Die endgültige Löschung folgt Abschnitt 3.7. Deaktivieren setzt `active` auf falsch, aktivieren setzt es zurück. Der Aktiv-Schalter ist ein Schieberegler und speichert sofort. Solange eine Löschung vorgemerkt ist, sind Stammdaten und der Aktiv-Schalter gesperrt.
 
 Pflichtfelder:
 
@@ -79,7 +79,7 @@ Pflichtfelder:
 - Geburtsdatum, kein Datum in der Zukunft
 - Geschlecht: weiblich, männlich, divers oder keine Angabe
 
-Optional: Telefon, Anrede, Notizen. Einwilligungen folgen mit den übrigen DSGVO-Funktionen.
+Optional: Telefon, Anrede, Notizen. Einwilligungen stehen in Abschnitt 3.7.
 
 Die Liste filtert standardmäßig auf aktive Patienten. Die Suche trifft einen Teil des Namens oder der E-Mail, ohne Groß- und Kleinschreibung. Eine Seite enthält 30 Zeilen.
 
@@ -320,7 +320,7 @@ Das Portal zeigt nur Daten dieses Patienten.
 - Dokumente: nur freigegebene, auch Rezepte. Die Datei lässt sich herunterladen. Ein nicht freigegebenes oder fremdes Dokument wird abgelehnt.
 - Anamnesen: wie in Abschnitt 3.2.
 
-Stammdaten, Sitzungsnotizen, Therapiepläne und Rechnungen lassen sich im Portal nicht ändern. Einwilligungen folgen mit den übrigen DSGVO-Funktionen. Online-Terminbuchung gibt es nicht.
+Stammdaten, Sitzungsnotizen, Therapiepläne und Rechnungen lassen sich im Portal nicht ändern. Einwilligungen erfasst die Praxis. Das Portal zeigt sie in dieser Fassung nicht. Online-Terminbuchung gibt es nicht.
 
 Die Seiten sind auf schmalen Displays in einer Spalte bedienbar. Navigation, Listen und Schaltflächen bleiben ohne seitliches Verschieben erreichbar.
 
@@ -330,16 +330,37 @@ Ein Dokument gehört zu genau einem Patienten. Pflicht sind ein Titel von 1 bis 
 
 ### 3.6 Rollen
 
-- Administrator (volle Rechte, wie in OIM)
-- Heilpraktiker (volle fachliche Rechte)
-- Assistent / Mitbehandler (eingeschränkte Rechte, z. B. keine Rechnungsausstellung oder keine Benutzerverwaltung)
+Drei Rollen. Dieselbe Regel gilt in der Oberfläche und in der Schnittstelle. Fehlt das Recht, antwortet die Schnittstelle mit 403. Die Oberfläche blendet die Aktion aus. Eine Administration-Adresse ohne das Recht führt auf die Übersicht.
+
+**Administrator** darf alles. Dazu gehören die fachliche Arbeit, die Rechnungsausstellung, die Benutzerverwaltung, die Administration, die Löschvormerkung, der Löschlauf und die Datenschutz-Einstellungen.
+
+**Heilpraktiker** hat die vollen fachlichen Rechte: Patienten, Sitzungen, Termine, Anamnesen, Therapiepläne, Dokumente, Rezepte, Rechnungen einschließlich Ausstellung und Zahlungserinnerung, Einwilligungen, das Audit der Akte, die Statistiken, die Löschvormerkung und den Löschlauf. Keine Administration: keine Benutzer, keine Vorlagen, kein SMTP, kein Kalenderzugang, keine Rechnungseinstellungen, kein Versand-Debugmodus, keine Aufbewahrungsfrist und keine Wochenkapazität.
+
+**Assistent** arbeitet an Patienten, Sitzungen, Terminen, Anamnesen, Therapieplänen, Dokumenten und Rezepten. Er sieht Rechnungen, Einwilligungen, das Audit und die Statistiken. Er stellt keine Rechnung aus und setzt keine Zahlungserinnerung. Er verwaltet keine Benutzer, öffnet keine Administration, merkt keine Löschung vor und startet keinen Löschlauf.
 
 ### 3.7 DSGVO
 
-- Einwilligungen (mit Zeitpunkt und Version)
-- Audit-Logs für Zugriffe und Änderungen an Patientendaten
-- Löschkonzept (Soft-Delete + endgültige Löschung nach Frist, mit Protokoll)
-- Auftragsverarbeitung dokumentierbar
+**Einwilligungen**
+
+Eine Einwilligung gehört zu genau einem Patienten. Pflicht sind ein Betreff von 1 bis 200 Zeichen, eine Version von 1 bis 40 Zeichen und die Entscheidung erteilt oder widerrufen. Den Zeitpunkt setzt die Anwendung beim Speichern. Der Akteur ist der Anzeigename der Sitzung. Eine neue Erfassung hängt sich an und überschreibt keine frühere. Die Liste auf der Detailseite zeigt die neueste zuerst. Das Erfassen schreibt ein AuditEvent. Jeder angemeldete Mitarbeiter darf Einwilligungen erfassen und sehen. Für einen zur Löschung vorgemerkten Patienten wird eine neue Einwilligung abgelehnt.
+
+**Audit**
+
+Jede Änderung an den Stammdaten schreibt ein AuditEvent mit Akteur, Zeitpunkt und dem Stand davor und danach. Das Öffnen der Patientenakte schreibt ein AuditEvent der Art Zugriff, mit Akteur und Zeitpunkt und ohne Feldwerte. Die Detailseite zeigt Änderungen und Zugriffe, neueste zuerst. Ein Zugriff erscheint als „Akte geöffnet“. Die endgültige Löschung entfernt diese Einträge, weil sie personenbezogene Inhalte tragen können. Das Löschprotokoll bleibt.
+
+**Löschkonzept**
+
+Deaktivieren bleibt wie in Abschnitt 3.1. Zusätzlich kann eine Löschung vorgemerkt werden. Die Vormerkung setzt den Patienten inaktiv und speichert den Zeitpunkt, den Akteur und das Fristende. Das Fristende ist der heutige Tag in Europe/Berlin plus die Aufbewahrung in ganzen Tagen. Die Voreinstellung sind 3650 Tage. Der Administrator stellt 1 bis 36500 Tage ein. Administrator und Heilpraktiker merken vor. Eine zweite Vormerkung wird abgelehnt. Der Assistent wird abgelehnt.
+
+Solange die Löschung vorgemerkt ist, bleiben die Daten lesbar. Stammdaten und der Aktiv-Schalter sind gesperrt. Neue Sitzungen, Termine, Anamnesen, Therapiepläne, Dokumente, Rezepte, Rechnungen und Einwilligungen werden abgelehnt. Der Widerruf hebt nur die Vormerkung auf. Der Patient bleibt inaktiv. Vormerkung und Widerruf schreiben ein AuditEvent.
+
+Der Löschlauf entfernt jeden vorgemerkten Patienten, dessen Fristende am heutigen Tag in Europe/Berlin oder davor liegt. Administrator und Heilpraktiker starten ihn. Der Assistent wird abgelehnt. Entfernt werden Stammdaten, Sitzungen, Termine, Anamnesen, Therapiepläne, Dokumente samt Dateien, das Portal-Konto, Einwilligungen, Rechnungen samt PDF und YAML und die AuditEvents dieser Daten. Das Löschprotokoll bleibt: die frühere Patienten-Id, der Zeitpunkt der Vormerkung, das Fristende, der Zeitpunkt der Löschung, der Akteur des Laufs, wer vorgemerkt hat, und die Anzahlen der entfernten Bereiche. Name, Anschrift und E-Mail stehen nicht im Protokoll. Liegt das Fristende nach heute, bleibt der Patient. Ein zweiter Lauf legt für denselben Patienten kein weiteres Protokoll an.
+
+Die Protokolle sieht jeder angemeldete Mitarbeiter unter Datenschutz.
+
+**Auftragsverarbeitung**
+
+Der Administrator führt die Verarbeiter. Pflicht sind ein Name von 1 bis 200 Zeichen, ein Zweck von 1 bis 500 Zeichen und ein Vertragsdatum. Die Notiz ist optional und hat höchstens 2000 Zeichen. Anlegen, Ändern und Entfernen schreiben ein AuditEvent. Die Liste sieht jeder angemeldete Mitarbeiter.
 
 ### 3.8 Debug-Modus
 
@@ -382,6 +403,17 @@ Ein Rezept ist ein Dokument der Art Rezept. Es entsteht aus einer aktiven Rezept
 
 Rechnungspositionsvorlagen, die GebüH-Automatik und die Lagerverwaltung gehören nicht zu dieser Fassung.
 
+### 3.10 Statistiken
+
+Die Übersicht zeigt jedem angemeldeten Mitarbeiter die Kennzahlen und drei Grafiken. Der Filter ist das Kalenderjahr. Voreinstellung ist das heutige Jahr in Europe/Berlin. Ein ungültiges Jahr wird abgelehnt.
+
+- Umsatz des gewählten Jahres und Umsatz gesamt. Beides ist die Summe der Bruttobeträge ausgestellter Rechnungen. Das Jahr ist das Rechnungsdatum. Der Gesamtumsatz hängt nicht am Filter.
+- Offene Rechnungen: Anzahl und Bruttosumme aller Rechnungen, deren Zahlungserinnerung nicht erledigt ist. Beides ist der aktuelle Stand und hängt nicht am Jahr.
+- Auslastung des gewählten Jahres in Prozent mit einer Nachkommastelle. Gebuchte Minuten geteilt durch die Kapazität. Ein Termin zählt mit der Dauer von Beginn bis Ende. Die Dauer zählt im Monat des Beginns. Extern gelöschte Termine zählen nicht. Bei einem extern geänderten Termin zählt die vorgeschlagene Zeit, sonst die bestätigte. Die Kapazität ist die Wochenkapazität in Minuten mal die Tage des Zeitraums, geteilt durch 7. Die Voreinstellung sind 2400 Minuten je Woche. Der Administrator stellt 60 bis 10080 Minuten ein. Ohne gebuchte Minuten ist die Auslastung 0.
+- Häufige Behandlungen: die Titel der Termine im gewählten Jahr, ohne Groß- und Kleinschreibung zusammengefasst, die acht häufigsten. Bei gleicher Anzahl entscheidet der Titel. Extern gelöschte Termine zählen nicht. Ein leerer Titel zählt nicht.
+
+Die Grafiken zeigen den Umsatz je Monat, die Auslastung je Monat und die häufigen Behandlungen des gewählten Jahres. Ein Monat ohne Daten steht bei 0. Die Monatsauslastung rechnet mit den Tagen dieses Monats. Die Grafiken wechseln mit dem Jahr.
+
 ---
 
 ## 4. Technischer Stack (übernommen aus OIM)
@@ -401,13 +433,21 @@ Rechnungspositionsvorlagen, die GebüH-Automatik und die Lagerverwaltung gehöre
 
 1. CalDAV-Client: Anbindung an bestehende (z. B. Nextcloud, Google, Apple, grommunio)? - Ja!
 2. Erinnerungszeiten und Vorlagen für Terminerinnerungen. In den Admin-Einstellungen konfigurierbar.
-3. Statistik-Dashboard: Schöne Auswertung mit ansprechenden Grafiken, wo es sinnvoll ist
 
 ---
 
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.11 – 15. Dezember 2026
+
+- Drei Rollen mit denselben Grenzen in Oberfläche und Schnittstelle. Der Assistent stellt keine Rechnung aus, setzt keine Zahlungserinnerung, verwaltet keine Benutzer und startet keine Löschung. Der Heilpraktiker hat die vollen fachlichen Rechte und keine Administration.
+- Übersicht mit Umsatz des Jahres und gesamt, offenen Rechnungen, Auslastung und häufigen Behandlungen. Grafiken für Monate und Behandlungen, filterbar nach Kalenderjahr.
+- Einwilligungen mit Betreff, Version, Entscheidung und Zeitpunkt der Anwendung.
+- Öffnen der Patientenakte schreibt einen Zugriff ins Audit. Änderungen bleiben daneben sichtbar.
+- Löschvormerkung setzt inaktiv und ein Fristende. Der Löschlauf nach der Frist entfernt die Daten und lässt ein Protokoll ohne Name, Anschrift und E-Mail.
+- Auftragsverarbeiter und die Fristen liegen in der Administration. Die Liste und die Protokolle sieht jeder Mitarbeiter.
 
 ### 0.10 – 15. Dezember 2026
 

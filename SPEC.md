@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.3 (Stand: 14. Dezember 2026)
+SPEC Version: 0.4 (Stand: 15. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -83,7 +83,7 @@ Optional: Telefon, Anrede, Notizen. Einwilligungen folgen mit den übrigen DSGVO
 
 Die Liste filtert standardmäßig auf aktive Patienten. Die Suche trifft einen Teil des Namens oder der E-Mail, ohne Groß- und Kleinschreibung. Eine Seite enthält 30 Zeilen.
 
-Die Detailseite zeigt die Stammdaten, den Aktiv-Schalter, die Sitzungen und Kennzahlen: offene Rechnungen, letzte Sitzung, nächster Termin. Offene Rechnungen und der nächste Termin bleiben leer, solange Rechnungen und Termine fehlen. Die letzte Sitzung ist das Datum der neuesten Sitzungsnotiz und bleibt leer, solange keine Sitzung existiert.
+Die Detailseite zeigt die Stammdaten, den Aktiv-Schalter, die Sitzungen und Kennzahlen: offene Rechnungen, letzte Sitzung, nächster Termin. Offene Rechnungen bleiben leer, solange Rechnungen fehlen. Die letzte Sitzung ist das Datum der neuesten Sitzungsnotiz und bleibt leer, solange keine Sitzung existiert. Der nächste Termin ist der früheste Beginn ab jetzt. Bei einem extern geänderten Termin zählt die vorgeschlagene Zeit, sonst der bestätigte Beginn. Extern gelöschte Termine zählen nicht. Die Kennzahl bleibt leer, wenn kein solcher Termin existiert.
 
 Jede Änderung schreibt ein AuditEvent mit dem Anzeigenamen der Sitzung als Akteur und dem Zeitpunkt. Der Verlauf steht auf der Detailseite.
 
@@ -121,18 +121,57 @@ Darstellung und Protokoll:
 
 ### 3.3 Termine & CalDAV
 
-Termine werden in der Anwendung verwaltet und per CalDAV mit externen Kalendern synchronisiert.
+Termine werden in der Anwendung verwaltet und per CalDAV mit einem Kalender synchronisiert. Diese Fassung versendet noch keine E-Mails. Erinnerungen per E-Mail (konfigurierbare Vorlaufzeit) bleiben vorgesehen und werden später nur für bestätigte, nicht gelöschte Termine versendet. Solange ein Termin extern gelöscht ist, entsteht keine Erinnerungsaufgabe.
 
-**Konfliktbehandlung bei externen Änderungen:**
+Ein Termin gehört zu genau einem Patienten. Neue Termine und ein Wechsel des Patienten sind nur mit einem aktiven Patienten möglich. Ein bereits zugeordneter inaktiver Patient darf bleiben.
 
-- Ein Cron-Job (oder periodischer Sync) prüft den CalDAV-Kalender.
-- Wird ein Termin extern verschoben oder gelöscht, wird dies erkannt (über UID + etag/sequence oder last-modified).
-- Die Anwendung markiert den Termin als „extern geändert“ und zeigt dem Benutzer eine Aufgabe/Benachrichtigung.
-- Der Benutzer entscheidet: Änderung übernehmen, ablehnen oder manuell anpassen.
-- Erst nach Bestätigung werden Erinnerungen angepasst oder unterdrückt.
-- Gelöschte externe Termine erzeugen keine Erinnerung mehr, solange sie nicht reaktiviert werden.
+Pflichtfelder:
 
-Erinnerungen per E-Mail (konfigurierbare Vorlaufzeit) werden nur für bestätigte, nicht gelöschte Termine versendet.
+- Patient
+- Titel, 1 bis 200 Zeichen
+- Beginn und Ende als Zeitpunkt. Das Ende liegt nach dem Beginn. Die Dauer beträgt höchstens 24 Stunden. Die Oberfläche spricht Europe/Berlin. Die API nimmt eine Berliner Uhrzeit `JJJJ-MM-TTTHH:MM` oder einen ISO-Zeitpunkt mit Offset entgegen und antwortet in UTC.
+
+Optional: Ort bis 200 Zeichen, Notiz bis 4 000 Zeichen. Eine neue Anlage ist bestätigt.
+
+Status:
+
+- `confirmed` (bestätigt)
+- `externally_changed` (extern geändert). Beginn und Ende bleiben die letzte bestätigte Zeit. Die externe Zeit liegt als Vorschlag daneben.
+- `externally_deleted` (extern gelöscht)
+
+Die Übersicht zeigt Termine ab heute in Europe/Berlin, 30 Zeilen, Beginn aufsteigend. Filter sind Zeitraum, Patient und Status. Die Patientenseite zeigt die kommenden Termine dieses Patienten.
+
+Jeder angemeldete Mitarbeiter darf Termine anlegen, ändern und externe Änderungen entscheiden. Anlegen, Ändern, die Entscheidung und der erkannte externe Wechsel schreiben ein AuditEvent. Der Abgleich selbst ist der Akteur „CalDAV-Abgleich“.
+
+**CalDAV-Zugang**
+
+Die Administration speichert genau einen Kalender: URL der Kalendersammlung, Benutzer und Passwort. Das Passwort wird mit dem Schlüssel aus der Konfiguration verschlüsselt. Die Oberfläche und die Leseschnittstelle zeigen es nicht, nur ob eines gespeichert ist. Ein leeres Passwort beim Speichern lässt das bisherige unverändert. Ein Verbindungstest prüft die Sammlung und gibt keinen Geheimtext zurück.
+
+**Synchronisation**
+
+Jeder Termin hat eine stabile UID. Der Abgleich schreibt und liest genau diese UID, dadurch entsteht kein zweiter Termin. Ein bestätigter Termin, der lokal neuer ist als der letzte erfolgreiche Versand, wird per PUT geschrieben. Ist der Kalender nicht eingerichtet, bleibt der Termin lokal und wird nachgereicht.
+
+Ein periodischer Job prüft den Kalender alle 15 Minuten in Europe/Berlin. Der Job ist aus, bis ein Administrator den Schieberegler einschaltet. „Jetzt ausführen“ startet denselben Abgleich auch bei ausgeschaltetem Zeitplan. Jeder Lauf schreibt ein Protokoll mit Erfolg, Warnungen oder Fehler.
+
+Erkennung, sobald der Termin schon einmal im Kalender stand:
+
+- Verschiebung: etag, sonst SEQUENCE oder Last-Modified, weicht ab und Beginn oder Ende unterscheiden sich von der letzten bestätigten Zeit. Der Status wird `externally_changed`, der Vorschlag wird gespeichert, eine offene Aufgabe der Art `moved` entsteht.
+- Löschung: der Eintrag fehlt. Der Status wird `externally_deleted`, eine offene Aufgabe der Art `deleted` entsteht. Es entsteht keine Aufgabe für eine Erinnerung.
+- Weicht nur etag, SEQUENCE oder Last-Modified ab, die Zeit aber nicht, wird die Revision gespeichert und keine Aufgabe angelegt.
+
+Eine zweite Ausführung legt weder einen weiteren Termin noch eine zweite offene Aufgabe an. Liegt schon eine offene Aufgabe, wird sie bei einer erneuten Verschiebung aktualisiert. Ein extern gelöschter Termin wird nicht erneut in den Kalender geschrieben.
+
+**Entscheidung**
+
+Solange der Status nicht bestätigt ist, gilt der Termin nicht als bestätigt.
+
+- Übernehmen: die vorgeschlagene Zeit wird die bestätigte Zeit. Der Kalender behält den verschobenen Eintrag.
+- Ablehnen: die bisherige Zeit bleibt, der Kalender wird auf diese Zeit zurückgeschrieben, der Status wird bestätigt.
+- Manuell anpassen: die eingegebene Zeit wird gespeichert, in den Kalender geschrieben und der Status wird bestätigt.
+- Reaktivieren: nur nach externer Löschung. Der Termin wird wieder bestätigt und in den Kalender geschrieben.
+- Zur Kenntnis nehmen: nur nach externer Löschung. Die Aufgabe schließt, der Termin bleibt gelöscht und wird nicht in den Kalender geschrieben.
+
+Schlägt das Zurückschreiben fehl, bleibt der bisherige Status bestehen.
 
 ### 3.4 Rechnungen
 
@@ -203,6 +242,15 @@ Wie in OIM: Versand-Debugmodus fängt Mails ab und schreibt nach `/_debug/`. Zus
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.4 – 15. Dezember 2026
+
+- Termine mit Patient, Titel, Beginn und Ende, Ort und Notiz. Status bestätigt, extern geändert oder extern gelöscht.
+- CalDAV-Zugang in der Administration, Passwort verschlüsselt, Verbindungstest ohne Klartext.
+- Abgleich über die UID. Externe Verschiebung oder Löschung wird über etag, sonst SEQUENCE oder Last-Modified erkannt und erzeugt genau eine offene Aufgabe.
+- Übernehmen, ablehnen, manuell anpassen, reaktivieren oder zur Kenntnis nehmen. Erst danach ist der Termin wieder bestätigt. Ein extern gelöschter Termin erzeugt keine Erinnerungsaufgabe.
+- Der Job läuft alle 15 Minuten, lässt sich abschalten und manuell starten. Jeder Lauf schreibt ein Protokoll. Ein zweiter Lauf erzeugt keine Duplikate.
+- Der nächste Termin auf der Patientenseite ist der früheste relevante Beginn ab jetzt. E-Mail-Erinnerungen bleiben aus.
 
 ### 0.3 – 14. Dezember 2026
 

@@ -1,0 +1,156 @@
+import { useEffect, useState } from 'react';
+import {
+  appointmentTaskKindLabel,
+  type AppointmentTaskItem,
+  type AppointmentTaskListResponse,
+} from '@hp/shared';
+import { Link } from 'react-router';
+import { ApiError, api } from '../api';
+import { formatAppointmentRange, formatBerlinDateTime } from './format';
+
+export function TaskList({ limit }: { limit?: number }) {
+  const [data, setData] = useState<AppointmentTaskListResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setError(null);
+    api<AppointmentTaskListResponse>('/api/appointment-tasks?status=open', {
+      signal: controller.signal,
+    })
+      .then(setData)
+      .catch((caught: unknown) => {
+        if (caught instanceof DOMException && caught.name === 'AbortError') return;
+        setError(
+          caught instanceof ApiError ? caught.message : 'Die Aufgaben sind nicht erreichbar.',
+        );
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [reloadKey]);
+
+  async function decide(task: AppointmentTaskItem, action: string) {
+    setBusyId(task.id);
+    setError(null);
+    try {
+      await api(`/api/appointments/${task.appointmentId}/decision`, {
+        method: 'POST',
+        body: JSON.stringify({ action }),
+      });
+      setReloadKey((value) => value + 1);
+    } catch (caught: unknown) {
+      setError(
+        caught instanceof ApiError ? caught.message : 'Die Entscheidung wurde nicht gespeichert.',
+      );
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  const items = (data?.items ?? []).slice(0, limit ?? data?.items.length ?? 0);
+
+  return (
+    <div>
+      {error ? <p className="banner error">{error}</p> : null}
+      {loading && !data ? <p>Aufgaben werden geladen …</p> : null}
+      {!loading && items.length === 0 ? <p className="muted">Keine offenen Aufgaben.</p> : null}
+      {items.length > 0 ? (
+        <div className="table-wrap">
+          <table className="data">
+            <thead>
+              <tr>
+                <th>Aufgabe</th>
+                <th>Termin</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((task) => (
+                <tr key={task.id}>
+                  <td>
+                    <p>{task.message}</p>
+                    <p className="muted">
+                      {appointmentTaskKindLabel(task.kind)} · {formatBerlinDateTime(task.createdAt)}
+                    </p>
+                  </td>
+                  <td>
+                    <Link className="row-link" to={`/termine/${task.appointmentId}`}>
+                      {task.patientName}: {task.title}
+                    </Link>
+                    <p className="muted">
+                      {task.kind === 'moved' && task.proposedStartsAt && task.proposedEndsAt
+                        ? `Kalender ${formatAppointmentRange(task.proposedStartsAt, task.proposedEndsAt)}`
+                        : formatAppointmentRange(task.startsAt, task.endsAt)}
+                    </p>
+                  </td>
+                  <td className="actions">
+                    <TaskActions task={task} busy={busyId === task.id} onDecide={decide} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function TaskActions({
+  task,
+  busy,
+  onDecide,
+}: {
+  task: AppointmentTaskItem;
+  busy: boolean;
+  onDecide: (task: AppointmentTaskItem, action: string) => Promise<void>;
+}) {
+  if (task.kind === 'deleted') {
+    return (
+      <>
+        <button
+          type="button"
+          className="button"
+          disabled={busy}
+          onClick={() => void onDecide(task, 'reactivate')}
+        >
+          Reaktivieren
+        </button>{' '}
+        <button
+          type="button"
+          className="button ghost"
+          disabled={busy}
+          onClick={() => void onDecide(task, 'acknowledge')}
+        >
+          Kenntnis
+        </button>
+      </>
+    );
+  }
+  return (
+    <>
+      <button
+        type="button"
+        className="button"
+        disabled={busy}
+        onClick={() => void onDecide(task, 'accept')}
+      >
+        Übernehmen
+      </button>{' '}
+      <button
+        type="button"
+        className="button ghost"
+        disabled={busy}
+        onClick={() => void onDecide(task, 'reject')}
+      >
+        Ablehnen
+      </button>
+    </>
+  );
+}

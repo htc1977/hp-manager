@@ -1,0 +1,499 @@
+import { randomUUID } from 'node:crypto';
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import {
+  APPOINTMENT_PAGE_SIZE,
+  type AppointmentAuditChange,
+  type AppointmentDetail,
+  type AppointmentListItem,
+  type AppointmentListResponse,
+  type AppointmentRecord,
+  type AppointmentStatus,
+  type AppointmentTaskItem,
+  type AppointmentTaskKind,
+  type AppointmentTaskListResponse,
+} from '@hp/shared';
+import { Prisma, type Appointment } from '@prisma/client';
+import { CaldavConflictError } from '../caldav/caldav-client';
+import { failureText } from '../caldav/job-summary';
+import { snapshot, AppointmentSyncService } from '../caldav/sync.service';
+import { withDatabase } from '../prisma/database';
+import { PrismaService } from '../prisma/prisma.service';
+import type { AppointmentDecisionDto } from './dto/appointment-decision.dto';
+import type { AppointmentWriteDto } from './dto/appointment-write.dto';
+import {
+  appointmentDraft,
+  appointmentFieldError,
+  type AppointmentInput,
+} from './appointment-rules';
+
+const ENTITY = 'appointment';
+
+const appointmentInclude = {
+  patient: { select: { id: true, name: true } },
+} satisfies Prisma.AppointmentInclude;
+
+type AppointmentRow = Prisma.AppointmentGetPayload<{ include: typeof appointmentInclude }>;
+
+const taskInclude = {
+  appointment: { include: appointmentInclude },
+} satisfies Prisma.AppointmentTaskInclude;
+
+type TaskRow = Prisma.AppointmentTaskGetPayload<{ include: typeof taskInclude }>;
+
+export type AppointmentListQuery = {
+  from: Date | null;
+  to: Date | null;
+  patientId: number | null;
+  status: AppointmentStatus | 'all';
+  page: number;
+};
+
+export type TaskListQuery = {
+  status: 'open' | 'done' | 'all';
+  page: number;
+};
+
+@Injectable()
+export class AppointmentsService {
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(AppointmentSyncService) private readonly sync: AppointmentSyncService,
+  ) {}
+
+  list(query: AppointmentListQuery): Promise<AppointmentListResponse> {
+    return withDatabase(async () => {
+      const where = listWhere(query);
+      const total = await this.prisma.appointment.count({ where });
+      const rows = await this.prisma.appointment.findMany({
+        where,
+        include: {
+          ...appointmentInclude,
+          tasks: { where: { status: 'open' }, select: { id: true }, take: 1 },
+        },
+        orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+        skip: (query.page - 1) * APPOINTMENT_PAGE_SIZE,
+        take: APPOINTMENT_PAGE_SIZE,
+      });
+      return {
+        items: rows.map(toListItem),
+        total,
+        page: query.page,
+        pageSize: APPOINTMENT_PAGE_SIZE,
+      };
+    });
+  }
+
+  tasks(query: TaskListQuery): Promise<AppointmentTaskListResponse> {
+    return withDatabase(async () => {
+      const where = query.status === 'all' ? {} : { status: query.status };
+      const total = await this.prisma.appointmentTask.count({ where });
+      const rows = await this.prisma.appointmentTask.findMany({
+        where,
+        include: taskInclude,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: (query.page - 1) * APPOINTMENT_PAGE_SIZE,
+        take: APPOINTMENT_PAGE_SIZE,
+      });
+      return {
+        items: rows.map(toTask),
+        total,
+        page: query.page,
+        pageSize: APPOINTMENT_PAGE_SIZE,
+      };
+    });
+  }
+
+  detail(id: number): Promise<AppointmentDetail> {
+    return withDatabase(() => this.loadDetail(id, null));
+  }
+
+  create(input: AppointmentWriteDto, actor: string): Promise<AppointmentRecord> {
+    const draft = draftFrom(input);
+    return this.sync.exclusive(() =>
+      withDatabase(async () => {
+        await this.requireActivePatient(draft.patientId);
+        const now = new Date();
+        const created = await this.prisma.$transaction(async (tx) => {
+          const row = await tx.appointment.create({
+            data: {
+              ...draft,
+              uid: `hp-${randomUUID()}@praxis`,
+              status: 'confirmed',
+              needsPush: true,
+              caldavSequence: 0,
+              createdAt: now,
+              updatedAt: now,
+            },
+          });
+          await tx.auditEvent.create({
+            data: {
+              actor,
+              at: now,
+              entityType: ENTITY,
+              entityId: String(row.id),
+              before: Prisma.DbNull,
+              after: snapshot(row),
+            },
+          });
+          return row;
+        });
+        const syncWarning = await this.sync.pushIfConfirmed(created.id);
+        return this.record(created.id, syncWarning);
+      }),
+    );
+  }
+
+  update(id: number, input: AppointmentWriteDto, actor: string): Promise<AppointmentRecord> {
+    const draft = draftFrom(input);
+    return this.sync.exclusive(() =>
+      withDatabase(async () => {
+        const current = await this.requireRow(id);
+        assertEditable(current);
+        if (draft.patientId !== current.patientId) await this.requireActivePatient(draft.patientId);
+        const now = new Date();
+        await this.prisma.$transaction(async (tx) => {
+          const saved = await tx.appointment.update({
+            where: { id },
+            data: { ...draft, needsPush: true, updatedAt: now },
+          });
+          await tx.auditEvent.create({
+            data: {
+              actor,
+              at: now,
+              entityType: ENTITY,
+              entityId: String(id),
+              before: snapshot(current),
+              after: snapshot(saved),
+            },
+          });
+        });
+        const syncWarning = await this.sync.pushIfConfirmed(id);
+        return this.record(id, syncWarning);
+      }),
+    );
+  }
+
+  decide(id: number, input: AppointmentDecisionDto, actor: string): Promise<AppointmentRecord> {
+    return this.sync.exclusive(() =>
+      withDatabase(async () => {
+        const current = await this.requireRow(id);
+        if (input.action === 'accept') return this.accept(current, actor);
+        if (input.action === 'reject')
+          return this.restore(current, currentFields(current), 'rejected', actor);
+        if (input.action === 'adjust')
+          return this.restore(current, adjustedFields(current, input), 'adjusted', actor);
+        if (input.action === 'reactivate')
+          return this.restore(current, currentFields(current), 'reactivated', actor);
+        return this.acknowledge(current, actor);
+      }),
+    );
+  }
+
+  private async accept(current: Appointment, actor: string): Promise<AppointmentRecord> {
+    if (
+      current.status !== 'externally_changed' ||
+      !current.proposedStartsAt ||
+      !current.proposedEndsAt
+    ) {
+      throw new UnprocessableEntityException(
+        'Diese Entscheidung passt nicht zum Status des Termins.',
+      );
+    }
+    const now = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      const saved = await tx.appointment.update({
+        where: { id: current.id },
+        data: {
+          startsAt: current.proposedStartsAt ?? current.startsAt,
+          endsAt: current.proposedEndsAt ?? current.endsAt,
+          status: 'confirmed',
+          proposedStartsAt: null,
+          proposedEndsAt: null,
+          needsPush: false,
+          updatedAt: now,
+        },
+      });
+      await closeTasks(tx, current.id, 'accepted', now);
+      await writeAudit(tx, actor, now, current, saved);
+    });
+    return this.record(current.id, null);
+  }
+
+  private async restore(
+    current: Appointment,
+    fields: { title: string; startsAt: Date; endsAt: Date; location: string; notes: string },
+    resolution: 'rejected' | 'adjusted' | 'reactivated',
+    actor: string,
+  ): Promise<AppointmentRecord> {
+    if (resolution === 'reactivated') {
+      if (current.status !== 'externally_deleted') {
+        throw new UnprocessableEntityException(
+          'Diese Entscheidung passt nicht zum Status des Termins.',
+        );
+      }
+    } else if (current.status !== 'externally_changed') {
+      throw new UnprocessableEntityException(
+        'Diese Entscheidung passt nicht zum Status des Termins.',
+      );
+    }
+    try {
+      const saved = await this.sync.pushConfirmed(current, fields);
+      const now = new Date();
+      await this.prisma.$transaction(async (tx) => {
+        await closeTasks(tx, current.id, resolution, now);
+        await writeAudit(tx, actor, now, current, saved);
+      });
+      return this.record(saved.id, null);
+    } catch (error) {
+      if (error instanceof CaldavConflictError) {
+        await this.sync.recordConflict(current, error.remote);
+      }
+      throw new UnprocessableEntityException(failureText(error));
+    }
+  }
+
+  private async acknowledge(current: Appointment, actor: string): Promise<AppointmentRecord> {
+    if (current.status !== 'externally_deleted') {
+      throw new UnprocessableEntityException(
+        'Diese Entscheidung passt nicht zum Status des Termins.',
+      );
+    }
+    const now = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      await closeTasks(tx, current.id, 'acknowledged', now);
+      await writeAudit(tx, actor, now, current, current);
+    });
+    return this.record(current.id, null);
+  }
+
+  private async record(id: number, syncWarning: string | null): Promise<AppointmentRecord> {
+    const row = await this.prisma.appointment.findUnique({
+      where: { id },
+      include: appointmentInclude,
+    });
+    if (!row) throw new NotFoundException('Termin nicht gefunden.');
+    return toRecord(row, syncWarning);
+  }
+
+  private async loadDetail(id: number, syncWarning: string | null): Promise<AppointmentDetail> {
+    const row = await this.prisma.appointment.findUnique({
+      where: { id },
+      include: appointmentInclude,
+    });
+    if (!row) throw new NotFoundException('Termin nicht gefunden.');
+    const [openTask, audit] = await Promise.all([
+      this.prisma.appointmentTask.findFirst({
+        where: { appointmentId: id, status: 'open' },
+        include: taskInclude,
+        orderBy: { id: 'asc' },
+      }),
+      this.prisma.auditEvent.findMany({
+        where: { entityType: ENTITY, entityId: String(id) },
+        orderBy: [{ at: 'desc' }, { id: 'desc' }],
+      }),
+    ]);
+    return {
+      ...toRecord(row, syncWarning),
+      openTask: openTask ? toTask(openTask) : null,
+      audit: audit.map(toAudit),
+    };
+  }
+
+  private async requireRow(id: number): Promise<Appointment> {
+    const row = await this.prisma.appointment.findUnique({ where: { id } });
+    if (!row) throw new NotFoundException('Termin nicht gefunden.');
+    return row;
+  }
+
+  private async requireActivePatient(patientId: number): Promise<void> {
+    const patient = await this.prisma.patient.findUnique({ where: { id: patientId } });
+    if (!patient) throw new NotFoundException('Patient nicht gefunden.');
+    if (!patient.active) throw new UnprocessableEntityException('Der Patient ist nicht aktiv.');
+  }
+}
+
+function draftFrom(input: AppointmentWriteDto) {
+  const normalized = normalize(input);
+  const error = appointmentFieldError(normalized);
+  if (error) throw new UnprocessableEntityException(error);
+  return appointmentDraft(normalized);
+}
+
+function normalize(input: AppointmentWriteDto): AppointmentInput {
+  return {
+    patientId: input.patientId,
+    title: input.title,
+    startsAt: input.startsAt,
+    endsAt: input.endsAt,
+    location: input.location ?? '',
+    notes: input.notes ?? '',
+  };
+}
+
+function currentFields(row: Appointment) {
+  return {
+    title: row.title,
+    startsAt: row.startsAt,
+    endsAt: row.endsAt,
+    location: row.location,
+    notes: row.notes,
+  };
+}
+
+function adjustedFields(row: Appointment, input: AppointmentDecisionDto) {
+  const normalized: AppointmentInput = {
+    patientId: row.patientId,
+    title: input.title?.trim() || row.title,
+    startsAt:
+      input.startsAt?.trim() || row.proposedStartsAt?.toISOString() || row.startsAt.toISOString(),
+    endsAt: input.endsAt?.trim() || row.proposedEndsAt?.toISOString() || row.endsAt.toISOString(),
+    location: input.location?.trim() ?? row.location,
+    notes: input.notes?.trim() ?? row.notes,
+  };
+  const error = appointmentFieldError(normalized);
+  if (error) throw new UnprocessableEntityException(error);
+  const draft = appointmentDraft(normalized);
+  return {
+    title: draft.title,
+    startsAt: draft.startsAt,
+    endsAt: draft.endsAt,
+    location: draft.location,
+    notes: draft.notes,
+  };
+}
+
+function assertEditable(row: Appointment): void {
+  if (row.status === 'confirmed') return;
+  if (row.status === 'externally_deleted') {
+    throw new ConflictException('Der Termin ist extern gelöscht. Er kann reaktiviert werden.');
+  }
+  throw new ConflictException(
+    'Der Termin ist extern geändert. Bitte die Änderung übernehmen, ablehnen oder anpassen.',
+  );
+}
+
+function listWhere(query: AppointmentListQuery): Prisma.AppointmentWhereInput {
+  const where: Prisma.AppointmentWhereInput = {};
+  if (query.patientId !== null) where.patientId = query.patientId;
+  if (query.status !== 'all') where.status = query.status;
+  const startsAt: Prisma.DateTimeFilter = {};
+  if (query.from) startsAt.gte = query.from;
+  if (query.to) startsAt.lt = query.to;
+  if (query.from || query.to) where.startsAt = startsAt;
+  return where;
+}
+
+async function closeTasks(
+  tx: Prisma.TransactionClient,
+  appointmentId: number,
+  resolution: string,
+  now: Date,
+): Promise<void> {
+  await tx.appointmentTask.updateMany({
+    where: { appointmentId, status: 'open' },
+    data: { status: 'done', resolution, resolvedAt: now },
+  });
+}
+
+async function writeAudit(
+  tx: Prisma.TransactionClient,
+  actor: string,
+  at: Date,
+  before: Appointment,
+  after: Appointment,
+): Promise<void> {
+  await tx.auditEvent.create({
+    data: {
+      actor,
+      at,
+      entityType: ENTITY,
+      entityId: String(before.id),
+      before: snapshot(before),
+      after: snapshot(after),
+    },
+  });
+}
+
+function toRecord(row: AppointmentRow, syncWarning: string | null): AppointmentRecord {
+  return {
+    id: row.id,
+    patientId: row.patientId,
+    patientName: row.patient.name,
+    title: row.title,
+    startsAt: row.startsAt.toISOString(),
+    endsAt: row.endsAt.toISOString(),
+    location: row.location,
+    notes: row.notes,
+    status: row.status as AppointmentStatus,
+    uid: row.uid,
+    proposedStartsAt: row.proposedStartsAt?.toISOString() ?? null,
+    proposedEndsAt: row.proposedEndsAt?.toISOString() ?? null,
+    pendingSync: row.needsPush,
+    syncWarning,
+  };
+}
+
+function toListItem(row: AppointmentRow & { tasks: { id: number }[] }): AppointmentListItem {
+  return {
+    id: row.id,
+    patientId: row.patientId,
+    patientName: row.patient.name,
+    title: row.title,
+    startsAt: row.startsAt.toISOString(),
+    endsAt: row.endsAt.toISOString(),
+    status: row.status as AppointmentStatus,
+    openTask: row.tasks.length > 0,
+  };
+}
+
+function toTask(row: TaskRow): AppointmentTaskItem {
+  return {
+    id: row.id,
+    appointmentId: row.appointmentId,
+    patientId: row.appointment.patientId,
+    patientName: row.appointment.patient.name,
+    title: row.appointment.title,
+    kind: row.kind as AppointmentTaskKind,
+    status: row.status === 'done' ? 'done' : 'open',
+    message: row.message,
+    startsAt: row.appointment.startsAt.toISOString(),
+    endsAt: row.appointment.endsAt.toISOString(),
+    proposedStartsAt: row.appointment.proposedStartsAt?.toISOString() ?? null,
+    proposedEndsAt: row.appointment.proposedEndsAt?.toISOString() ?? null,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+function toAudit(row: {
+  id: number;
+  actor: string;
+  at: Date;
+  before: Prisma.JsonValue;
+  after: Prisma.JsonValue;
+}): AppointmentAuditChange {
+  return {
+    id: row.id,
+    actor: row.actor,
+    at: row.at.toISOString(),
+    before: jsonRecord(row.before),
+    after: jsonRecord(row.after),
+  };
+}
+
+function jsonRecord(value: Prisma.JsonValue): Record<string, string | null> | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const record: Record<string, string | null> = {};
+  for (const [key, entry] of Object.entries(value)) {
+    if (entry === null) record[key] = null;
+    else if (typeof entry === 'string' || typeof entry === 'number' || typeof entry === 'boolean') {
+      record[key] = String(entry);
+    }
+  }
+  return record;
+}

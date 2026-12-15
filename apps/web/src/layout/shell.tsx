@@ -2,8 +2,11 @@ import { ADMINISTRATOR_ROLE, APP_VERSION, roleLabel } from '@hp/shared';
 import type { MailDebugSettings } from '@hp/shared';
 import {
   Bug,
+  Calendar,
+  CalendarClock,
   ChevronRight,
   LayoutDashboard,
+  ListTodo,
   LogOut,
   Mail,
   Menu,
@@ -36,11 +39,14 @@ const ADMIN_NAV_KEY = 'hp.admin-nav-open';
 const links = [
   { to: '/', label: 'Übersicht', icon: LayoutDashboard },
   { to: '/patienten', label: 'Patienten', icon: Users },
+  { to: '/termine', label: 'Termine', icon: Calendar },
+  { to: '/aufgaben', label: 'Aufgaben', icon: ListTodo },
   { to: '/sitzungen', label: 'Sitzungen', icon: NotebookPen },
 ];
 
 const adminLinks = [
   { to: '/administration/benutzer', label: 'Benutzer', icon: Shield },
+  { to: '/administration/kalender', label: 'Kalender', icon: CalendarClock },
   { to: '/administration/smtp', label: 'SMTP-Versand', icon: Mail },
   { to: '/administration/versand-debug', label: 'Versand-Debugmodus', icon: Bug },
 ];

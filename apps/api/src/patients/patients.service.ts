@@ -112,13 +112,17 @@ export class PatientsService {
           startsAt: session.startsAt,
         }))
         .sort(newestFirst)[0];
+      const appointments = await this.prisma.appointment.findMany({
+        where: { patientId: id, status: { not: 'externally_deleted' } },
+        select: { startsAt: true, proposedStartsAt: true, status: true },
+      });
       return {
         ...toRecord(row),
         audit: audit.map(toAudit),
         indicators: {
           openInvoices: null,
           lastSession: latest?.date ?? null,
-          nextAppointment: null,
+          nextAppointment: nextAppointmentAt(appointments),
         },
       };
     });
@@ -378,4 +382,20 @@ function jsonRecord(value: Prisma.JsonValue): Record<string, ProfileValue> | nul
 
 function emptyToNull(value: string): string | null {
   return value.length === 0 ? null : value;
+}
+
+function nextAppointmentAt(
+  rows: { startsAt: Date; proposedStartsAt: Date | null; status: string }[],
+): string | null {
+  const now = Date.now();
+  let best: Date | null = null;
+  for (const row of rows) {
+    const when =
+      row.status === 'externally_changed' && row.proposedStartsAt
+        ? row.proposedStartsAt
+        : row.startsAt;
+    if (when.getTime() < now) continue;
+    if (!best || when.getTime() < best.getTime()) best = when;
+  }
+  return best ? best.toISOString() : null;
 }

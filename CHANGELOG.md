@@ -24,3 +24,7 @@ Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist
 - Liste der Sitzungen auf der Patientendetailseite, neueste zuerst. Die Kennzahl letzte Sitzung zeigt das Datum.
 - Übersicht nicht abgerechneter Sitzungen mit Filter nach Zeitraum, Patient und Status.
 - Anlegen, Ändern, Statuswechsel und Löschen einer Sitzung schreiben ein AuditEvent.
+- Termine anlegen und ändern. Der nächste Termin auf der Patientenseite zeigt den frühesten relevanten Beginn.
+- CalDAV-Zugang in der Administration. Das Passwort liegt verschlüsselt, die Oberfläche zeigt es nicht.
+- Abgleich über die UID, manuell oder alle 15 Minuten. Externe Verschiebung und Löschung erzeugen eine Aufgabe und warten auf Übernehmen, Ablehnen, Anpassen, Reaktivieren oder Kenntnisnahme.
+- Ein zweiter Abgleich erzeugt keine doppelten Termine oder Aufgaben. Jeder Lauf schreibt ein Protokoll.

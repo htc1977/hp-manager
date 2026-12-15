@@ -31,6 +31,8 @@ jobs:
           done
           echo "MariaDB-Socket nicht erreichbar" >&2
           exit 1
+      - name: Versand-Debugverzeichnis
+        run: sudo mkdir -p /_debug && sudo chmod 1777 /_debug
       - run: pnpm test
       - run: pnpm build
       - run: pnpm format:check

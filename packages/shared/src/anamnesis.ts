@@ -1,0 +1,115 @@
+export const ANAMNESIS_NAME_MAX = 200;
+export const ANAMNESIS_LABEL_MAX = 200;
+export const ANAMNESIS_OPTION_MAX = 200;
+export const ANAMNESIS_FIELDS_MAX = 40;
+export const ANAMNESIS_OPTIONS_MIN = 2;
+export const ANAMNESIS_OPTIONS_MAX = 20;
+export const ANAMNESIS_TEXT_MAX = 10_000;
+export const ANAMNESIS_DATE_MIN = '1900-01-01';
+export const ANAMNESIS_DATE_MAX = '2100-12-31';
+
+export const ANAMNESIS_FIELD_TYPES = [
+  { key: 'text', label: 'Text' },
+  { key: 'select', label: 'Auswahl' },
+  { key: 'date', label: 'Datum' },
+  { key: 'multiselect', label: 'Mehrfachauswahl' },
+] as const;
+
+export type AnamnesisFieldType = (typeof ANAMNESIS_FIELD_TYPES)[number]['key'];
+
+export function anamnesisFieldTypeLabel(key: string): string {
+  return ANAMNESIS_FIELD_TYPES.find((item) => item.key === key)?.label ?? key;
+}
+
+export function isAnamnesisFieldType(value: string): value is AnamnesisFieldType {
+  return ANAMNESIS_FIELD_TYPES.some((item) => item.key === value);
+}
+
+/** Feld einer Vorlage oder der gespeicherte Stand auf einer Anamnese. */
+export interface AnamnesisField {
+  key: string;
+  label: string;
+  type: AnamnesisFieldType;
+  required: boolean;
+  /** Leer bei Text und Datum. */
+  options: string[];
+}
+
+/** Text, Auswahl und Datum sind eine Zeichenkette. Mehrfachauswahl ist eine Liste. */
+export type AnamnesisAnswer = string | string[];
+
+export type AnamnesisAnswers = Record<string, AnamnesisAnswer>;
+
+export interface AnamnesisTemplateWrite {
+  name: string;
+  fields: AnamnesisField[];
+}
+
+export interface AnamnesisTemplateListItem {
+  id: number;
+  name: string;
+  active: boolean;
+  fieldCount: number;
+}
+
+export interface AnamnesisTemplateRecord {
+  id: number;
+  name: string;
+  active: boolean;
+  fields: AnamnesisField[];
+}
+
+export type AnamnesisAuditValue = string | boolean | null;
+
+export interface AnamnesisAuditChange {
+  id: number;
+  actor: string;
+  at: string;
+  before: Record<string, AnamnesisAuditValue> | null;
+  after: Record<string, AnamnesisAuditValue> | null;
+}
+
+export interface AnamnesisTemplateDetail extends AnamnesisTemplateRecord {
+  audit: AnamnesisAuditChange[];
+}
+
+/** Aktive Vorlage für das Ausfüllen. Felder sind der aktuelle Stand. */
+export interface AnamnesisTemplateOption {
+  id: number;
+  name: string;
+  fields: AnamnesisField[];
+}
+
+export interface AnamnesisWrite {
+  date: string;
+  answers: AnamnesisAnswers;
+}
+
+export interface AnamnesisCreate extends AnamnesisWrite {
+  templateId: number;
+}
+
+export interface AnamnesisRecord {
+  id: number;
+  patientId: number;
+  patientName: string;
+  templateId: number;
+  templateName: string;
+  /** ISO-Datum JJJJ-MM-TT. */
+  date: string;
+  fields: AnamnesisField[];
+  answers: AnamnesisAnswers;
+}
+
+export interface AnamnesisListItem {
+  id: number;
+  patientId: number;
+  patientName: string;
+  templateName: string;
+  date: string;
+  excerpt: string;
+}
+
+export interface AnamnesisDetail extends AnamnesisRecord {
+  audit: AnamnesisAuditChange[];
+}

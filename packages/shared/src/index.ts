@@ -343,3 +343,44 @@ export interface PatientDetail extends PatientRecord {
   audit: PatientAuditChange[];
   indicators: PatientIndicators;
 }
+
+export {
+  ANAMNESIS_DATE_MAX,
+  ANAMNESIS_DATE_MIN,
+  ANAMNESIS_FIELDS_MAX,
+  ANAMNESIS_FIELD_TYPES,
+  ANAMNESIS_LABEL_MAX,
+  ANAMNESIS_NAME_MAX,
+  ANAMNESIS_OPTIONS_MAX,
+  ANAMNESIS_OPTIONS_MIN,
+  ANAMNESIS_OPTION_MAX,
+  ANAMNESIS_TEXT_MAX,
+  anamnesisFieldTypeLabel,
+  isAnamnesisFieldType,
+  type AnamnesisAnswer,
+  type AnamnesisAnswers,
+  type AnamnesisAuditChange,
+  type AnamnesisAuditValue,
+  type AnamnesisCreate,
+  type AnamnesisDetail,
+  type AnamnesisField,
+  type AnamnesisFieldType,
+  type AnamnesisListItem,
+  type AnamnesisRecord,
+  type AnamnesisTemplateDetail,
+  type AnamnesisTemplateListItem,
+  type AnamnesisTemplateOption,
+  type AnamnesisTemplateRecord,
+  type AnamnesisTemplateWrite,
+  type AnamnesisWrite,
+} from './anamnesis';
+export {
+  THERAPY_CONTENT_MAX,
+  THERAPY_TITLE_MAX,
+  type TherapyAuditChange,
+  type TherapyAuditValue,
+  type TherapyPlanDetail,
+  type TherapyPlanListItem,
+  type TherapyPlanRecord,
+  type TherapyPlanWrite,
+} from './therapy';

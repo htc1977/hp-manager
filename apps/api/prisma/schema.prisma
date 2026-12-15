@@ -77,11 +77,13 @@ model Patient {
   birthDate    DateTime      @map("birth_date") @db.Date
   gender       String        @db.VarChar(32)
   notes        String?       @db.Text
-  active       Boolean       @default(true)
-  createdAt    DateTime      @map("created_at")
-  updatedAt    DateTime      @map("updated_at")
+  active       Boolean         @default(true)
+  createdAt    DateTime        @map("created_at")
+  updatedAt    DateTime        @map("updated_at")
   sessionNotes SessionNote[]
   appointments Appointment[]
+  anamneses    Anamnesis[]
+  therapyPlans TherapyPlan[]
 
   @@index([active, name], map: "patient_active_name")
   @@index([email], map: "patient_email")
@@ -150,6 +152,54 @@ model AppointmentTask {
   @@index([appointmentId, status], map: "appointment_task_appointment")
   @@index([status, createdAt], map: "appointment_task_status")
   @@map("appointment_task")
+}
+
+/// Anamnese-Vorlage. Felder liegen als JSON in der festgelegten Reihenfolge.
+model AnamnesisTemplate {
+  id        Int         @id @default(autoincrement())
+  name      String      @unique(map: "anamnesis_template_name") @db.VarChar(200)
+  active    Boolean     @default(true)
+  fields    Json
+  createdAt DateTime    @map("created_at")
+  updatedAt DateTime    @map("updated_at")
+  anamneses Anamnesis[]
+
+  @@index([active, name], map: "anamnesis_template_active_name")
+  @@map("anamnesis_template")
+}
+
+/// Ausgefüllte Anamnese. Name und Felder sind der Stand der Vorlage beim Ausfüllen.
+model Anamnesis {
+  id           Int               @id @default(autoincrement())
+  patientId    Int               @map("patient_id")
+  patient      Patient           @relation(fields: [patientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  templateId   Int               @map("template_id")
+  template     AnamnesisTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  templateName String            @map("template_name") @db.VarChar(200)
+  recordedOn   DateTime          @map("recorded_on") @db.Date
+  fields       Json
+  answers      Json
+  createdAt    DateTime          @map("created_at")
+  updatedAt    DateTime          @map("updated_at")
+
+  @@index([patientId, recordedOn], map: "anamnesis_patient_date")
+  @@index([templateId], map: "anamnesis_template")
+  @@map("anamnesis")
+}
+
+/// Therapieplan eines Patienten.
+model TherapyPlan {
+  id         Int      @id @default(autoincrement())
+  patientId  Int      @map("patient_id")
+  patient    Patient  @relation(fields: [patientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  title      String   @db.VarChar(200)
+  recordedOn DateTime @map("recorded_on") @db.Date
+  content    String   @db.MediumText
+  createdAt  DateTime @map("created_at")
+  updatedAt  DateTime @map("updated_at")
+
+  @@index([patientId, recordedOn], map: "therapy_plan_patient_date")
+  @@map("therapy_plan")
 }
 
 model AuditEvent {

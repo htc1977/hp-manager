@@ -1,0 +1,132 @@
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Inject,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Req,
+} from '@nestjs/common';
+import type { Request } from 'express';
+import { actorFrom } from '../audit/actor';
+import { parseDto } from '../http/parse-dto';
+import { requireAdministrator } from '../users/access';
+import {
+  AnamnesisCreateDto,
+  AnamnesisTemplateActiveDto,
+  AnamnesisTemplateWriteDto,
+  AnamnesisUpdateDto,
+} from './dto/anamnesis.dto';
+import { AnamnesisService } from './anamnesis.service';
+
+const templateId = new ParseIntPipe({
+  exceptionFactory: () => new BadRequestException('Die Vorlagen-Id ist ungültig.'),
+});
+
+const anamnesisId = new ParseIntPipe({
+  exceptionFactory: () => new BadRequestException('Die Anamnese-Id ist ungültig.'),
+});
+
+const patientIdPipe = new ParseIntPipe({
+  exceptionFactory: () => new BadRequestException('Die Patienten-Id ist ungültig.'),
+});
+
+@Controller('admin/anamnesis-templates')
+export class AnamnesisTemplateController {
+  constructor(@Inject(AnamnesisService) private readonly anamnesis: AnamnesisService) {}
+
+  @Get()
+  list(@Req() request: Request) {
+    requireAdministrator(request);
+    return this.anamnesis.listTemplates();
+  }
+
+  @Get(':id')
+  detail(@Param('id', templateId) id: number, @Req() request: Request) {
+    requireAdministrator(request);
+    return this.anamnesis.templateDetail(id);
+  }
+
+  @Post()
+  @HttpCode(HttpStatus.CREATED)
+  async create(@Body() body: unknown, @Req() request: Request) {
+    requireAdministrator(request);
+    return this.anamnesis.createTemplate(
+      await parseDto(AnamnesisTemplateWriteDto, body),
+      actorFrom(request),
+    );
+  }
+
+  @Patch(':id/active')
+  async setActive(
+    @Param('id', templateId) id: number,
+    @Body() body: unknown,
+    @Req() request: Request,
+  ) {
+    requireAdministrator(request);
+    const parsed = await parseDto(AnamnesisTemplateActiveDto, body);
+    return this.anamnesis.setTemplateActive(id, parsed.active, actorFrom(request));
+  }
+
+  @Patch(':id')
+  async update(
+    @Param('id', templateId) id: number,
+    @Body() body: unknown,
+    @Req() request: Request,
+  ) {
+    requireAdministrator(request);
+    return this.anamnesis.updateTemplate(
+      id,
+      await parseDto(AnamnesisTemplateWriteDto, body),
+      actorFrom(request),
+    );
+  }
+}
+
+@Controller()
+export class AnamnesisController {
+  constructor(@Inject(AnamnesisService) private readonly anamnesis: AnamnesisService) {}
+
+  @Get('anamnesis-templates/options')
+  options() {
+    return this.anamnesis.templateOptions();
+  }
+
+  @Get('patients/:patientId/anamneses')
+  listForPatient(@Param('patientId', patientIdPipe) patientId: number) {
+    return this.anamnesis.listForPatient(patientId);
+  }
+
+  @Post('patients/:patientId/anamneses')
+  @HttpCode(HttpStatus.CREATED)
+  async create(
+    @Param('patientId', patientIdPipe) patientId: number,
+    @Body() body: unknown,
+    @Req() request: Request,
+  ) {
+    return this.anamnesis.create(
+      patientId,
+      await parseDto(AnamnesisCreateDto, body),
+      actorFrom(request),
+    );
+  }
+
+  @Get('anamneses/:id')
+  detail(@Param('id', anamnesisId) id: number) {
+    return this.anamnesis.detail(id);
+  }
+
+  @Patch('anamneses/:id')
+  async update(
+    @Param('id', anamnesisId) id: number,
+    @Body() body: unknown,
+    @Req() request: Request,
+  ) {
+    return this.anamnesis.update(id, await parseDto(AnamnesisUpdateDto, body), actorFrom(request));
+  }
+}

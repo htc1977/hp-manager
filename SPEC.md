@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.7 (Stand: 15. Dezember 2026)
+SPEC Version: 0.8 (Stand: 15. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -243,7 +243,7 @@ Schlägt das Zurückschreiben fehl, bleibt der bisherige Status bestehen.
 
 ### 3.4 Rechnungen
 
-Die technische Strecke folgt OIM: PDF mit Briefbogen und GiroCode, YAML-Archiv, Mail, Versand-Debugmodus und ZUGFeRD, das sich abschalten lässt. Der sichere Download verlangt einen Code per Mail. GebüH-Automatik und die Rechnungsansicht im Patientenportal gehören nicht zu dieser Fassung. Die Übersicht nicht abgerechneter Sitzungen bleibt die Liste aus Abschnitt 3.2.
+Die technische Strecke folgt OIM: PDF mit Briefbogen und GiroCode, YAML-Archiv, Mail, Versand-Debugmodus und ZUGFeRD, das sich abschalten lässt. Der öffentliche Download verlangt einen Code per Mail. Die angemeldete Ansicht im Patientenportal steht in Abschnitt 3.5. GebüH-Automatik gehört nicht zu dieser Fassung. Die Übersicht nicht abgerechneter Sitzungen bleibt die Liste aus Abschnitt 3.2.
 
 **Aussteller und Berechtigung**
 
@@ -283,14 +283,44 @@ Ausstellung, der Statuswechsel und die Abrechnung der übernommenen Sitzung schr
 
 ### 3.5 Patientenportal
 
-Eigener Login-Bereich für Patienten, getrennt von den Mitarbeiterkonten:
+Eigener Login-Bereich, getrennt von den Mitarbeiterkonten. Die Sitzung folgt der konfigurierten Gültigkeit. Ein Portal-Cookie öffnet keine Mitarbeiter-Schnittstelle. Ein Mitarbeiter-Cookie öffnet keine Portal-Schnittstelle.
 
-- Termine einsehen (nur eigene)
-- Rechnungen herunterladen
-- Dokumente einsehen/herunterladen
-- Voll responsive / mobile-fähig
+**Konto**
 
-In dieser Fassung meldet sich der Patient über den einmaligen Link aus der Zuweisungsmail an und füllt die zugewiesenen Anamnese-Bögen aus. Termine, Rechnungen und Dokumente zeigt das Portal noch nicht. Stammdaten bleiben nur für Mitarbeiter schreibbar. Einwilligungen folgen mit den übrigen DSGVO-Funktionen.
+Höchstens ein Portal-Konto je Patient. Die Anmeldung verwendet die E-Mail-Adresse des Patienten und ein Passwort. Dieselbe Adresse ist höchstens das Login eines Portal-Kontos. Ändert ein Mitarbeiter die E-Mail eines Patienten mit Konto auf eine schon vergebene Portal-Adresse, wird die Änderung abgelehnt. Ein inaktiver Patient kann sich nicht anmelden und erhält keine Einladung.
+
+**Einladung**
+
+Ein angemeldeter Mitarbeiter sendet die Einladung von der Patientenseite. Ohne gültige E-Mail gibt es keine Einladung und keine Mail. Die Mail enthält einen einmaligen Link zum Festlegen des Passworts. Der Link gilt sieben Tage. Der Patient legt das Passwort fest und meldet sich danach mit E-Mail und Passwort an.
+
+Eine erneute Einladung vor dem Festlegen des Passworts ersetzt den bisherigen Link. Ist das Konto schon eingerichtet, ändert eine neue Einladung das Passwort nicht und geht nicht hinaus.
+
+Schlägt der Versand fehl, bleibt der bisherige Stand. Es entsteht kein neues Konto und kein neuer Link. Ist der Versand-Debugmodus an, schreibt die Anwendung die Mail nach `/_debug/` und behandelt sie als zugestellt. Die Einladung schreibt ein AuditEvent mit dem Mitarbeiter als Akteur. Das Festlegen des Passworts schreibt ein AuditEvent mit dem Namen des Patienten.
+
+**Passwort zurücksetzen**
+
+Der Patient fordert einen Link an die E-Mail seines Kontos an. Die Antwort nennt nicht, ob ein Konto existiert. Nur ein eingerichtetes Konto eines aktiven Patienten erhält eine Mail. Der Link gilt 15 Minuten und nur einmal. Innerhalb der Gültigkeit setzt er ein neues Passwort. Danach ist der Link verbraucht. Ein abgelaufener oder schon benutzter Link wird abgelehnt. Der Versand folgt nicht dem Debugmodus, wie beim Mitarbeiter. Das neue Passwort schreibt ein AuditEvent mit dem Namen des Patienten.
+
+**Anamnese-Link**
+
+Der einmalige Link aus der Zuweisung (Abschnitt 3.2) bleibt. Er meldet genau diesen Patienten an, ohne Passwort.
+
+**Sicht**
+
+Das Portal zeigt nur Daten dieses Patienten.
+
+- Termine: Titel, Beginn, Ende und Ort. Interne Notizen, Aufgaben und Kalenderdaten erscheinen nicht. Extern gelöschte Termine erscheinen nicht. Kein Anlegen und kein Ändern.
+- Rechnungen: Nummer, Ausstellungsdatum, Titel und Bruttobetrag. Die PDF lässt sich herunterladen, ohne den Code aus Abschnitt 3.4. Eine fremde oder unbekannte Rechnung wird abgelehnt. Der öffentliche Download mit Code bleibt bestehen.
+- Dokumente: nur freigegebene. Die Datei lässt sich herunterladen. Ein nicht freigegebenes oder fremdes Dokument wird abgelehnt.
+- Anamnesen: wie in Abschnitt 3.2.
+
+Stammdaten, Sitzungsnotizen, Therapiepläne und Rechnungen lassen sich im Portal nicht ändern. Einwilligungen folgen mit den übrigen DSGVO-Funktionen. Online-Terminbuchung gibt es nicht.
+
+Die Seiten sind auf schmalen Displays in einer Spalte bedienbar. Navigation, Listen und Schaltflächen bleiben ohne seitliches Verschieben erreichbar.
+
+**Dokumente am Patienten**
+
+Ein Dokument gehört zu genau einem Patienten. Pflicht sind ein Titel von 1 bis 200 Zeichen und eine Datei. Erlaubt sind PDF, PNG und JPEG, höchstens 15 MiB. Der Schalter „Im Portal freigeben“ ist zunächst aus. Anlegen, der Schalter und das Entfernen schreiben ein AuditEvent. Jeder angemeldete Mitarbeiter darf Dokumente anlegen, freigeben und entfernen. Deaktivieren des Patienten lässt die Dokumente bestehen.
 
 ### 3.6 Rollen
 
@@ -329,13 +359,21 @@ Wie in OIM: Versand-Debugmodus fängt Mails ab und schreibt nach `/_debug/`. Zus
 1. CalDAV-Client: Anbindung an bestehende (z. B. Nextcloud, Google, Apple, grommunio)? - Ja!
 2. Erinnerungszeiten und Vorlagen für Terminerinnerungen. In den Admin-Einstellungen konfigurierbar.
 3. Statistik-Dashboard: Schöne Auswertung mit ansprechenden Grafiken, wo es sinnvoll ist
-4. Portal: allgemeiner Passwort-Reset. Der einmalige Anmeldelink einer Anamnese-Zuweisung steht in Abschnitt 3.2. Die Rechnungsansicht im Portal folgt später. Der sichere Download steht in Abschnitt 3.4.
 
 ---
 
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.8 – 15. Dezember 2026
+
+- Ein Patient hat höchstens ein Portal-Konto, getrennt von den Mitarbeiterkonten. Die Anmeldung läuft über E-Mail und Passwort.
+- Die Einladung enthält einen einmaligen Link zum Festlegen des Passworts, sieben Tage gültig. Ohne gültige E-Mail und bei einem inaktiven Patienten geht keine Mail hinaus. Eine erneute Einladung ersetzt nur einen noch nicht genutzten Link.
+- Der Passwort-Reset gilt 15 Minuten und nur einmal. Die Antwort verrät nicht, ob ein Konto existiert. Ein abgelaufener Link wird abgelehnt.
+- Das Portal zeigt nur eigene Termine, Rechnungen und freigegebene Dokumente. Rechnungen und Dokumente lassen sich herunterladen. Fremde Daten werden abgelehnt.
+- Dokumente am Patienten: Titel und Datei (PDF, PNG oder JPEG, höchstens 15 MiB). Der Schalter gibt sie im Portal frei.
+- Stammdaten, Sitzungsnotizen, Therapiepläne und Rechnungen bleiben im Portal nur lesbar, soweit sie dort überhaupt erscheinen. Der Anamnese-Link aus Abschnitt 3.2 bleibt.
 
 ### 0.7 – 15. Dezember 2026
 

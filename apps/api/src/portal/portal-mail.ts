@@ -36,6 +36,55 @@ export function portalPageBase(value: string): boolean {
   return /^https?:\/\/[^/\s]+(?::\d+)?$/i.test(value);
 }
 
+export const PORTAL_INVITE_FAILED =
+  'Die E-Mail konnte nicht versendet werden. Die Einladung wurde nicht angelegt.';
+export const PORTAL_ALREADY_ACTIVE = 'Das Portal-Konto ist schon eingerichtet.';
+export const PORTAL_INACTIVE = 'Ein inaktiver Patient erhält keine Portal-Einladung.';
+export const PORTAL_EMAIL_TAKEN = 'Diese E-Mail-Adresse ist schon als Portal-Login vergeben.';
+export const PORTAL_REGISTER_INACTIVE = 'Ein inaktiver Patient kann das Portal nicht einrichten.';
+
+export function portalAccountInviteMail(input: { patientName: string; url: string }): {
+  subject: string;
+  text: string;
+  html: string;
+} {
+  const greeting =
+    input.patientName.trim().length > 0 ? `Guten Tag ${input.patientName.trim()},` : 'Guten Tag,';
+  const text = [
+    greeting,
+    '',
+    'die Praxis lädt Sie ins Patientenportal ein.',
+    'Über diesen Link legen Sie Ihr Passwort fest. Der Link gilt sieben Tage und nur einmal:',
+    '',
+    input.url,
+    '',
+    'Danach melden Sie sich mit Ihrer E-Mail-Adresse und dem Passwort an.',
+    '',
+    'Wenn Sie diese E-Mail nicht erwarten, ignorieren Sie sie.',
+  ].join('\n');
+  const html = `<p>${escapeHtml(greeting)}</p><p>die Praxis lädt Sie ins Patientenportal ein. Über diesen Link legen Sie Ihr Passwort fest. Der Link gilt sieben Tage und nur einmal:</p><p><a href="${escapeHtml(input.url)}">${escapeHtml(input.url)}</a></p><p>Danach melden Sie sich mit Ihrer E-Mail-Adresse und dem Passwort an.</p><p>Wenn Sie diese E-Mail nicht erwarten, ignorieren Sie sie.</p>`;
+  return { subject: 'Zugang zum Patientenportal', text, html };
+}
+
+export function portalPasswordResetMail(url: string): {
+  subject: string;
+  text: string;
+  html: string;
+} {
+  const text = [
+    'Guten Tag,',
+    '',
+    'für Ihr Patientenportal wurde ein neues Passwort angefordert.',
+    'Der Link gilt 15 Minuten und nur einmal:',
+    '',
+    url,
+    '',
+    'Wenn Sie das nicht waren, ignorieren Sie diese E-Mail.',
+  ].join('\n');
+  const html = `<p>Guten Tag,</p><p>für Ihr Patientenportal wurde ein neues Passwort angefordert. Der Link gilt 15 Minuten und nur einmal:</p><p><a href="${escapeHtml(url)}">${escapeHtml(url)}</a></p><p>Wenn Sie das nicht waren, ignorieren Sie diese E-Mail.</p>`;
+  return { subject: 'Passwort für das Patientenportal', text, html };
+}
+
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function usablePatientEmail(value: string): boolean {

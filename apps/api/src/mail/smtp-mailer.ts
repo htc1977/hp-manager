@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import nodemailer from 'nodemailer';
 import { passwordResetMail } from '../auth/password';
+import { portalPasswordResetMail } from '../portal/portal-mail';
 import { withDatabase } from '../prisma/database';
 import { PrismaService } from '../prisma/prisma.service';
 import { SmtpAccess } from './smtp-access';
@@ -29,28 +30,14 @@ export class SmtpMailer {
   ) {}
 
   async sendReset(to: string, url: string): Promise<void> {
-    const message = passwordResetMail(url);
-    const account = await this.smtp.requireConnection();
-    const transport = nodemailer.createTransport({
-      host: account.host,
-      port: account.port,
-      secure: account.secure,
-      auth: { user: account.user, pass: account.password },
-    });
-    try {
-      await transport.sendMail({
-        from: account.fromName
-          ? { name: account.fromName, address: account.fromAddress }
-          : account.fromAddress,
-        to,
-        subject: message.subject,
-        text: message.text,
-        html: message.html,
-      });
-    } finally {
-      transport.close();
-    }
+    await this.sendSmtp(to, passwordResetMail(url));
     this.logger.log(`Passwort-Reset an ${to} übergeben.`);
+  }
+
+  /** Portal-Passwort. Das ist keine Belegmail und folgt dem Versand-Debugmodus nicht. */
+  async sendPortalPassword(to: string, url: string): Promise<void> {
+    await this.sendSmtp(to, portalPasswordResetMail(url));
+    this.logger.log(`Portal-Passwort an ${to} übergeben.`);
   }
 
   /** Portal-Einladung. Im Versand-Debugmodus entsteht eine Datei unter `/_debug` und kein SMTP-Versand. */
@@ -104,6 +91,32 @@ export class SmtpMailer {
       transport.close();
     }
     this.logger.log(`Mail „${mail.subject}“ an ${mail.to} übergeben.`);
+  }
+
+  private async sendSmtp(
+    to: string,
+    message: { subject: string; text: string; html: string },
+  ): Promise<void> {
+    const account = await this.smtp.requireConnection();
+    const transport = nodemailer.createTransport({
+      host: account.host,
+      port: account.port,
+      secure: account.secure,
+      auth: { user: account.user, pass: account.password },
+    });
+    try {
+      await transport.sendMail({
+        from: account.fromName
+          ? { name: account.fromName, address: account.fromAddress }
+          : account.fromAddress,
+        to,
+        subject: message.subject,
+        text: message.text,
+        html: message.html,
+      });
+    } finally {
+      transport.close();
+    }
   }
 
   private async writeDebug(mail: OutgoingMail, filePrefix: string): Promise<void> {

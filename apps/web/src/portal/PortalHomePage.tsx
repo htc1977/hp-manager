@@ -1,28 +1,141 @@
 import { useEffect, useState } from 'react';
-import type { PortalAnamnesisItem } from '@hp/shared';
+import type {
+  PortalAnamnesisItem,
+  PortalAppointment,
+  PortalDocument,
+  PortalInvoice,
+} from '@hp/shared';
 import { Link } from 'react-router';
 import { ApiError, api } from '../api';
-import { formatGermanTimestamp } from '../patients/format';
+import { formatAppointmentRange } from '../appointments/format';
+import { formatGermanDate, formatGermanTimestamp } from '../patients/format';
+import { downloadPortalFile } from './download';
 
 export function PortalHomePage() {
-  const [items, setItems] = useState<PortalAnamnesisItem[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    api<PortalAnamnesisItem[]>('/api/portal/anamneses', { signal: controller.signal })
-      .then(setItems)
-      .catch((caught: unknown) => {
-        if (caught instanceof DOMException && caught.name === 'AbortError') return;
-        setError(
-          caught instanceof ApiError ? caught.message : 'Die Anamnesen sind nicht erreichbar.',
-        );
-      });
-    return () => controller.abort();
-  }, []);
-
   return (
-    <section>
+    <>
+      <Appointments />
+      <Invoices />
+      <Documents />
+      <Anamneses />
+    </>
+  );
+}
+
+function Appointments() {
+  const { items, error } = useList<PortalAppointment>('/api/portal/appointments');
+  return (
+    <section id="termine">
+      <h2>Termine</h2>
+      {error ? <p className="banner error">{error}</p> : null}
+      {!items && !error ? <p className="muted">Termine werden geladen …</p> : null}
+      <ul className="portal-list">
+        {(items ?? []).map((item) => (
+          <li key={item.id} className="portal-card">
+            <div>
+              <strong>{item.title}</strong>
+              <span className="muted">{formatAppointmentRange(item.startsAt, item.endsAt)}</span>
+              {item.location.trim().length > 0 ? <span>{item.location}</span> : null}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {items && items.length === 0 ? <p className="muted">Keine Termine.</p> : null}
+    </section>
+  );
+}
+
+function Invoices() {
+  const { items, error } = useList<PortalInvoice>('/api/portal/invoices');
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  return (
+    <section id="rechnungen">
+      <h2>Rechnungen</h2>
+      {error ? <p className="banner error">{error}</p> : null}
+      {downloadError ? <p className="banner error">{downloadError}</p> : null}
+      {!items && !error ? <p className="muted">Rechnungen werden geladen …</p> : null}
+      <ul className="portal-list">
+        {(items ?? []).map((item) => (
+          <li key={item.id} className="portal-card">
+            <div>
+              <strong>{item.number}</strong>
+              <span>{item.title}</span>
+              <span className="muted">
+                {formatGermanDate(item.issuedOn)} · {euro(item.grossAmount)}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="button"
+              onClick={() =>
+                void downloadPortalFile(
+                  `/api/portal/invoices/${item.id}/pdf`,
+                  `${item.number}.pdf`,
+                ).catch((caught: unknown) =>
+                  setDownloadError(
+                    caught instanceof ApiError
+                      ? caught.message
+                      : 'Die Rechnung ist nicht erreichbar.',
+                  ),
+                )
+              }
+            >
+              PDF herunterladen
+            </button>
+          </li>
+        ))}
+      </ul>
+      {items && items.length === 0 ? <p className="muted">Keine Rechnungen.</p> : null}
+    </section>
+  );
+}
+
+function Documents() {
+  const { items, error } = useList<PortalDocument>('/api/portal/documents');
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  return (
+    <section id="dokumente">
+      <h2>Dokumente</h2>
+      {error ? <p className="banner error">{error}</p> : null}
+      {downloadError ? <p className="banner error">{downloadError}</p> : null}
+      {!items && !error ? <p className="muted">Dokumente werden geladen …</p> : null}
+      <ul className="portal-list">
+        {(items ?? []).map((item) => (
+          <li key={item.id} className="portal-card">
+            <div>
+              <strong>{item.title}</strong>
+              <span className="muted">{formatGermanTimestamp(item.createdAt)}</span>
+            </div>
+            <button
+              type="button"
+              className="button"
+              onClick={() =>
+                void downloadPortalFile(
+                  `/api/portal/documents/${item.id}/file`,
+                  item.fileName,
+                ).catch((caught: unknown) =>
+                  setDownloadError(
+                    caught instanceof ApiError
+                      ? caught.message
+                      : 'Das Dokument ist nicht erreichbar.',
+                  ),
+                )
+              }
+            >
+              Herunterladen
+            </button>
+          </li>
+        ))}
+      </ul>
+      {items && items.length === 0 ? <p className="muted">Keine freigegebenen Dokumente.</p> : null}
+    </section>
+  );
+}
+
+function Anamneses() {
+  const { items, error } = useList<PortalAnamnesisItem>('/api/portal/anamneses');
+  return (
+    <section id="anamnesen">
       <h2>Anamnesen</h2>
       {error ? <p className="banner error">{error}</p> : null}
       {!items && !error ? <p className="muted">Bögen werden geladen …</p> : null}
@@ -45,4 +158,26 @@ export function PortalHomePage() {
       ) : null}
     </section>
   );
+}
+
+function useList<T>(path: string): { items: T[] | null; error: string | null } {
+  const [items, setItems] = useState<T[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    api<T[]>(path, { signal: controller.signal })
+      .then(setItems)
+      .catch((caught: unknown) => {
+        if (caught instanceof DOMException && caught.name === 'AbortError') return;
+        setError(caught instanceof ApiError ? caught.message : 'Die Daten sind nicht erreichbar.');
+      });
+    return () => controller.abort();
+  }, [path]);
+  return { items, error };
+}
+
+function euro(value: string): string {
+  const amount = Number(value);
+  if (!Number.isFinite(amount)) return value;
+  return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(amount);
 }

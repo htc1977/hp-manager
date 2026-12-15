@@ -4,6 +4,9 @@ Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist
 
 ## 0.1.0 – 14. Dezember 2026
 
+- Patientenportal mit eigenem Login, getrennt von den Mitarbeiterkonten. Einladung per E-Mail und Passwort-Reset mit einmaligem Link.
+- Im Portal sieht der Patient nur eigene Termine, Rechnungen und freigegebene Dokumente und kann Rechnungen und Dokumente herunterladen.
+- Dokumente am Patienten mit Titel, Datei und Schalter für die Portal-Freigabe.
 - Monorepo-Grundgerüst: pnpm-Workspaces, NestJS-API, React/Vite, Shared-Package, Docker, Prisma/MariaDB.
 - Laufzeitkonfiguration über `config/config.example.yaml` und `/config/config.yaml`.
 - `GET /api/health` ohne Anmeldung und ohne Datenbank.

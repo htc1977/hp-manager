@@ -15,6 +15,8 @@ import {
   type PatientRecord,
 } from '@hp/shared';
 import { Prisma } from '@prisma/client';
+import { emailKeyOf } from '../auth/user-rules';
+import { PORTAL_EMAIL_TAKEN } from '../portal/portal-mail';
 import { withDatabase } from '../prisma/database';
 import { PrismaService } from '../prisma/prisma.service';
 import type { PatientActiveDto } from './dto/patient-active.dto';
@@ -169,6 +171,7 @@ export class PatientsService {
         });
         const changed = profileDiff(profileOf(current), next);
         if (!changed) return toRecord(current);
+        await keepPortalEmail(tx, id, current.email, draft.email);
         const row = await tx.patient.update({
           where: { id },
           data: { ...dataFrom(draft), updatedAt: new Date() },
@@ -217,6 +220,23 @@ export class PatientsService {
     if (!current) throw new NotFoundException('Patient nicht gefunden.');
     return current;
   }
+}
+
+async function keepPortalEmail(
+  tx: Prisma.TransactionClient,
+  patientId: number,
+  currentEmail: string,
+  nextEmail: string,
+): Promise<void> {
+  const nextKey = emailKeyOf(nextEmail);
+  if (emailKeyOf(currentEmail) === nextKey) return;
+  const account = await tx.portalAccount.findUnique({ where: { patientId } });
+  if (!account) return;
+  const taken = await tx.portalAccount.findUnique({ where: { emailKey: nextKey } });
+  if (taken && taken.id !== account.id) {
+    throw new UnprocessableEntityException(PORTAL_EMAIL_TAKEN);
+  }
+  await tx.portalAccount.update({ where: { id: account.id }, data: { emailKey: nextKey } });
 }
 
 function draftFrom(input: PatientWriteDto): PatientDraft {

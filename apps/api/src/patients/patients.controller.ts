@@ -47,8 +47,8 @@ export class PatientsController {
   }
 
   @Get('patients/:id')
-  detail(@Param('id', patientId) id: number) {
-    return this.patients.detail(id);
+  detail(@Param('id', patientId) id: number, @Req() request: Request) {
+    return this.patients.detail(id, actorFrom(request));
   }
 
   @Post('patients')

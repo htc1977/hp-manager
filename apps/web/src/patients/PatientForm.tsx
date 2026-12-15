@@ -32,10 +32,12 @@ function toWrite(initial?: Partial<PatientWrite>): PatientWrite {
 export function PatientForm({
   initial,
   submitLabel,
+  readOnly = false,
   onSubmit,
 }: {
   initial?: Partial<PatientWrite>;
   submitLabel: string;
+  readOnly?: boolean;
   onSubmit: (value: PatientWrite) => Promise<void>;
 }) {
   const [value, setValue] = useState<PatientWrite>(() => toWrite(initial));
@@ -66,135 +68,139 @@ export function PatientForm({
   return (
     <form onSubmit={onFormSubmit}>
       {error ? <p className="banner error">{error}</p> : null}
-      <div className="form-grid flat">
-        <label>
-          Anrede
-          <input
-            name="salutation"
-            maxLength={40}
-            value={value.salutation}
-            onChange={(event) => setField('salutation', event.target.value)}
-          />
-        </label>
-        <label>
-          Geschlecht
-          <select
-            name="gender"
-            required
-            value={value.gender}
-            onChange={(event) => setField('gender', event.target.value)}
-          >
-            <option value="">Bitte wählen</option>
-            {PATIENT_GENDERS.map((item) => (
-              <option key={item.key} value={item.key}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="span-2">
-          Name
-          <input
-            name="name"
-            required
-            maxLength={200}
-            autoComplete="name"
-            value={value.name}
-            onChange={(event) => setField('name', event.target.value)}
-          />
-        </label>
-        <label>
-          Straße
-          <input
-            name="street"
-            required
-            maxLength={200}
-            autoComplete="address-line1"
-            value={value.street}
-            onChange={(event) => setField('street', event.target.value)}
-          />
-        </label>
-        <label>
-          Hausnummer
-          <input
-            name="houseNumber"
-            required
-            maxLength={20}
-            value={value.houseNumber}
-            onChange={(event) => setField('houseNumber', event.target.value)}
-          />
-        </label>
-        <label>
-          PLZ
-          <input
-            name="postalCode"
-            required
-            maxLength={20}
-            autoComplete="postal-code"
-            value={value.postalCode}
-            onChange={(event) => setField('postalCode', event.target.value)}
-          />
-        </label>
-        <label>
-          Ort
-          <input
-            name="city"
-            required
-            maxLength={120}
-            autoComplete="address-level2"
-            value={value.city}
-            onChange={(event) => setField('city', event.target.value)}
-          />
-        </label>
-        <label>
-          E-Mail
-          <input
-            name="email"
-            type="email"
-            required
-            maxLength={255}
-            autoComplete="email"
-            value={value.email}
-            onChange={(event) => setField('email', event.target.value)}
-          />
-        </label>
-        <label>
-          Telefon
-          <input
-            name="phone"
-            type="tel"
-            maxLength={60}
-            autoComplete="tel"
-            value={value.phone}
-            onChange={(event) => setField('phone', event.target.value)}
-          />
-        </label>
-        <label>
-          Geburtsdatum
-          <input
-            name="birthDate"
-            type="date"
-            required
-            value={value.birthDate}
-            onChange={(event) => setField('birthDate', event.target.value)}
-          />
-        </label>
-        <label className="span-2">
-          Notizen
-          <textarea
-            name="notes"
-            maxLength={4000}
-            rows={4}
-            value={value.notes}
-            onChange={(event) => setField('notes', event.target.value)}
-          />
-        </label>
-      </div>
-      <div className="form-actions">
-        <button type="submit" className="button" disabled={saving}>
-          {saving ? 'Speichert …' : submitLabel}
-        </button>
-      </div>
+      <fieldset className="plain-fields" disabled={readOnly}>
+        <div className="form-grid flat">
+          <label>
+            Anrede
+            <input
+              name="salutation"
+              maxLength={40}
+              value={value.salutation}
+              onChange={(event) => setField('salutation', event.target.value)}
+            />
+          </label>
+          <label>
+            Geschlecht
+            <select
+              name="gender"
+              required
+              value={value.gender}
+              onChange={(event) => setField('gender', event.target.value)}
+            >
+              <option value="">Bitte wählen</option>
+              {PATIENT_GENDERS.map((item) => (
+                <option key={item.key} value={item.key}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="span-2">
+            Name
+            <input
+              name="name"
+              required
+              maxLength={200}
+              autoComplete="name"
+              value={value.name}
+              onChange={(event) => setField('name', event.target.value)}
+            />
+          </label>
+          <label>
+            Straße
+            <input
+              name="street"
+              required
+              maxLength={200}
+              autoComplete="address-line1"
+              value={value.street}
+              onChange={(event) => setField('street', event.target.value)}
+            />
+          </label>
+          <label>
+            Hausnummer
+            <input
+              name="houseNumber"
+              required
+              maxLength={20}
+              value={value.houseNumber}
+              onChange={(event) => setField('houseNumber', event.target.value)}
+            />
+          </label>
+          <label>
+            PLZ
+            <input
+              name="postalCode"
+              required
+              maxLength={20}
+              autoComplete="postal-code"
+              value={value.postalCode}
+              onChange={(event) => setField('postalCode', event.target.value)}
+            />
+          </label>
+          <label>
+            Ort
+            <input
+              name="city"
+              required
+              maxLength={120}
+              autoComplete="address-level2"
+              value={value.city}
+              onChange={(event) => setField('city', event.target.value)}
+            />
+          </label>
+          <label>
+            E-Mail
+            <input
+              name="email"
+              type="email"
+              required
+              maxLength={255}
+              autoComplete="email"
+              value={value.email}
+              onChange={(event) => setField('email', event.target.value)}
+            />
+          </label>
+          <label>
+            Telefon
+            <input
+              name="phone"
+              type="tel"
+              maxLength={60}
+              autoComplete="tel"
+              value={value.phone}
+              onChange={(event) => setField('phone', event.target.value)}
+            />
+          </label>
+          <label>
+            Geburtsdatum
+            <input
+              name="birthDate"
+              type="date"
+              required
+              value={value.birthDate}
+              onChange={(event) => setField('birthDate', event.target.value)}
+            />
+          </label>
+          <label className="span-2">
+            Notizen
+            <textarea
+              name="notes"
+              maxLength={4000}
+              rows={4}
+              value={value.notes}
+              onChange={(event) => setField('notes', event.target.value)}
+            />
+          </label>
+        </div>
+      </fieldset>
+      {readOnly ? null : (
+        <div className="form-actions">
+          <button type="submit" className="button" disabled={saving}>
+            {saving ? 'Speichert …' : submitLabel}
+          </button>
+        </div>
+      )}
     </form>
   );
 }

@@ -1,0 +1,101 @@
+import { useEffect, useState } from 'react';
+import type { StatisticsReport } from '@hp/shared';
+import { ApiError, api } from '../api';
+import { formatMoney } from '../invoices/format';
+import { MonthChart, TreatmentChart } from './Charts';
+
+export function Dashboard() {
+  const [year, setYear] = useState('');
+  const [report, setReport] = useState<StatisticsReport | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const path = year ? `/api/statistics?year=${year}` : '/api/statistics';
+    api<StatisticsReport>(path, { signal: controller.signal })
+      .then((row) => {
+        setReport(row);
+        setError(null);
+      })
+      .catch((caught: unknown) => {
+        if (caught instanceof DOMException && caught.name === 'AbortError') return;
+        setError(
+          caught instanceof ApiError ? caught.message : 'Die Statistik ist nicht erreichbar.',
+        );
+      });
+    return () => controller.abort();
+  }, [year]);
+
+  const selected = report?.year ?? '';
+  return (
+    <div>
+      <div className="toolbar">
+        <label className="field">
+          Jahr
+          <select
+            aria-label="Jahr"
+            value={year || String(selected)}
+            disabled={!report}
+            onChange={(event) => setYear(event.target.value)}
+          >
+            {(report?.years ?? []).map((entry) => (
+              <option key={entry} value={entry}>
+                {entry}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {error ? <p className="banner error">{error}</p> : null}
+      {!report && !error ? <p>Kennzahlen werden geladen …</p> : null}
+      {report ? (
+        <>
+          <div className="kpi-grid">
+            <article className="kpi">
+              <h3>Umsatz {report.year}</h3>
+              <p>{formatMoney(report.revenueYear)}</p>
+            </article>
+            <article className="kpi">
+              <h3>Umsatz gesamt</h3>
+              <p>{formatMoney(report.revenueTotal)}</p>
+            </article>
+            <article className="kpi">
+              <h3>Offene Rechnungen</h3>
+              <p>
+                {report.openInvoices} · {formatMoney(report.openAmount)}
+              </p>
+              <p className="muted">Aktueller Stand, unabhängig vom Jahr.</p>
+            </article>
+            <article className="kpi">
+              <h3>Auslastung {report.year}</h3>
+              <p>{formatPercent(report.utilizationPercent)}</p>
+              <p className="muted">{report.weeklyCapacityMinutes} Minuten je Woche.</p>
+            </article>
+          </div>
+          <div className="chart-grid">
+            <MonthChart
+              title={`Umsatz ${report.year}`}
+              values={report.months.map((month) => Number(month.revenue))}
+              color="#8a5a2a"
+              format={(value) => formatMoney(value.toFixed(2))}
+            />
+            <MonthChart
+              title={`Auslastung ${report.year}`}
+              values={report.months.map((month) => month.utilizationPercent)}
+              color="#2f6b4f"
+              format={formatPercent}
+            />
+          </div>
+          <TreatmentChart title={`Häufige Behandlungen ${report.year}`} items={report.treatments} />
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+function formatPercent(value: number): string {
+  return `${new Intl.NumberFormat('de-DE', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(value)} %`;
+}

@@ -1,4 +1,4 @@
-import { ADMINISTRATOR_ROLE, APP_VERSION, roleLabel } from '@hp/shared';
+import { APP_VERSION, canAdminister, roleLabel } from '@hp/shared';
 import type { MailDebugSettings } from '@hp/shared';
 import {
   Bug,
@@ -14,6 +14,7 @@ import {
   Menu,
   NotebookPen,
   Receipt,
+  Scale,
   PanelLeftClose,
   PanelLeftOpen,
   Shield,
@@ -47,6 +48,7 @@ const links = [
   { to: '/aufgaben', label: 'Aufgaben', icon: ListTodo },
   { to: '/sitzungen', label: 'Sitzungen', icon: NotebookPen },
   { to: '/rechnungen', label: 'Rechnungen', icon: Receipt },
+  { to: '/datenschutz', label: 'Datenschutz', icon: Scale },
 ];
 
 const adminLinks = [
@@ -84,7 +86,7 @@ export function Shell() {
   const [collapsed, setCollapsed] = useState(() => readFlag(SIDEBAR_STORAGE_KEY));
   const [adminOpen, setAdminOpen] = useState(() => readFlag(ADMIN_NAV_KEY));
   const [debugOn, setDebugOn] = useState(false);
-  const isAdmin = user?.role === ADMINISTRATOR_ROLE;
+  const isAdmin = user ? canAdminister(user.role) : false;
 
   useEffect(() => {
     if (!isAdmin) return;

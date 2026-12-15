@@ -16,6 +16,7 @@ import {
   type SessionRecord,
 } from '@hp/shared';
 import { Prisma } from '@prisma/client';
+import { requireOpenPatient } from '../privacy/open-patient';
 import { withDatabase } from '../prisma/database';
 import { PrismaService } from '../prisma/prisma.service';
 import type { SessionBillingDto } from './dto/session-billing.dto';
@@ -120,7 +121,7 @@ export class SessionsService {
     const draft = draftFrom(input, 'unbilled');
     return withDatabase(() =>
       this.prisma.$transaction(async (tx) => {
-        await this.requirePatient(tx, patientId);
+        await requireOpenPatient(tx, patientId);
         const row = await tx.sessionNote.create({
           data: {
             ...dataFrom(draft),

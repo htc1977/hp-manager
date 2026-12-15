@@ -670,8 +670,56 @@ fieldset.choice legend {
 
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
   gap: 0.75rem;
+}
+
+.chart-grid {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.chart {
+  background: #fff;
+  border: 1px solid var(--color-line);
+  border-radius: 0.5rem;
+  padding: 0.9rem 1rem 0.6rem;
+  margin: 0.75rem 0 0;
+}
+
+.chart figcaption {
+  font-weight: 650;
+  margin-bottom: 0.45rem;
+}
+
+.chart svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.chart-data {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 0.45rem;
+  font-size: 0.75rem;
+  color: #6f655b;
+}
+
+.chart-data th,
+.chart-data td {
+  text-align: left;
+  padding: 0.12rem 0.4rem 0.12rem 0;
+  font-weight: 500;
+}
+
+fieldset.plain-fields {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
 }
 
 .kpi {
@@ -727,7 +775,8 @@ fieldset.choice legend {
     grid-template-columns: 1fr;
   }
 
-  .kpi-grid {
+  .kpi-grid,
+  .chart-grid {
     grid-template-columns: 1fr;
   }
 }

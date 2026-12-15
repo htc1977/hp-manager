@@ -113,6 +113,9 @@ export function PatientListPage() {
                   <Link className="row-link" to={`/patienten/${patient.id}`}>
                     {patient.name}
                   </Link>
+                  {patient.pendingDeletion ? (
+                    <span className="muted"> · Löschung vorgemerkt</span>
+                  ) : null}
                 </td>
                 <td>{patient.email}</td>
                 <td>{patient.city}</td>
@@ -122,6 +125,7 @@ export function PatientListPage() {
                     id={patient.id}
                     name={patient.name}
                     active={patient.active}
+                    disabled={patient.pendingDeletion}
                     onChanged={() => setReloadKey((value) => value + 1)}
                     onError={setError}
                   />

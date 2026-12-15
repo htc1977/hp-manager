@@ -1,0 +1,81 @@
+import { canErasePatients, type PatientDeletion } from '@hp/shared';
+import { ApiError, api } from '../api';
+import { useAuth } from '../auth/auth-context';
+import { useConfirm } from '../components/confirm-dialog';
+import { formatGermanDate, formatGermanTimestamp } from '../patients/format';
+
+export function PatientDeletionPanel({
+  patientId,
+  patientName,
+  deletion,
+  onChanged,
+  onError,
+}: {
+  patientId: number;
+  patientName: string;
+  deletion: PatientDeletion | null;
+  onChanged: () => void;
+  onError: (message: string) => void;
+}) {
+  const { user } = useAuth();
+  const confirm = useConfirm();
+  const canErase = user ? canErasePatients(user.role) : false;
+  if (!deletion && !canErase) return null;
+
+  async function request() {
+    const accepted = await confirm({
+      title: 'Löschung vormerken?',
+      description: `${patientName} wird inaktiv. Die Daten bleiben bis zum Fristende lesbar und werden danach vom Löschlauf entfernt.`,
+      confirmLabel: 'Vormerken',
+    });
+    if (!accepted) return;
+    try {
+      await api(`/api/patients/${patientId}/deletion`, { method: 'POST' });
+      onChanged();
+    } catch (caught: unknown) {
+      onError(caught instanceof ApiError ? caught.message : 'Die Löschung wurde nicht vorgemerkt.');
+    }
+  }
+
+  async function revoke() {
+    const accepted = await confirm({
+      title: 'Vormerkung aufheben?',
+      description: 'Der Patient bleibt inaktiv und kann wieder aktiviert werden.',
+      confirmLabel: 'Aufheben',
+    });
+    if (!accepted) return;
+    try {
+      await api(`/api/patients/${patientId}/deletion`, { method: 'DELETE' });
+      onChanged();
+    } catch (caught: unknown) {
+      onError(
+        caught instanceof ApiError ? caught.message : 'Die Vormerkung wurde nicht aufgehoben.',
+      );
+    }
+  }
+
+  if (!deletion) {
+    return (
+      <p>
+        <button type="button" className="button ghost" onClick={request}>
+          Löschung vormerken
+        </button>
+      </p>
+    );
+  }
+
+  return (
+    <div className="banner note">
+      <p>
+        Löschung vorgemerkt bis {formatGermanDate(deletion.purgeAfter)}. Vorgemerkt am{' '}
+        {formatGermanTimestamp(deletion.requestedAt)} von {deletion.requestedBy}. Die Daten bleiben
+        bis zum Löschlauf lesbar.
+      </p>
+      {canErase ? (
+        <button type="button" className="button ghost" onClick={revoke}>
+          Vormerkung aufheben
+        </button>
+      ) : null}
+    </div>
+  );
+}

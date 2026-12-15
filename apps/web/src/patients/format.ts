@@ -47,6 +47,14 @@ export function formatGermanTimestamp(iso: string): string {
 }
 
 export function auditLines(event: PatientAuditChange): string[] {
+  if (event.kind === 'access') return ['Akte geöffnet'];
+  if (event.kind === 'deletion_requested') {
+    const until =
+      typeof event.after?.purgeAfter === 'string' ? formatGermanDate(event.after.purgeAfter) : '';
+    return [until ? `Löschung vorgemerkt bis ${until}` : 'Löschung vorgemerkt'];
+  }
+  if (event.kind === 'deletion_revoked')
+    return ['Löschvormerkung aufgehoben. Der Patient bleibt inaktiv.'];
   if (!event.before && event.after) return ['Patient angelegt'];
   const present = new Set([...Object.keys(event.before ?? {}), ...Object.keys(event.after ?? {})]);
   const lines = fieldOrder

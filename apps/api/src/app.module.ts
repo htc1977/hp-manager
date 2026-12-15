@@ -10,13 +10,15 @@ import { DocumentsModule } from './documents/documents.module';
 import { InvoicesModule } from './invoices/invoices.module';
 import { PatientsModule } from './patients/patients.module';
 import { PortalModule } from './portal/portal.module';
+import { PrivacyModule } from './privacy/privacy.module';
+import { StatisticsModule } from './statistics/statistics.module';
 import { SessionsModule } from './sessions/sessions.module';
 import { TherapyModule } from './therapy/therapy.module';
 import { UsersModule } from './users/users.module';
 
 /**
  * Eine Composition Root. CoreModule stellt Konfiguration und Prisma einmal bereit.
- * Die Session schützt die API. Patienten, Sitzungen, Anamnesen, Therapiepläne, Rechnungen, Vorlagen und Dokumente sind für jeden angemeldeten Mitarbeiter erreichbar. Vorlagen pflegt nur die Administration. Das Portal hat eine eigene Sitzung. Der Download-Link ist öffentlich.
+ * Die Session schützt die API. Patienten, Sitzungen, Anamnesen, Therapiepläne, Rechnungen, Vorlagen, Dokumente, Statistiken und das Datenschutz-Protokoll sind für jeden angemeldeten Mitarbeiter erreichbar. Vorlagen, Benutzer und Fristen pflegt nur die Administration. Rechnungen ausstellen und Löschungen starten dürfen Administrator und Heilpraktiker. Das Portal hat eine eigene Sitzung. Der Download-Link ist öffentlich.
  */
 @Module({
   imports: [
@@ -31,6 +33,8 @@ import { UsersModule } from './users/users.module';
     PortalModule,
     TherapyModule,
     CaldavModule,
+    PrivacyModule,
+    StatisticsModule,
   ],
   controllers: [HealthController],
   providers: [

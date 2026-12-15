@@ -351,6 +351,11 @@ export class InvoicesService {
     return withDatabase(async () => {
       const patient = await this.prisma.patient.findUnique({ where: { id: patientId } });
       if (!patient) throw new NotFoundException('Patient nicht gefunden.');
+      if (patient.deletionRequestedAt) {
+        throw new UnprocessableEntityException(
+          'Für diesen Patienten ist eine Löschung vorgemerkt.',
+        );
+      }
       if (!patient.active) {
         throw new UnprocessableEntityException('Für eine Rechnung muss der Patient aktiv sein.');
       }

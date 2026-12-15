@@ -22,6 +22,7 @@ import { Prisma, type Appointment } from '@prisma/client';
 import { CaldavConflictError } from '../caldav/caldav-client';
 import { failureText } from '../caldav/job-summary';
 import { snapshot, AppointmentSyncService } from '../caldav/sync.service';
+import { PENDING_DELETION } from '../privacy/privacy-rules';
 import { withDatabase } from '../prisma/database';
 import { PrismaService } from '../prisma/prisma.service';
 import type { AppointmentDecisionDto } from './dto/appointment-decision.dto';
@@ -314,6 +315,7 @@ export class AppointmentsService {
   private async requireActivePatient(patientId: number): Promise<void> {
     const patient = await this.prisma.patient.findUnique({ where: { id: patientId } });
     if (!patient) throw new NotFoundException('Patient nicht gefunden.');
+    if (patient.deletionRequestedAt) throw new UnprocessableEntityException(PENDING_DELETION);
     if (!patient.active) throw new UnprocessableEntityException('Der Patient ist nicht aktiv.');
   }
 }

@@ -1,0 +1,64 @@
+import { Type } from 'class-transformer';
+import { IsNumber } from 'class-validator';
+
+export class InvoiceLayoutDto {
+  @Type(() => Number)
+  @IsNumber()
+  addressXMm!: number;
+
+  @Type(() => Number)
+  @IsNumber()
+  addressYMm!: number;
+
+  @Type(() => Number)
+  @IsNumber()
+  addressWidthMm!: number;
+
+  @Type(() => Number)
+  @IsNumber()
+  addressHeightMm!: number;
+
+  @Type(() => Number)
+  @IsNumber()
+  metaXMm!: number;
+
+  @Type(() => Number)
+  @IsNumber()
+  metaYMm!: number;
+
+  @Type(() => Number)
+  @IsNumber()
+  contentTopFirstMm!: number;
+
+  @Type(() => Number)
+  @IsNumber()
+  contentTopFollowMm!: number;
+
+  @Type(() => Number)
+  @IsNumber()
+  bottomGapFirstMm!: number;
+
+  @Type(() => Number)
+  @IsNumber()
+  bottomGapFollowMm!: number;
+
+  @Type(() => Number)
+  @IsNumber()
+  pageNumberXMm!: number;
+
+  @Type(() => Number)
+  @IsNumber()
+  pageNumberYMm!: number;
+
+  @Type(() => Number)
+  @IsNumber()
+  qrSizeMm!: number;
+
+  @Type(() => Number)
+  @IsNumber()
+  contentRightMm!: number;
+
+  @Type(() => Number)
+  @IsNumber()
+  rowPaddingMm!: number;
+}

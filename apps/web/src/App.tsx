@@ -4,6 +4,7 @@ import { Navigate, Outlet, Route, Routes } from 'react-router';
 import { api } from './api';
 import { useAuth } from './auth/auth-context';
 import { BrandingPage } from './administration/BrandingPage';
+import { InvoiceLayoutPage } from './administration/InvoiceLayoutPage';
 import { CaldavPage } from './administration/CaldavPage';
 import { applyAppIcon } from './layout/app-icon';
 import { MailDebugPage } from './administration/MailDebugPage';
@@ -103,6 +104,7 @@ export function App() {
             <Route path="/administration/smtp" element={<SmtpPage />} />
             <Route path="/administration/kalender" element={<CaldavPage />} />
             <Route path="/administration/rechnung" element={<InvoiceSettingsPage />} />
+            <Route path="/administration/rechnungslayout" element={<InvoiceLayoutPage />} />
             <Route path="/administration/versand-debug" element={<MailDebugPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

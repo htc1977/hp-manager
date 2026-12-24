@@ -762,7 +762,221 @@ fieldset.plain-fields {
   margin: 0.15rem 0;
 }
 
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--color-line);
+  border-radius: 0.45rem;
+  overflow: hidden;
+  background: #fff;
+  margin-bottom: 0.8rem;
+}
+
+.segmented button {
+  border: 0;
+  background: transparent;
+  padding: 0.4rem 0.8rem;
+  cursor: pointer;
+}
+
+.segmented button.is-selected {
+  background: #241c16;
+  color: #fff;
+}
+
+.form-grid.measures {
+  grid-template-columns: repeat(auto-fill, minmax(15rem, max-content));
+  justify-content: start;
+}
+
+.form-grid.measures input {
+  width: 7rem;
+}
+
+.layout-admin {
+  display: grid;
+  grid-template-columns: minmax(16rem, 24rem) minmax(22rem, 1fr);
+  gap: 1.2rem;
+  align-items: start;
+}
+
+.layout-admin > :last-child {
+  position: sticky;
+  top: 1rem;
+}
+
+.sheet {
+  position: relative;
+  container-type: size;
+  width: 100%;
+  aspect-ratio: 210 / 297;
+  background: #fff;
+  color: #1a1a1a;
+  border: 1px solid #d9d3cb;
+  overflow: hidden;
+}
+
+.sheet-scale {
+  --pt: calc(100cqw / 595.28);
+  position: absolute;
+  inset: 0;
+  font-size: calc(8 * var(--pt));
+  line-height: 1.25;
+}
+
+.sheet-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  pointer-events: none;
+}
+
+.sheet-address,
+.sheet-meta,
+.sheet-body,
+.sheet-page-no {
+  position: absolute;
+}
+
+.sheet-address {
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 1px dashed #8a2b22;
+}
+
+.sheet-body {
+  overflow: hidden;
+}
+
+.sheet-page-no {
+  margin: 0;
+  text-align: right;
+  font-size: 1em;
+}
+
+.layout-line {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  border-top: 1px solid #1d4e89;
+}
+
+.sheet-letterhead {
+  display: flex;
+  flex-direction: column;
+  color: #5c564e;
+}
+
+.sheet-address p,
+.sheet-meta {
+  margin: 0;
+}
+
+.sheet-address p {
+  overflow: hidden;
+  white-space: nowrap;
+  padding-left: 2%;
+  font-size: calc(9 * var(--pt));
+  line-height: calc(4.2 * 100cqh / 297);
+  height: calc(4.2 * 100cqh / 297);
+}
+
+.sheet-meta {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  justify-content: end;
+  column-gap: 0.6rem;
+  overflow: hidden;
+  font-size: calc(8 * var(--pt));
+}
+
+.sheet-meta div {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+}
+
+.sheet-meta dt,
+.sheet-meta dd {
+  margin: 0;
+}
+
+.sheet-meta dd {
+  font-weight: 700;
+  text-align: right;
+}
+
+.sheet-title {
+  margin: 0 0 0.4rem;
+  font-size: calc(12 * var(--pt));
+}
+
+.sheet-lines {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.sheet-lines th,
+.sheet-lines td {
+  padding: 0.2rem 0.3rem;
+  text-align: left;
+}
+
+.sheet-lines th:nth-child(n + 2),
+.sheet-lines td:nth-child(n + 2) {
+  text-align: right;
+}
+
+.sheet-sums {
+  width: 46%;
+  margin: 0.6rem 0 0 auto;
+}
+
+.sheet-sums div {
+  display: flex;
+  justify-content: space-between;
+}
+
+.sheet-pay {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+}
+
+.sheet-pay-text {
+  flex: 1;
+  margin: 0;
+}
+
+.sheet-qr-wrap {
+  flex: none;
+}
+
+.sheet-qr {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  background: #fff;
+}
+
+.sheet-qr img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 @media (max-width: 720px) {
+  .layout-admin {
+    grid-template-columns: 1fr;
+  }
+
+  .layout-admin > :last-child {
+    position: static;
+  }
+
   .form-grid {
     grid-template-columns: 1fr;
   }

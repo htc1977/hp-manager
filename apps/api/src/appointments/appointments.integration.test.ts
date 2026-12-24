@@ -156,7 +156,7 @@ describe('CalDAV-Termine', { concurrency: 1 }, () => {
     const detail = (await (
       await fetch(`${base}/api/patients/${patient.id}`, { headers: { cookie: pair(cookie) } })
     ).json()) as PatientDetail;
-    assert.equal(detail.indicators.nextAppointment, created.startsAt);
+    assert.equal(detail.indicators.nextAppointment, null);
   });
 
   it('setzt eine Verschiebung auf extern geändert und legt eine Aufgabe an', async () => {

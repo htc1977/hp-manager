@@ -24,6 +24,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { diffRecords } from '../audit/record';
 import { BrandingService } from '../admin/branding.service';
+import { InvoiceLayoutService } from '../admin/invoice-layout.service';
 import { APP_CONFIG } from '../config/app-config';
 import { SmtpMailer } from '../mail/smtp-mailer';
 import { usablePatientEmail } from '../portal/portal-mail';
@@ -71,6 +72,7 @@ export class InvoicesService {
     @Inject(SmtpMailer) private readonly mailer: SmtpMailer,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     @Inject(BrandingService) private readonly branding: BrandingService,
+    @Inject(InvoiceLayoutService) private readonly layouts: InvoiceLayoutService,
   ) {}
 
   setup(): Promise<{ practice: InvoicePractice; settings: InvoiceSettings }> {
@@ -547,6 +549,10 @@ export class InvoicesService {
       grossAmount: input.priced.grossAmount,
       reference: input.issued.number,
     });
+    const [layout, letterheads] = await Promise.all([
+      this.layouts.layout(),
+      this.layouts.letterheads(),
+    ]);
     let pdf = await renderInvoicePdf({
       number: input.issued.number,
       title: input.title,
@@ -562,6 +568,9 @@ export class InvoicesService {
       giroText: giro,
       vatId: input.settings.vatId,
       logoPng: await this.branding.invoiceLogoPng(),
+      layout,
+      letterheadFirst: letterheads.first,
+      letterheadFollow: letterheads.follow,
     });
     if (input.settings.zugferdEnabled) {
       const factur = buildFacturX({

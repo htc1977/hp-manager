@@ -422,6 +422,29 @@ model InvoiceSettings {
   @@map("invoice_settings")
 }
 
+/// Maße des Rechnungslayouts. Eine Zeile für die eine Praxis.
+model InvoiceLayout {
+  id                 Int     @id @default(autoincrement())
+  singleton          Int     @unique @default(1)
+  addressXMm         Decimal @default(24) @map("address_x_mm") @db.Decimal(6, 2)
+  addressYMm         Decimal @default(53) @map("address_y_mm") @db.Decimal(6, 2)
+  addressWidthMm     Decimal @default(85) @map("address_width_mm") @db.Decimal(6, 2)
+  addressHeightMm    Decimal @default(40) @map("address_height_mm") @db.Decimal(6, 2)
+  metaXMm            Decimal @default(125) @map("meta_x_mm") @db.Decimal(6, 2)
+  metaYMm            Decimal @default(53) @map("meta_y_mm") @db.Decimal(6, 2)
+  contentTopFirstMm  Decimal @default(100) @map("content_top_first_mm") @db.Decimal(6, 2)
+  contentTopFollowMm Decimal @default(28) @map("content_top_follow_mm") @db.Decimal(6, 2)
+  bottomGapFirstMm   Decimal @default(22) @map("bottom_gap_first_mm") @db.Decimal(6, 2)
+  bottomGapFollowMm  Decimal @default(18) @map("bottom_gap_follow_mm") @db.Decimal(6, 2)
+  pageNumberXMm      Decimal @default(155) @map("page_number_x_mm") @db.Decimal(6, 2)
+  pageNumberYMm      Decimal @default(14) @map("page_number_y_mm") @db.Decimal(6, 2)
+  qrSizeMm           Decimal @default(32) @map("qr_size_mm") @db.Decimal(6, 2)
+  contentRightMm     Decimal @default(200) @map("content_right_mm") @db.Decimal(6, 2)
+  rowPaddingMm       Decimal @default(1.2) @map("row_padding_mm") @db.Decimal(6, 2)
+
+  @@map("invoice_layout")
+}
+
 /// Laufnummer je Kalenderjahr. Die Rechnung zeigt sie vierstellig.
 model InvoiceYearSequence {
   year      Int @id

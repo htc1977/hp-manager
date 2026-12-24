@@ -1,9 +1,19 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { consentDecisionLabel, CONSENT_DECISIONS, type ConsentRecord } from '@hp/shared';
+import {
+  canDeleteConsents,
+  consentDecisionLabel,
+  CONSENT_DECISIONS,
+  type ConsentRecord,
+} from '@hp/shared';
 import { ApiError, api } from '../api';
+import { useAuth } from '../auth/auth-context';
+import { useConfirm } from '../components/confirm-dialog';
 import { formatGermanTimestamp } from '../patients/format';
 
 export function PatientConsents({ patientId, locked }: { patientId: number; locked: boolean }) {
+  const { user } = useAuth();
+  const confirm = useConfirm();
+  const canDelete = user ? canDeleteConsents(user.role) : false;
   const [rows, setRows] = useState<ConsentRecord[]>([]);
   const [subject, setSubject] = useState('');
   const [version, setVersion] = useState('');
@@ -43,6 +53,24 @@ export function PatientConsents({ patientId, locked }: { patientId: number; lock
       );
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function remove(row: ConsentRecord) {
+    const accepted = await confirm({
+      title: 'Einwilligung löschen',
+      description: `„${row.subject}“ wird gelöscht.`,
+      confirmLabel: 'Löschen',
+    });
+    if (!accepted) return;
+    setError(null);
+    try {
+      await api(`/api/patients/${patientId}/consents/${row.id}`, { method: 'DELETE' });
+      setRows((current) => current.filter((item) => item.id !== row.id));
+    } catch (caught: unknown) {
+      setError(
+        caught instanceof ApiError ? caught.message : 'Die Einwilligung wurde nicht gelöscht.',
+      );
     }
   }
 
@@ -111,6 +139,7 @@ export function PatientConsents({ patientId, locked }: { patientId: number; lock
                 <th>Entscheidung</th>
                 <th>Zeitpunkt</th>
                 <th>Akteur</th>
+                {canDelete && !locked ? <th> </th> : null}
               </tr>
             </thead>
             <tbody>
@@ -121,6 +150,17 @@ export function PatientConsents({ patientId, locked }: { patientId: number; lock
                   <td>{consentDecisionLabel(row.decision)}</td>
                   <td>{formatGermanTimestamp(row.recordedAt)}</td>
                   <td>{row.actor}</td>
+                  {canDelete && !locked ? (
+                    <td className="actions">
+                      <button
+                        type="button"
+                        className="button ghost"
+                        onClick={() => void remove(row)}
+                      >
+                        Löschen
+                      </button>
+                    </td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>

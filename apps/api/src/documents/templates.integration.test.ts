@@ -294,6 +294,37 @@ describe('Vorlagen, Dokumente und Rezepte', { concurrency: 1 }, () => {
     assert.equal(other.status, 404);
   });
 
+  it('nimmt Text und Markdown an und liefert sie zur Anzeige inline', async () => {
+    const cookie = await adminCookie();
+    const patient = await createPatient(cookie, 'Tim Text', 'tim.text@praxis.test');
+    const markdown = await uploadNamed(
+      cookie,
+      patient.id,
+      'Notiz',
+      'verlauf.md',
+      '# Verlauf\n\nErste Sitzung.',
+    );
+    assert.equal(markdown.mimeType, 'text/markdown; charset=utf-8');
+    const plain = await uploadNamed(cookie, patient.id, '', 'hinweis.txt', 'Nur ein Hinweis.');
+    assert.equal(plain.title, 'hinweis');
+    assert.equal(plain.mimeType, 'text/plain; charset=utf-8');
+
+    const inline = await fetch(
+      `${base}/api/patients/${patient.id}/documents/${markdown.id}/file?inline=1`,
+      { headers: { cookie: pair(cookie) } },
+    );
+    assert.equal(inline.status, 200);
+    assert.match(inline.headers.get('content-disposition') ?? '', /^inline;/);
+    assert.match(await inline.text(), /Erste Sitzung/);
+
+    const download = await fetch(`${base}/api/patients/${patient.id}/documents/${plain.id}/file`, {
+      headers: { cookie: pair(cookie) },
+    });
+    assert.equal(download.status, 200);
+    assert.match(download.headers.get('content-disposition') ?? '', /^attachment;/);
+    assert.equal(await download.text(), 'Nur ein Hinweis.');
+  });
+
   it('lässt die Assistenz erzeugen und sperrt die Vorlagenpflege', async () => {
     const admin = await adminCookie();
     const template = await createTemplate(
@@ -373,6 +404,25 @@ async function readPdf(cookie: string, patientId: number, id: number): Promise<B
   });
   assert.equal(response.status, 200);
   return Buffer.from(await response.arrayBuffer());
+}
+
+async function uploadNamed(
+  cookie: string,
+  patientId: number,
+  title: string,
+  fileName: string,
+  body: string,
+): Promise<PatientDocumentItem> {
+  const form = new FormData();
+  form.set('title', title);
+  form.set('file', new Blob([body]), fileName);
+  const response = await fetch(`${base}/api/patients/${patientId}/documents`, {
+    method: 'POST',
+    headers: { cookie: pair(cookie) },
+    body: form,
+  });
+  assert.equal(response.status, 201, await response.clone().text());
+  return (await response.json()) as PatientDocumentItem;
 }
 
 async function upload(

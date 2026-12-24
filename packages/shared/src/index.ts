@@ -89,6 +89,11 @@ export function canErasePatients(role: string): boolean {
   return role === ADMINISTRATOR_ROLE || role === HEILPRAKTIKER_ROLE;
 }
 
+/** Einwilligung löschen. Der Assistent bleibt außen vor. */
+export function canDeleteConsents(role: string): boolean {
+  return role === ADMINISTRATOR_ROLE || role === HEILPRAKTIKER_ROLE;
+}
+
 export const PASSWORD_RESET_NOTICE =
   'Wenn ein Konto zu dieser Adresse existiert, ist eine E-Mail unterwegs. Der Link gilt 15 Minuten.';
 
@@ -469,6 +474,7 @@ export {
 export {
   DOCUMENT_MAX_BYTES,
   DOCUMENT_TITLE_MAX,
+  documentCanPreview,
   type PatientDocumentItem,
   type PortalAccountState,
   type PortalAccountStatus,

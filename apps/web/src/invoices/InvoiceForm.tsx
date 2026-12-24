@@ -51,7 +51,7 @@ export function InvoiceForm({
   submitLabel: string;
   onSubmit: (draft: InvoiceDraft) => Promise<void>;
 }) {
-  const [issuer, setIssuer] = useState(practice);
+  const [issuer, setIssuer] = useState({ ...practice, name: '' });
   const [patientId, setPatientId] = useState<number | ''>('');
   const [title, setTitle] = useState('');
   const [lines, setLines] = useState<DraftLine[]>([emptyLine()]);

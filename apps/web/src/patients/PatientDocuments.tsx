@@ -5,16 +5,24 @@ import {
   type PatientDocumentItem,
 } from '@hp/shared';
 import { ApiError, api } from '../api';
+import { DropZone } from '../components/drop-zone';
 import { DocumentRows } from './DocumentRows';
 
-export function PatientDocuments({ patientId }: { patientId: number }) {
+const DOCUMENT_ACCEPT =
+  'application/pdf,image/png,image/jpeg,text/plain,text/markdown,.pdf,.png,.jpg,.jpeg,.txt,.md,.markdown';
+
+export function PatientDocuments({
+  patientId,
+  locked = false,
+}: {
+  patientId: number;
+  locked?: boolean;
+}) {
   const [items, setItems] = useState<PatientDocumentItem[] | null>(null);
   const [templates, setTemplates] = useState<DocumentTemplateOption[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [title, setTitle] = useState('');
-  const [file, setFile] = useState<File | null>(null);
   const [pending, setPending] = useState(false);
-  const [formKey, setFormKey] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
   const [templateId, setTemplateId] = useState('');
   const [generatedTitle, setGeneratedTitle] = useState('');
@@ -64,12 +72,7 @@ export function PatientDocuments({ patientId }: { patientId: number }) {
     setAppliedName(next?.name ?? '');
   }
 
-  async function onUpload(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!file) {
-      setError('Die Datei fehlt.');
-      return;
-    }
+  async function uploadFile(file: File) {
     setPending(true);
     setError(null);
     const form = new FormData();
@@ -78,8 +81,6 @@ export function PatientDocuments({ patientId }: { patientId: number }) {
     try {
       await api(`/api/patients/${patientId}/documents`, { method: 'POST', body: form });
       setTitle('');
-      setFile(null);
-      setFormKey((current) => current + 1);
       setReloadKey((current) => current + 1);
     } catch (caught: unknown) {
       setError(
@@ -120,34 +121,36 @@ export function PatientDocuments({ patientId }: { patientId: number }) {
     <section>
       <h2>Dokumente</h2>
       {error ? <p className="banner error">{error}</p> : null}
-      <form key={formKey} className="form-grid flat" onSubmit={onUpload}>
-        <label className="span-2">
-          Titel
-          <input
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            required
-            maxLength={200}
+      {locked ? (
+        <p className="muted">
+          Solange eine Löschung vorgemerkt ist, kommt kein neues Dokument dazu.
+        </p>
+      ) : (
+        <>
+          <div className="form-grid flat">
+            <label className="span-2">
+              Titel
+              <input
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                maxLength={200}
+              />
+            </label>
+          </div>
+          <DropZone
+            label="Dokument hochladen"
+            hint="PDF, PNG, JPEG, Text oder Markdown hier ablegen oder auswählen. Höchstens 15 MiB. Ohne Titel gilt der Dateiname."
+            accept={DOCUMENT_ACCEPT}
+            disabled={pending}
+            onFile={(file) => void uploadFile(file)}
           />
-        </label>
-        <label className="span-2">
-          Datei
-          <input
-            type="file"
-            accept="application/pdf,image/png,image/jpeg,.pdf,.png,.jpg,.jpeg"
-            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-            required
-          />
-        </label>
-        <div className="span-2 form-actions">
-          <button className="button" type="submit" disabled={pending}>
-            {pending ? 'Wird gespeichert …' : 'Dokument hinzufügen'}
-          </button>
-        </div>
-      </form>
-      <p className="muted">PDF, PNG oder JPEG, höchstens 15 MiB. Die Freigabe speichert sofort.</p>
+          <p className="muted">Die Freigabe speichert sofort.</p>
+        </>
+      )}
       <h3>Aus Vorlage</h3>
-      {templates.length === 0 ? (
+      {locked ? (
+        <p className="muted">Solange eine Löschung vorgemerkt ist, entsteht kein neues Dokument.</p>
+      ) : templates.length === 0 ? (
         <p className="muted">Keine aktive Vorlage für Brief, Attest oder Einverständnis.</p>
       ) : (
         <form className="form-grid flat" onSubmit={onGenerate}>

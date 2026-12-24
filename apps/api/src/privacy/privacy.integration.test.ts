@@ -219,6 +219,93 @@ describe('Statistik, Einwilligung, Audit und Löschung', () => {
     );
   });
 
+  it('löscht eine Einwilligung nach Berechtigung und schreibt ein AuditEvent', async () => {
+    const cookie = await adminCookie();
+    const roles = (await (
+      await fetch(`${base}/api/roles`, { headers: { cookie: pair(cookie) } })
+    ).json()) as RoleItem[];
+    const assistant = roles.find((role) => role.key === 'assistent');
+    const practitioner = roles.find((role) => role.key === 'heilpraktiker');
+    assert.ok(assistant && practitioner);
+    assert.equal(
+      (
+        await send('/api/users', cookie, 'POST', {
+          username: 'assistenz-einwilligung',
+          displayName: 'Assistenz',
+          email: 'assistenz.einwilligung@praxis.test',
+          password,
+          passwordRepeat: password,
+          roleId: assistant.id,
+        })
+      ).status,
+      201,
+    );
+    assert.equal(
+      (
+        await send('/api/users', cookie, 'POST', {
+          username: 'praxis-einwilligung',
+          displayName: 'Heilpraktikerin',
+          email: 'praxis.einwilligung@praxis.test',
+          password,
+          passwordRepeat: password,
+          roleId: practitioner.id,
+        })
+      ).status,
+      201,
+    );
+    const assistantCookie = await login('assistenz-einwilligung');
+    const practitionerCookie = await login('praxis-einwilligung');
+    const patient = await createPatient(cookie, 'Lea Wille', 'lea.wille@praxis.test');
+    const created = await send(`/api/patients/${patient.id}/consents`, cookie, 'POST', {
+      subject: 'Datenverarbeitung',
+      version: '2.0',
+      decision: 'granted',
+    });
+    assert.equal(created.status, 201, await created.clone().text());
+    const consent = (await created.json()) as ConsentRecord;
+
+    const denied = await send(
+      `/api/patients/${patient.id}/consents/${consent.id}`,
+      assistantCookie,
+      'DELETE',
+    );
+    assert.equal(denied.status, 403);
+    const stillThere = (await (
+      await fetch(`${base}/api/patients/${patient.id}/consents`, {
+        headers: { cookie: pair(cookie) },
+      })
+    ).json()) as ConsentRecord[];
+    assert.equal(
+      stillThere.some((row) => row.id === consent.id),
+      true,
+    );
+
+    const removed = await send(
+      `/api/patients/${patient.id}/consents/${consent.id}`,
+      practitionerCookie,
+      'DELETE',
+    );
+    assert.equal(removed.status, 204, await removed.clone().text());
+    const after = (await (
+      await fetch(`${base}/api/patients/${patient.id}/consents`, {
+        headers: { cookie: pair(cookie) },
+      })
+    ).json()) as ConsentRecord[];
+    assert.equal(
+      after.some((row) => row.id === consent.id),
+      false,
+    );
+    const deleted = await prisma.auditEvent.findMany({
+      where: { entityType: 'patient_consent', entityId: String(consent.id) },
+      orderBy: { id: 'desc' },
+    });
+    const last = deleted[0];
+    assert.ok(last);
+    assert.equal(last.actor, 'Heilpraktikerin');
+    assert.equal(last.after, null);
+    assert.equal((last.before as { subject?: string } | null)?.subject, 'Datenverarbeitung');
+  });
+
   it('entfernt nach der Frist und behält das Protokoll', async () => {
     const cookie = await adminCookie();
     const patient = await createPatient(cookie, 'Ida Lösch', 'ida.loesch@praxis.test');

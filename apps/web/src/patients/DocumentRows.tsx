@@ -1,7 +1,13 @@
-import { documentTemplateKindLabel, type PatientDocumentItem } from '@hp/shared';
+import {
+  documentCanPreview,
+  documentTemplateKindLabel,
+  type PatientDocumentItem,
+} from '@hp/shared';
+import { Link } from 'react-router';
 import { ApiError, api } from '../api';
 import { useConfirm } from '../components/confirm-dialog';
 import { Switch } from '../components/switch';
+import { DocumentThumb } from '../documents/DocumentThumb';
 import { downloadPortalFile } from '../portal/download';
 import { formatGermanTimestamp } from './format';
 
@@ -56,7 +62,26 @@ export function DocumentRows({
   return (
     <ul className="portal-list">
       {items.map((item) => (
-        <li key={item.id} className="portal-card">
+        <li key={item.id} className="portal-card document-card">
+          {documentCanPreview(item.mimeType) ? (
+            <Link
+              className="document-thumb-link"
+              to={`/patienten/${patientId}/dokumente/${item.id}`}
+              aria-label={`${item.title} anzeigen`}
+            >
+              <DocumentThumb
+                fileUrl={`/api/patients/${patientId}/documents/${item.id}/file?inline=1`}
+                mimeType={item.mimeType}
+                title={item.title}
+              />
+            </Link>
+          ) : (
+            <DocumentThumb
+              fileUrl={`/api/patients/${patientId}/documents/${item.id}/file?inline=1`}
+              mimeType={item.mimeType}
+              title={item.title}
+            />
+          )}
           <div>
             <strong>{item.title}</strong>
             {item.kind ? (
@@ -73,6 +98,11 @@ export function DocumentRows({
             />
             <span>Im Portal</span>
           </div>
+          {documentCanPreview(item.mimeType) ? (
+            <Link className="button ghost" to={`/patienten/${patientId}/dokumente/${item.id}`}>
+              Anzeigen
+            </Link>
+          ) : null}
           <button
             type="button"
             className="button ghost"

@@ -8,6 +8,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Query,
   Req,
   Res,
   UnauthorizedException,
@@ -104,8 +105,12 @@ export class PortalController {
   }
 
   @Get('documents/:id/file')
-  documentFile(@Param('id', recordId) id: number, @Req() request: Request) {
-    return this.content.documentFile(principalOf(request).patientId, id);
+  documentFile(
+    @Param('id', recordId) id: number,
+    @Req() request: Request,
+    @Query('inline') inline?: string,
+  ) {
+    return this.content.documentFile(principalOf(request).patientId, id, inline === '1');
   }
 
   @Post('logout')

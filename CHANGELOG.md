@@ -4,6 +4,9 @@ Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist
 
 ## 0.1.0 – 14. Dezember 2026
 
+- Beim Anlegen einer Rechnung ist das Feld Name der Praxis leer.
+- Datei-Uploads laufen über Drop-Flächen. Dokumente dürfen zusätzlich Text und Markdown sein und lassen sich im Browser anzeigen. Die Liste zeigt, wo möglich, eine Vorschau.
+- Administrator und Heilpraktiker löschen eine erfasste Einwilligung nach Bestätigung. Das Löschen schreibt ein AuditEvent.
 - Terminanlage von der Patientenseite wählt den Patienten vor. Eine Wochenansicht mit Kalenderwoche zeigt bestehende Termine, setzt den Beginn per Klick und hebt Überschneidungen hervor. Das Formular bleibt ohne Kalender nutzbar.
 - Rechnungslayout unter Administration: Briefbogen der ersten Seite und der Folgeseiten als PDF oder SVG, einstellbare Maße und Live-Vorschau. Die nächste Rechnung verwendet den gespeicherten Stand.
 - Praxis-Logo, App-Icon und Anwendungsname unter Administration. Das Logo erscheint in Sidebar, Login und auf der Rechnung. Aus Logo oder quadratischem Bild entstehen Favicon und App-Icons.
@@ -13,7 +16,7 @@ Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist
 - Assistent ohne Rechnungsausstellung, Benutzerverwaltung und Löschung. Heilpraktiker mit vollen fachlichen Rechten, Administration nur für den Administrator.
 - Vorlagen unter Administration für Briefe, Atteste, Einverständnisse und Rezepte. Aus einer Vorlage entsteht ein PDF am Patienten. Eine geänderte Vorlage gilt nur für neue Dokumente.
 - Rezepte mit PDF, in der Patientenakte und im Portal, sobald sie freigegeben sind.
-- Dokumente lassen sich hochladen oder aus einer Vorlage erzeugen. Im Portal bleiben nur freigegebene sichtbar und herunterladbar.
+- Dokumente lassen sich hochladen oder aus einer Vorlage erzeugen. Im Portal bleiben nur freigegebene sichtbar. PDF, Text und Markdown lassen sich anzeigen, die Datei weiter herunterladen.
 - Patientenportal: Anmeldung nur noch mit Einmalcode per E-Mail. Die Einladung bestätigt die Adresse, ein Passwort gibt es nicht. Der Code gilt zehn Minuten und nur einmal. Im Versand-Debugmodus bleibt die Code-Mail in der Ablage.
 - Patientenportal mit eigenem Login, getrennt von den Mitarbeiterkonten. Einladung per E-Mail. Eigene Termine, Rechnungen und freigegebene Dokumente.
 - Im Portal sieht der Patient nur eigene Termine, Rechnungen und freigegebene Dokumente und kann Rechnungen und Dokumente herunterladen.

@@ -17,7 +17,11 @@ import {
 import type { Request } from 'express';
 import { actorFrom } from '../audit/actor';
 import { parseDto } from '../http/parse-dto';
-import { requireAdministrator, requirePatientErasure } from '../users/access';
+import {
+  requireAdministrator,
+  requireConsentDeletion,
+  requirePatientErasure,
+} from '../users/access';
 import { DeletionService } from './deletion.service';
 import { ConsentWriteDto, PrivacySettingsDto, ProcessorWriteDto } from './dto/privacy.dto';
 import { PrivacyService } from './privacy.service';
@@ -28,6 +32,10 @@ const patientId = new ParseIntPipe({
 
 const processorId = new ParseIntPipe({
   exceptionFactory: () => new BadRequestException('Die Verarbeiter-Id ist ungültig.'),
+});
+
+const consentId = new ParseIntPipe({
+  exceptionFactory: () => new BadRequestException('Die Einwilligungs-Id ist ungültig.'),
 });
 
 @Controller()
@@ -54,6 +62,17 @@ export class PrivacyController {
       await parseDto(ConsentWriteDto, body),
       actorFrom(request),
     );
+  }
+
+  @Delete('patients/:id/consents/:consentId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async removeConsent(
+    @Param('id', patientId) id: number,
+    @Param('consentId', consentId) consent: number,
+    @Req() request: Request,
+  ): Promise<void> {
+    requireConsentDeletion(request);
+    await this.privacy.removeConsent(id, consent, actorFrom(request));
   }
 
   @Post('patients/:id/deletion')

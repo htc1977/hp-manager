@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.14 (Stand: 24. Dezember 2026)
+SPEC Version: 0.15 (Stand: 24. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -255,7 +255,7 @@ Die Praxis ist die Ausstellerin. Name, Straße, PLZ und Ort stehen auf der Rechn
 
 **Rechnung**
 
-Eine Rechnung gehört zu einem aktiven Patienten mit gültiger E-Mail. Sie hat einen Titel und mindestens eine, höchstens 40 Positionen. Das Ausstellungsdatum ist der heutige Tag in Europe/Berlin. Die Nummer lautet `RE-Jahr-laufendeNummer`, vierstellig je Kalenderjahr, beginnend bei 1. Eine Lücke nach einem fehlgeschlagenen Versand ist zulässig. Das Zahlungsziel kommt aus der Administration, Standard 14 Tage, zulässig 0 bis 365.
+Eine Rechnung gehört zu einem aktiven Patienten mit gültiger E-Mail. Sie hat einen Titel und mindestens eine, höchstens 40 Positionen. Das Ausstellungsdatum ist der heutige Tag in Europe/Berlin. Die Nummer lautet `RE-Jahr-laufendeNummer`, vierstellig je Kalenderjahr, beginnend bei 1. Eine Lücke nach einem fehlgeschlagenen Versand ist zulässig. Das Zahlungsziel kommt aus der Administration, Standard 14 Tage, zulässig 0 bis 365. Beim Anlegen einer Rechnung ist das Feld Name der Praxis leer. Die übrigen Praxisdaten dürfen vorausgefüllt sein. Ohne Namen wird die Ausstellung abgelehnt.
 
 **Position**
 
@@ -321,7 +321,7 @@ Das Portal zeigt nur Daten dieses Patienten.
 
 - Termine: Titel, Beginn, Ende und Ort. Interne Notizen, Aufgaben und Kalenderdaten erscheinen nicht. Extern gelöschte Termine erscheinen nicht. Kein Anlegen und kein Ändern.
 - Rechnungen: Nummer, Ausstellungsdatum, Titel und Bruttobetrag. Die PDF lässt sich herunterladen, ohne den Code aus Abschnitt 3.4. Eine fremde oder unbekannte Rechnung wird abgelehnt. Der öffentliche Download mit Code bleibt bestehen.
-- Dokumente: nur freigegebene, auch Rezepte. Die Datei lässt sich herunterladen. Ein nicht freigegebenes oder fremdes Dokument wird abgelehnt.
+- Dokumente: nur freigegebene, auch Rezepte. Die Liste zeigt, wo möglich, eine Vorschau: das Bild, die erste PDF-Seite oder den Anfang von Text und Markdown. PDF, Text und Markdown lassen sich im Browser anzeigen, PNG und JPEG als Bild. Die Datei lässt sich weiter herunterladen. Ein nicht freigegebenes oder fremdes Dokument wird abgelehnt.
 - Anamnesen: wie in Abschnitt 3.2.
 
 Stammdaten, Sitzungsnotizen, Therapiepläne und Rechnungen lassen sich im Portal nicht ändern. Einwilligungen erfasst die Praxis. Das Portal zeigt sie in dieser Fassung nicht. Online-Terminbuchung gibt es nicht.
@@ -330,7 +330,7 @@ Die Seiten sind auf schmalen Displays in einer Spalte bedienbar. Navigation, Lis
 
 **Dokumente am Patienten**
 
-Ein Dokument gehört zu genau einem Patienten. Pflicht sind ein Titel von 1 bis 200 Zeichen und eine Datei. Erlaubt sind PDF, PNG und JPEG, höchstens 15 MiB. Der Schalter „Im Portal freigeben“ ist zunächst aus. Anlegen, der Schalter und das Entfernen schreiben ein AuditEvent. Jeder angemeldete Mitarbeiter darf Dokumente anlegen, freigeben, herunterladen und entfernen. Deaktivieren des Patienten lässt die Dokumente bestehen. Eine Datei kann hochgeladen oder aus einer Vorlage erzeugt werden. Erzeugte Dokumente und Rezepte folgen Abschnitt 3.9 und denselben Regeln für Freigabe, Download und Entfernen.
+Ein Dokument gehört zu genau einem Patienten. Pflicht sind ein Titel von 1 bis 200 Zeichen und eine Datei. Erlaubt sind PDF, PNG, JPEG, Text (`.txt`) und Markdown (`.md` oder `.markdown`), höchstens 15 MiB. Text und Markdown müssen gültiges UTF-8 ohne Nullbytes sein. Der Upload erfolgt über eine Drop-Fläche, per Ablegen und per Auswahl. Fehlt der Titel, gilt der Dateiname ohne Endung. Eine ungültige Datei wird mit einer verständlichen Meldung abgelehnt. Der Schalter „Im Portal freigeben“ ist zunächst aus. Anlegen, der Schalter und das Entfernen schreiben ein AuditEvent. Jeder angemeldete Mitarbeiter darf Dokumente anlegen, freigeben, anzeigen, herunterladen und entfernen. Die Liste zeigt, wo möglich, eine Vorschau: PNG und JPEG als kleines Bild, PDF als erste Seite, Text und Markdown als kurzer Textanfang. PDF erscheint eingebettet, Text als lesbarer Text, Markdown gerendert wie eine Sitzungsnotiz, PNG und JPEG als Bild. HTML in Text oder Markdown wird nicht ausgeführt. Deaktivieren des Patienten lässt die Dokumente bestehen. Eine Datei kann hochgeladen oder aus einer Vorlage erzeugt werden. Erzeugte Dokumente und Rezepte folgen Abschnitt 3.9 und denselben Regeln für Freigabe, Anzeige, Download und Entfernen.
 
 ### 3.6 Rollen
 
@@ -338,15 +338,15 @@ Drei Rollen. Dieselbe Regel gilt in der Oberfläche und in der Schnittstelle. Fe
 
 **Administrator** darf alles. Dazu gehören die fachliche Arbeit, die Rechnungsausstellung, die Benutzerverwaltung, die Administration, die Löschvormerkung, der Löschlauf und die Datenschutz-Einstellungen.
 
-**Heilpraktiker** hat die vollen fachlichen Rechte: Patienten, Sitzungen, Termine, Anamnesen, Therapiepläne, Dokumente, Rezepte, Rechnungen einschließlich Ausstellung und Zahlungserinnerung, Einwilligungen, das Audit der Akte, die Statistiken, die Löschvormerkung und den Löschlauf. Keine Administration: keine Benutzer, keine Vorlagen, kein SMTP, kein Kalenderzugang, keine Rechnungseinstellungen, kein Rechnungslayout, kein Versand-Debugmodus, keine Aufbewahrungsfrist und keine Wochenkapazität.
+**Heilpraktiker** hat die vollen fachlichen Rechte: Patienten, Sitzungen, Termine, Anamnesen, Therapiepläne, Dokumente, Rezepte, Rechnungen einschließlich Ausstellung und Zahlungserinnerung, Einwilligungen einschließlich Löschen, das Audit der Akte, die Statistiken, die Löschvormerkung und den Löschlauf. Keine Administration: keine Benutzer, keine Vorlagen, kein SMTP, kein Kalenderzugang, keine Rechnungseinstellungen, kein Rechnungslayout, kein Versand-Debugmodus, keine Aufbewahrungsfrist und keine Wochenkapazität.
 
-**Assistent** arbeitet an Patienten, Sitzungen, Terminen, Anamnesen, Therapieplänen, Dokumenten und Rezepten. Er sieht Rechnungen, Einwilligungen, das Audit und die Statistiken. Er stellt keine Rechnung aus und setzt keine Zahlungserinnerung. Er verwaltet keine Benutzer, öffnet keine Administration, merkt keine Löschung vor und startet keinen Löschlauf.
+**Assistent** arbeitet an Patienten, Sitzungen, Terminen, Anamnesen, Therapieplänen, Dokumenten und Rezepten. Er sieht Rechnungen, Einwilligungen, das Audit und die Statistiken. Er stellt keine Rechnung aus und setzt keine Zahlungserinnerung. Er löscht keine Einwilligung. Er verwaltet keine Benutzer, öffnet keine Administration, merkt keine Löschung vor und startet keinen Löschlauf.
 
 ### 3.7 DSGVO
 
 **Einwilligungen**
 
-Eine Einwilligung gehört zu genau einem Patienten. Pflicht sind ein Betreff von 1 bis 200 Zeichen, eine Version von 1 bis 40 Zeichen und die Entscheidung erteilt oder widerrufen. Den Zeitpunkt setzt die Anwendung beim Speichern. Der Akteur ist der Anzeigename der Sitzung. Eine neue Erfassung hängt sich an und überschreibt keine frühere. Die Liste auf der Detailseite zeigt die neueste zuerst. Das Erfassen schreibt ein AuditEvent. Jeder angemeldete Mitarbeiter darf Einwilligungen erfassen und sehen. Für einen zur Löschung vorgemerkten Patienten wird eine neue Einwilligung abgelehnt.
+Eine Einwilligung gehört zu genau einem Patienten. Pflicht sind ein Betreff von 1 bis 200 Zeichen, eine Version von 1 bis 40 Zeichen und die Entscheidung erteilt oder widerrufen. Den Zeitpunkt setzt die Anwendung beim Speichern. Der Akteur ist der Anzeigename der Sitzung. Eine neue Erfassung hängt sich an und überschreibt keine frühere. Die Liste auf der Detailseite zeigt die neueste zuerst. Das Erfassen schreibt ein AuditEvent. Jeder angemeldete Mitarbeiter darf Einwilligungen erfassen und sehen. Administrator und Heilpraktiker löschen eine erfasste Einwilligung nach einer Bestätigung. Das Löschen entfernt den Eintrag und schreibt ein AuditEvent mit dem Stand davor. Der Assistent wird abgelehnt. Die Oberfläche blendet das Löschen für ihn aus. Für einen zur Löschung vorgemerkten Patienten wird eine neue Einwilligung und das Löschen einer Einwilligung abgelehnt.
 
 **Audit**
 
@@ -356,7 +356,7 @@ Jede Änderung an den Stammdaten schreibt ein AuditEvent mit Akteur, Zeitpunkt u
 
 Deaktivieren bleibt wie in Abschnitt 3.1. Zusätzlich kann eine Löschung vorgemerkt werden. Die Vormerkung setzt den Patienten inaktiv und speichert den Zeitpunkt, den Akteur und das Fristende. Das Fristende ist der heutige Tag in Europe/Berlin plus die Aufbewahrung in ganzen Tagen. Die Voreinstellung sind 3650 Tage. Der Administrator stellt 1 bis 36500 Tage ein. Administrator und Heilpraktiker merken vor. Eine zweite Vormerkung wird abgelehnt. Der Assistent wird abgelehnt.
 
-Solange die Löschung vorgemerkt ist, bleiben die Daten lesbar. Stammdaten und der Aktiv-Schalter sind gesperrt. Neue Sitzungen, Termine, Anamnesen, Therapiepläne, Dokumente, Rezepte, Rechnungen und Einwilligungen werden abgelehnt. Der Widerruf hebt nur die Vormerkung auf. Der Patient bleibt inaktiv. Vormerkung und Widerruf schreiben ein AuditEvent.
+Solange die Löschung vorgemerkt ist, bleiben die Daten lesbar. Stammdaten und der Aktiv-Schalter sind gesperrt. Neue Sitzungen, Termine, Anamnesen, Therapiepläne, Dokumente, Rezepte, Rechnungen und Einwilligungen werden abgelehnt. Das Löschen einer Einwilligung wird ebenfalls abgelehnt. Der Widerruf hebt nur die Vormerkung auf. Der Patient bleibt inaktiv. Vormerkung und Widerruf schreiben ein AuditEvent.
 
 Der Löschlauf entfernt jeden vorgemerkten Patienten, dessen Fristende am heutigen Tag in Europe/Berlin oder davor liegt. Administrator und Heilpraktiker starten ihn. Der Assistent wird abgelehnt. Entfernt werden Stammdaten, Sitzungen, Termine, Anamnesen, Therapiepläne, Dokumente samt Dateien, das Portal-Konto, Einwilligungen, Rechnungen samt PDF und YAML und die AuditEvents dieser Daten. Das Löschprotokoll bleibt: die frühere Patienten-Id, der Zeitpunkt der Vormerkung, das Fristende, der Zeitpunkt der Löschung, der Akteur des Laufs, wer vorgemerkt hat, und die Anzahlen der entfernten Bereiche. Name, Anschrift und E-Mail stehen nicht im Protokoll. Liegt das Fristende nach heute, bleibt der Patient. Ein zweiter Lauf legt für denselben Patienten kein weiteres Protokoll an.
 
@@ -477,6 +477,13 @@ Die Administration zeigt eine Live-Vorschau derselben Maße und des hochgeladene
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.15 – 24. Dezember 2026
+
+- Beim Anlegen einer Rechnung ist das Feld Name der Praxis leer. Die übrigen Praxisdaten dürfen vorausgefüllt bleiben.
+- Datei-Uploads für Dokumente, Briefbogen, Logo und Icon laufen über Drop-Flächen, per Ablegen und per Auswahl.
+- Patientendokumente dürfen PDF, PNG, JPEG, Text und Markdown sein. PDF, Text und Markdown lassen sich im Browser anzeigen, auch im Portal, wenn sie freigegeben sind. Die Liste zeigt, wo möglich, eine Vorschau der Datei.
+- Administrator und Heilpraktiker löschen eine erfasste Einwilligung nach Bestätigung. Das Löschen schreibt ein AuditEvent. Der Assistent wird abgelehnt.
 
 ### 0.14 – 24. Dezember 2026
 

@@ -48,6 +48,32 @@ export class PrivacyService {
     });
   }
 
+  removeConsent(patientId: number, id: number, actor: string): Promise<void> {
+    return withDatabase(() =>
+      this.prisma.$transaction(async (tx) => {
+        await requireOpenPatient(tx, patientId);
+        const current = await tx.patientConsent.findFirst({ where: { id, patientId } });
+        if (!current) throw new NotFoundException('Einwilligung nicht gefunden.');
+        await tx.auditEvent.create({
+          data: {
+            actor,
+            at: new Date(),
+            entityType: CONSENT_ENTITY,
+            entityId: String(id),
+            before: {
+              patientId,
+              subject: current.subject,
+              version: current.version,
+              decision: current.decision,
+            },
+            after: Prisma.JsonNull,
+          },
+        });
+        await tx.patientConsent.delete({ where: { id } });
+      }),
+    );
+  }
+
   recordConsent(patientId: number, input: ConsentWriteDto, actor: string): Promise<ConsentRecord> {
     const error = consentError(input);
     if (error) throw new UnprocessableEntityException(error);

@@ -77,19 +77,27 @@ export class PortalContentService {
       const rows = await this.prisma.patientDocument.findMany({
         where: { patientId, released: true },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        select: { id: true, title: true, fileName: true, createdAt: true, kind: true },
+        select: {
+          id: true,
+          title: true,
+          fileName: true,
+          mimeType: true,
+          createdAt: true,
+          kind: true,
+        },
       });
       return rows.map((row) => ({
         id: row.id,
         title: row.title,
         fileName: row.fileName,
+        mimeType: row.mimeType,
         createdAt: row.createdAt.toISOString(),
         kind: portalKind(row.kind),
       }));
     });
   }
 
-  async documentFile(patientId: number, id: number): Promise<StreamableFile> {
+  async documentFile(patientId: number, id: number, inline = false): Promise<StreamableFile> {
     const row = await withDatabase(() =>
       this.prisma.patientDocument.findFirst({
         where: { id, patientId, released: true },
@@ -102,6 +110,7 @@ export class PortalContentService {
       row.storagePath,
       row.mimeType,
       row.fileName,
+      inline,
     );
   }
 }

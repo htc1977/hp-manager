@@ -21,7 +21,8 @@
       "esbuild",
       "prisma",
       "@prisma/client",
-      "@prisma/engines"
+      "@prisma/engines",
+      "@resvg/resvg-js"
     ]
   },
   "devDependencies": {

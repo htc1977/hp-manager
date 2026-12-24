@@ -4,6 +4,7 @@ Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist
 
 ## 0.1.0 – 14. Dezember 2026
 
+- Praxis-Logo, App-Icon und Anwendungsname unter Administration. Das Logo erscheint in Sidebar, Login und auf der Rechnung. Aus Logo oder quadratischem Bild entstehen Favicon und App-Icons.
 - Übersicht mit Umsatz, offenen Rechnungen, Auslastung und häufigen Behandlungen. Die Grafiken filtern nach Kalenderjahr.
 - Einwilligungen mit Version und Zeitpunkt. Zugriffe auf die Patientenakte stehen im Audit neben den Änderungen.
 - Löschvormerkung und Löschlauf nach Frist. Das Protokoll bleibt, Name und Anschrift nicht. Auftragsverarbeiter unter Datenschutz.

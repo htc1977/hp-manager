@@ -23,6 +23,7 @@ import {
 } from '@hp/shared';
 import { Prisma } from '@prisma/client';
 import { diffRecords } from '../audit/record';
+import { BrandingService } from '../admin/branding.service';
 import { APP_CONFIG } from '../config/app-config';
 import { SmtpMailer } from '../mail/smtp-mailer';
 import { usablePatientEmail } from '../portal/portal-mail';
@@ -69,6 +70,7 @@ export class InvoicesService {
     @Inject(InvoiceSettingsService) private readonly settings: InvoiceSettingsService,
     @Inject(SmtpMailer) private readonly mailer: SmtpMailer,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(BrandingService) private readonly branding: BrandingService,
   ) {}
 
   setup(): Promise<{ practice: InvoicePractice; settings: InvoiceSettings }> {
@@ -559,6 +561,7 @@ export class InvoicesService {
       taxNote: input.priced.taxNote,
       giroText: giro,
       vatId: input.settings.vatId,
+      logoPng: await this.branding.invoiceLogoPng(),
     });
     if (input.settings.zugferdEnabled) {
       const factur = buildFacturX({

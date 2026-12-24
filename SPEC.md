@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.11 (Stand: 15. Dezember 2026)
+SPEC Version: 0.12 (Stand: 24. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -53,7 +53,7 @@ Nicht im Scope (vorerst):
 | Patientenportal | Login, Termine einsehen, Rechnungen/Dokumente herunterladen |
 | Statistiken | Umsatz, Auslastung, häufige Behandlungen, offene Rechnungen |
 | DSGVO | Einwilligungen, Löschkonzepte, Audit-Logs |
-| Administration | Einstellungen, Firmen/Praxisdaten, Debug-Modus, Vorlagen |
+| Administration | Einstellungen, Firmen/Praxisdaten, Logo, App-Icon, Anwendungsname, Debug-Modus, Vorlagen |
 
 ### 2.2 Out of Scope (vorerst)
 
@@ -269,7 +269,7 @@ Kleingewerbe nach § 19 UStG ist ein Schalter in der Administration, standardmä
 
 Die Ausstellung speichert die Rechnung, schreibt PDF und YAML und versendet die Mail mit dem Download-Link. Schlägt der Versand fehl, entsteht keine Rechnung und keine Sitzung wird abgerechnet. Im Versand-Debugmodus geht keine Mail an die Patientenadresse. PDF und YAML liegen dann unter `{Rechnungen}/_debug/{Jahr}/`, die Mail unter `/_debug/`. Sonst liegen PDF und YAML unter `{Rechnungen}/{Jahr}/` und die Mail geht an die Patientenadresse.
 
-Das YAML hat Version 1 und enthält Aussteller, Patient, Positionen, Steuersätze und Summen. Die PDF trägt den Briefbogen aus den Praxisdaten, die Positionen, die Summen und den gesetzlichen Hinweis. Liegen Kontoinhaber, IBAN, BIC und ein positiver Bruttobetrag vor, enthält sie einen GiroCode nach EPC069-12. ZUGFeRD ist standardmäßig aus. Ist es an, hängt die Anwendung `factur-x.xml` im Profil EN 16931 an die PDF. Dafür brauchen Praxis und Patient eine Anschrift. Bankverbindung und USt-IdNr. sind optional und liegen in der Administration.
+Das YAML hat Version 1 und enthält Aussteller, Patient, Positionen, Steuersätze und Summen. Die PDF trägt den Briefbogen aus den Praxisdaten, die Positionen, die Summen und den gesetzlichen Hinweis. Liegt ein Praxis-Logo vor, steht es auf dem Briefbogen. Liegen Kontoinhaber, IBAN, BIC und ein positiver Bruttobetrag vor, enthält sie einen GiroCode nach EPC069-12. ZUGFeRD ist standardmäßig aus. Ist es an, hängt die Anwendung `factur-x.xml` im Profil EN 16931 an die PDF. Dafür brauchen Praxis und Patient eine Anschrift. Bankverbindung und USt-IdNr. sind optional und liegen in der Administration.
 
 **Download**
 
@@ -414,6 +414,24 @@ Die Übersicht zeigt jedem angemeldeten Mitarbeiter die Kennzahlen und drei Graf
 
 Die Grafiken zeigen den Umsatz je Monat, die Auslastung je Monat und die häufigen Behandlungen des gewählten Jahres. Ein Monat ohne Daten steht bei 0. Die Monatsauslastung rechnet mit den Tagen dieses Monats. Die Grafiken wechseln mit dem Jahr.
 
+### 3.11 Logo, App-Icon und Anwendungsname
+
+Die Administration pflegt das Erscheinungsbild. Nur die Rolle Administrator ändert es. Die Oberfläche blendet den Bereich sonst aus, die Schnittstelle antwortet mit 403.
+
+**Anwendungsname**
+
+Der Name hat 1 bis 80 Zeichen. Der Seed-Name ist „Praxisverwaltung“. Er erscheint in der Sidebar, im Browser-Titel und auf der Login-Seite. Ein leerer Name wird abgelehnt. Die Änderung schreibt ein AuditEvent.
+
+**Praxis-Logo**
+
+Das Logo liegt unter `/data/branding/` als SVG, PNG oder WebP, höchstens 1 MB. Ein SVG darf kein Skript enthalten. Die Datei ersetzt das bisherige Logo. Das Original bleibt erhalten. Es erscheint in der Sidebar, auf der Login-Seite und auf dem Briefbogen der Rechnung. Fehlt das Logo, bleibt die bisherige Textmarke. Entfernen stellt diesen Stand wieder her. Name und Logo sind ohne Sitzung lesbar, damit die Login-Seite sie zeigt. Der Upload und das Entfernen schreiben ein AuditEvent.
+
+**App-Icon**
+
+Aus dem Logo oder aus einem eigenen quadratischen Bild entstehen die Icons für den Browser-Tab, die Web-App und Mobilgeräte. Das eigene Icon ist SVG, PNG, JPEG oder WebP, höchstens 1 MB, quadratisch. Ein SVG darf kein Skript enthalten. Ein nicht quadratisches Bild wird abgelehnt. Liegt ein eigenes Icon, gilt es. Sonst entstehen die Icons aus dem Logo; ein nicht quadratisches Logo wird dafür in ein Quadrat gesetzt. Das jeweilige Original bleibt neben den Ableitungen liegen. Entfernen des eigenen Icons fällt auf das Logo zurück, sonst auf das mitgelieferte Zeichen. Die Icon-Dateien sind ohne Sitzung abrufbar. Der Upload und das Entfernen schreiben ein AuditEvent.
+
+Uploads erfolgen über Drop-Flächen. Eine ungültige Datei wird mit einer verständlichen Meldung abgelehnt.
+
 ---
 
 ## 4. Technischer Stack (übernommen aus OIM)
@@ -439,6 +457,12 @@ Die Grafiken zeigen den Umsatz je Monat, die Auslastung je Monat und die häufig
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.12 – 24. Dezember 2026
+
+- Unter Administration lassen sich Praxis-Logo, App-Icon und Anwendungsname pflegen. Das Logo ist SVG, PNG oder WebP und erscheint in Sidebar, Login und auf der Rechnung.
+- Aus dem Logo oder einem eigenen quadratischen Bild entstehen Favicon und App-Icons. Das Original bleibt. Ohne Upload gelten Name „Praxisverwaltung“ und die bisherige Textmarke.
+- Uploads laufen über Drop-Flächen. Name, Logo und Icon-Dateien sind für die Login-Seite und den Browser-Tab ohne Sitzung lesbar.
 
 ### 0.11 – 15. Dezember 2026
 

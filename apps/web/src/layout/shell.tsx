@@ -18,6 +18,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Shield,
+  SlidersHorizontal,
   Users,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -37,6 +38,7 @@ import {
 } from '../components/ui/dialog';
 import { useModal } from './Modal';
 import { PasswordForm } from '../users/PasswordForm';
+import { logoSrc, useBranding } from './branding';
 
 export const SIDEBAR_STORAGE_KEY = 'hp.sidebar-collapsed';
 const ADMIN_NAV_KEY = 'hp.admin-nav-open';
@@ -52,6 +54,7 @@ const links = [
 ];
 
 const adminLinks = [
+  { to: '/administration/erscheinungsbild', label: 'Erscheinungsbild', icon: SlidersHorizontal },
   { to: '/administration/benutzer', label: 'Benutzer', icon: Shield },
   { to: '/administration/vorlagen', label: 'Vorlagen', icon: FileText },
   { to: '/administration/anamnese-vorlagen', label: 'Anamnese-Vorlagen', icon: ClipboardList },
@@ -185,7 +188,7 @@ export function Shell() {
           >
             <Menu className="size-5" aria-hidden />
           </button>
-          <p className="truncate font-semibold">Praxisverwaltung</p>
+          <BrandMark small />
         </header>
         {debugOn ? (
           <p className="banner debug">
@@ -232,12 +235,7 @@ function Brand({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => vo
       className={collapsed ? 'border-b border-line px-2 py-4' : 'border-b border-line px-5 py-5'}
     >
       <div className={collapsed ? 'flex justify-center' : 'flex items-start justify-between gap-2'}>
-        {collapsed ? null : (
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.08em] text-accent">Praxis</p>
-            <p className="mt-1 font-semibold leading-tight">Praxisverwaltung</p>
-          </div>
-        )}
+        {collapsed ? <BrandMark small /> : <BrandMark />}
         <button
           type="button"
           className="icon-button"
@@ -252,6 +250,25 @@ function Brand({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => vo
           )}
         </button>
       </div>
+    </div>
+  );
+}
+
+function BrandMark({ small = false }: { small?: boolean }) {
+  const branding = useBranding();
+  const src = logoSrc(branding);
+  return (
+    <div className={small ? 'flex min-w-0 items-center gap-2' : undefined}>
+      {src ? (
+        <img className={small ? 'brand-logo brand-logo-small' : 'brand-logo'} src={src} alt="" />
+      ) : small ? null : (
+        <p className="text-sm font-semibold uppercase tracking-[0.08em] text-accent">Praxis</p>
+      )}
+      {small && src ? null : (
+        <p className={small ? 'truncate font-semibold' : 'mt-1 font-semibold leading-tight'}>
+          {branding.appTitle}
+        </p>
+      )}
     </div>
   );
 }

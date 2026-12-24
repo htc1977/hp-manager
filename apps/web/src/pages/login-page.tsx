@@ -1,13 +1,15 @@
-import { DEFAULT_APP_TITLE } from '@hp/shared';
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { useAuth } from '../auth/auth-context';
 import { Button } from '../components/ui/button';
+import { logoSrc, useBranding } from '../layout/branding';
 
 export function LoginPage() {
   const { status, user, login } = useAuth();
+  const branding = useBranding();
   const navigate = useNavigate();
+  const mark = logoSrc(branding);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [pending, setPending] = useState(false);
@@ -39,8 +41,12 @@ export function LoginPage() {
         className="w-full max-w-md rounded-lg border border-line bg-card p-8 shadow-sm"
         onSubmit={onSubmit}
       >
-        <p className="text-sm font-semibold uppercase tracking-[0.08em] text-accent">Praxis</p>
-        <h1 className="mt-2 text-2xl font-semibold">{DEFAULT_APP_TITLE}</h1>
+        {mark ? (
+          <img className="brand-logo" src={mark} alt="" />
+        ) : (
+          <p className="text-sm font-semibold uppercase tracking-[0.08em] text-accent">Praxis</p>
+        )}
+        <h1 className="mt-2 text-2xl font-semibold">{branding.appTitle}</h1>
         <p className="mt-2 text-sm leading-6 text-ink/80">Anmeldung für Mitarbeiter.</p>
         <label className="mt-6 block text-sm font-semibold" htmlFor="username">
           Benutzername

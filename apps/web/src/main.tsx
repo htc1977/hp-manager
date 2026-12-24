@@ -5,6 +5,7 @@ import { Toaster } from 'sonner';
 import { App } from './App';
 import { AuthProvider } from './auth/auth-context';
 import { ConfirmProvider } from './components/confirm-dialog';
+import { BrandingProvider } from './layout/branding';
 import 'sonner/dist/styles.css';
 import './index.css';
 
@@ -16,12 +17,14 @@ if (!root) {
 createRoot(root).render(
   <StrictMode>
     <BrowserRouter>
-      <AuthProvider>
-        <ConfirmProvider>
-          <App />
-          <Toaster position="top-right" closeButton />
-        </ConfirmProvider>
-      </AuthProvider>
+      <BrandingProvider>
+        <AuthProvider>
+          <ConfirmProvider>
+            <App />
+            <Toaster position="top-right" closeButton />
+          </ConfirmProvider>
+        </AuthProvider>
+      </BrandingProvider>
     </BrowserRouter>
   </StrictMode>,
 );

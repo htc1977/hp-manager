@@ -104,6 +104,7 @@ export function AppointmentDetailPage() {
                     notes: appointment.notes,
                   }}
                   patientName={appointment.patientName}
+                  excludeId={appointment.id}
                   submitLabel="Speichern"
                   onSubmit={onSave}
                 />

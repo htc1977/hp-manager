@@ -13,7 +13,14 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
-import { nextBerlinDay, startOfBerlinDay, todayInBerlin } from '@hp/shared';
+import {
+  APPOINTMENT_CALENDAR_MAX_DAYS,
+  addCalendarDays,
+  calendarDayCount,
+  nextBerlinDay,
+  startOfBerlinDay,
+  todayInBerlin,
+} from '@hp/shared';
 import type { Request } from 'express';
 import { actorFrom } from '../audit/actor';
 import { parseDto } from '../http/parse-dto';
@@ -29,6 +36,24 @@ const appointmentId = new ParseIntPipe({
 @Controller()
 export class AppointmentsController {
   constructor(@Inject(AppointmentsService) private readonly appointments: AppointmentsService) {}
+
+  @Get('appointments/calendar')
+  calendar(@Query('from') from?: string, @Query('to') to?: string) {
+    const fromDate = bound(from, 'start');
+    const toDate = bound(to, 'end');
+    if (!fromDate || !toDate || !from || !to) {
+      throw new BadRequestException('Der Zeitraum ist ungültig.');
+    }
+    if (fromDate.getTime() >= toDate.getTime()) {
+      throw new BadRequestException('Der Zeitraum ist ungültig.');
+    }
+    const exclusiveEnd = addCalendarDays(to.trim(), 1);
+    const days = exclusiveEnd ? calendarDayCount(from.trim(), exclusiveEnd) : null;
+    if (days === null || days < 1 || days > APPOINTMENT_CALENDAR_MAX_DAYS) {
+      throw new BadRequestException('Der Zeitraum ist ungültig.');
+    }
+    return this.appointments.calendar({ from: fromDate, to: toDate });
+  }
 
   @Get('appointments')
   list(

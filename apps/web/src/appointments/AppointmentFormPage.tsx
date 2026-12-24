@@ -1,10 +1,31 @@
-import type { AppointmentRecord, AppointmentWrite } from '@hp/shared';
-import { Link, useNavigate } from 'react-router';
-import { api } from '../api';
+import { useEffect, useState } from 'react';
+import type { AppointmentRecord, AppointmentWrite, PatientDetail } from '@hp/shared';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { ApiError, api } from '../api';
 import { AppointmentForm } from './AppointmentForm';
 
 export function AppointmentFormPage() {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const requested = params.get('patientId');
+  const patientId = requested && /^[1-9]\d*$/.test(requested) ? Number(requested) : null;
+  const [patient, setPatient] = useState<{ id: number; name: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!patientId) {
+      setPatient(null);
+      return;
+    }
+    const controller = new AbortController();
+    api<PatientDetail>(`/api/patients/${patientId}`, { signal: controller.signal })
+      .then((detail) => setPatient({ id: detail.id, name: detail.name }))
+      .catch((caught: unknown) => {
+        if (caught instanceof DOMException && caught.name === 'AbortError') return;
+        setError(caught instanceof ApiError ? caught.message : 'Der Patient ist nicht erreichbar.');
+      });
+    return () => controller.abort();
+  }, [patientId]);
 
   async function onSubmit(value: AppointmentWrite) {
     const created = await api<AppointmentRecord>('/api/appointments', {
@@ -22,14 +43,32 @@ export function AppointmentFormPage() {
       <header className="page-head">
         <div>
           <p className="crumb">
-            <Link to="/termine">Termine</Link>
+            {patient ? (
+              <>
+                <Link to="/patienten">Patienten</Link>
+                {' / '}
+                <Link to={`/patienten/${patient.id}`}>{patient.name}</Link>
+              </>
+            ) : (
+              <Link to="/termine">Termine</Link>
+            )}
           </p>
           <h1>Neuer Termin</h1>
         </div>
       </header>
-      <div className="panel">
-        <AppointmentForm submitLabel="Anlegen" onSubmit={onSubmit} />
-      </div>
+      {error ? <p className="banner error">{error}</p> : null}
+      {patientId && !patient && !error ? <p className="muted">Patient wird geladen …</p> : null}
+      {!patientId || patient || error ? (
+        <div className="panel">
+          <AppointmentForm
+            key={patient?.id ?? 'neu'}
+            initial={patientId ? { patientId } : undefined}
+            patientName={patient?.name}
+            submitLabel="Anlegen"
+            onSubmit={onSubmit}
+          />
+        </div>
+      ) : null}
     </section>
   );
 }

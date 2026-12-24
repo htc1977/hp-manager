@@ -262,6 +262,8 @@ export {
   appointmentTaskKindLabel,
   syncRunStatusLabel,
   type AppointmentAuditChange,
+  type AppointmentCalendarItem,
+  type AppointmentCalendarResponse,
   type AppointmentDecision,
   type AppointmentDetail,
   type AppointmentListItem,
@@ -291,6 +293,22 @@ export {
   zonedInstant,
   type BerlinParts,
 } from './time';
+export {
+  APPOINTMENT_CALENDAR_MAX_DAYS,
+  APPOINTMENT_DEFAULT_DURATION_MINUTES,
+  addBerlinMinutes,
+  addCalendarDays,
+  berlinDateOfInstant,
+  calendarDayCount,
+  isoWeekOfBerlinDate,
+  mondayOfIsoWeek,
+  occupyingRange,
+  parseWeekInput,
+  rangesOverlap,
+  weekInputValue,
+  type IsoWeek,
+  type OccupyingAppointment,
+} from './appointment-calendar';
 
 export const SESSION_PAGE_SIZE = 30;
 export const SESSION_CONTENT_MAX = 20_000;

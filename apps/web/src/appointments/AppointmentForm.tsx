@@ -1,24 +1,43 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import type { AppointmentWrite, PatientOption } from '@hp/shared';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import {
+  APPOINTMENT_DEFAULT_DURATION_MINUTES,
+  addBerlinMinutes,
+  parseAppointmentInstant,
+  rangesOverlap,
+  type AppointmentCalendarItem,
+  type AppointmentWrite,
+  type PatientOption,
+} from '@hp/shared';
 import { ApiError, api } from '../api';
+import { useConfirm } from '../components/confirm-dialog';
+import { AppointmentWeekCalendar } from './AppointmentWeekCalendar';
 
 export function AppointmentForm({
   initial,
   patientName,
+  excludeId,
   submitLabel,
   onSubmit,
   onCancel,
 }: {
   initial?: Partial<AppointmentWrite> & { patientName?: string };
   patientName?: string;
+  excludeId?: number;
   submitLabel: string;
   onSubmit: (value: AppointmentWrite) => Promise<void>;
   onCancel?: () => void;
 }) {
+  const confirm = useConfirm();
   const [options, setOptions] = useState<PatientOption[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const patientId = initial?.patientId;
+  const [patientId, setPatientId] = useState(initial?.patientId ? String(initial.patientId) : '');
+  const [title, setTitle] = useState(initial?.title ?? '');
+  const [startsAt, setStartsAt] = useState(initial?.startsAt ?? '');
+  const [endsAt, setEndsAt] = useState(initial?.endsAt ?? '');
+  const [location, setLocation] = useState(initial?.location ?? '');
+  const [notes, setNotes] = useState(initial?.notes ?? '');
+  const [weekItems, setWeekItems] = useState<AppointmentCalendarItem[]>([]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -28,28 +47,59 @@ export function AppointmentForm({
     return () => controller.abort();
   }, []);
 
+  const selectedId = patientId ? Number(patientId) : initial?.patientId;
   const choices =
-    patientId && !options.some((option) => option.id === patientId)
+    selectedId && !options.some((option) => option.id === selectedId)
       ? [
-          { id: patientId, name: patientName ?? initial?.patientName ?? 'Patient', email: '' },
+          {
+            id: selectedId,
+            name: patientName ?? initial?.patientName ?? 'Patient',
+            email: '',
+          },
           ...options,
         ]
       : options;
+
+  const conflicts = useMemo(
+    () => overlappingItems(weekItems, startsAt, endsAt, excludeId),
+    [weekItems, startsAt, endsAt, excludeId],
+  );
+
+  function applyStart(localStart: string) {
+    setStartsAt(localStart);
+    const currentStart = parseAppointmentInstant(startsAt);
+    const currentEnd = parseAppointmentInstant(endsAt);
+    const duration =
+      currentStart && currentEnd && currentEnd.getTime() > currentStart.getTime()
+        ? Math.round((currentEnd.getTime() - currentStart.getTime()) / 60_000)
+        : APPOINTMENT_DEFAULT_DURATION_MINUTES;
+    const nextEnd = addBerlinMinutes(localStart, duration);
+    if (nextEnd) setEndsAt(nextEnd);
+  }
 
   async function onFormSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
     setError(null);
-    const data = new FormData(event.currentTarget);
     const value: AppointmentWrite = {
-      patientId: Number(data.get('patientId')),
-      title: text(data.get('title')),
-      startsAt: text(data.get('startsAt')),
-      endsAt: text(data.get('endsAt')),
-      location: text(data.get('location')),
-      notes: text(data.get('notes')),
+      patientId: Number(patientId),
+      title: title.trim(),
+      startsAt: startsAt.trim(),
+      endsAt: endsAt.trim(),
+      location: location.trim(),
+      notes: notes.trim(),
     };
     try {
+      if (conflicts.length > 0) {
+        const accepted = await confirm({
+          title: 'Termin überschneidet sich',
+          description:
+            'Der Zeitraum kollidiert mit einem bestehenden Termin. Der Termin kann trotzdem gespeichert werden.',
+          confirmLabel: 'Trotzdem speichern',
+          cancelLabel: 'Abbrechen',
+        });
+        if (!accepted) return;
+      }
       await onSubmit(value);
     } catch (caught: unknown) {
       setError(
@@ -61,12 +111,30 @@ export function AppointmentForm({
   }
 
   return (
-    <form onSubmit={onFormSubmit}>
+    <form onSubmit={onFormSubmit} className="appointment-compose">
       {error ? <p className="banner error">{error}</p> : null}
+      <AppointmentWeekCalendar
+        startsAt={startsAt}
+        endsAt={endsAt}
+        excludeId={excludeId}
+        draftLabel={excludeId ? 'Dieser Termin' : 'Neuer Termin'}
+        onPick={applyStart}
+        onItems={setWeekItems}
+      />
+      {conflicts.length > 0 ? (
+        <p className="banner error" role="status">
+          Warnung: Der gewählte Zeitraum überschneidet sich mit einem bestehenden Termin.
+        </p>
+      ) : null}
       <div className="form-grid flat">
         <label className="span-2">
           Patient
-          <select name="patientId" required defaultValue={patientId ?? ''}>
+          <select
+            name="patientId"
+            required
+            value={patientId}
+            onChange={(event) => setPatientId(event.target.value)}
+          >
             <option value="" disabled>
               Patient wählen
             </option>
@@ -79,7 +147,13 @@ export function AppointmentForm({
         </label>
         <label className="span-2">
           Titel
-          <input name="title" required maxLength={200} defaultValue={initial?.title ?? ''} />
+          <input
+            name="title"
+            required
+            maxLength={200}
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+          />
         </label>
         <label>
           Beginn
@@ -87,7 +161,8 @@ export function AppointmentForm({
             name="startsAt"
             type="datetime-local"
             required
-            defaultValue={initial?.startsAt ?? ''}
+            value={startsAt}
+            onChange={(event) => setStartsAt(event.target.value)}
           />
         </label>
         <label>
@@ -96,16 +171,27 @@ export function AppointmentForm({
             name="endsAt"
             type="datetime-local"
             required
-            defaultValue={initial?.endsAt ?? ''}
+            value={endsAt}
+            onChange={(event) => setEndsAt(event.target.value)}
           />
         </label>
         <label className="span-2">
           Ort
-          <input name="location" maxLength={200} defaultValue={initial?.location ?? ''} />
+          <input
+            name="location"
+            maxLength={200}
+            value={location}
+            onChange={(event) => setLocation(event.target.value)}
+          />
         </label>
         <label className="span-2">
           Notiz
-          <textarea name="notes" maxLength={4000} defaultValue={initial?.notes ?? ''} />
+          <textarea
+            name="notes"
+            maxLength={4000}
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+          />
         </label>
       </div>
       <div className="form-actions">
@@ -122,6 +208,18 @@ export function AppointmentForm({
   );
 }
 
-function text(value: FormDataEntryValue | null): string {
-  return typeof value === 'string' ? value.trim() : '';
+function overlappingItems(
+  items: AppointmentCalendarItem[],
+  startsAt: string,
+  endsAt: string,
+  excludeId?: number,
+): AppointmentCalendarItem[] {
+  const start = parseAppointmentInstant(startsAt);
+  const end = parseAppointmentInstant(endsAt);
+  if (!start || !end || end.getTime() <= start.getTime()) return [];
+  return items.filter(
+    (item) =>
+      item.id !== excludeId &&
+      rangesOverlap(start, end, new Date(item.startsAt), new Date(item.endsAt)),
+  );
 }

@@ -4,6 +4,7 @@ Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist
 
 ## 0.1.0 – 14. Dezember 2026
 
+- Terminanlage von der Patientenseite wählt den Patienten vor. Eine Wochenansicht mit Kalenderwoche zeigt bestehende Termine, setzt den Beginn per Klick und hebt Überschneidungen hervor. Das Formular bleibt ohne Kalender nutzbar.
 - Rechnungslayout unter Administration: Briefbogen der ersten Seite und der Folgeseiten als PDF oder SVG, einstellbare Maße und Live-Vorschau. Die nächste Rechnung verwendet den gespeicherten Stand.
 - Praxis-Logo, App-Icon und Anwendungsname unter Administration. Das Logo erscheint in Sidebar, Login und auf der Rechnung. Aus Logo oder quadratischem Bild entstehen Favicon und App-Icons.
 - Übersicht mit Umsatz, offenen Rechnungen, Auslastung und häufigen Behandlungen. Die Grafiken filtern nach Kalenderjahr.

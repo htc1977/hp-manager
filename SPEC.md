@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.13 (Stand: 24. Dezember 2026)
+SPEC Version: 0.14 (Stand: 24. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -208,6 +208,10 @@ Status:
 - `externally_deleted` (extern gelöscht)
 
 Die Übersicht zeigt Termine ab heute in Europe/Berlin, 30 Zeilen, Beginn aufsteigend. Filter sind Zeitraum, Patient und Status. Die Patientenseite zeigt die kommenden Termine dieses Patienten.
+
+„Termin anlegen“ auf der Patientenseite öffnet das Formular mit diesem Patienten vorausgewählt. Der Patient bleibt änderbar. Ohne diesen Einstieg bleibt die Auswahl leer.
+
+Beim Anlegen und Ändern zeigt die Oberfläche eine Wochenansicht in Europe/Berlin mit Kalenderwochen-Auswahl. Sichtbar sind die belegenden Termine der Woche: bestätigt mit der bestätigten Zeit, extern geändert mit der vorgeschlagenen Zeit. Extern gelöschte Termine erscheinen nicht. Ein Klick auf eine freie Zeit setzt den Beginn; fehlt ein gültiges Ende oder liegt es nicht nach dem Beginn, gilt eine Stunde Dauer. Überlappt der Entwurf einen anderen belegenden Termin, sind die betroffenen Termine hervorgehoben und eine Warnung erscheint. Speichern bleibt nach Bestätigung möglich. Die Anlage und das Ändern bleiben ohne Kalenderansicht möglich, auch wenn die Wochenansicht nicht geladen werden kann. Auf schmalen Displays bleibt die Ansicht bedienbar, mit Tageswahl innerhalb der Woche.
 
 Jeder angemeldete Mitarbeiter darf Termine anlegen, ändern und externe Änderungen entscheiden. Anlegen, Ändern, die Entscheidung und der erkannte externe Wechsel schreiben ein AuditEvent. Der Abgleich selbst ist der Akteur „CalDAV-Abgleich“.
 
@@ -473,6 +477,11 @@ Die Administration zeigt eine Live-Vorschau derselben Maße und des hochgeladene
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.14 – 24. Dezember 2026
+
+- „Termin anlegen“ auf der Patientenseite wählt diesen Patienten im Formular vor.
+- Anlegen und Ändern zeigen eine Wochenansicht mit Kalenderwochen-Auswahl. Freie Zeiten setzen den Beginn. Überlappende Termine sind hervorgehoben; Speichern bleibt nach Bestätigung möglich. Ohne Kalenderansicht bleibt das Formular nutzbar.
 
 ### 0.13 – 24. Dezember 2026
 

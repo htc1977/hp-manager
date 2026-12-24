@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import type {
+  AppointmentCalendarResponse,
   AppointmentRecord,
   AppointmentTaskListResponse,
   CaldavJobOverview,
@@ -157,6 +158,41 @@ describe('CalDAV-Termine', { concurrency: 1 }, () => {
       await fetch(`${base}/api/patients/${patient.id}`, { headers: { cookie: pair(cookie) } })
     ).json()) as PatientDetail;
     assert.equal(detail.indicators.nextAppointment, null);
+  });
+
+  it('liefert die Wochenansicht mit überlappenden Terminen ohne gelöschte', async () => {
+    const cookie = await adminCookie();
+    const patient = await createPatient(cookie, 'Kalender Woche', 'kalender.woche@praxis.test');
+    const created = await createAppointment(cookie, patient.id, 'Kalendertermin');
+    const week = await fetch(`${base}/api/appointments/calendar?from=2026-12-14&to=2026-12-20`, {
+      headers: { cookie: pair(cookie) },
+    });
+    const weekRaw = await week.text();
+    assert.equal(week.status, 200, weekRaw);
+    const body = JSON.parse(weekRaw) as AppointmentCalendarResponse;
+    assert.equal(
+      body.items.some((item) => item.id === created.id && item.title === 'Kalendertermin'),
+      true,
+    );
+
+    const missing = await fetch(`${base}/api/appointments/calendar`, {
+      headers: { cookie: pair(cookie) },
+    });
+    assert.equal(missing.status, 400);
+
+    await prisma.appointment.update({
+      where: { id: created.id },
+      data: { status: 'externally_deleted' },
+    });
+    const afterDelete = (await (
+      await fetch(`${base}/api/appointments/calendar?from=2026-12-14&to=2026-12-20`, {
+        headers: { cookie: pair(cookie) },
+      })
+    ).json()) as AppointmentCalendarResponse;
+    assert.equal(
+      afterDelete.items.some((item) => item.id === created.id),
+      false,
+    );
   });
 
   it('setzt eine Verschiebung auf extern geändert und legt eine Aufgabe an', async () => {

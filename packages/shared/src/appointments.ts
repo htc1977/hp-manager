@@ -148,6 +148,21 @@ export interface AppointmentListResponse {
   pageSize: number;
 }
 
+/** Belegender Termin der Wochenansicht. Zeitpunkte sind ISO-UTC. */
+export interface AppointmentCalendarItem {
+  id: number;
+  patientId: number;
+  patientName: string;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  status: AppointmentStatus;
+}
+
+export interface AppointmentCalendarResponse {
+  items: AppointmentCalendarItem[];
+}
+
 export interface AppointmentTaskItem {
   id: number;
   appointmentId: number;

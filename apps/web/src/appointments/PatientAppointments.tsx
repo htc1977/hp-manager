@@ -34,7 +34,7 @@ export function PatientAppointments({ patientId }: { patientId: number }) {
     <section>
       <div className="page-head">
         <h2>Kommende Termine</h2>
-        <Link className="button" to="/termine/neu">
+        <Link className="button" to={`/termine/neu?patientId=${patientId}`}>
           Termin anlegen
         </Link>
       </div>

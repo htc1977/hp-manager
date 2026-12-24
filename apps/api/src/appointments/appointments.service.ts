@@ -9,6 +9,8 @@ import {
 import {
   APPOINTMENT_PAGE_SIZE,
   type AppointmentAuditChange,
+  type AppointmentCalendarItem,
+  type AppointmentCalendarResponse,
   type AppointmentDetail,
   type AppointmentListItem,
   type AppointmentListResponse,
@@ -17,6 +19,7 @@ import {
   type AppointmentTaskItem,
   type AppointmentTaskKind,
   type AppointmentTaskListResponse,
+  occupyingRange,
 } from '@hp/shared';
 import { Prisma, type Appointment } from '@prisma/client';
 import { CaldavConflictError } from '../caldav/caldav-client';
@@ -60,12 +63,28 @@ export type TaskListQuery = {
   page: number;
 };
 
+export type AppointmentCalendarQuery = {
+  from: Date;
+  to: Date;
+};
+
 @Injectable()
 export class AppointmentsService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(AppointmentSyncService) private readonly sync: AppointmentSyncService,
   ) {}
+
+  calendar(query: AppointmentCalendarQuery): Promise<AppointmentCalendarResponse> {
+    return withDatabase(async () => {
+      const rows = await this.prisma.appointment.findMany({
+        where: calendarWhere(query),
+        include: appointmentInclude,
+        orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+      });
+      return { items: rows.map(toCalendarItem).filter((item) => item !== null) };
+    });
+  }
 
   list(query: AppointmentListQuery): Promise<AppointmentListResponse> {
     return withDatabase(async () => {
@@ -378,6 +397,54 @@ function assertEditable(row: Appointment): void {
   throw new ConflictException(
     'Der Termin ist extern geändert. Bitte die Änderung übernehmen, ablehnen oder anpassen.',
   );
+}
+
+function calendarWhere(query: AppointmentCalendarQuery): Prisma.AppointmentWhereInput {
+  return {
+    status: { not: 'externally_deleted' },
+    OR: [
+      {
+        status: { not: 'externally_changed' },
+        startsAt: { lt: query.to },
+        endsAt: { gt: query.from },
+      },
+      {
+        status: 'externally_changed',
+        OR: [
+          {
+            proposedStartsAt: { not: null, lt: query.to },
+            proposedEndsAt: { not: null, gt: query.from },
+          },
+          {
+            OR: [{ proposedStartsAt: null }, { proposedEndsAt: null }],
+            startsAt: { lt: query.to },
+            endsAt: { gt: query.from },
+          },
+        ],
+      },
+    ],
+  };
+}
+
+function toCalendarItem(row: AppointmentRow): AppointmentCalendarItem | null {
+  const occupying = occupyingRange({
+    status: row.status as AppointmentStatus,
+    startsAt: row.startsAt.toISOString(),
+    endsAt: row.endsAt.toISOString(),
+    proposedStartsAt: row.proposedStartsAt?.toISOString() ?? null,
+    proposedEndsAt: row.proposedEndsAt?.toISOString() ?? null,
+  });
+  if (!occupying) return null;
+  if (occupying.startsAt.getTime() >= occupying.endsAt.getTime()) return null;
+  return {
+    id: row.id,
+    patientId: row.patientId,
+    patientName: row.patient.name,
+    title: row.title,
+    startsAt: occupying.startsAt.toISOString(),
+    endsAt: occupying.endsAt.toISOString(),
+    status: row.status as AppointmentStatus,
+  };
 }
 
 function listWhere(query: AppointmentListQuery): Prisma.AppointmentWhereInput {

@@ -1,0 +1,235 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import {
+  APP_TITLE_MAX,
+  DEFAULT_APP_TITLE,
+  type AppIconInfo,
+  type BrandingSettings,
+} from '@hp/shared';
+import { Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { ApiError, api } from '../api';
+import { DropZone } from '../components/drop-zone';
+import { IconAction } from '../components/icon-action';
+import { applyAppIcon } from '../layout/app-icon';
+import { logoSrc, useBranding } from '../layout/branding';
+
+export function BrandingPage() {
+  const branding = useBranding();
+  const [appTitle, setAppTitle] = useState(DEFAULT_APP_TITLE);
+  const [logoPresent, setLogoPresent] = useState(false);
+  const [logoVersion, setLogoVersion] = useState<string | null>(null);
+  const [iconPresent, setIconPresent] = useState(false);
+  const [iconVersion, setIconVersion] = useState<string | null>(null);
+  const [iconFromLogo, setIconFromLogo] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api<BrandingSettings>('/api/admin/branding', { signal: controller.signal })
+      .then((row) => apply(row))
+      .catch((caught: unknown) => {
+        if (caught instanceof DOMException && caught.name === 'AbortError') return;
+        setError(
+          caught instanceof ApiError ? caught.message : 'Die Einstellungen sind nicht erreichbar.',
+        );
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, []);
+
+  function apply(row: BrandingSettings) {
+    setAppTitle(row.appTitle);
+    setLogoPresent(row.logoPresent);
+    setLogoVersion(row.logoVersion);
+    setIconPresent(row.iconPresent);
+    setIconVersion(row.iconVersion);
+    setIconFromLogo(row.iconFromLogo);
+    applyAppIcon(iconInfo(row));
+    branding.refresh();
+  }
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (appTitle.trim() === '') {
+      setError('Der Anwendungsname fehlt.');
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      const saved = await api<BrandingSettings>('/api/admin/branding', {
+        method: 'PUT',
+        body: JSON.stringify({ appTitle: appTitle.trim() }),
+      });
+      apply(saved);
+      toast.success('Anwendungsname gespeichert.');
+    } catch (caught) {
+      setError(
+        caught instanceof ApiError
+          ? caught.message
+          : 'Der Anwendungsname konnte nicht gespeichert werden.',
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function uploadLogo(file: File) {
+    setError(null);
+    const body = new FormData();
+    body.set('file', file);
+    try {
+      const saved = await api<BrandingSettings>('/api/admin/branding/logo', {
+        method: 'POST',
+        body,
+      });
+      apply(saved);
+      toast.success('Logo gespeichert.');
+    } catch (caught) {
+      setError(
+        caught instanceof ApiError ? caught.message : 'Das Logo konnte nicht gespeichert werden.',
+      );
+    }
+  }
+
+  async function uploadIcon(file: File) {
+    setError(null);
+    const body = new FormData();
+    body.set('file', file);
+    try {
+      const saved = await api<BrandingSettings>('/api/admin/branding/icon', {
+        method: 'POST',
+        body,
+      });
+      apply(saved);
+      toast.success('Icon gespeichert.');
+    } catch (caught) {
+      setError(
+        caught instanceof ApiError ? caught.message : 'Das Icon konnte nicht gespeichert werden.',
+      );
+    }
+  }
+
+  async function removeIcon() {
+    setError(null);
+    try {
+      const saved = await api<BrandingSettings>('/api/admin/branding/icon', { method: 'DELETE' });
+      apply(saved);
+      toast.success(
+        saved.iconFromLogo
+          ? 'Icons wieder aus dem Logo erzeugt.'
+          : 'Mitgeliefertes Zeichen wiederhergestellt.',
+      );
+    } catch (caught) {
+      setError(
+        caught instanceof ApiError ? caught.message : 'Das Icon konnte nicht entfernt werden.',
+      );
+    }
+  }
+
+  async function removeLogo() {
+    setError(null);
+    try {
+      const saved = await api<BrandingSettings>('/api/admin/branding/logo', { method: 'DELETE' });
+      apply(saved);
+      toast.success('Textmarke wiederhergestellt.');
+    } catch (caught) {
+      setError(
+        caught instanceof ApiError ? caught.message : 'Das Logo konnte nicht entfernt werden.',
+      );
+    }
+  }
+
+  const mark = logoSrc({ logoPresent, logoVersion });
+
+  return (
+    <section className="page">
+      <header className="page-head">
+        <div>
+          <h1>Erscheinungsbild</h1>
+          <p className="muted">Anwendungsname, Praxis-Logo und App-Icon.</p>
+        </div>
+      </header>
+      {error ? <p className="banner error">{error}</p> : null}
+      {loading ? <p className="muted">Einstellungen werden geladen …</p> : null}
+      <form className="panel" onSubmit={onSubmit}>
+        <div className="form-grid flat">
+          <label className="span-2">
+            Anwendungsname
+            <input
+              value={appTitle}
+              maxLength={APP_TITLE_MAX}
+              required
+              onChange={(event) => setAppTitle(event.target.value)}
+            />
+          </label>
+        </div>
+        <div className="form-actions">
+          <button type="submit" className="button" disabled={saving || loading}>
+            {saving ? 'Speichert …' : 'Speichern'}
+          </button>
+        </div>
+      </form>
+      <div className="logo-settings">
+        <p className="drop-zone-label">Praxis-Logo</p>
+        {mark ? (
+          <div className="logo-current">
+            <img src={mark} alt="" />
+            <IconAction label="Logo entfernen" onClick={() => void removeLogo()}>
+              <Trash2 aria-hidden className="size-4" />
+            </IconAction>
+          </div>
+        ) : (
+          <p className="muted">Ohne eigenes Logo gilt die Textmarke in Sidebar und Anmeldung.</p>
+        )}
+        <DropZone
+          label="Logo hochladen"
+          hint="SVG, PNG oder WebP hier ablegen oder auswählen. Höchstens 1 MB."
+          accept=".svg,.png,.webp,image/svg+xml,image/png,image/webp"
+          onFile={(file) => void uploadLogo(file)}
+        />
+        <p className="muted">
+          Das Logo erscheint in der Sidebar, auf der Login-Seite und auf Rechnungen. Fehlt ein
+          eigenes Icon, entstehen die App-Icons aus diesem Logo.
+        </p>
+      </div>
+      <div className="logo-settings">
+        <p className="drop-zone-label">App-Icon</p>
+        {iconPresent && iconVersion ? (
+          <div className="logo-current">
+            <img
+              className="app-icon-preview"
+              src={`/api/branding/icon-file/icon-192.png?v=${encodeURIComponent(iconVersion)}`}
+              alt=""
+            />
+            {iconFromLogo ? null : (
+              <IconAction label="Icon entfernen" onClick={() => void removeIcon()}>
+                <Trash2 aria-hidden className="size-4" />
+              </IconAction>
+            )}
+          </div>
+        ) : (
+          <p className="muted">Im Browser-Tab gilt das mitgelieferte Zeichen.</p>
+        )}
+        <DropZone
+          label="Icon hochladen"
+          hint="Quadratisches SVG, PNG, JPEG oder WebP hier ablegen oder auswählen. Höchstens 1 MB."
+          accept=".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp"
+          onFile={(file) => void uploadIcon(file)}
+        />
+        <p className="muted">
+          Daraus entstehen die Icons für den Browser-Tab, die Web-App und Mobilgeräte. Das
+          hochgeladene Original bleibt gespeichert.
+        </p>
+      </div>
+    </section>
+  );
+}
+
+function iconInfo(row: BrandingSettings): AppIconInfo {
+  return { present: row.iconPresent, version: row.iconVersion, kind: row.iconKind };
+}

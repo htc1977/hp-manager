@@ -389,6 +389,15 @@ model SyncRun {
   @@map("sync_run")
 }
 
+/// Anwendungsname. Genau eine Zeile. Logo und Icon sind Dateien unter /data/branding.
+model AppSetting {
+  id        Int    @id @default(autoincrement())
+  singleton Int    @unique @default(1)
+  appTitle  String @default("Praxisverwaltung") @map("app_title") @db.VarChar(80)
+
+  @@map("app_setting")
+}
+
 model MailDebugSettings {
   id        Int     @id @default(autoincrement())
   singleton Int     @unique @default(1)

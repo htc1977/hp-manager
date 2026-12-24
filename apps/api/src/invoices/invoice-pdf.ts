@@ -20,6 +20,7 @@ export type InvoicePdfInput = {
   taxNote: string;
   giroText: string | null;
   vatId: string;
+  logoPng?: Buffer | null;
 };
 
 /** Visuelle Rechnung. Der Briefbogen entsteht aus den Praxisdaten. */
@@ -39,7 +40,7 @@ function draw(doc: PDFKit.PDFDocument, input: InvoicePdfInput, qr: Buffer | null
   const left = doc.page.margins.left;
   const right = doc.page.width - doc.page.margins.right;
   const width = right - left;
-  drawLetterhead(doc, input.parties, input.vatId, left, width);
+  drawLetterhead(doc, input.parties, input.vatId, left, width, input.logoPng ?? null);
   const patient = input.parties.patient;
   doc.moveDown(1.2);
   doc.font('Helvetica').fontSize(10);
@@ -85,9 +86,20 @@ function drawLetterhead(
   vatId: string,
   left: number,
   width: number,
+  logoPng: Buffer | null,
 ): void {
   const practice = parties.practice;
-  doc.font('Helvetica-Bold').fontSize(16).text(practice.name, left, 46, { width });
+  let textWidth = width;
+  if (logoPng) {
+    try {
+      doc.image(logoPng, left, 40, { fit: [120, 48] });
+      textWidth = width;
+    } catch {
+      // Ein unlesbares Logo lässt den Briefbogen bei den Praxisdaten.
+    }
+  }
+  const textTop = logoPng ? 96 : 46;
+  doc.font('Helvetica-Bold').fontSize(16).text(practice.name, left, textTop, { width: textWidth });
   doc.font('Helvetica').fontSize(9);
   const contact = [
     practice.street,

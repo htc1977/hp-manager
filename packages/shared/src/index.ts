@@ -497,3 +497,13 @@ export {
   type StatisticsReport,
   type TreatmentCount,
 } from './statistics';
+export {
+  APP_TITLE_MAX,
+  ICON_BYTE_LIMIT,
+  LOGO_BYTE_LIMIT,
+  type AppIconInfo,
+  type AppIconKind,
+  type BrandingSettings,
+  type BrandingTitleWrite,
+  type PublicBranding,
+} from './branding';

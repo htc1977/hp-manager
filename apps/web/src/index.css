@@ -995,6 +995,69 @@ tr.diff-changed {
   text-align: center;
 }
 
+.logo-settings {
+  margin-top: 1.2rem;
+}
+
+.logo-current {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+}
+
+.logo-current img {
+  height: 2.6rem;
+  width: auto;
+  max-width: 12rem;
+  object-fit: contain;
+}
+
+.logo-current img.app-icon-preview {
+  width: 2.6rem;
+  height: 2.6rem;
+}
+
+.drop-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0.6rem 0 0;
+  width: min(28rem, 100%);
+  border: 1px dashed #c8b8a4;
+  border-radius: 0.5rem;
+  background: #fff;
+  padding: 1rem;
+  text-align: center;
+}
+
+.drop-zone.is-hot {
+  border-color: var(--color-accent);
+  background: #fbf6ef;
+}
+
+.drop-zone-label {
+  font-size: 0.85rem;
+  font-weight: 650;
+  color: #4e463e;
+}
+
+.brand-logo {
+  display: block;
+  height: 2.5rem;
+  width: auto;
+  max-width: 11rem;
+  object-fit: contain;
+  object-position: left center;
+}
+
+.brand-logo-small {
+  height: 1.7rem;
+  max-width: 6.5rem;
+  flex: none;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;

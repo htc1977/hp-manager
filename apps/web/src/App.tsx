@@ -1,7 +1,11 @@
-import { canAdminister } from '@hp/shared';
+import { canAdminister, type AppIconInfo } from '@hp/shared';
+import { useEffect } from 'react';
 import { Navigate, Outlet, Route, Routes } from 'react-router';
+import { api } from './api';
 import { useAuth } from './auth/auth-context';
+import { BrandingPage } from './administration/BrandingPage';
 import { CaldavPage } from './administration/CaldavPage';
+import { applyAppIcon } from './layout/app-icon';
 import { MailDebugPage } from './administration/MailDebugPage';
 import { SmtpPage } from './administration/SmtpPage';
 import { AppointmentDetailPage } from './appointments/AppointmentDetailPage';
@@ -42,6 +46,12 @@ import { PrivacyPage } from './privacy/PrivacyPage';
 import { UserAdminPage } from './users/UserAdminPage';
 
 export function App() {
+  useEffect(() => {
+    api<AppIconInfo>('/api/branding/icon-info')
+      .then((info) => applyAppIcon(info))
+      .catch(() => undefined);
+  }, []);
+
   return (
     <Routes>
       <Route path="/rechnung/:token" element={<InvoiceDownloadPage />} />
@@ -76,6 +86,7 @@ export function App() {
           <Route path="/rechnungen/neu" element={<InvoiceFormPage />} />
           <Route path="/rechnungen/:id" element={<InvoiceDetailPage />} />
           <Route element={<RequireAdmin />}>
+            <Route path="/administration/erscheinungsbild" element={<BrandingPage />} />
             <Route path="/administration/benutzer" element={<UserAdminPage />} />
             <Route path="/administration/vorlagen" element={<DocumentTemplateListPage />} />
             <Route path="/administration/vorlagen/neu" element={<DocumentTemplateFormPage />} />

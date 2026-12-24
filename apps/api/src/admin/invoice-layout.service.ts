@@ -1,0 +1,245 @@
+import {
+  Inject,
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import {
+  DEFAULT_INVOICE_LAYOUT,
+  layoutError,
+  roundLayout,
+  type AppConfig,
+  type InvoiceLayout,
+  type InvoiceLayoutView,
+  type LetterheadKind,
+} from '@hp/shared';
+import { Prisma } from '@prisma/client';
+import { APP_CONFIG } from '../config/app-config';
+import { withDatabase } from '../prisma/database';
+import { PrismaService } from '../prisma/prisma.service';
+import {
+  letterheadDir,
+  listLetterheads,
+  readLetterhead,
+  readLetterheadFile,
+  removeLetterhead,
+  saveLetterhead,
+  type LetterheadFile,
+  type LetterheadSlot,
+} from './letterhead-store';
+
+const ENTITY = 'invoice_layout';
+
+type LayoutRow = {
+  addressXMm: Prisma.Decimal;
+  addressYMm: Prisma.Decimal;
+  addressWidthMm: Prisma.Decimal;
+  addressHeightMm: Prisma.Decimal;
+  metaXMm: Prisma.Decimal;
+  metaYMm: Prisma.Decimal;
+  contentTopFirstMm: Prisma.Decimal;
+  contentTopFollowMm: Prisma.Decimal;
+  bottomGapFirstMm: Prisma.Decimal;
+  bottomGapFollowMm: Prisma.Decimal;
+  pageNumberXMm: Prisma.Decimal;
+  pageNumberYMm: Prisma.Decimal;
+  qrSizeMm: Prisma.Decimal;
+  contentRightMm: Prisma.Decimal;
+  rowPaddingMm: Prisma.Decimal;
+};
+
+@Injectable()
+export class InvoiceLayoutService {
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+  ) {}
+
+  read(): Promise<InvoiceLayoutView> {
+    return withDatabase(() => this.current());
+  }
+
+  layout(): Promise<InvoiceLayout> {
+    return withDatabase(async () => {
+      const row = await this.ensureRow();
+      return layoutFromRow(row);
+    });
+  }
+
+  letterheads(): Promise<{ first: LetterheadFile | null; follow: LetterheadFile | null }> {
+    const dir = this.dir();
+    return Promise.all([
+      readLetterhead(dir, 'letterhead-first'),
+      readLetterhead(dir, 'letterhead-follow'),
+    ]).then(([first, follow]) => ({ first, follow }));
+  }
+
+  save(input: InvoiceLayout, actor: string): Promise<InvoiceLayoutView> {
+    const layout = roundLayout(input);
+    const problem = layoutError(layout);
+    if (problem) throw new UnprocessableEntityException(problem);
+    return withDatabase(async () => {
+      const beforeRow = await this.ensureRow();
+      const before = layoutFromRow(beforeRow);
+      if (sameLayout(before, layout)) return this.current();
+      await this.prisma.$transaction(async (tx) => {
+        await tx.invoiceLayout.update({
+          where: { singleton: 1 },
+          data: layoutData(layout),
+        });
+        await tx.auditEvent.create({
+          data: {
+            actor,
+            at: new Date(),
+            entityType: ENTITY,
+            entityId: '1',
+            before: layoutJson(before),
+            after: layoutJson(layout),
+          },
+        });
+      });
+      return this.current();
+    });
+  }
+
+  async upload(slot: LetterheadSlot, bytes: Buffer, actor: string): Promise<InvoiceLayoutView> {
+    const dir = this.dir();
+    const previous = await readLetterheadFile(dir, slot);
+    try {
+      await saveLetterhead(dir, slot, bytes);
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Nur SVG oder PDF, höchstens 8 MB, ohne Skript.';
+      throw new UnprocessableEntityException(message);
+    }
+    const stored = await readLetterheadFile(dir, slot);
+    await withDatabase(() =>
+      this.prisma.auditEvent.create({
+        data: {
+          actor,
+          at: new Date(),
+          entityType: ENTITY,
+          entityId: '1',
+          before: { slot, kind: previous?.kind ?? null },
+          after: { slot, kind: stored?.kind ?? null },
+        },
+      }),
+    );
+    return this.current();
+  }
+
+  async remove(slot: LetterheadSlot, actor: string): Promise<InvoiceLayoutView> {
+    const dir = this.dir();
+    const previous = await readLetterheadFile(dir, slot);
+    if (!previous) return this.current();
+    await removeLetterhead(dir, slot);
+    await withDatabase(() =>
+      this.prisma.auditEvent.create({
+        data: {
+          actor,
+          at: new Date(),
+          entityType: ENTITY,
+          entityId: '1',
+          before: { slot, kind: previous.kind },
+          after: { slot, kind: null },
+        },
+      }),
+    );
+    return this.current();
+  }
+
+  async file(slot: LetterheadSlot): Promise<{
+    filename: string;
+    kind: LetterheadKind;
+    bytes: Buffer;
+  }> {
+    const stored = await readLetterheadFile(this.dir(), slot);
+    if (!stored) throw new NotFoundException('Es liegt kein Briefbogen vor.');
+    return { filename: stored.filename, kind: stored.kind, bytes: stored.bytes };
+  }
+
+  private dir(): string {
+    return letterheadDir(this.config.paths.data);
+  }
+
+  private async current(): Promise<InvoiceLayoutView> {
+    const [row, practice, stored] = await Promise.all([
+      this.ensureRow(),
+      this.prisma.practice.findFirst({ orderBy: { id: 'asc' } }),
+      listLetterheads(this.dir()),
+    ]);
+    const first = stored.find((entry) => entry.slot === 'letterhead-first') ?? null;
+    const follow = stored.find((entry) => entry.slot === 'letterhead-follow') ?? null;
+    return {
+      layout: layoutFromRow(row),
+      letterheadFirst: first?.kind ?? null,
+      letterheadFollow: follow?.kind ?? null,
+      letterheadFirstVersion: first?.version ?? null,
+      letterheadFollowVersion: follow?.version ?? null,
+      practice: {
+        name: practice?.name ?? 'Praxis',
+        street: practice?.street ?? '',
+        postalCode: practice?.postalCode ?? '',
+        city: practice?.city ?? '',
+        email: practice?.email ?? '',
+        phone: practice?.phone ?? '',
+      },
+    };
+  }
+
+  private async ensureRow() {
+    const existing = await this.prisma.invoiceLayout.findUnique({ where: { singleton: 1 } });
+    if (existing) return existing;
+    return this.prisma.invoiceLayout.create({
+      data: { singleton: 1, ...layoutData(DEFAULT_INVOICE_LAYOUT) },
+    });
+  }
+}
+
+export function layoutFromRow(row: LayoutRow): InvoiceLayout {
+  return {
+    addressXMm: Number(row.addressXMm),
+    addressYMm: Number(row.addressYMm),
+    addressWidthMm: Number(row.addressWidthMm),
+    addressHeightMm: Number(row.addressHeightMm),
+    metaXMm: Number(row.metaXMm),
+    metaYMm: Number(row.metaYMm),
+    contentTopFirstMm: Number(row.contentTopFirstMm),
+    contentTopFollowMm: Number(row.contentTopFollowMm),
+    bottomGapFirstMm: Number(row.bottomGapFirstMm),
+    bottomGapFollowMm: Number(row.bottomGapFollowMm),
+    pageNumberXMm: Number(row.pageNumberXMm),
+    pageNumberYMm: Number(row.pageNumberYMm),
+    qrSizeMm: Number(row.qrSizeMm),
+    contentRightMm: Number(row.contentRightMm),
+    rowPaddingMm: Number(row.rowPaddingMm),
+  };
+}
+
+function layoutData(layout: InvoiceLayout) {
+  return {
+    addressXMm: layout.addressXMm.toFixed(2),
+    addressYMm: layout.addressYMm.toFixed(2),
+    addressWidthMm: layout.addressWidthMm.toFixed(2),
+    addressHeightMm: layout.addressHeightMm.toFixed(2),
+    metaXMm: layout.metaXMm.toFixed(2),
+    metaYMm: layout.metaYMm.toFixed(2),
+    contentTopFirstMm: layout.contentTopFirstMm.toFixed(2),
+    contentTopFollowMm: layout.contentTopFollowMm.toFixed(2),
+    bottomGapFirstMm: layout.bottomGapFirstMm.toFixed(2),
+    bottomGapFollowMm: layout.bottomGapFollowMm.toFixed(2),
+    pageNumberXMm: layout.pageNumberXMm.toFixed(2),
+    pageNumberYMm: layout.pageNumberYMm.toFixed(2),
+    qrSizeMm: layout.qrSizeMm.toFixed(2),
+    contentRightMm: layout.contentRightMm.toFixed(2),
+    rowPaddingMm: layout.rowPaddingMm.toFixed(2),
+  };
+}
+
+function layoutJson(layout: InvoiceLayout): Prisma.InputJsonObject {
+  return { ...layout };
+}
+
+function sameLayout(left: InvoiceLayout, right: InvoiceLayout): boolean {
+  return (Object.keys(left) as Array<keyof InvoiceLayout>).every((key) => left[key] === right[key]);
+}

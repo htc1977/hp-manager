@@ -61,6 +61,7 @@ const adminLinks = [
   { to: '/administration/kalender', label: 'Kalender', icon: CalendarClock },
   { to: '/administration/smtp', label: 'SMTP-Versand', icon: Mail },
   { to: '/administration/rechnung', label: 'Rechnung', icon: Receipt },
+  { to: '/administration/rechnungslayout', label: 'Rechnungslayout', icon: FileText },
   { to: '/administration/versand-debug', label: 'Versand-Debugmodus', icon: Bug },
 ];
 

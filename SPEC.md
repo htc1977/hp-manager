@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.12 (Stand: 24. Dezember 2026)
+SPEC Version: 0.13 (Stand: 24. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -53,7 +53,7 @@ Nicht im Scope (vorerst):
 | Patientenportal | Login, Termine einsehen, Rechnungen/Dokumente herunterladen |
 | Statistiken | Umsatz, Auslastung, häufige Behandlungen, offene Rechnungen |
 | DSGVO | Einwilligungen, Löschkonzepte, Audit-Logs |
-| Administration | Einstellungen, Firmen/Praxisdaten, Logo, App-Icon, Anwendungsname, Debug-Modus, Vorlagen |
+| Administration | Einstellungen, Firmen/Praxisdaten, Logo, App-Icon, Anwendungsname, Rechnungslayout, Debug-Modus, Vorlagen |
 
 ### 2.2 Out of Scope (vorerst)
 
@@ -269,7 +269,7 @@ Kleingewerbe nach § 19 UStG ist ein Schalter in der Administration, standardmä
 
 Die Ausstellung speichert die Rechnung, schreibt PDF und YAML und versendet die Mail mit dem Download-Link. Schlägt der Versand fehl, entsteht keine Rechnung und keine Sitzung wird abgerechnet. Im Versand-Debugmodus geht keine Mail an die Patientenadresse. PDF und YAML liegen dann unter `{Rechnungen}/_debug/{Jahr}/`, die Mail unter `/_debug/`. Sonst liegen PDF und YAML unter `{Rechnungen}/{Jahr}/` und die Mail geht an die Patientenadresse.
 
-Das YAML hat Version 1 und enthält Aussteller, Patient, Positionen, Steuersätze und Summen. Die PDF trägt den Briefbogen aus den Praxisdaten, die Positionen, die Summen und den gesetzlichen Hinweis. Liegt ein Praxis-Logo vor, steht es auf dem Briefbogen. Liegen Kontoinhaber, IBAN, BIC und ein positiver Bruttobetrag vor, enthält sie einen GiroCode nach EPC069-12. ZUGFeRD ist standardmäßig aus. Ist es an, hängt die Anwendung `factur-x.xml` im Profil EN 16931 an die PDF. Dafür brauchen Praxis und Patient eine Anschrift. Bankverbindung und USt-IdNr. sind optional und liegen in der Administration.
+Das YAML hat Version 1 und enthält Aussteller, Patient, Positionen, Steuersätze und Summen. Die PDF folgt dem Rechnungslayout aus Abschnitt 3.12: Adressfeld, Datenblock, Inhaltsbeginn, GiroCode und Seitenzahl stehen an den gespeicherten Maßen. Liegt ein Briefbogen der ersten Seite vor, liegt er unter dem Inhalt. Fehlt er, entsteht der Briefbogen aus den Praxisdaten; ein vorhandenes Praxis-Logo steht darauf. Die Folgeseite nutzt ihren eigenen Bogen, sonst den der ersten Seite, sonst denselben gezeichneten Bogen. Liegen Kontoinhaber, IBAN, BIC und ein positiver Bruttobetrag vor, enthält sie einen GiroCode nach EPC069-12. ZUGFeRD ist standardmäßig aus. Ist es an, hängt die Anwendung `factur-x.xml` im Profil EN 16931 an die PDF. Dafür brauchen Praxis und Patient eine Anschrift. Bankverbindung und USt-IdNr. sind optional und liegen in der Administration. Eine bereits ausgestellte PDF bleibt unverändert.
 
 **Download**
 
@@ -334,7 +334,7 @@ Drei Rollen. Dieselbe Regel gilt in der Oberfläche und in der Schnittstelle. Fe
 
 **Administrator** darf alles. Dazu gehören die fachliche Arbeit, die Rechnungsausstellung, die Benutzerverwaltung, die Administration, die Löschvormerkung, der Löschlauf und die Datenschutz-Einstellungen.
 
-**Heilpraktiker** hat die vollen fachlichen Rechte: Patienten, Sitzungen, Termine, Anamnesen, Therapiepläne, Dokumente, Rezepte, Rechnungen einschließlich Ausstellung und Zahlungserinnerung, Einwilligungen, das Audit der Akte, die Statistiken, die Löschvormerkung und den Löschlauf. Keine Administration: keine Benutzer, keine Vorlagen, kein SMTP, kein Kalenderzugang, keine Rechnungseinstellungen, kein Versand-Debugmodus, keine Aufbewahrungsfrist und keine Wochenkapazität.
+**Heilpraktiker** hat die vollen fachlichen Rechte: Patienten, Sitzungen, Termine, Anamnesen, Therapiepläne, Dokumente, Rezepte, Rechnungen einschließlich Ausstellung und Zahlungserinnerung, Einwilligungen, das Audit der Akte, die Statistiken, die Löschvormerkung und den Löschlauf. Keine Administration: keine Benutzer, keine Vorlagen, kein SMTP, kein Kalenderzugang, keine Rechnungseinstellungen, kein Rechnungslayout, kein Versand-Debugmodus, keine Aufbewahrungsfrist und keine Wochenkapazität.
 
 **Assistent** arbeitet an Patienten, Sitzungen, Terminen, Anamnesen, Therapieplänen, Dokumenten und Rezepten. Er sieht Rechnungen, Einwilligungen, das Audit und die Statistiken. Er stellt keine Rechnung aus und setzt keine Zahlungserinnerung. Er verwaltet keine Benutzer, öffnet keine Administration, merkt keine Löschung vor und startet keinen Löschlauf.
 
@@ -432,6 +432,22 @@ Aus dem Logo oder aus einem eigenen quadratischen Bild entstehen die Icons für 
 
 Uploads erfolgen über Drop-Flächen. Eine ungültige Datei wird mit einer verständlichen Meldung abgelehnt.
 
+### 3.12 Rechnungslayout
+
+Die Administration pflegt das Rechnungslayout der Praxis. Nur die Rolle Administrator ändert es. Die Oberfläche blendet den Bereich sonst aus, die Schnittstelle antwortet mit 403. Maße und Briefbogen folgen dem Muster aus OIM, gelten aber für die eine Praxis.
+
+**Briefbogen**
+
+Je Seite gibt es einen Briefbogen: erste Seite und Folgeseiten. Die Datei ist PDF oder SVG, höchstens 8 MB. Ein SVG darf kein Skript enthalten. Die Dateien liegen unter `/data/letterheads/`. Der Upload ersetzt den bisherigen Bogen derselben Seite. Entfernen stellt den gezeichneten Bogen aus den Praxisdaten wieder her, auf der Folgeseite zuerst den Bogen der ersten Seite. Uploads erfolgen über Drop-Flächen, per Ablegen und per Auswahl. Eine ungültige Datei wird mit einer verständlichen Meldung abgelehnt.
+
+**Maße**
+
+Die Maße stehen in Millimetern auf A4 und liegen in der Datenbank. Einstellbar sind das Adressfeld (links, oben, Breite, Höhe), der Datenblock (links, oben), der Beginn des Inhalts auf der ersten Seite und auf Folgeseiten, der Abstand zum Seitenende, die Seitenzahl (links, oben), die Kantenlänge des GiroCodes, die rechte Kante und der Innenabstand der Tabellenzeilen. Die Voreinstellung entspricht dem bisherigen OIM-Aufbau: Adressfeld 24/53/85/40, Datenblock 125/53, Inhalt ab 100 bzw. 28, Seitenende 22 bzw. 18, Seitenzahl 155/14, GiroCode 32, rechte Kante 200, Zeilenabstand 1,2. Ein Maß außerhalb der zulässigen Spanne oder über den Seitenrand wird abgelehnt.
+
+**Vorschau**
+
+Die Administration zeigt eine Live-Vorschau derselben Maße und des hochgeladenen Bogens, getrennt für die erste Seite und die Folgeseite. Ungespeicherte Maßänderungen erscheinen sofort in der Vorschau. Die nächste ausgestellte Rechnung verwendet den gespeicherten Stand. Speichern, Upload und Entfernen schreiben ein AuditEvent.
+
 ---
 
 ## 4. Technischer Stack (übernommen aus OIM)
@@ -457,6 +473,12 @@ Uploads erfolgen über Drop-Flächen. Eine ungültige Datei wird mit einer verst
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.13 – 24. Dezember 2026
+
+- Unter Administration lässt sich das Rechnungslayout der Praxis pflegen: Briefbogen der ersten Seite und der Folgeseiten als PDF oder SVG, Maße für Adressfeld, Datenblock, Inhaltsbeginn, GiroCode und Seitenzahl.
+- Die Dateien liegen unter `/data/letterheads/`. Die Maße liegen in der Datenbank. Eine Live-Vorschau zeigt denselben Stand.
+- Die nächste ausgestellte Rechnung verwendet den gespeicherten Bogen und die gespeicherten Maße. Ohne Upload bleibt der Briefbogen aus den Praxisdaten. Bereits ausgestellte PDFs bleiben unverändert.
 
 ### 0.12 – 24. Dezember 2026
 

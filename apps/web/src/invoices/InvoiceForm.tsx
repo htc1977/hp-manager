@@ -1,7 +1,18 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import type { BillableSession, InvoicePractice, InvoiceSettings, PatientOption } from '@hp/shared';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import {
+  canAdminister,
+  type BillableSession,
+  type InvoicePractice,
+  type InvoiceSettings,
+  type PatientOption,
+} from '@hp/shared';
+import { Link } from 'react-router';
 import { ApiError, api } from '../api';
+import { useAuth } from '../auth/auth-context';
+import { useConfirm } from '../components/confirm-dialog';
 import { Switch } from '../components/switch';
+import { formatGermanDate } from '../patients/format';
+import { formatMoney } from './format';
 
 export type DraftLine = {
   key: string;
@@ -14,7 +25,6 @@ export type DraftLine = {
 };
 
 export type InvoiceDraft = {
-  practice: InvoicePractice;
   patientId: number;
   title: string;
   lines: DraftLine[];
@@ -51,7 +61,9 @@ export function InvoiceForm({
   submitLabel: string;
   onSubmit: (draft: InvoiceDraft) => Promise<void>;
 }) {
-  const [issuer, setIssuer] = useState({ ...practice, name: '' });
+  const confirm = useConfirm();
+  const { user } = useAuth();
+  const admin = user ? canAdminister(user.role) : false;
   const [patientId, setPatientId] = useState<number | ''>('');
   const [title, setTitle] = useState('');
   const [lines, setLines] = useState<DraftLine[]>([emptyLine()]);
@@ -59,6 +71,8 @@ export function InvoiceForm({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const vatLocked = settings.smallBusiness || !settings.allowPositionVat;
+  const practiceReady = practiceReadyOf(practice);
+  const totals = useMemo(() => draftTotals(lines, vatLocked), [lines, vatLocked]);
 
   useEffect(() => {
     if (patientId === '') {
@@ -103,11 +117,20 @@ export function InvoiceForm({
       setError('Der Patient fehlt.');
       return;
     }
+    if (!practiceReady) {
+      setError('Die Praxisdaten fehlen. Bitte unter Administration pflegen.');
+      return;
+    }
+    const accepted = await confirm({
+      title: 'Rechnung ausstellen?',
+      description: `Die Rechnung wird mit ${formatMoney(totals.gross)} ausgestellt und versendet.`,
+      confirmLabel: 'Ausstellen',
+    });
+    if (!accepted) return;
     setSaving(true);
     setError(null);
     try {
       await onSubmit({
-        practice: issuer,
         patientId,
         title,
         lines: lines.map((line) => ({ ...line, vat: vatLocked ? false : line.vat })),
@@ -127,58 +150,25 @@ export function InvoiceForm({
   const available = sessions.filter((session) => !taken.has(session.id));
 
   return (
-    <form onSubmit={onFormSubmit}>
+    <form className="invoice-form" onSubmit={onFormSubmit}>
       {error ? <p className="banner error">{error}</p> : null}
-      <h2>Praxis</h2>
-      <div className="form-grid flat">
-        <label className="span-2">
-          Name
-          <input
-            value={issuer.name}
-            onChange={(event) => setIssuer({ ...issuer, name: event.target.value })}
-            required
-          />
-        </label>
-        <label>
-          Straße
-          <input
-            value={issuer.street}
-            onChange={(event) => setIssuer({ ...issuer, street: event.target.value })}
-            required
-          />
-        </label>
-        <label>
-          PLZ
-          <input
-            value={issuer.postalCode}
-            onChange={(event) => setIssuer({ ...issuer, postalCode: event.target.value })}
-            required
-          />
-        </label>
-        <label>
-          Ort
-          <input
-            value={issuer.city}
-            onChange={(event) => setIssuer({ ...issuer, city: event.target.value })}
-            required
-          />
-        </label>
-        <label>
-          E-Mail
-          <input
-            type="email"
-            value={issuer.email}
-            onChange={(event) => setIssuer({ ...issuer, email: event.target.value })}
-          />
-        </label>
-        <label>
-          Telefon
-          <input
-            value={issuer.phone}
-            onChange={(event) => setIssuer({ ...issuer, phone: event.target.value })}
-          />
-        </label>
-      </div>
+      {!practiceReady ? (
+        <p className="banner error">
+          Die Praxisdaten sind unvollständig.
+          {admin ? (
+            <>
+              {' '}
+              <Link to="/administration/praxis">Praxisdaten pflegen</Link>
+            </>
+          ) : (
+            ' Bitte die Administration um die Pflege bitten.'
+          )}
+        </p>
+      ) : (
+        <p className="muted invoice-practice">
+          Aussteller: {practice.name}, {practice.street}, {practice.postalCode} {practice.city}
+        </p>
+      )}
       <h2>Rechnung</h2>
       <div className="form-grid flat">
         <label className="span-2">
@@ -216,7 +206,8 @@ export function InvoiceForm({
               className="button ghost"
               onClick={() => addSession(session)}
             >
-              Sitzung vom {session.date} übernehmen ({session.durationMinutes} Min.)
+              Sitzung vom {formatGermanDate(session.date)} übernehmen ({session.durationMinutes}{' '}
+              Min.)
             </button>
           ))}
         </div>
@@ -306,9 +297,81 @@ export function InvoiceForm({
           Position hinzufügen
         </button>
       </p>
-      <button className="button" type="submit" disabled={saving}>
-        {saving ? 'Wird ausgestellt …' : submitLabel}
-      </button>
+      <dl className="invoice-totals">
+        {totals.exempt !== '0.00' ? (
+          <div>
+            <dt>Netto steuerfrei</dt>
+            <dd>{formatMoney(totals.exempt)}</dd>
+          </div>
+        ) : null}
+        {totals.taxable !== '0.00' ? (
+          <>
+            <div>
+              <dt>Netto 19 %</dt>
+              <dd>{formatMoney(totals.taxable)}</dd>
+            </div>
+            <div>
+              <dt>Umsatzsteuer 19 %</dt>
+              <dd>{formatMoney(totals.vat)}</dd>
+            </div>
+          </>
+        ) : null}
+        <div className="is-total">
+          <dt>Gesamtbetrag</dt>
+          <dd>{formatMoney(totals.gross)}</dd>
+        </div>
+      </dl>
+      <div className="form-actions">
+        <button className="button" type="submit" disabled={saving || !practiceReady}>
+          {saving ? 'Wird ausgestellt …' : submitLabel}
+        </button>
+      </div>
     </form>
   );
+}
+
+function practiceReadyOf(practice: InvoicePractice): boolean {
+  const name = practice.name.trim();
+  return (
+    name.length > 0 &&
+    name !== 'Praxis' &&
+    practice.street.trim().length > 0 &&
+    practice.postalCode.trim().length > 0 &&
+    practice.city.trim().length > 0
+  );
+}
+
+function parseDecimal(value: string): number | null {
+  const compact = value.trim().replace(/\s+/g, '');
+  if (!compact) return null;
+  let normalized = compact;
+  if (compact.includes(',') && compact.includes('.')) {
+    if (!/^\d{1,3}(\.\d{3})+,\d{1,3}$/.test(compact)) return null;
+    normalized = compact.replace(/\./g, '').replace(',', '.');
+  } else {
+    normalized = compact.replace(',', '.');
+  }
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function draftTotals(lines: DraftLine[], vatLocked: boolean) {
+  let exempt = 0;
+  let taxable = 0;
+  for (const line of lines) {
+    const quantity = parseDecimal(line.quantity);
+    const price = parseDecimal(line.unitPrice);
+    if (quantity === null || price === null) continue;
+    const net = quantity * price;
+    if (!vatLocked && line.vat) taxable += net;
+    else exempt += net;
+  }
+  const vat = Math.round(taxable * 19) / 100;
+  const money = (value: number) => value.toFixed(2);
+  return {
+    exempt: money(exempt),
+    taxable: money(taxable),
+    vat: money(vat),
+    gross: money(exempt + taxable + vat),
+  };
 }

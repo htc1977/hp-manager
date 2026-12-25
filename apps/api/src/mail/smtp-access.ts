@@ -10,6 +10,7 @@ export type SmtpConnection = {
   host: string;
   port: number;
   secure: boolean;
+  requireTls: boolean;
   user: string;
   password: string;
   fromAddress: string;
@@ -38,6 +39,7 @@ export class SmtpAccess {
     if (!Number.isInteger(input.port) || input.port < 1 || input.port > 65535) {
       throw new UnprocessableEntityException('Der Port ist ungültig.');
     }
+    const tls = tlsForPort(input.port, input.secure, input.requireTls);
     return withDatabase(async () => {
       const current = await this.prisma.smtpSettings.findUnique({ where: { singleton: 1 } });
       const password = resolvePassword(
@@ -49,7 +51,8 @@ export class SmtpAccess {
       const data = {
         host,
         port: input.port,
-        secure: input.secure,
+        secure: tls.secure,
+        requireTls: tls.requireTls,
         username: user,
         passwordCipher: password,
         fromAddress,
@@ -127,7 +130,8 @@ export class SmtpAccess {
     return {
       host: row.host.trim(),
       port: row.port,
-      secure: row.secure,
+      secure: row.port === 465 ? true : row.secure,
+      requireTls: row.requireTls,
       user: row.username.trim(),
       password,
       fromAddress,
@@ -141,6 +145,7 @@ function toView(
     host: string;
     port: number;
     secure: boolean;
+    requireTls: boolean;
     username: string;
     passwordCipher: string;
     fromAddress: string;
@@ -150,8 +155,9 @@ function toView(
   if (!row) {
     return {
       host: '',
-      port: null,
-      secure: true,
+      port: 587,
+      secure: false,
+      requireTls: true,
       user: '',
       fromAddress: '',
       fromName: '',
@@ -162,6 +168,7 @@ function toView(
     host: row.host,
     port: row.port,
     secure: row.secure,
+    requireTls: row.requireTls,
     user: row.username,
     fromAddress: row.fromAddress,
     fromName: row.fromName,
@@ -169,10 +176,23 @@ function toView(
   };
 }
 
+function tlsForPort(
+  port: number,
+  secure: boolean,
+  requireTls: boolean | undefined,
+): { secure: boolean; requireTls: boolean } {
+  if (port === 465) return { secure: true, requireTls: false };
+  if (port === 25 || port === 587) {
+    return { secure: false, requireTls: requireTls ?? true };
+  }
+  return { secure, requireTls: requireTls ?? false };
+}
+
 function publicSnapshot(row: {
   host: string;
   port: number;
   secure: boolean;
+  requireTls: boolean;
   username: string;
   fromAddress: string;
   fromName: string;
@@ -182,6 +202,7 @@ function publicSnapshot(row: {
     host: row.host,
     port: row.port,
     secure: row.secure,
+    requireTls: row.requireTls,
     user: row.username,
     fromAddress: row.fromAddress,
     fromName: row.fromName,

@@ -25,7 +25,7 @@ import { actorFrom } from '../audit/actor';
 import { parseDto } from '../http/parse-dto';
 import { DocumentUploadFilter } from './document-upload.filter';
 import { DocumentsService, type UploadedBytes } from './documents.service';
-import { DocumentReleaseDto } from './dto/document-release.dto';
+import { DocumentPatchDto } from './dto/document-title.dto';
 import { DocumentFromTemplateDto, PrescriptionCreateDto } from './dto/document-template.dto';
 
 const patientId = new ParseIntPipe({
@@ -101,14 +101,23 @@ export class DocumentsController {
   }
 
   @Patch('patients/:id/documents/:documentId')
-  async setReleased(
+  async patchDocument(
     @Param('id', patientId) id: number,
     @Param('documentId', documentId) docId: number,
     @Body() body: unknown,
     @Req() request: Request,
   ) {
-    const parsed = await parseDto(DocumentReleaseDto, body);
-    return this.documents.setReleased(id, docId, parsed.released, actorFrom(request));
+    const parsed = await parseDto(DocumentPatchDto, body);
+    if (parsed.title !== undefined) {
+      await this.documents.setTitle(id, docId, parsed.title, actorFrom(request));
+    }
+    if (parsed.released !== undefined) {
+      return this.documents.setReleased(id, docId, parsed.released, actorFrom(request));
+    }
+    if (parsed.title !== undefined) {
+      return this.documents.setTitle(id, docId, parsed.title, actorFrom(request));
+    }
+    throw new BadRequestException('Die Änderung fehlt.');
   }
 
   @Delete('patients/:id/documents/:documentId')

@@ -64,6 +64,7 @@ export function storedDuration(draft: SessionDraft): number {
 export function sessionExcerpt(content: string): string {
   const flat = content
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/^\s*[-*+]\s+/gm, '· ')
     .replace(/[#>*_~`]/g, '')
     .replace(/\s+/g, ' ')
     .trim();

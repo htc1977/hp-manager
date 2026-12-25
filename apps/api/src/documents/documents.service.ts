@@ -119,6 +119,39 @@ export class DocumentsService {
     }
   }
 
+  setTitle(
+    patientId: number,
+    id: number,
+    title: string,
+    actor: string,
+  ): Promise<PatientDocumentItem> {
+    const label = title.trim();
+    const titleError = documentTitleError(label);
+    if (titleError) throw new UnprocessableEntityException(titleError);
+    return withDatabase(() =>
+      this.prisma.$transaction(async (tx) => {
+        const current = await tx.patientDocument.findFirst({ where: { id, patientId } });
+        if (!current) throw new NotFoundException('Dokument nicht gefunden.');
+        if (current.title === label) return toItem(current);
+        const row = await tx.patientDocument.update({
+          where: { id },
+          data: { title: label, updatedAt: new Date() },
+        });
+        await tx.auditEvent.create({
+          data: {
+            actor,
+            at: row.updatedAt,
+            entityType: ENTITY,
+            entityId: String(id),
+            before: { title: current.title },
+            after: { title: row.title },
+          },
+        });
+        return toItem(row);
+      }),
+    );
+  }
+
   setReleased(
     patientId: number,
     id: number,

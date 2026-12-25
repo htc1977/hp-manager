@@ -129,7 +129,7 @@ export class PatientsService {
         }))
         .sort(newestFirst)[0];
       const appointments = await this.prisma.appointment.findMany({
-        where: { patientId: id, status: { not: 'externally_deleted' } },
+        where: { patientId: id, status: { notIn: ['externally_deleted', 'cancelled'] } },
         select: { startsAt: true, proposedStartsAt: true, status: true },
       });
       return {
@@ -138,7 +138,7 @@ export class PatientsService {
         deletion: toDeletion(row),
         indicators: {
           openInvoices: await this.prisma.invoice.count({
-            where: { patientId: id, reminderStatus: { not: 'done' } },
+            where: { patientId: id, paymentStatus: 'open' },
           }),
           lastSession: latest?.date ?? null,
           nextAppointment: nextAppointmentAt(appointments),

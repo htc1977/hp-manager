@@ -33,7 +33,6 @@ export function InvoiceFormPage() {
     const created = await api<InvoiceDetail>('/api/invoices', {
       method: 'POST',
       body: JSON.stringify({
-        practice: draft.practice,
         patientId: draft.patientId,
         title: draft.title,
         lines: draft.lines.map((line) => ({

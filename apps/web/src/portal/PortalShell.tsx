@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { PortalPrincipal } from '@hp/shared';
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router';
 import { ApiError, api } from '../api';
+import { PortalChrome } from './PortalChrome';
 
 export function PortalShell() {
   const [principal, setPrincipal] = useState<PortalPrincipal | null>(null);
@@ -23,9 +24,9 @@ export function PortalShell() {
 
   if (status === 'loading') {
     return (
-      <main className="portal-shell">
+      <PortalChrome>
         <p>Anmeldung wird geprüft …</p>
-      </main>
+      </PortalChrome>
     );
   }
   if (status === 'out' || !principal) {
@@ -33,21 +34,19 @@ export function PortalShell() {
   }
 
   return (
-    <main className="portal-shell">
-      <div className="page">
-        <header className="page-head">
-          <div>
-            <p className="crumb">Patientenportal</p>
-            <h1>{principal.name}</h1>
-          </div>
-          <button type="button" className="button ghost" onClick={() => void logout()}>
-            Abmelden
-          </button>
-        </header>
-        <PortalNav />
-        <Outlet />
-      </div>
-    </main>
+    <PortalChrome>
+      <header className="page-head">
+        <div>
+          <p className="crumb">Patientenportal</p>
+          <h1>{principal.name}</h1>
+        </div>
+        <button type="button" className="button ghost" onClick={() => void logout()}>
+          Abmelden
+        </button>
+      </header>
+      <PortalNav />
+      <Outlet />
+    </PortalChrome>
   );
 }
 

@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { PortalAccountStatus } from '@hp/shared';
 import { ApiError, api } from '../api';
+import { useConfirm } from '../components/confirm-dialog';
+import { formatGermanTimestamp } from './format';
 
 export function PatientPortalAccess({ patientId }: { patientId: number }) {
+  const confirm = useConfirm();
   const [status, setStatus] = useState<PortalAccountStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -24,6 +27,14 @@ export function PatientPortalAccess({ patientId }: { patientId: number }) {
   }, [patientId]);
 
   async function invite() {
+    if (status?.state === 'invited') {
+      const accepted = await confirm({
+        title: 'Einladung erneut senden?',
+        description: 'Der bisherige Link wird ungültig. Der Patient erhält eine neue Mail.',
+        confirmLabel: 'Erneut senden',
+      });
+      if (!accepted) return;
+    }
     setPending(true);
     setError(null);
     setNotice(null);
@@ -43,31 +54,52 @@ export function PatientPortalAccess({ patientId }: { patientId: number }) {
   }
 
   return (
-    <section>
+    <section className="portal-access">
       <h2>Patientenportal</h2>
       {error ? <p className="banner error">{error}</p> : null}
       {notice ? <p className="banner note">{notice}</p> : null}
-      <p className="muted">{labelOf(status?.state)}</p>
+      <p className="muted">{labelOf(status)}</p>
+      {status?.invitedAt ? (
+        <p className="muted">
+          Einladung an {status.email} am {formatGermanTimestamp(status.invitedAt)}
+          {status.inviteExpiresAt
+            ? `, Link gültig bis ${formatGermanTimestamp(status.inviteExpiresAt)}`
+            : ''}
+          .
+        </p>
+      ) : null}
+      {status?.anamnesisLinkSent ? (
+        <p className="muted">
+          Ein Anamnese-Link ist ein einmaliger Zugang zum Ausfüllen und richtet kein Portal-Konto
+          ein.
+        </p>
+      ) : null}
       {status?.state === 'active' ? null : (
-        <button
-          type="button"
-          className="button"
-          disabled={pending || !status}
-          onClick={() => void invite()}
-        >
-          {pending ? 'Wird gesendet …' : 'Einladung senden'}
-        </button>
+        <p className="portal-access-actions">
+          <button
+            type="button"
+            className={status?.state === 'invited' ? 'button ghost' : 'button'}
+            disabled={pending || !status}
+            onClick={() => void invite()}
+          >
+            {pending
+              ? 'Wird gesendet …'
+              : status?.state === 'invited'
+                ? 'Einladung erneut senden'
+                : 'Einladung senden'}
+          </button>
+        </p>
       )}
     </section>
   );
 }
 
-function labelOf(state: PortalAccountStatus['state'] | undefined): string {
-  if (state === 'active') {
+function labelOf(status: PortalAccountStatus | null): string {
+  if (!status) return 'Portal-Konto wird geladen …';
+  if (status.state === 'active') {
     return 'Das Portal-Konto ist eingerichtet. Die Anmeldung erfolgt mit einem Einmalcode.';
   }
-  if (state === 'invited')
+  if (status.state === 'invited')
     return 'Die Einladung ist verschickt. Die E-Mail ist noch nicht bestätigt.';
-  if (state === 'none') return 'Noch keine Einladung.';
-  return 'Portal-Konto wird geladen …';
+  return 'Noch keine Einladung.';
 }

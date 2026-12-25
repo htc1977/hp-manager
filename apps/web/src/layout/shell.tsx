@@ -14,6 +14,7 @@ import {
   Menu,
   NotebookPen,
   Receipt,
+  Building2,
   Scale,
   PanelLeftClose,
   PanelLeftOpen,
@@ -37,8 +38,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../components/ui/dialog';
-import { useModal } from './Modal';
-import { PasswordForm } from '../users/PasswordForm';
 import { logoSrc, useBranding } from './branding';
 
 export const SIDEBAR_STORAGE_KEY = 'hp.sidebar-collapsed';
@@ -61,6 +60,7 @@ const adminLinks = [
   { to: '/administration/anamnese-vorlagen', label: 'Anamnese-Vorlagen', icon: ClipboardList },
   { to: '/administration/kalender', label: 'Kalender', icon: CalendarClock },
   { to: '/administration/termine', label: 'Termine', icon: Calendar },
+  { to: '/administration/praxis', label: 'Praxisdaten', icon: Building2 },
   { to: '/administration/smtp', label: 'SMTP-Versand', icon: Mail },
   { to: '/administration/rechnung', label: 'Rechnung', icon: Receipt },
   { to: '/administration/rechnungslayout', label: 'Rechnungslayout', icon: FileText },
@@ -88,7 +88,6 @@ export function Shell() {
   const { user, logout } = useAuth();
   const confirm = useConfirm();
   const navigate = useNavigate();
-  const { openModal } = useModal();
   const [menuOpen, setMenuOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => readFlag(SIDEBAR_STORAGE_KEY));
   const [adminOpen, setAdminOpen] = useState(() => readFlag(ADMIN_NAV_KEY));
@@ -129,22 +128,6 @@ export function Shell() {
     });
   }
 
-  function openPassword() {
-    setMenuOpen(false);
-    openModal({
-      title: 'Passwort ändern',
-      render: (close) => (
-        <PasswordForm
-          onCancel={close}
-          onSaved={() => {
-            close();
-            toast.success('Passwort geändert.');
-          }}
-        />
-      ),
-    });
-  }
-
   async function onLogout() {
     const confirmed = await confirm({
       title: 'Sitzung beenden?',
@@ -179,7 +162,6 @@ export function Shell() {
           userName={user?.displayName ?? ''}
           role={roleLabel(user?.role ?? '')}
           onLogout={onLogout}
-          onPassword={openPassword}
           onProfile={() => navigate('/profil')}
         />
       </aside>
@@ -231,9 +213,6 @@ export function Shell() {
               }}
             >
               Profil
-            </Button>
-            <Button variant="secondary" className="w-full" onClick={openPassword}>
-              Passwort ändern
             </Button>
             <Button variant="secondary" className="w-full" onClick={onLogout}>
               <LogOut className="size-4" />
@@ -402,14 +381,12 @@ function Account({
   userName,
   role,
   onLogout,
-  onPassword,
   onProfile,
 }: {
   collapsed: boolean;
   userName: string;
   role: string;
   onLogout: () => void;
-  onPassword: () => void;
   onProfile: () => void;
 }) {
   if (collapsed) {
@@ -417,14 +394,6 @@ function Account({
       <div className="mt-auto border-t border-line px-2 py-3">
         <Button variant="secondary" className="w-full px-0" aria-label="Profil" onClick={onProfile}>
           <UserRound className="size-4" />
-        </Button>
-        <Button
-          variant="secondary"
-          className="mt-2 w-full px-0"
-          aria-label="Passwort ändern"
-          onClick={onPassword}
-        >
-          <Shield className="size-4" />
         </Button>
         <Button
           variant="secondary"
@@ -444,9 +413,6 @@ function Account({
       <p className="text-xs text-ink/70">{role}</p>
       <Button variant="secondary" className="mt-3 w-full" onClick={onProfile}>
         Profil
-      </Button>
-      <Button variant="secondary" className="mt-2 w-full" onClick={onPassword}>
-        Passwort ändern
       </Button>
       <Button variant="secondary" className="mt-2 w-full" onClick={onLogout}>
         <LogOut className="size-4" />

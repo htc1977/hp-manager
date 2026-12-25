@@ -1,3 +1,5 @@
+import { escapeHtml, mailCode } from '../mail/mail-layout';
+
 export function downloadCodeMail(input: { code: string; minutes: number; debug: boolean }): {
   subject: string;
   text: string;
@@ -13,7 +15,7 @@ export function downloadCodeMail(input: { code: string; minutes: number; debug: 
   ]
     .filter((line): line is string => line !== null)
     .join('\n\n');
-  const html = `${note ? `<p>${escapeHtml(note)}</p>` : ''}<p>Ihr Code für den Rechnungsdownload lautet <strong>${escapeHtml(input.code)}</strong>.</p><p>Er ist ${input.minutes} Minuten gültig.</p>`;
+  const html = `${note ? `<p>${escapeHtml(note)}</p>` : ''}<p>Ihr Code für den Rechnungsdownload:</p>${mailCode(input.code, `Er ist ${input.minutes} Minuten gültig.`)}`;
   return {
     subject: input.debug
       ? '[DEBUG] Ihr Code für den Rechnungsdownload'
@@ -21,12 +23,4 @@ export function downloadCodeMail(input: { code: string; minutes: number; debug: 
     text,
     html,
   };
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
 }

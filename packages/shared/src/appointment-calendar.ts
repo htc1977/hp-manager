@@ -31,11 +31,11 @@ export function rangesOverlap(aStart: Date, aEnd: Date, bStart: Date, bEnd: Date
   return aStart.getTime() < bEnd.getTime() && bStart.getTime() < aEnd.getTime();
 }
 
-/** Belegende Zeit: Vorschlag bei externer Änderung, sonst bestätigt. Gelöschte zählen nicht. */
+/** Belegende Zeit: Vorschlag bei externer Änderung, sonst bestätigt. Gelöschte und abgesagte zählen nicht. */
 export function occupyingRange(
   item: OccupyingAppointment,
 ): { startsAt: Date; endsAt: Date } | null {
-  if (item.status === 'externally_deleted') return null;
+  if (item.status === 'externally_deleted' || item.status === 'cancelled') return null;
   if (item.status === 'externally_changed' && item.proposedStartsAt && item.proposedEndsAt) {
     const startsAt = new Date(item.proposedStartsAt);
     const endsAt = new Date(item.proposedEndsAt);

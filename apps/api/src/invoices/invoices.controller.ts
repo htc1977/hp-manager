@@ -16,14 +16,24 @@ import {
   Req,
   UnauthorizedException,
 } from '@nestjs/common';
-import { canIssueInvoices, type AppConfig, type ReminderStatus } from '@hp/shared';
+import {
+  canIssueInvoices,
+  type AppConfig,
+  type PaymentStatus,
+  type ReminderStatus,
+} from '@hp/shared';
 import type { Request } from 'express';
 import { actorFrom } from '../audit/actor';
 import { resetPageBase } from '../auth/user-rules';
 import { APP_CONFIG } from '../config/app-config';
 import { parseDto } from '../http/parse-dto';
 import { requireAdministrator } from '../users/access';
-import { InvoiceCreateDto, InvoiceSettingsDto, ReminderDoneDto } from './dto/invoice.dto';
+import {
+  InvoiceCreateDto,
+  InvoiceSettingsDto,
+  PaymentStatusDto,
+  ReminderDoneDto,
+} from './dto/invoice.dto';
 import { InvoiceSettingsService } from './invoice-settings.service';
 import { InvoicesService } from './invoices.service';
 
@@ -54,11 +64,19 @@ export class InvoicesController {
   list(
     @Query('patientId') patientId?: string,
     @Query('reminder') reminder?: string,
+    @Query('payment') payment?: string,
+    @Query('q') q?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
     @Query('page') page?: string,
   ) {
     return this.invoices.list({
       patientId: optionalPatientId(patientId),
       reminder: reminderFilter(reminder),
+      payment: paymentFilter(payment),
+      q: q?.trim() ?? '',
+      from: optionalDate(from),
+      to: optionalDate(to),
       page: pageNumber(page),
     });
   }
@@ -102,6 +120,27 @@ export class InvoicesController {
   remind(@Param('id', invoiceId) id: number, @Req() request: Request) {
     requireIssuer(request);
     return this.invoices.remind(id, actorFrom(request), pageBase(request, this.config));
+  }
+
+  @Post('invoices/:id/resend')
+  @HttpCode(HttpStatus.OK)
+  resend(@Param('id', invoiceId) id: number, @Req() request: Request) {
+    requireIssuer(request);
+    return this.invoices.resend(id, actorFrom(request), pageBase(request, this.config));
+  }
+
+  @Patch('invoices/:id/payment')
+  async setPayment(
+    @Param('id', invoiceId) id: number,
+    @Body() body: unknown,
+    @Req() request: Request,
+  ) {
+    requireIssuer(request);
+    const parsed = await parseDto(PaymentStatusDto, body);
+    if (parsed.status !== 'paid' && parsed.status !== 'open') {
+      throw new BadRequestException('Der Zahlungsstatus ist ungültig.');
+    }
+    return this.invoices.setPayment(id, parsed.status, actorFrom(request));
   }
 
   @Patch('invoices/:id/reminder')
@@ -170,4 +209,19 @@ function reminderFilter(value: string | undefined): ReminderStatus | 'all' {
   if (value === undefined || value.trim() === '' || value === 'all') return 'all';
   if (value === 'open' || value === 'sent' || value === 'done') return value;
   throw new BadRequestException('Der Status der Zahlungserinnerung ist ungültig.');
+}
+
+function paymentFilter(value: string | undefined): PaymentStatus | 'all' {
+  if (value === undefined || value.trim() === '' || value === 'all') return 'all';
+  if (value === 'open' || value === 'paid') return value;
+  throw new BadRequestException('Der Zahlungsstatus ist ungültig.');
+}
+
+function optionalDate(value: string | undefined): string | null {
+  if (value === undefined || value.trim() === '') return null;
+  const date = value.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < '1900-01-01') {
+    throw new BadRequestException('Der Zeitraum ist ungültig.');
+  }
+  return date;
 }

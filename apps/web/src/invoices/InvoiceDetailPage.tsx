@@ -1,15 +1,22 @@
 import { useEffect, useState } from 'react';
-import { canIssueInvoices, reminderStatusLabel, type InvoiceDetail } from '@hp/shared';
+import {
+  canIssueInvoices,
+  paymentStatusLabel,
+  reminderStatusLabel,
+  type InvoiceDetail,
+} from '@hp/shared';
 import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ApiError, api } from '../api';
 import { useAuth } from '../auth/auth-context';
+import { useConfirm } from '../components/confirm-dialog';
 import { formatGermanDate } from '../patients/format';
-import { formatMoney } from './format';
+import { formatMoney, formatQuantity } from './format';
 
 export function InvoiceDetailPage() {
   const { id } = useParams();
   const { user } = useAuth();
+  const confirm = useConfirm();
   const [invoice, setInvoice] = useState<InvoiceDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -28,6 +35,12 @@ export function InvoiceDetailPage() {
     return () => controller.abort();
   }, [id]);
 
+  const downloadUrl = invoice
+    ? invoice.downloadUrl.startsWith('http')
+      ? invoice.downloadUrl
+      : `${window.location.origin}${invoice.downloadPath}`
+    : '';
+
   async function remind() {
     setPending(true);
     setError(null);
@@ -44,20 +57,54 @@ export function InvoiceDetailPage() {
     }
   }
 
-  async function markDone() {
+  async function resend() {
     setPending(true);
     setError(null);
     try {
-      const next = await api<InvoiceDetail>(`/api/invoices/${id}/reminder`, {
+      const next = await api<InvoiceDetail>(`/api/invoices/${id}/resend`, { method: 'POST' });
+      setInvoice(next);
+      toast.success('Rechnung erneut gesendet.');
+    } catch (caught: unknown) {
+      setError(caught instanceof ApiError ? caught.message : 'Die Rechnung wurde nicht gesendet.');
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function setPayment(status: 'paid' | 'open') {
+    const accepted = await confirm({
+      title: status === 'paid' ? 'Als bezahlt markieren?' : 'Zahlung zurücksetzen?',
+      description:
+        status === 'paid'
+          ? 'Die Rechnung gilt danach als bezahlt und zählt nicht mehr als offen.'
+          : 'Die Rechnung gilt danach wieder als offen.',
+      confirmLabel: status === 'paid' ? 'Als bezahlt markieren' : 'Zurücksetzen',
+    });
+    if (!accepted) return;
+    setPending(true);
+    setError(null);
+    try {
+      const next = await api<InvoiceDetail>(`/api/invoices/${id}/payment`, {
         method: 'PATCH',
-        body: JSON.stringify({ status: 'done' }),
+        body: JSON.stringify({ status }),
       });
       setInvoice(next);
-      toast.success('Zahlungserinnerung erledigt.');
+      toast.success(
+        status === 'paid' ? 'Rechnung als bezahlt markiert.' : 'Zahlung zurückgesetzt.',
+      );
     } catch (caught: unknown) {
       setError(caught instanceof ApiError ? caught.message : 'Der Status wurde nicht gespeichert.');
     } finally {
       setPending(false);
+    }
+  }
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(downloadUrl);
+      toast.success('Link kopiert.');
+    } catch {
+      setError('Der Link konnte nicht kopiert werden.');
     }
   }
 
@@ -104,11 +151,18 @@ export function InvoiceDetailPage() {
               <dd>{formatGermanDate(invoice.dueOn)}</dd>
             </div>
             <div>
+              <dt>Zahlung</dt>
+              <dd>
+                {paymentStatusLabel(invoice.paymentStatus)}
+                {invoice.paidOn ? ` am ${formatGermanDate(invoice.paidOn)}` : ''}
+              </dd>
+            </div>
+            <div>
               <dt>Zahlungserinnerung</dt>
               <dd>{reminderStatusLabel(invoice.reminderStatus)}</dd>
             </div>
           </dl>
-          <div className="table-wrap">
+          <div className="table-wrap invoice-lines">
             <table className="data">
               <thead>
                 <tr>
@@ -116,7 +170,7 @@ export function InvoiceDetailPage() {
                   <th>Menge</th>
                   <th>Einzelpreis</th>
                   <th>USt.</th>
-                  <th>Netto</th>
+                  <th className="num">Netto</th>
                 </tr>
               </thead>
               <tbody>
@@ -124,17 +178,17 @@ export function InvoiceDetailPage() {
                   <tr key={line.id}>
                     <td className="pre">{line.text}</td>
                     <td>
-                      {line.quantity} {line.unit}
+                      {formatQuantity(line.quantity)} {line.unit}
                     </td>
                     <td>{formatMoney(line.unitPrice)}</td>
                     <td>{line.vat ? '19 %' : '0 %'}</td>
-                    <td>{formatMoney(line.lineNet)}</td>
+                    <td className="num">{formatMoney(line.lineNet)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <dl className="facts">
+          <dl className="invoice-totals">
             {invoice.totals.exemptNet !== '0.00' ? (
               <div>
                 <dt>Netto steuerfrei</dt>
@@ -153,24 +207,61 @@ export function InvoiceDetailPage() {
                 </div>
               </>
             ) : null}
-            <div>
+            <div className="is-total">
               <dt>Gesamtbetrag</dt>
               <dd>{formatMoney(invoice.totals.grossAmount)}</dd>
             </div>
           </dl>
-          {invoice.taxNote ? <p>{invoice.taxNote}</p> : null}
-          <p>
-            Download für den Patienten:{' '}
-            <Link to={invoice.downloadPath}>{invoice.downloadPath}</Link>
+          {invoice.taxNote ? <p className="invoice-note">{invoice.taxNote}</p> : null}
+          <p className="invoice-link">
+            Download für den Patienten: <a href={downloadUrl}>{downloadUrl}</a>
           </p>
-          {canIssue && invoice.reminderStatus !== 'done' ? (
+          <p className="toolbar">
+            <button type="button" className="button ghost" onClick={() => void copyLink()}>
+              Link kopieren
+            </button>
+            {canIssue ? (
+              <button
+                type="button"
+                className="button ghost"
+                disabled={pending}
+                onClick={() => void resend()}
+              >
+                Rechnung erneut senden
+              </button>
+            ) : null}
+          </p>
+          {canIssue ? (
             <p className="toolbar">
-              <button type="button" className="button" disabled={pending} onClick={remind}>
-                Zahlungserinnerung senden
-              </button>
-              <button type="button" className="button ghost" disabled={pending} onClick={markDone}>
-                Als erledigt markieren
-              </button>
+              {invoice.paymentStatus === 'open' ? (
+                <button
+                  type="button"
+                  className="button"
+                  disabled={pending}
+                  onClick={() => void setPayment('paid')}
+                >
+                  Als bezahlt markieren
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="button ghost"
+                  disabled={pending}
+                  onClick={() => void setPayment('open')}
+                >
+                  Zahlung zurücksetzen
+                </button>
+              )}
+              {invoice.paymentStatus === 'open' && invoice.reminderStatus !== 'done' ? (
+                <button
+                  type="button"
+                  className="button ghost"
+                  disabled={pending}
+                  onClick={() => void remind()}
+                >
+                  Zahlungserinnerung senden
+                </button>
+              ) : null}
             </p>
           ) : null}
         </>

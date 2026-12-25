@@ -5,12 +5,40 @@ import { buildFacturX, FACTURX_EN16931_GUIDELINE } from './factur-x';
 import { renderInvoicePdf } from './invoice-pdf';
 import {
   giroCodeText,
+  normalizeDecimal,
   priceInvoice,
   sessionPositionText,
   type PricedInvoice,
 } from './invoice-rules';
 
 const openVat = { smallBusiness: false, allowPositionVat: true };
+
+describe('Dezimaltrennzeichen', () => {
+  it('nimmt Komma und Tausenderpunkte', () => {
+    assert.equal(normalizeDecimal('90,00'), '90.00');
+    assert.equal(normalizeDecimal('1.250,5'), '1250.5');
+    assert.equal(normalizeDecimal('12.5'), '12.5');
+  });
+
+  it('rechnet einen Preis mit Komma', () => {
+    const priced = priceInvoice(
+      [
+        {
+          text: 'Behandlung',
+          quantity: '1,5',
+          unit: 'Stück',
+          unitPrice: '90,00',
+          vat: false,
+          sessionNoteId: null,
+        },
+      ],
+      openVat,
+    );
+    assert.equal(typeof priced, 'object');
+    if (typeof priced === 'string') return;
+    assert.equal(priced.grossAmount, '135.00');
+  });
+});
 
 describe('Rechnungssummen', () => {
   it('rechnet gemischte Positionen je Steuersatz', () => {

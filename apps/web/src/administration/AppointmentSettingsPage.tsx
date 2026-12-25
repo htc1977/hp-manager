@@ -11,6 +11,7 @@ import {
   appointmentReminderDaysError,
   type AppointmentReminderRunView,
   type AppointmentSettings,
+  type PrivacySettings,
 } from '@hp/shared';
 import { toast } from 'sonner';
 import { ApiError, api } from '../api';
@@ -24,6 +25,8 @@ export function AppointmentSettingsPage() {
   const [settings, setSettings] = useState<AppointmentSettings>(EMPTY);
   const [durationText, setDurationText] = useState(String(EMPTY.defaultDurationMinutes));
   const [reminderText, setReminderText] = useState(String(EMPTY.reminderDays));
+  const [privacy, setPrivacy] = useState<PrivacySettings | null>(null);
+  const [capacityText, setCapacityText] = useState('2400');
   const [ready, setReady] = useState(false);
   const [saving, setSaving] = useState(false);
   const [running, setRunning] = useState(false);
@@ -32,11 +35,16 @@ export function AppointmentSettingsPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    api<AppointmentSettings>('/api/admin/appointment-settings', { signal: controller.signal })
-      .then((stored) => {
+    Promise.all([
+      api<AppointmentSettings>('/api/admin/appointment-settings', { signal: controller.signal }),
+      api<PrivacySettings>('/api/admin/privacy-settings', { signal: controller.signal }),
+    ])
+      .then(([stored, privacySettings]) => {
         setSettings(stored);
         setDurationText(String(stored.defaultDurationMinutes));
         setReminderText(String(stored.reminderDays));
+        setPrivacy(privacySettings);
+        setCapacityText(String(privacySettings.weeklyCapacityMinutes));
       })
       .catch((caught: unknown) => {
         if (caught instanceof DOMException && caught.name === 'AbortError') return;
@@ -98,6 +106,41 @@ export function AppointmentSettingsPage() {
       }
       void save({ defaultDurationMinutes: duration, reminderDays: reminder });
     }, 250);
+  }
+
+  async function saveCapacity() {
+    if (!privacy) return;
+    const weeklyCapacityMinutes = Number(capacityText);
+    if (
+      !Number.isInteger(weeklyCapacityMinutes) ||
+      weeklyCapacityMinutes < 60 ||
+      weeklyCapacityMinutes > 10080
+    ) {
+      setError('Die Wochenkapazität liegt zwischen 60 und 10080 Minuten.');
+      setCapacityText(String(privacy.weeklyCapacityMinutes));
+      return;
+    }
+    if (weeklyCapacityMinutes === privacy.weeklyCapacityMinutes) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const stored = await api<PrivacySettings>('/api/admin/privacy-settings', {
+        method: 'PUT',
+        body: JSON.stringify({ ...privacy, weeklyCapacityMinutes }),
+      });
+      setPrivacy(stored);
+      setCapacityText(String(stored.weeklyCapacityMinutes));
+      toast.success('Wochenkapazität gespeichert.');
+    } catch (caught: unknown) {
+      setCapacityText(String(privacy.weeklyCapacityMinutes));
+      setError(
+        caught instanceof ApiError
+          ? caught.message
+          : 'Die Wochenkapazität wurde nicht gespeichert.',
+      );
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function onRun() {
@@ -168,6 +211,20 @@ export function AppointmentSettingsPage() {
                 scheduleSave(durationText, next);
               }}
               onBlur={() => scheduleSave(durationText, reminderText)}
+            />
+          </label>
+          <label>
+            Wochenkapazität in Minuten
+            <input
+              name="weeklyCapacityMinutes"
+              type="number"
+              min={60}
+              max={10080}
+              step={1}
+              disabled={!ready || saving || !privacy}
+              value={capacityText}
+              onChange={(event) => setCapacityText(event.target.value)}
+              onBlur={() => void saveCapacity()}
             />
           </label>
         </div>

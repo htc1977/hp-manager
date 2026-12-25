@@ -9,6 +9,12 @@ export interface PublicBranding {
   appTitle: string;
   logoPresent: boolean;
   logoVersion: string | null;
+  practiceName: string;
+  practiceStreet: string;
+  practicePostalCode: string;
+  practiceCity: string;
+  practiceEmail: string;
+  practicePhone: string;
 }
 
 export interface AppIconInfo {

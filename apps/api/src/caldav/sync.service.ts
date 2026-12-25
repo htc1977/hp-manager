@@ -97,6 +97,27 @@ export class AppointmentSyncService {
     await this.absorb(row, remote);
   }
 
+  async removeRemote(row: Appointment): Promise<string | null> {
+    try {
+      const connection = await this.access.requireConnection();
+      const href = row.remoteHref ?? eventHref(connection.calendarUrl, row.uid);
+      await this.client.remove(connection, href, row.caldavEtag);
+      await this.prisma.appointment.update({
+        where: { id: row.id },
+        data: {
+          remoteHref: null,
+          caldavEtag: null,
+          remoteModifiedAt: null,
+          needsPush: false,
+        },
+      });
+      return null;
+    } catch (error) {
+      if (error instanceof CaldavNotConfigured) return null;
+      return failureText(error);
+    }
+  }
+
   async pushIfConfirmed(id: number): Promise<string | null> {
     const row = await this.prisma.appointment.findUnique({ where: { id } });
     if (!row || row.status !== 'confirmed') return null;
@@ -191,7 +212,7 @@ export class AppointmentSyncService {
     }
     const rows = await this.prisma.appointment.findMany({ orderBy: { id: 'asc' } });
     for (const row of rows) {
-      if (row.status === 'externally_deleted') continue;
+      if (row.status === 'externally_deleted' || row.status === 'cancelled') continue;
       try {
         await this.reconcileOne(connection, row, summary);
       } catch (error) {
@@ -458,6 +479,8 @@ export function snapshot(row: Appointment): Record<string, string | null> {
     status: row.status,
     proposedStartsAt: row.proposedStartsAt?.toISOString() ?? null,
     proposedEndsAt: row.proposedEndsAt?.toISOString() ?? null,
+    cancelledBy: row.cancelledBy,
+    cancelReason: row.cancelReason,
   };
 }
 

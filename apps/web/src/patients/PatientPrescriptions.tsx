@@ -119,6 +119,9 @@ export function PatientPrescriptions({ patientId }: { patientId: number }) {
         onReleased={(saved) =>
           setItems((current) => current?.map((row) => (row.id === saved.id ? saved : row)) ?? null)
         }
+        onTitled={(saved) =>
+          setItems((current) => current?.map((row) => (row.id === saved.id ? saved : row)) ?? null)
+        }
         onRemoved={(id) => setItems((current) => current?.filter((row) => row.id !== id) ?? null)}
         onError={setError}
       />

@@ -26,7 +26,7 @@ import type {
 import type { Request, Response } from 'express';
 import { AnamnesisService } from '../anamnesis/anamnesis.service';
 import { Public } from '../auth/public.decorator';
-import { clearSessionCookie } from '../auth/session.middleware';
+import { PORTAL_SESSION_COOKIE, clearSessionCookie } from '../auth/session.middleware';
 import { APP_CONFIG } from '../config/app-config';
 import { parseDto } from '../http/parse-dto';
 import {
@@ -78,10 +78,10 @@ export class PortalController {
 
   @Public()
   @Post('confirm')
-  @HttpCode(204)
-  async confirm(@Body() body: unknown): Promise<void> {
+  @HttpCode(200)
+  async confirm(@Body() body: unknown): Promise<{ email: string }> {
     const parsed = await parseDto(PortalConfirmDto, body);
-    await this.accounts.confirm(parsed.token);
+    return this.accounts.confirm(parsed.token);
   }
 
   @Get('appointments')
@@ -120,7 +120,7 @@ export class PortalController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<void> {
     await destroySession(request);
-    clearSessionCookie(response, this.config.auth.cookieSecure);
+    clearSessionCookie(response, this.config.auth.cookieSecure, PORTAL_SESSION_COOKIE);
   }
 
   @Get('me')

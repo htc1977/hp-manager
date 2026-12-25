@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { StatisticsReport } from '@hp/shared';
+import { Link } from 'react-router';
 import { ApiError, api } from '../api';
 import { formatMoney } from '../invoices/format';
 import { MonthChart, TreatmentChart } from './Charts';
@@ -59,13 +60,13 @@ export function Dashboard() {
               <h3>Umsatz gesamt</h3>
               <p>{formatMoney(report.revenueTotal)}</p>
             </article>
-            <article className="kpi">
+            <Link className="kpi kpi-link" to="/rechnungen?payment=open">
               <h3>Offene Rechnungen</h3>
               <p>
                 {report.openInvoices} · {formatMoney(report.openAmount)}
               </p>
               <p className="muted">Aktueller Stand, unabhängig vom Jahr.</p>
-            </article>
+            </Link>
             <article className="kpi">
               <h3>Auslastung {report.year}</h3>
               <p>{formatPercent(report.utilizationPercent)}</p>

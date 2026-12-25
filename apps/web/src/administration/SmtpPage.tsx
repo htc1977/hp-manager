@@ -1,12 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import type { SmtpSettingsView } from '@hp/shared';
+import { SMTP_PORTS, type SmtpSettingsView, type SmtpTestResult } from '@hp/shared';
+import { toast } from 'sonner';
 import { ApiError, api } from '../api';
-import { SwitchField } from '../components/switch';
+
+type Encryption = 'starttls' | 'tls' | 'none';
 
 const empty: SmtpSettingsView = {
   host: '',
-  port: null,
-  secure: true,
+  port: 587,
+  secure: false,
+  requireTls: true,
   user: '',
   fromAddress: '',
   fromName: '',
@@ -19,15 +22,12 @@ export function SmtpPage() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [ready, setReady] = useState(false);
-  const [stored, setStored] = useState(false);
+  const [testing, setTesting] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
     api<SmtpSettingsView>('/api/admin/smtp', { signal: controller.signal })
-      .then((row) => {
-        setSettings(row);
-        setStored(row.host.trim().length > 0);
-      })
+      .then(setSettings)
       .catch((caught: unknown) => {
         if (caught instanceof DOMException && caught.name === 'AbortError') return;
         setError(caught instanceof ApiError ? caught.message : 'SMTP ist nicht erreichbar.');
@@ -38,21 +38,19 @@ export function SmtpPage() {
     return () => controller.abort();
   }, []);
 
-  async function onSecure(next: boolean) {
-    const previous = settings.secure;
-    setSettings((current) => ({ ...current, secure: next }));
-    setError(null);
-    if (!stored) return;
-    try {
-      const saved = await api<SmtpSettingsView>('/api/admin/smtp/secure', {
-        method: 'PATCH',
-        body: JSON.stringify({ secure: next }),
-      });
-      setSettings(saved);
-    } catch (caught: unknown) {
-      setSettings((current) => ({ ...current, secure: previous }));
-      setError(caught instanceof ApiError ? caught.message : 'TLS wurde nicht gespeichert.');
-    }
+  const encryption = encryptionOf(settings);
+
+  function setPort(port: number) {
+    setSettings((current) => ({
+      ...current,
+      port,
+      ...tlsOf(port, encryptionForPort(port)),
+    }));
+  }
+
+  function setEncryption(next: Encryption) {
+    const port = next === 'tls' ? 465 : next === 'starttls' ? 587 : 25;
+    setSettings((current) => ({ ...current, port, ...tlsOf(port, next) }));
   }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -66,6 +64,7 @@ export function SmtpPage() {
           host: settings.host,
           port: Number(settings.port),
           secure: settings.secure,
+          requireTls: settings.requireTls,
           user: settings.user,
           password: password.length > 0 ? password : null,
           fromAddress: settings.fromAddress,
@@ -73,12 +72,25 @@ export function SmtpPage() {
         }),
       });
       setSettings(saved);
-      setStored(true);
       setPassword('');
+      toast.success('SMTP gespeichert.');
     } catch (caught: unknown) {
       setError(caught instanceof ApiError ? caught.message : 'SMTP wurde nicht gespeichert.');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function runTest(path: '/api/admin/smtp/test' | '/api/admin/smtp/test-mail', ok: string) {
+    setTesting(true);
+    setError(null);
+    try {
+      await api<SmtpTestResult>(path, { method: 'POST' });
+      toast.success(ok);
+    } catch (caught: unknown) {
+      setError(caught instanceof ApiError ? caught.message : 'Die Prüfung ist fehlgeschlagen.');
+    } finally {
+      setTesting(false);
     }
   }
 
@@ -109,20 +121,29 @@ export function SmtpPage() {
           </label>
           <label>
             Port
-            <input
+            <select
               name="port"
-              type="number"
-              required
-              min={1}
-              max={65535}
-              value={settings.port ?? ''}
-              onChange={(event) =>
-                setSettings((current) => ({
-                  ...current,
-                  port: event.target.value === '' ? null : Number(event.target.value),
-                }))
-              }
-            />
+              value={settings.port ?? 587}
+              onChange={(event) => setPort(Number(event.target.value))}
+            >
+              {SMTP_PORTS.map((port) => (
+                <option key={port} value={port}>
+                  {port}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Verschlüsselung
+            <select
+              name="encryption"
+              value={encryption}
+              onChange={(event) => setEncryption(event.target.value as Encryption)}
+            >
+              <option value="starttls">STARTTLS</option>
+              <option value="tls">SSL/TLS</option>
+              <option value="none">Keine Verschlüsselung</option>
+            </select>
           </label>
           <label className="span-2">
             Benutzer
@@ -168,14 +189,24 @@ export function SmtpPage() {
               }
             />
           </label>
-          <SwitchField
-            checked={settings.secure}
-            disabled={!ready}
-            label="TLS"
-            onChange={onSecure}
-          />
         </div>
         <div className="form-actions">
+          <button
+            type="button"
+            className="button ghost"
+            disabled={!ready || testing}
+            onClick={() => void runTest('/api/admin/smtp/test', 'Verbindung in Ordnung.')}
+          >
+            Verbindung prüfen
+          </button>
+          <button
+            type="button"
+            className="button ghost"
+            disabled={!ready || testing}
+            onClick={() => void runTest('/api/admin/smtp/test-mail', 'Testmail gesendet.')}
+          >
+            Testmail senden
+          </button>
           <button type="submit" className="button" disabled={saving || !ready}>
             {saving ? 'Speichert …' : 'Speichern'}
           </button>
@@ -183,4 +214,22 @@ export function SmtpPage() {
       </form>
     </section>
   );
+}
+
+function encryptionOf(settings: SmtpSettingsView): Encryption {
+  if (settings.port === 465) return 'tls';
+  if (settings.secure) return 'tls';
+  if (settings.requireTls) return 'starttls';
+  return 'none';
+}
+
+function encryptionForPort(port: number): Encryption {
+  if (port === 465) return 'tls';
+  return 'starttls';
+}
+
+function tlsOf(port: number, encryption: Encryption): { secure: boolean; requireTls: boolean } {
+  if (port === 465 || encryption === 'tls') return { secure: true, requireTls: false };
+  if (encryption === 'starttls') return { secure: false, requireTls: true };
+  return { secure: false, requireTls: false };
 }

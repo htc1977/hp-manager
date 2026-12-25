@@ -1,3 +1,4 @@
+import { escapeHtml, mailButton, mailFacts } from '../mail/mail-layout';
 import { formatEuro, germanDate } from './invoice-rules';
 
 export function invoiceMail(input: {
@@ -22,7 +23,15 @@ export function invoiceMail(input: {
     '',
     `Zahlbar bis zum ${germanDate(input.dueOn)}.`,
   ].join('\n');
-  const html = `<p>${escapeHtml(greeting)}</p><p>Ihre Rechnung ${escapeHtml(input.number)} vom ${escapeHtml(germanDate(input.issuedOn))} über ${escapeHtml(amount)} stellen wir über den sicheren Download bereit.</p><p>Titel: ${escapeHtml(input.title)}</p><p>Für den Download senden wir einen Code an diese E-Mail-Adresse.<br><a href="${escapeHtml(input.url)}">${escapeHtml(input.url)}</a></p><p>Zahlbar bis zum ${escapeHtml(germanDate(input.dueOn))}.</p>`;
+  const html = `<p>${escapeHtml(greeting)}</p><p>Ihre Rechnung ${escapeHtml(input.number)} vom ${escapeHtml(germanDate(input.issuedOn))} über ${escapeHtml(amount)} stellen wir über den sicheren Download bereit.</p>${mailFacts(
+    [
+      ['Nummer', input.number],
+      ['Datum', germanDate(input.issuedOn)],
+      ['Betrag', amount],
+      ['Fällig', germanDate(input.dueOn)],
+      ['Titel', input.title],
+    ],
+  )}<p>Für den Download senden wir einen Code an diese E-Mail-Adresse.</p>${mailButton(input.url, 'Rechnung herunterladen')}`;
   return { subject: `Rechnung ${input.number}`, text, html };
 }
 
@@ -45,7 +54,14 @@ export function reminderMail(input: {
     'Die Rechnung laden Sie hier herunter:',
     input.url,
   ].join('\n');
-  const html = `<p>${escapeHtml(greeting)}</p><p>zu unserer Rechnung ${escapeHtml(input.number)} vom ${escapeHtml(germanDate(input.issuedOn))} über ${escapeHtml(amount)} ist der Betrag noch offen. Fällig war der ${escapeHtml(germanDate(input.dueOn))}.</p><p>Die Rechnung laden Sie hier herunter:<br><a href="${escapeHtml(input.url)}">${escapeHtml(input.url)}</a></p>`;
+  const html = `<p>${escapeHtml(greeting)}</p><p>zu unserer Rechnung ${escapeHtml(input.number)} vom ${escapeHtml(germanDate(input.issuedOn))} über ${escapeHtml(amount)} ist der Betrag noch offen.</p>${mailFacts(
+    [
+      ['Nummer', input.number],
+      ['Datum', germanDate(input.issuedOn)],
+      ['Betrag', amount],
+      ['Fällig', germanDate(input.dueOn)],
+    ],
+  )}<p>Die Rechnung laden Sie hier herunter:</p>${mailButton(input.url, 'Rechnung herunterladen')}`;
   return { subject: `Zahlungserinnerung zu Rechnung ${input.number}`, text, html };
 }
 
@@ -58,12 +74,4 @@ function euro(amount: string): string {
   const [whole, fraction = '00'] = amount.split('.');
   const cents = BigInt(whole || '0') * 100n + BigInt(fraction.padEnd(2, '0').slice(0, 2));
   return formatEuro(cents);
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
 }

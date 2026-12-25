@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.20 (Stand: 25. Dezember 2026)
+SPEC Version: 0.24 (Stand: 25. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -53,7 +53,7 @@ Nicht im Scope (vorerst):
 | Patientenportal | Login, Termine einsehen, Rechnungen/Dokumente herunterladen |
 | Statistiken | Umsatz, Auslastung, häufige Behandlungen, offene Rechnungen |
 | DSGVO | Einwilligungen, Löschkonzepte, Audit-Logs |
-| Administration | Einstellungen, Firmen/Praxisdaten, Logo, App-Icon, Anwendungsname, Termineinstellungen, Rechnungslayout, Nummernkreis, Schriften, Briefpapier, Debug-Modus, Vorlagen |
+| Administration | Einstellungen, Firmen/Praxisdaten, Logo, App-Icon, Anwendungsname, Termineinstellungen, Wochenkapazität, Rechnungslayout, Nummernkreis, Schriften, Briefpapier, Debug-Modus, Vorlagen |
 
 ### 2.2 Out of Scope (vorerst)
 
@@ -83,7 +83,7 @@ Optional: Telefon, Anrede, Notizen. Einwilligungen stehen in Abschnitt 3.7.
 
 Die Liste filtert standardmäßig auf aktive Patienten. Die Suche trifft einen Teil des Namens oder der E-Mail, ohne Groß- und Kleinschreibung. Eine Seite enthält 30 Zeilen.
 
-Die Detailseite zeigt die Stammdaten, den Aktiv-Schalter, die Sitzungen und Kennzahlen: offene Rechnungen, letzte Sitzung, nächster Termin. Offene Rechnungen zählen Rechnungen dieses Patienten, deren Zahlungserinnerung nicht erledigt ist. Ohne solche Rechnung ist der Wert 0. Die letzte Sitzung ist das Datum der neuesten Sitzungsnotiz und bleibt leer, solange keine Sitzung existiert. Der nächste Termin ist der früheste Beginn ab jetzt. Bei einem extern geänderten Termin zählt die vorgeschlagene Zeit, sonst der bestätigte Beginn. Extern gelöschte Termine zählen nicht. Die Kennzahl bleibt leer, wenn kein solcher Termin existiert.
+Die Detailseite zeigt die Stammdaten, den Aktiv-Schalter, die Sitzungen und Kennzahlen: offene Rechnungen, letzte Sitzung, nächster Termin. Offene Rechnungen zählen Rechnungen dieses Patienten mit Zahlungsstatus offen. Ohne solche Rechnung ist der Wert 0. Die letzte Sitzung ist das Datum der neuesten Sitzungsnotiz und bleibt leer, solange keine Sitzung existiert. Der nächste Termin ist der früheste Beginn ab jetzt. Bei einem extern geänderten Termin zählt die vorgeschlagene Zeit, sonst der bestätigte Beginn. Extern gelöschte und abgesagte Termine zählen nicht. Die Kennzahl bleibt leer, wenn kein solcher Termin existiert.
 
 Jede Änderung schreibt ein AuditEvent mit dem Anzeigenamen der Sitzung als Akteur und dem Zeitpunkt. Der Verlauf steht auf der Detailseite.
 
@@ -147,7 +147,7 @@ Pflicht beim Ausfüllen und beim Ändern:
 - Datum: Kalendertag der Erhebung, nicht vor dem 1. Januar 1900 und nicht nach dem heutigen Tag in Europe/Berlin.
 - Jede Pflichtantwort. Optionale Antworten dürfen leer sein.
 
-Die Patientenseite zeigt alle Anamnesen dieses Patienten, neueste zuerst: Datum absteigend, am selben Tag die höhere Id zuerst. Die Zeile zeigt Datum, Vorlagenname und einen Auszug der ersten gefüllten Textantwort.
+Die Patientenseite zeigt alle Anamnesen dieses Patienten, neueste zuerst: Datum absteigend, am selben Tag die höhere Id zuerst. Die Zeile zeigt Datum, Vorlagenname, Status und einen Auszug der ersten gefüllten Textantwort. Der Status ist „in der Praxis ausgefüllt“, „offen“, „begonnen“ oder „beendet am“ mit dem Tag der letzten abgeschlossenen Version. Bei offenen und begonnenen Bögen stehen das Datum der Zuweisung und das Ablaufdatum des Portal-Links.
 
 Anlegen und Ändern einer Vorlage, der Aktiv-Schalter, Anlegen und Ändern einer ausgefüllten Anamnese, die Zuweisung an einen Patienten und „Anamnese beendet“ schreiben ein AuditEvent mit Akteur, Zeitpunkt und dem Stand davor und danach. Eine unveränderte Speicherung schreibt keins. Das sofortige Speichern einzelner Antworten im Portal schreibt keins. Jeder angemeldete Mitarbeiter darf Anamnesen anlegen, ändern und zuweisen. Vorlagen pflegt nur die Rolle Administrator.
 
@@ -157,7 +157,7 @@ Ein angemeldeter Mitarbeiter weist eine aktive Vorlage einem Patienten zu. Dabei
 
 Die E-Mail des Patienten muss gültig sein. Fehlt sie oder ist sie ungültig, wird die Zuweisung abgelehnt. Es entsteht keine Anamnese und es geht keine Mail hinaus.
 
-Ist die Adresse gültig, geht eine E-Mail mit einem persönlichen Link zur Portal-Anmeldung hinaus. Der Link gilt sieben Tage und nur einmal. Er meldet genau diesen Patienten an. Die Sitzung ist von der Mitarbeiter-Sitzung getrennt und folgt der konfigurierten Gültigkeit. Steht in der Konfiguration eine öffentliche Adresse, verwendet der Link diese, sonst die Adresse des Aufrufs.
+Ist die Adresse gültig, geht eine E-Mail mit einem persönlichen Link zur Portal-Anmeldung hinaus. Der Link gilt sieben Tage und nur einmal. Die Mail sagt, dass der Link nur einmal gilt und der Patient den Bogen später über die Anmeldung mit seiner E-Mail-Adresse wieder öffnet, sobald der Zugang eingerichtet ist. Er meldet genau diesen Patienten an. Die Sitzung ist von der Mitarbeiter-Sitzung getrennt und folgt der konfigurierten Gültigkeit. Steht in der Konfiguration eine öffentliche Adresse, verwendet der Link diese, sonst die Adresse des Aufrufs.
 
 Schlägt der Versand fehl, wird die Zuweisung nicht gespeichert. Ist der Versand-Debugmodus an, schreibt die Anwendung die Mail nach `/_debug/` und behandelt sie als zugestellt.
 
@@ -167,7 +167,7 @@ Das Portal zeigt diesem Patienten nur die ihm zugewiesenen Anamnesen. Die Seite 
 
 Jede Änderung einer Antwort wird sofort gespeichert. Während des Ausfüllens gibt es keinen Speichern-Button. Pflichtfelder dürfen leer bleiben, bis der Patient den Bogen abschließt. Ein gesetzter Wert muss zum Feldtyp passen. Das sofortige Speichern legt keine Version an.
 
-Die Schaltfläche „Anamnese beendet“ übernimmt den aktuellen Stand als neue Version mit Zeitstempel und kehrt zur Auswahl zurück. Die Antworten bleiben auf dem Bogen. Der Patient kann ihn danach weiter ändern. Jedes weitere Bestätigen legt eine weitere Version an, auch wenn die Antworten gleich geblieben sind. Akteur des AuditEvents ist der Name des Patienten.
+Die Schaltfläche „Bogen abschließen und an die Praxis senden“ fragt nach, nennt leere Felder und übernimmt den aktuellen Stand als neue Version mit Zeitstempel. Danach erscheint die Meldung „Vielen Dank. Ihre Angaben sind bei der Praxis angekommen.“ und der Hinweis, dass sich der Bogen weiter ändern lässt. Die Antworten bleiben auf dem Bogen. Jedes weitere Bestätigen legt eine weitere Version an, auch wenn die Antworten gleich geblieben sind. Akteur des AuditEvents ist der Name des Patienten. Fehlt der Bogen, fehlt auch die Schaltfläche.
 
 Mitarbeiter sehen an der Anamnese die Versionen mit Zeitstempel. Zwei Versionen lassen sich gegenüberstellen. Geänderte Antworten sind hervorgehoben. Vor der zweiten Version gibt es keinen Vergleich. Der aktuelle Stand kann von der letzten Version abweichen, solange der Patient nach einem Abschluss weiter geschrieben und noch nicht erneut beendet hat. Eine vom Mitarbeiter selbst ausgefüllte Anamnese hat keine solchen Versionen.
 
@@ -202,7 +202,7 @@ Beim Anlegen eines Termins schlägt die Oberfläche das Ende als Beginn plus Sta
 
 **Terminerinnerungen**
 
-Ein Job prüft alle 15 Minuten in Europe/Berlin. Er versendet eine E-Mail an den Patienten, sobald der Berliner Kalendertag den Erinnerungstag erreicht oder überschritten hat und der Beginn noch nicht erreicht ist. Der Erinnerungstag ist der Berliner Kalendertag des Beginns minus den gespeicherten Erinnerungszeitraum. Nur bestätigte Termine erhalten eine Erinnerung. Extern geänderte und extern gelöschte Termine erhalten keine. Jeder Termin erhält höchstens eine Erinnerung je Beginn. Ändert sich der Beginn, darf erneut erinnert werden. Im Versand-Debugmodus liegt die Mail unter `/_debug/`. Schlägt der Versand fehl, bleibt die Erinnerung offen und der nächste Lauf versucht sie erneut.
+Ein Job prüft alle 15 Minuten in Europe/Berlin. Er versendet eine E-Mail an den Patienten, sobald der Berliner Kalendertag den Erinnerungstag erreicht oder überschritten hat und der Beginn noch nicht erreicht ist. Der Erinnerungstag ist der Berliner Kalendertag des Beginns minus den gespeicherten Erinnerungszeitraum. Nur bestätigte Termine erhalten eine Erinnerung. Extern geänderte, extern gelöschte und abgesagte Termine erhalten keine. Jeder Termin erhält höchstens eine Erinnerung je Beginn. Ändert sich der Beginn, darf erneut erinnert werden. Im Versand-Debugmodus liegt die Mail unter `/_debug/`. Schlägt der Versand fehl, bleibt die Erinnerung offen und der nächste Lauf versucht sie erneut.
 
 Ein Termin gehört zu genau einem Patienten. Neue Termine und ein Wechsel des Patienten sind nur mit einem aktiven Patienten möglich. Ein bereits zugeordneter inaktiver Patient darf bleiben.
 
@@ -219,12 +219,17 @@ Status:
 - `confirmed` (bestätigt)
 - `externally_changed` (extern geändert). Beginn und Ende bleiben die letzte bestätigte Zeit. Die externe Zeit liegt als Vorschlag daneben.
 - `externally_deleted` (extern gelöscht)
+- `cancelled` (abgesagt)
 
-Die Übersicht zeigt Termine ab heute in Europe/Berlin, 30 Zeilen, Beginn aufsteigend. Filter sind Zeitraum, Patient und Status. Die Patientenseite zeigt die kommenden Termine dieses Patienten.
+Die Übersicht zeigt Termine ab heute in Europe/Berlin, 30 Zeilen, Beginn aufsteigend. Filter sind Zeitraum, Patient, Status und die Schnellwahl Kommende, Vergangene oder Alle. Ohne Datumsfilter und bei Kommende lautet die Zählzeile „Termine ab heute“. Bei einem Datumsfilter lautet sie „Termine im gewählten Zeitraum“. Die Liste lädt erst, wenn Von und Bis leer oder vollständige Kalendertage ab 1900 sind. Die Übersicht schaltet zwischen Woche, Tag und Liste. Die letzte Wahl bleibt im Browser. Ein Klick auf einen Termin öffnet ihn. Ein Klick auf eine freie Zeit öffnet „Termin anlegen“ mit diesem Beginn. „Heute“ steht neben der Kalenderwochen-Wahl, auch beim Anlegen und Ändern. Die Patientenseite zeigt die kommenden Termine dieses Patienten.
+
+Ist kein CalDAV-Kalender eingerichtet, erscheint kein Hinweis, der Termin sei noch nicht im Kalender. Ist einer eingerichtet und der bestätigte Termin noch nicht geschrieben, lautet der Hinweis „Noch nicht mit dem externen Kalender abgeglichen.“ und nennt den letzten erfolgreichen Abgleich, soweit einer vorliegt.
+
+Ein bestätigter Termin lässt sich absagen, getrennt vom Löschen. Der Status wird `cancelled` (abgesagt). Pflicht ist die Angabe, ob der Patient oder die Praxis absagt. Der Grund ist optional und hat höchstens 500 Zeichen. Abgesagte Termine erscheinen in Liste und Wochenkalender abgesetzt, zählen nicht als Überschneidung, erzeugen keine Erinnerung und sind nicht der nächste Termin. Das Portal zeigt sie nicht. Beim Absagen entfernt die Anwendung den Eintrag aus dem CalDAV-Kalender, soweit er dort steht. Der Abgleich schreibt einen abgesagten Termin nicht erneut und legt dafür keine Aufgabe an. Ein abgesagter Termin lässt sich nicht ändern.
 
 „Termin anlegen“ auf der Patientenseite öffnet das Formular mit diesem Patienten vorausgewählt. Der Patient bleibt änderbar. Ohne diesen Einstieg bleibt die Auswahl leer.
 
-Beim Anlegen und Ändern zeigt die Oberfläche eine Wochenansicht in Europe/Berlin mit Kalenderwochen-Auswahl. Sichtbar sind die belegenden Termine der Woche: bestätigt mit der bestätigten Zeit, extern geändert mit der vorgeschlagenen Zeit. Extern gelöschte Termine erscheinen nicht. Ein Klick auf eine freie Zeit setzt den Beginn; fehlt ein gültiges Ende oder liegt es nicht nach dem Beginn, gilt die Standardlänge aus den Termineinstellungen. Überlappt der Entwurf einen anderen belegenden Termin, sind die betroffenen Termine hervorgehoben und eine Warnung erscheint. Speichern bleibt nach Bestätigung möglich. Die Anlage und das Ändern bleiben ohne Kalenderansicht möglich, auch wenn die Wochenansicht nicht geladen werden kann. Auf schmalen Displays bleibt die Ansicht bedienbar, mit Tageswahl innerhalb der Woche.
+Beim Anlegen und Ändern zeigt die Oberfläche eine Wochenansicht in Europe/Berlin mit Kalenderwochen-Auswahl und der Schaltfläche „Heute“. Sichtbar sind die belegenden Termine der Woche: bestätigt mit der bestätigten Zeit, extern geändert mit der vorgeschlagenen Zeit. Extern gelöschte Termine erscheinen nicht. Abgesagte Termine erscheinen abgesetzt und zählen nicht als Überschneidung. Auf breiten Bildschirmen stehen Formular und Kalender nebeneinander, auf schmalen zuerst das Formular. Der Kalender bleibt in der Höhe begrenzt und zeigt die üblichen Praxiszeiten. Ein Klick auf eine freie Zeit setzt den Beginn; fehlt ein gültiges Ende oder liegt es nicht nach dem Beginn, gilt die Standardlänge aus den Termineinstellungen. Überlappt der Entwurf einen anderen belegenden Termin, sind die betroffenen Termine hervorgehoben und eine Warnung erscheint. Speichern bleibt nach Bestätigung möglich. Die Anlage und das Ändern bleiben ohne Kalenderansicht möglich, auch wenn die Wochenansicht nicht geladen werden kann. Auf schmalen Displays bleibt die Ansicht bedienbar, mit Tageswahl innerhalb der Woche.
 
 Jeder angemeldete Mitarbeiter darf Termine anlegen, ändern und externe Änderungen entscheiden. Anlegen, Ändern, die Entscheidung und der erkannte externe Wechsel schreiben ein AuditEvent. Der Abgleich selbst ist der Akteur „CalDAV-Abgleich“.
 
@@ -264,15 +269,15 @@ Die technische Strecke folgt OIM: PDF mit Briefbogen und GiroCode, YAML-Archiv, 
 
 **Aussteller und Berechtigung**
 
-Die Praxis ist die Ausstellerin. Name, Straße, PLZ und Ort stehen auf der Rechnung. E-Mail und Telefon der Praxis sind optional. Administrator und Heilpraktiker stellen aus, ändern die Praxisdaten dabei mit und versenden Erinnerungen. Der Assistent sieht Rechnungen und lädt die PDF, stellt aber nicht aus und erinnert nicht.
+Die Praxis ist die Ausstellerin. Name, Straße, PLZ und Ort stehen auf der Rechnung. E-Mail und Telefon der Praxis sind optional. Die Praxisdaten pflegt nur die Administration, nicht das Rechnungsformular. Administrator und Heilpraktiker stellen aus und versenden Erinnerungen. Der Assistent sieht Rechnungen und lädt die PDF, stellt aber nicht aus und erinnert nicht. Fehlen Name, Straße, PLZ oder Ort, lehnt die Ausstellung ab und verweist auf die Praxisdaten.
 
 **Rechnung**
 
-Eine Rechnung gehört zu einem aktiven Patienten mit gültiger E-Mail. Sie hat einen Titel und mindestens eine, höchstens 40 Positionen. Das Ausstellungsdatum ist der heutige Tag in Europe/Berlin. Die Nummer folgt dem Nummernkreis aus der Administration. Das Muster darf die Variablen `{nummer}`, `{jahr}`, `{monat}` und `{tag}` enthalten. `{nummer}` ist die laufende Zahl, standardmäßig vierstellig; `{nummer:n}` setzt die Stellenzahl. Die Voreinstellung ist `RE-{jahr}-{nummer}` und ergibt weiter `RE-2026-0001`. Enthält das Muster `{jahr}`, beginnt die laufende Zahl in jedem Kalenderjahr neu, sonst läuft sie fort. Die Startnummer gilt für die erste Rechnung dieses Kreises, Standard 1. Wird die Startnummer später höher gesetzt als die zuletzt vergebene Zahl, beginnt die nächste Rechnung bei der Startnummer. Eine bereits vergebene Nummer wird nicht erneut verwendet. Das Muster ergibt 1 bis 40 Zeichen aus Buchstaben, Ziffern, Punkt, Unterstrich und Bindestrich. Eine Lücke nach einem fehlgeschlagenen Versand ist zulässig. Das Zahlungsziel kommt aus der Administration, Standard 14 Tage, zulässig 0 bis 365. Beim Anlegen einer Rechnung ist das Feld Name der Praxis leer. Die übrigen Praxisdaten dürfen vorausgefüllt sein. Ohne Namen wird die Ausstellung abgelehnt.
+Eine Rechnung gehört zu einem aktiven Patienten mit gültiger E-Mail. Sie hat einen Titel und mindestens eine, höchstens 40 Positionen. Das Ausstellungsdatum ist der heutige Tag in Europe/Berlin. Die Nummer folgt dem Nummernkreis aus der Administration. Das Muster darf die Variablen `{nummer}`, `{jahr}`, `{monat}` und `{tag}` enthalten. `{nummer}` ist die laufende Zahl, standardmäßig vierstellig; `{nummer:n}` setzt die Stellenzahl. Die Voreinstellung ist `RE-{jahr}-{nummer}` und ergibt weiter `RE-2026-0001`. Enthält das Muster `{jahr}`, beginnt die laufende Zahl in jedem Kalenderjahr neu, sonst läuft sie fort. Die Startnummer gilt für die erste Rechnung dieses Kreises, Standard 1. Wird die Startnummer später höher gesetzt als die zuletzt vergebene Zahl, beginnt die nächste Rechnung bei der Startnummer. Eine bereits vergebene Nummer wird nicht erneut verwendet. Das Muster ergibt 1 bis 40 Zeichen aus Buchstaben, Ziffern, Punkt, Unterstrich und Bindestrich. Eine Lücke nach einem fehlgeschlagenen Versand ist zulässig. Das Zahlungsziel kommt aus der Administration, Standard 14 Tage, zulässig 0 bis 365. Das Rechnungsformular zeigt die gespeicherten Praxisdaten nur lesend. Menge und Einzelpreis nehmen Komma oder Punkt als Dezimaltrennzeichen. Vor dem Ausstellen zeigt die Oberfläche Zeilensummen, Netto, MwSt. und Gesamtbetrag und fragt Patient, E-Mail und Betrag nach.
 
 **Position**
 
-Eine Position hat Text, Menge, Einheit und Einzelpreis. Der Einzelpreis ist netto, mit zwei Nachkommastellen, nicht negativ. Die Menge ist größer als null und hat höchstens drei Nachkommastellen. Die Einheit hat höchstens 20 Zeichen. Fehlt sie, gilt „Stück“.
+Eine Position hat Text, Menge, Einheit und Einzelpreis. Der Einzelpreis ist netto, mit zwei Nachkommastellen, nicht negativ. Die Menge ist größer als null und hat höchstens drei Nachkommastellen. Komma und Punkt gelten als Dezimaltrennzeichen. Die Einheit hat höchstens 20 Zeichen. Fehlt sie, gilt „Stück“.
 
 Eine Position kann eine nicht abgerechnete Sitzung desselben Patienten übernehmen. Der vorgeschlagene Text nennt den Sitzungstag, die Dauer und den Inhalt. Die Menge ist die Dauer in Minuten, die Einheit ist „Min.“. Der Preis wird dazu erfasst. Der Text darf vor dem Ausstellen geändert werden, die Menge nicht. Mit der Ausstellung wird die Sitzung abgerechnet. Ist sie schon abgerechnet oder schon einer Rechnung zugeordnet, lehnt die Anwendung die Übernahme ab.
 
@@ -286,21 +291,31 @@ Kleingewerbe nach § 19 UStG ist ein Schalter in der Administration, standardmä
 
 Die Ausstellung speichert die Rechnung, schreibt PDF und YAML und versendet die Mail mit dem Download-Link. Schlägt der Versand fehl, entsteht keine Rechnung und keine Sitzung wird abgerechnet. Im Versand-Debugmodus geht keine Mail an die Patientenadresse. PDF und YAML liegen dann unter `{Rechnungen}/_debug/{Jahr}/`, die Mail unter `/_debug/`. Sonst liegen PDF und YAML unter `{Rechnungen}/{Jahr}/` und die Mail geht an die Patientenadresse.
 
-Das YAML hat Version 1 und enthält Aussteller, Patient, Positionen, Steuersätze und Summen. Die PDF folgt dem Rechnungslayout aus Abschnitt 3.12: Formatgröße, Adressfeld, Datenblock, Inhaltsbeginn, GiroCode und Seitenzahl stehen am gespeicherten Stand. Der Rechnungstext verwendet die gewählte Schriftfamilie aus Abschnitt 3.12, sonst die bisherige Standardschrift. Liegt ein Briefbogen der ersten Seite vor, liegt er unter dem Inhalt. Fehlt er, entsteht der Briefbogen aus den Praxisdaten; ein vorhandenes Praxis-Logo steht darauf. Die Folgeseite nutzt ihren eigenen Bogen, sonst den der ersten Seite, sonst denselben gezeichneten Bogen. Liegen Kontoinhaber, IBAN, BIC und ein positiver Bruttobetrag vor, enthält sie einen GiroCode nach EPC069-12. ZUGFeRD ist standardmäßig aus. Ist es an, hängt die Anwendung `factur-x.xml` im Profil EN 16931 an die PDF. Dafür brauchen Praxis und Patient eine Anschrift. Bankverbindung, USt-IdNr., Nummernkreis und Startnummer liegen in der Administration. Eine bereits ausgestellte PDF bleibt unverändert.
+Das YAML hat Version 1 und enthält Aussteller, Patient, Positionen, Steuersätze und Summen. Die PDF folgt dem Rechnungslayout aus Abschnitt 3.12: Formatgröße, Adressfeld, Datenblock, Inhaltsbeginn, GiroCode und Seitenzahl stehen am gespeicherten Stand. Die Beschreibung ist die breiteste Spalte der Positionstabelle, die Zahlenspalten bleiben so schmal wie nötig. Der Rechnungstext verwendet die gewählte Schriftfamilie aus Abschnitt 3.12, sonst die bisherige Standardschrift. Liegt ein Briefbogen der ersten Seite vor, liegt er unter dem Inhalt. Fehlt er, entsteht der Briefbogen aus den Praxisdaten; ein vorhandenes Praxis-Logo steht darauf. Die Folgeseite nutzt ihren eigenen Bogen, sonst den der ersten Seite, sonst denselben gezeichneten Bogen. Liegen Kontoinhaber, IBAN, BIC und ein positiver Bruttobetrag vor, enthält sie einen GiroCode nach EPC069-12. ZUGFeRD ist standardmäßig aus. Ist es an, hängt die Anwendung `factur-x.xml` im Profil EN 16931 an die PDF. Dafür brauchen Praxis und Patient eine Anschrift. Bankverbindung, USt-IdNr., Nummernkreis und Startnummer liegen in der Administration. Eine bereits ausgestellte PDF bleibt unverändert.
 
 **Download**
 
 Der Link ist öffentlich, ohne Mitarbeiter-Anmeldung, und gilt für genau diese Rechnung. Der Aufruf sendet einen sechsstelligen Code an die Rechnungs-E-Mail. Der Code gilt 15 Minuten. Ein neuer Code in der ersten Minute ersetzt den laufenden nicht. Fünf Fehlversuche sperren ihn. Danach ist die PDF herunterladbar, für 30 Minuten in diesem Browser. Im Versand-Debugmodus liegt auch die Code-Mail unter `/_debug/` und geht nicht an die Patientenadresse.
 
+**Zahlung**
+
+Der Zahlungsstatus ist offen oder bezahlt. Eine neue Rechnung ist offen. „Als bezahlt markieren“ setzt den Status auf bezahlt und speichert das Zahlungsdatum als heutigen Tag in Europe/Berlin. „Zahlung zurücksetzen“ setzt den Status wieder auf offen und löscht das Zahlungsdatum. Beides verlangt eine Bestätigung und schreibt ein AuditEvent. Eine bezahlte Rechnung zählt nicht als offen.
+
 **Zahlungserinnerung**
 
-Der Status ist offen, gesendet oder erledigt. Eine neue Rechnung ist offen. Der manuelle Versand setzt den Status auf gesendet und verschickt eine Mail, im Debugmodus nur die Ablage. Erledigt schließt die Rechnung ohne weiteren Versand. Eine erledigte Rechnung zählt nicht als offen. Eine Erinnerung an eine erledigte Rechnung wird abgelehnt.
+Der Status der Zahlungserinnerung ist offen, gesendet oder erledigt. Eine neue Rechnung ist offen. Der manuelle Versand setzt den Status auf gesendet und verschickt eine Mail, im Debugmodus nur die Ablage. Erledigt schließt nur die Erinnerung, nicht die Zahlung. Eine Erinnerung an eine bezahlte Rechnung oder an eine erledigte Erinnerung wird abgelehnt. Die Detailseite zeigt den zuletzt gesendeten Stand und erlaubt, die Rechnung erneut zu senden. Der Download-Link erscheint mit der vollständigen Adresse und lässt sich kopieren.
 
-Ausstellung, der Statuswechsel und die Abrechnung der übernommenen Sitzung schreiben ein AuditEvent.
+**Liste**
+
+Die Rechnungsliste sucht nach Nummer und Patientenname, filtert nach Zahlungsstatus, Erinnerungsstatus und Zeitraum und zeigt das Fälligkeitsdatum. Überfällige unbezahlte Rechnungen sind hervorgehoben. Die Kachel „Offene Rechnungen“ auf der Übersicht öffnet die Liste mit dem Filter Zahlungsstatus offen.
+
+Ausstellung, Zahlungswechsel, Erinnerungswechsel und die Abrechnung der übernommenen Sitzung schreiben ein AuditEvent.
 
 ### 3.5 Patientenportal
 
-Eigener Login-Bereich, getrennt von den Mitarbeiterkonten. Die Sitzung folgt der konfigurierten Gültigkeit. Ein Portal-Cookie öffnet keine Mitarbeiter-Schnittstelle. Ein Mitarbeiter-Cookie öffnet keine Portal-Schnittstelle.
+Eigener Login-Bereich, getrennt von den Mitarbeiterkonten. Die Sitzung folgt der konfigurierten Gültigkeit. Das Portal nutzt das Cookie `hp.portal.sid`, die Mitarbeiterverwaltung `hp.sid`. An- und Abmelden im einen Bereich beendet die Sitzung des anderen nicht. Ein Portal-Cookie öffnet keine Mitarbeiter-Schnittstelle. Ein Mitarbeiter-Cookie öffnet keine Portal-Schnittstelle.
+
+Oben auf allen Portalseiten stehen Logo und Praxisname. Ohne Logo bleibt der Praxisname. Unten stehen Praxisname, Anschrift, Telefon und E-Mail, soweit gepflegt, dazu Impressum und Datenschutz mit denselben Angaben. Einladung und Anmeldung stehen als Karte in der Seitenmitte. Name, Logo und diese Praxisangaben sind ohne Sitzung lesbar.
 
 **Konto**
 
@@ -308,7 +323,9 @@ Höchstens ein Portal-Konto je Patient. Patienten haben kein Passwort. Die Anmel
 
 **Einladung**
 
-Ein angemeldeter Mitarbeiter sendet die Einladung von der Patientenseite. Ohne gültige E-Mail gibt es keine Einladung und keine Mail. Die Mail enthält einen einmaligen Link zur Bestätigung der E-Mail-Adresse. Der Link gilt sieben Tage und nur einmal. Der Patient bestätigt die Adresse. Es wird kein Passwort gesetzt. Danach meldet er sich mit einem Einmalcode an.
+Ein angemeldeter Mitarbeiter sendet die Einladung von der Patientenseite. Ohne gültige E-Mail gibt es keine Einladung und keine Mail. Die Mail enthält einen einmaligen Link zur Bestätigung der E-Mail-Adresse. Der Link gilt sieben Tage und nur einmal. Der Patient bestätigt die Adresse. Es wird kein Passwort gesetzt. Danach meldet er sich mit einem Einmalcode an. Nach der Bestätigung heißt die Überschrift „E-Mail-Adresse bestätigt“. Die Anmeldung übernimmt die bestätigte Adresse, ohne sie in die URL zu schreiben. Ein ungültiger oder schon benutzter Link bietet „Mit E-Mail-Adresse anmelden“ und den Hinweis, dass Links nur einmal gelten.
+
+Die Patientenseite zeigt den Stand des Portal-Kontos. Nach dem Versand stehen Empfängeradresse, Zeitpunkt und Ablauf des Links. Die Schaltfläche heißt dann „Einladung erneut senden“, ist zweitrangig und verlangt eine Rückfrage. Ein Anamnese-Link ist ein einmaliger Zugang zum Ausfüllen und richtet kein Portal-Konto ein.
 
 Eine erneute Einladung vor der Bestätigung ersetzt den bisherigen Link. Ist die Adresse schon bestätigt, ändert eine neue Einladung nichts und geht nicht hinaus.
 
@@ -316,7 +333,7 @@ Schlägt der Versand fehl, bleibt der bisherige Stand. Es entsteht kein neues Ko
 
 **Anmeldung**
 
-Der Patient gibt seine E-Mail-Adresse ein. Die Antwort ist immer dieselbe und nennt nicht, ob ein Konto existiert. Nur ein bestätigtes Konto eines aktiven Patienten erhält eine Mail. Die Mail enthält einen sechsstelligen Code. Der Code gilt zehn Minuten und nur einmal. Gespeichert wird nur der Hash. Ein neuer Code macht ältere unbenutzte Codes desselben Kontos ungültig.
+Der Patient gibt seine E-Mail-Adresse ein. Die Antwort ist immer dieselbe und nennt nicht, ob ein Konto existiert. Im Code-Schritt steht die eingegebene Adresse mit der Möglichkeit, sie zu ändern, und der Hinweis, auch im Spam-Ordner nachzusehen. Nur ein bestätigtes Konto eines aktiven Patienten erhält eine Mail. Die Mail enthält einen sechsstelligen Code. Der Code gilt zehn Minuten und nur einmal. Gespeichert wird nur der Hash. Ein neuer Code macht ältere unbenutzte Codes desselben Kontos ungültig.
 
 Fünf falsche Eingaben sperren den laufenden Code. Ein falscher, abgelaufener, gesperrter oder schon benutzter Code wird abgelehnt. Es entsteht keine Sitzung. Nach dem richtigen Code entsteht eine serverseitige Sitzung über das HttpOnly-Cookie, getrennt von den Mitarbeiterkonten. Der Code ist danach verbraucht. Die Antwort bei einem Fehlversuch ist immer dieselbe.
 
@@ -332,7 +349,7 @@ Der einmalige Link aus der Zuweisung (Abschnitt 3.2) bleibt. Er meldet genau die
 
 Das Portal zeigt nur Daten dieses Patienten.
 
-- Termine: Titel, Beginn, Ende und Ort. Interne Notizen, Aufgaben und Kalenderdaten erscheinen nicht. Extern gelöschte Termine erscheinen nicht. Kein Anlegen und kein Ändern.
+- Termine: Titel, Beginn, Ende und Ort, mit Wochentag. Kommende Termine stehen zuerst, der nächste ist hervorgehoben. Vergangene Termine stehen darunter eingeklappt, der neueste zuerst. Interne Notizen, Aufgaben und Kalenderdaten erscheinen nicht. Extern gelöschte und abgesagte Termine erscheinen nicht. Kein Anlegen und kein Ändern.
 - Rechnungen: Nummer, Ausstellungsdatum, Titel und Bruttobetrag. Die PDF lässt sich herunterladen, ohne den Code aus Abschnitt 3.4. Eine fremde oder unbekannte Rechnung wird abgelehnt. Der öffentliche Download mit Code bleibt bestehen.
 - Dokumente: nur freigegebene, auch Rezepte. Die Liste zeigt, wo möglich, eine Vorschau: das Bild, die erste PDF-Seite oder den Anfang von Text und Markdown. PDF, Text und Markdown lassen sich im Browser anzeigen, PNG und JPEG als Bild. Die Datei lässt sich weiter herunterladen. Ein nicht freigegebenes oder fremdes Dokument wird abgelehnt.
 - Anamnesen: wie in Abschnitt 3.2.
@@ -343,7 +360,7 @@ Die Seiten sind auf schmalen Displays in einer Spalte bedienbar. Navigation, Lis
 
 **Dokumente am Patienten**
 
-Ein Dokument gehört zu genau einem Patienten. Pflicht sind ein Titel von 1 bis 200 Zeichen und eine Datei. Erlaubt sind PDF, PNG, JPEG, Text (`.txt`) und Markdown (`.md` oder `.markdown`), höchstens 15 MiB. Text und Markdown müssen gültiges UTF-8 ohne Nullbytes sein. Der Upload erfolgt über eine Drop-Fläche, per Ablegen und per Auswahl. Fehlt der Titel, gilt der Dateiname ohne Endung. Eine ungültige Datei wird mit einer verständlichen Meldung abgelehnt. Der Schalter „Im Portal freigeben“ ist zunächst aus. Anlegen, der Schalter und das Entfernen schreiben ein AuditEvent. Jeder angemeldete Mitarbeiter darf Dokumente anlegen, freigeben, anzeigen, herunterladen und entfernen. Die Liste zeigt, wo möglich, eine Vorschau: PNG und JPEG als kleines Bild, PDF als erste Seite, Text und Markdown als kurzer Textanfang. PDF erscheint eingebettet, Text als lesbarer Text, Markdown gerendert wie eine Sitzungsnotiz, PNG und JPEG als Bild. HTML in Text oder Markdown wird nicht ausgeführt. Deaktivieren des Patienten lässt die Dokumente bestehen. Eine Datei kann hochgeladen oder aus einer Vorlage erzeugt werden. Erzeugte Dokumente und Rezepte folgen Abschnitt 3.9 und denselben Regeln für Freigabe, Anzeige, Download und Entfernen.
+Ein Dokument gehört zu genau einem Patienten. Pflicht sind ein Titel von 1 bis 200 Zeichen und eine Datei. Erlaubt sind PDF, PNG, JPEG, Text (`.txt`) und Markdown (`.md` oder `.markdown`), höchstens 15 MiB. Text und Markdown müssen gültiges UTF-8 ohne Nullbytes sein. Der Upload erfolgt über eine Drop-Fläche, per Ablegen und per Auswahl. Fehlt der Titel, gilt der Dateiname ohne Endung. Nach der Dateiauswahl bleibt der Titel änderbar, gespeichert wird erst mit „Hochladen“. Der Titel eines gespeicherten Dokuments lässt sich ändern. Eine ungültige Datei wird mit einer verständlichen Meldung abgelehnt. Der Schalter „Im Portal freigeben“ ist zunächst aus. Anlegen, Titel, der Schalter und das Entfernen schreiben ein AuditEvent. Jeder angemeldete Mitarbeiter darf Dokumente anlegen, freigeben, anzeigen, herunterladen und entfernen. Die Liste zeigt, wo möglich, eine Vorschau: PNG und JPEG als kleines Bild, PDF als erste Seite, Text und Markdown als kurzer Textanfang. PDF erscheint eingebettet, Text als lesbarer Text, Markdown gerendert wie eine Sitzungsnotiz, PNG und JPEG als Bild. HTML in Text oder Markdown wird nicht ausgeführt. Deaktivieren des Patienten lässt die Dokumente bestehen. Eine Datei kann hochgeladen oder aus einer Vorlage erzeugt werden. Erzeugte Dokumente und Rezepte folgen Abschnitt 3.9 und denselben Regeln für Freigabe, Anzeige, Download und Entfernen.
 
 ### 3.6 Rollen
 
@@ -365,11 +382,11 @@ Eine Einwilligung gehört zu genau einem Patienten. Pflicht sind ein Betreff von
 
 **Audit**
 
-Jede Änderung an den Stammdaten schreibt ein AuditEvent mit Akteur, Zeitpunkt und dem Stand davor und danach. Das Öffnen der Patientenakte schreibt ein AuditEvent der Art Zugriff, mit Akteur und Zeitpunkt und ohne Feldwerte. Die Detailseite zeigt Änderungen und Zugriffe, neueste zuerst. Ein Zugriff erscheint als „Akte geöffnet“. Die endgültige Löschung entfernt diese Einträge, weil sie personenbezogene Inhalte tragen können. Das Löschprotokoll bleibt.
+Jede Änderung an den Stammdaten schreibt ein AuditEvent mit Akteur, Zeitpunkt und dem Stand davor und danach. Das Öffnen der Patientenakte schreibt ein AuditEvent der Art Zugriff, mit Akteur und Zeitpunkt und ohne Feldwerte. Die Detailseite zeigt Änderungen und Zugriffe, neueste zuerst. Ein Zugriff erscheint als „Akte geöffnet“. Zugriffe stehen hinter dem Filter „Zugriffe anzeigen“. Aufeinanderfolgende Zugriffe derselben Person erscheinen zusammengefasst. Zunächst sind die letzten Einträge sichtbar, weitere über „Mehr anzeigen“. Die endgültige Löschung entfernt diese Einträge, weil sie personenbezogene Inhalte tragen können. Das Löschprotokoll bleibt.
 
 **Löschkonzept**
 
-Deaktivieren bleibt wie in Abschnitt 3.1. Zusätzlich kann eine Löschung vorgemerkt werden. Die Vormerkung setzt den Patienten inaktiv und speichert den Zeitpunkt, den Akteur und das Fristende. Das Fristende ist der heutige Tag in Europe/Berlin plus die Aufbewahrung in ganzen Tagen. Die Voreinstellung sind 3650 Tage. Der Administrator stellt 1 bis 36500 Tage ein. Administrator und Heilpraktiker merken vor. Eine zweite Vormerkung wird abgelehnt. Der Assistent wird abgelehnt.
+Deaktivieren bleibt wie in Abschnitt 3.1. Zusätzlich kann eine Löschung vorgemerkt werden. Die Vormerkung setzt den Patienten inaktiv und speichert den Zeitpunkt, den Akteur und das Fristende. Das Fristende ist der heutige Tag in Europe/Berlin plus die Aufbewahrung in ganzen Tagen. Die Voreinstellung sind 3650 Tage. Der Administrator stellt 1 bis 36500 Tage ein. Die Wochenkapazität für die Auslastung liegt unter Termineinstellungen, nicht auf der Datenschutzseite. Administrator und Heilpraktiker merken vor. Eine zweite Vormerkung wird abgelehnt. Der Assistent wird abgelehnt.
 
 Solange die Löschung vorgemerkt ist, bleiben die Daten lesbar. Stammdaten und der Aktiv-Schalter sind gesperrt. Neue Sitzungen, Termine, Anamnesen, Therapiepläne, Dokumente, Rezepte, Rechnungen und Einwilligungen werden abgelehnt. Das Löschen einer Einwilligung wird ebenfalls abgelehnt. Der Widerruf hebt nur die Vormerkung auf. Der Patient bleibt inaktiv. Vormerkung und Widerruf schreiben ein AuditEvent.
 
@@ -383,7 +400,9 @@ Der Administrator führt die Verarbeiter. Pflicht sind ein Name von 1 bis 200 Ze
 
 ### 3.8 Debug-Modus
 
-Wie in OIM: Versand-Debugmodus fängt Mails ab und schreibt nach `/_debug/`. Zusätzlich Test-Patienten und Test-Logins möglich.
+Wie in OIM: Versand-Debugmodus fängt Mails ab und schreibt nach `/_debug/`. Abgelegt werden der Textteil und der HTML-Teil. Zusätzlich Test-Patienten und Test-Logins möglich.
+
+Jede ausgehende Mail nutzt dieselbe HTML-Vorlage: Kopf mit Praxis-Logo als eingebettetes PNG, sonst dem Praxisnamen, einspaltiger Inhalt, Schaltfläche für die Hauptaktion, Codes groß mit Gültigkeit, bei Rechnung und Zahlungserinnerung eine kurze Übersicht, Fuß mit Gruß und den gepflegten Praxisdaten. Der Textteil bleibt vollständig. Ohne Logo bleibt die Mail lesbar.
 
 ### 3.9 Vorlagen und Rezepte
 
@@ -410,7 +429,7 @@ Jeder angemeldete Mitarbeiter erzeugt aus einer aktiven Vorlage ein Dokument fü
 
 Der Titel hat 1 bis 200 Zeichen. Fehlt er, gilt der Name der Vorlage. Der Zusatztext ist optional und hat höchstens 20 000 Zeichen. Er ersetzt `{{text}}`. Enthält die Vorlage diesen Platzhalter nicht und ist der Zusatztext nicht leer, hängt die Anwendung ihn als eigenen Absatz an.
 
-Beim Erzeugen liest die Anwendung den aktuellen Text der Vorlage, ersetzt die Platzhalter und speichert den ersetzten Text, den Namen der Vorlage, die Art und eine PDF. Die PDF trägt das Briefpapier der Art aus Abschnitt 3.14, sonst den Briefbogen aus den Praxisdaten, im gespeicherten Format der Art, die Anschrift des Patienten, das Datum, die Art, den Titel und den ersetzten Text. Der Text verwendet dieselbe Schriftfamilie wie die Rechnung. Sie liegt als Dokument am Patienten. Die Freigabe ist zunächst aus.
+Die Vorschau vor dem Erzeugen zeigt den Text mit den Daten des Patienten und dem Zusatztext. Fehlen Briefpapier der Art und gepflegte Praxisdaten, weist die Oberfläche darauf hin. Der Startwert „Praxis“ gilt dabei als nicht gepflegt. Beim Erzeugen liest die Anwendung den aktuellen Text der Vorlage, ersetzt die Platzhalter und speichert den ersetzten Text, den Namen der Vorlage, die Art und eine PDF. Die PDF trägt das Briefpapier der Art aus Abschnitt 3.14, sonst den Briefbogen aus den Praxisdaten, im gespeicherten Format der Art, die Anschrift des Patienten, das Datum, die Art, den Titel und den ersetzten Text. Der Text verwendet dieselbe Schriftfamilie wie die Rechnung. Sie liegt als Dokument am Patienten. Die Freigabe ist zunächst aus.
 
 Eine spätere Änderung der Vorlage ändert bestehende Dokumente nicht. PDF und gespeicherter Text bleiben. Ein neu erzeugtes Dokument verwendet den neuen Text.
 
@@ -427,9 +446,9 @@ Rechnungspositionsvorlagen, die GebüH-Automatik und die Lagerverwaltung gehöre
 Die Übersicht zeigt jedem angemeldeten Mitarbeiter die Kennzahlen und drei Grafiken. Der Filter ist das Kalenderjahr. Voreinstellung ist das heutige Jahr in Europe/Berlin. Ein ungültiges Jahr wird abgelehnt.
 
 - Umsatz des gewählten Jahres und Umsatz gesamt. Beides ist die Summe der Bruttobeträge ausgestellter Rechnungen. Das Jahr ist das Rechnungsdatum. Der Gesamtumsatz hängt nicht am Filter.
-- Offene Rechnungen: Anzahl und Bruttosumme aller Rechnungen, deren Zahlungserinnerung nicht erledigt ist. Beides ist der aktuelle Stand und hängt nicht am Jahr.
-- Auslastung des gewählten Jahres in Prozent mit einer Nachkommastelle. Gebuchte Minuten geteilt durch die Kapazität. Ein Termin zählt mit der Dauer von Beginn bis Ende. Die Dauer zählt im Monat des Beginns. Extern gelöschte Termine zählen nicht. Bei einem extern geänderten Termin zählt die vorgeschlagene Zeit, sonst die bestätigte. Die Kapazität ist die Wochenkapazität in Minuten mal die Tage des Zeitraums, geteilt durch 7. Die Voreinstellung sind 2400 Minuten je Woche. Der Administrator stellt 60 bis 10080 Minuten ein. Ohne gebuchte Minuten ist die Auslastung 0.
-- Häufige Behandlungen: die Titel der Termine im gewählten Jahr, ohne Groß- und Kleinschreibung zusammengefasst, die acht häufigsten. Bei gleicher Anzahl entscheidet der Titel. Extern gelöschte Termine zählen nicht. Ein leerer Titel zählt nicht.
+- Offene Rechnungen: Anzahl und Bruttosumme aller Rechnungen mit Zahlungsstatus offen. Beides ist der aktuelle Stand und hängt nicht am Jahr. Die Kachel öffnet die gefilterte Rechnungsliste.
+- Auslastung des gewählten Jahres in Prozent mit einer Nachkommastelle. Gebuchte Minuten geteilt durch die Kapazität. Ein Termin zählt mit der Dauer von Beginn bis Ende. Die Dauer zählt im Monat des Beginns. Extern gelöschte und abgesagte Termine zählen nicht. Bei einem extern geänderten Termin zählt die vorgeschlagene Zeit, sonst die bestätigte. Die Kapazität ist die Wochenkapazität in Minuten mal die Tage des Zeitraums, geteilt durch 7. Die Voreinstellung sind 2400 Minuten je Woche. Der Administrator stellt 60 bis 10080 Minuten ein. Ohne gebuchte Minuten ist die Auslastung 0.
+- Häufige Behandlungen: die Titel der Termine im gewählten Jahr, ohne Groß- und Kleinschreibung zusammengefasst, die acht häufigsten. Bei gleicher Anzahl entscheidet der Titel. Extern gelöschte und abgesagte Termine zählen nicht. Ein leerer Titel zählt nicht.
 
 Die Grafiken zeigen den Umsatz je Monat, die Auslastung je Monat und die häufigen Behandlungen des gewählten Jahres. Ein Monat ohne Daten steht bei 0. Die Monatsauslastung rechnet mit den Tagen dieses Monats. Die Grafiken wechseln mit dem Jahr.
 
@@ -443,7 +462,7 @@ Der Name hat 1 bis 80 Zeichen. Der Seed-Name ist „Praxisverwaltung“. Er ersc
 
 **Praxis-Logo**
 
-Das Logo liegt unter `/data/branding/` als SVG, PNG oder WebP, höchstens 1 MB. Ein SVG darf kein Skript enthalten. Die Datei ersetzt das bisherige Logo. Das Original bleibt erhalten. Es erscheint in der Sidebar, auf der Login-Seite und auf dem Briefbogen der Rechnung. In der Sidebar steht es zentriert und proportional skaliert, bis etwa 150 bis 200 Pixel hoch, ohne die Navigation zu verdrängen. Auf der Login-Seite steht es zentriert und proportional, bis etwa 200 bis 300 Pixel hoch. Ein breites Logo nutzt die verfügbare Breite und bleibt dabei unverzerrt. Auf schmalen Ansichten bleibt es erkennbar, die Navigation bleibt bedienbar. Fehlt das Logo, bleibt die bisherige Textmarke in ihrer bisherigen Größe. Entfernen stellt diesen Stand wieder her. Die Anzeigegröße ändert die App-Icons nicht. Name und Logo sind ohne Sitzung lesbar, damit die Login-Seite sie zeigt. Der Upload und das Entfernen schreiben ein AuditEvent.
+Das Logo liegt unter `/data/branding/` als SVG, PNG oder WebP, höchstens 1 MB. Ein SVG darf kein Skript enthalten. Die Datei ersetzt das bisherige Logo. Das Original bleibt erhalten. Es erscheint in der Sidebar, auf der Login-Seite, im Patientenportal, in den Mails und auf dem Briefbogen der Rechnung. Für Mails entsteht eine PNG-Fassung, eingebettet ohne externes Nachladen. In der Sidebar steht es zentriert und proportional skaliert, bis etwa 150 bis 200 Pixel hoch, ohne die Navigation zu verdrängen. Auf der Login-Seite steht es zentriert und proportional, bis etwa 200 bis 300 Pixel hoch. Ein breites Logo nutzt die verfügbare Breite und bleibt dabei unverzerrt. Auf schmalen Ansichten bleibt es erkennbar, die Navigation bleibt bedienbar. Fehlt das Logo, bleibt die bisherige Textmarke in ihrer bisherigen Größe. Entfernen stellt diesen Stand wieder her. Die Anzeigegröße ändert die App-Icons nicht. Name und Logo sind ohne Sitzung lesbar, damit die Login-Seite sie zeigt. Der Upload und das Entfernen schreiben ein AuditEvent.
 
 **App-Icon**
 
@@ -453,15 +472,15 @@ Uploads erfolgen über Drop-Flächen. Eine ungültige Datei wird mit einer verst
 
 ### 3.12 Rechnungslayout
 
-Die Administration pflegt das Rechnungslayout der Praxis. Nur die Rolle Administrator ändert es. Die Oberfläche blendet den Bereich sonst aus, die Schnittstelle antwortet mit 403. Maße, Briefbogen und Schriften folgen dem Muster aus OIM, gelten aber für die eine Praxis.
+Die Administration pflegt das Rechnungslayout der Praxis. Nur die Rolle Administrator ändert es. Die Oberfläche blendet den Bereich sonst aus, die Schnittstelle antwortet mit 403. Maße folgen dem Muster aus OIM, gelten aber für die eine Praxis. Das Briefpapier der Rechnung und die Schriften liegen auf der Seite Briefpapier.
 
 **Formatgröße**
 
 Die Rechnung hat DIN A4, DIN A5 oder Letter. Die Voreinstellung ist DIN A4. Die Maße gelten in Millimetern auf dem gewählten Format. Ein Maß über den Seitenrand des Formats wird abgelehnt. Die Live-Vorschau zeigt dasselbe Format. Die nächste ausgestellte Rechnung verwendet die gespeicherte Formatgröße.
 
-**Briefbogen**
+**Briefpapier der Rechnung**
 
-Je Seite gibt es einen Briefbogen: erste Seite und Folgeseiten. Die Datei ist PDF oder SVG, höchstens 8 MB. Ein SVG darf kein Skript enthalten. Die Dateien liegen unter `/data/letterheads/`. Der Upload ersetzt den bisherigen Bogen derselben Seite. Entfernen stellt den gezeichneten Bogen aus den Praxisdaten wieder her, auf der Folgeseite zuerst den Bogen der ersten Seite. Uploads erfolgen über Drop-Flächen, per Ablegen und per Auswahl. Eine ungültige Datei wird mit einer verständlichen Meldung abgelehnt.
+Je Seite gibt es ein Briefpapier: erste Seite und Folgeseiten. Die Datei ist PDF oder SVG, höchstens 8 MB. Ein SVG darf kein Skript enthalten. Die Dateien liegen unter `/data/letterheads/`. Der Upload ersetzt das bisherige Briefpapier derselben Seite. Entfernen stellt den gezeichneten Bogen aus den Praxisdaten wieder her, auf der Folgeseite zuerst das Briefpapier der ersten Seite. Uploads erfolgen über Drop-Flächen, per Ablegen und per Auswahl. Eine ungültige Datei wird mit einer verständlichen Meldung abgelehnt.
 
 **Maße**
 
@@ -498,7 +517,7 @@ Aktivieren, Wechsel und Abschalten schreiben ein AuditEvent ohne Geheimnis und o
 
 ### 3.14 Briefpapier
 
-Die Administration hinterlegt je Art Brief, Attest, Einverständnis und Rezept ein eigenes Briefpapier. Nur die Rolle Administrator ändert es. Die Oberfläche blendet den Bereich sonst aus, die Schnittstelle antwortet mit 403. Das Briefpapier der Rechnung bleibt Abschnitt 3.12 und gilt nicht für diese Dokumente.
+Die Administration hinterlegt unter Briefpapier je Art Rechnung, Brief, Attest, Einverständnis und Rezept ein eigenes Briefpapier und die Schriftfamilie. Nur die Rolle Administrator ändert es. Die Oberfläche blendet den Bereich sonst aus, die Schnittstelle antwortet mit 403. „Für alle Dokumentarten übernehmen“ kopiert das Briefpapier der gewählten Art auf die übrigen Arten. Das Briefpapier der Rechnung bleibt in den Dateien von Abschnitt 3.12.
 
 **Formatgröße**
 
@@ -541,6 +560,32 @@ Speichern der Formatgröße, Upload und Entfernen schreiben ein AuditEvent.
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.24 – 25. Dezember 2026
+
+- Mails nutzen eine gemeinsame HTML-Vorlage mit Logo, Schaltfläche und Praxisdaten. Der Debugmodus legt auch den HTML-Teil ab.
+- Portal und Mitarbeiterverwaltung nutzen getrennte Sitzungs-Cookies.
+- Das Portal zeigt Praxis, Kontakt, getrennte Termine und einen Weg zurück zur Anmeldung. Der Anamnesebogen fragt vor dem Abschluss nach.
+- Die Terminübersicht hat Woche, Tag und Liste. Der Kalenderhinweis erscheint nur bei eingerichtetem CalDAV-Zugang.
+
+### 0.23 – 25. Dezember 2026
+
+- Die Anamnesenliste am Patienten zeigt den Ausfüllstand. Offene Bögen nennen Zuweisung und Ablauf des Links.
+- Der Portal-Bereich am Patienten zeigt Empfänger, Zeitpunkt und Ablauf der Einladung. Erneutes Senden verlangt eine Rückfrage. Der Anamnese-Link richtet kein Portal-Konto ein.
+
+### 0.22 – 25. Dezember 2026
+
+- Rechnungen haben den Zahlungsstatus offen oder bezahlt, getrennt von der Zahlungserinnerung. Offene Rechnungen zählen unbezahlte Rechnungen.
+- Die Rechnungsliste sucht und filtert. Die PDF gibt der Beschreibung die breiteste Spalte. Die Detailseite zeigt den vollständigen Download-Link.
+
+### 0.21 – 25. Dezember 2026
+
+- Praxisdaten liegen unter Administration. Das Rechnungsformular ändert sie nicht.
+- Termine lassen sich absagen. Abgesagte Termine belegen den Kalender nicht und gehen aus dem CalDAV-Kalender.
+- Menge und Einzelpreis nehmen Komma oder Punkt. Das Rechnungsformular zeigt Summen und fragt vor dem Ausstellen nach.
+- SMTP nutzt die Ports 25, 465 und 587. Port 465 spricht TLS von Beginn an, 25 und 587 STARTTLS.
+- Dokumenttitel bleiben nach der Dateiauswahl und nach dem Speichern änderbar.
+- Briefpapier und Schrift liegen auf einer gemeinsamen Seite, einschließlich der Rechnung.
 
 ### 0.20 – 25. Dezember 2026
 

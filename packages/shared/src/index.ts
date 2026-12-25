@@ -150,10 +150,14 @@ export interface AppConfig {
 }
 
 /** SMTP aus der Administration. Das Passwort steht hier nicht. */
+export const SMTP_PORTS = [25, 465, 587] as const;
+export type SmtpPort = (typeof SMTP_PORTS)[number];
+
 export interface SmtpSettingsView {
   host: string;
   port: number | null;
   secure: boolean;
+  requireTls: boolean;
   user: string;
   fromAddress: string;
   fromName: string;
@@ -164,10 +168,24 @@ export interface SmtpSettingsWrite {
   host: string;
   port: number;
   secure: boolean;
+  requireTls?: boolean;
   user: string;
   password: string | null;
   fromAddress: string;
   fromName: string;
+}
+
+export interface SmtpTestResult {
+  ok: true;
+}
+
+export interface PracticeRecord {
+  name: string;
+  street: string;
+  postalCode: string;
+  city: string;
+  email: string;
+  phone: string;
 }
 
 export interface MailDebugSettings {
@@ -287,8 +305,10 @@ export {
   APPOINTMENT_LOCATION_MAX,
   APPOINTMENT_NOTES_MAX,
   APPOINTMENT_PAGE_SIZE,
+  APPOINTMENT_CANCEL_BY,
   APPOINTMENT_STATUSES,
   APPOINTMENT_TASK_KINDS,
+  appointmentCancelByLabel,
   APPOINTMENT_TITLE_MAX,
   CALDAV_SYNC_JOB,
   CALDAV_SYNC_LABEL,
@@ -297,6 +317,7 @@ export {
   appointmentTaskKindLabel,
   syncRunStatusLabel,
   type AppointmentAuditChange,
+  type AppointmentCancelBy,
   type AppointmentCalendarItem,
   type AppointmentCalendarResponse,
   type AppointmentDecision,
@@ -446,7 +467,9 @@ export {
   ANAMNESIS_OPTIONS_MIN,
   ANAMNESIS_OPTION_MAX,
   ANAMNESIS_TEXT_MAX,
+  ANAMNESIS_FILL_STATUSES,
   anamnesisFieldTypeLabel,
+  anamnesisFillStatusLabel,
   compareAnamnesisAnswers,
   isAnamnesisFieldType,
   type AnamnesisAnswer,
@@ -462,6 +485,7 @@ export {
   type AnamnesisDetail,
   type AnamnesisField,
   type AnamnesisFieldType,
+  type AnamnesisFillStatus,
   type AnamnesisListItem,
   type AnamnesisRecord,
   type AnamnesisTemplateDetail,
@@ -478,6 +502,8 @@ export {
   REMINDER_STATUSES,
   canIssueInvoices,
   reminderStatusLabel,
+  PAYMENT_STATUSES,
+  paymentStatusLabel,
   type BillableSession,
   type InvoiceDetail,
   type InvoiceLineRecord,
@@ -490,6 +516,7 @@ export {
   type InvoiceSettingsView,
   type InvoiceSetup,
   type InvoiceTotals,
+  type PaymentStatus,
   type ReminderStatus,
 } from './invoice';
 export {

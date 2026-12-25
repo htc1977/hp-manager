@@ -228,7 +228,7 @@ async function disableCurrent(): Promise<void> {
 
 function latestStaffCode(): string {
   const files = readdirSync('/_debug')
-    .filter((name) => name.startsWith('staff-otp-'))
+    .filter((name) => name.startsWith('staff-otp-') && name.endsWith('.txt'))
     .sort();
   const last = files.at(-1);
   assert.ok(last);

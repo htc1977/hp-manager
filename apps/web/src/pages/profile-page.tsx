@@ -16,7 +16,6 @@ export function ProfilePage() {
   const [setup, setSetup] = useState<StaffOtpSetup | null>(null);
   const [qr, setQr] = useState<string | null>(null);
   const [code, setCode] = useState('');
-  const [currentCode, setCurrentCode] = useState('');
   const [password, setPassword] = useState('');
   const [pending, setPending] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
@@ -60,7 +59,7 @@ export function ProfilePage() {
         method: 'POST',
         body: JSON.stringify({
           method,
-          ...(status?.enabled ? { currentCode } : {}),
+          ...(status?.enabled ? { currentCode: code } : {}),
         }),
       });
       setSetup(next);
@@ -91,7 +90,6 @@ export function ProfilePage() {
       setStatus(next);
       setSetup(null);
       setCode('');
-      setCurrentCode('');
       toast.success('OTP ist aktiv.');
     } catch (caught: unknown) {
       setError(caught instanceof ApiError ? caught.message : 'Die Bestätigung ist fehlgeschlagen.');
@@ -107,7 +105,7 @@ export function ProfilePage() {
     try {
       const next = await api<StaffOtpStatus>('/api/auth/otp/disable', {
         method: 'POST',
-        body: JSON.stringify({ password, code: currentCode }),
+        body: JSON.stringify({ password, code }),
       });
       setStatus(next);
       setPassword('');
@@ -200,8 +198,8 @@ export function ProfilePage() {
                     autoComplete="one-time-code"
                     maxLength={6}
                     size={6}
-                    value={currentCode}
-                    onChange={(event) => setCurrentCode(event.target.value)}
+                    value={code}
+                    onChange={(event) => setCode(event.target.value)}
                   />
                 </label>
               </div>
@@ -299,8 +297,8 @@ export function ProfilePage() {
                       maxLength={6}
                       size={6}
                       required
-                      value={currentCode}
-                      onChange={(event) => setCurrentCode(event.target.value)}
+                      value={code}
+                      onChange={(event) => setCode(event.target.value)}
                     />
                   </label>
                 </div>

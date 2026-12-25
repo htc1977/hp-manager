@@ -1,7 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import type { AppointmentDetail, AppointmentRecord, AppointmentWrite } from '@hp/shared';
+import {
+  APPOINTMENT_CANCEL_BY,
+  appointmentCancelByLabel,
+  type AppointmentDetail,
+  type AppointmentRecord,
+  type AppointmentWrite,
+} from '@hp/shared';
 import { Link, useLocation, useParams } from 'react-router';
 import { ApiError, api } from '../api';
+import { useConfirm } from '../components/confirm-dialog';
 import { AppointmentForm } from './AppointmentForm';
 import { StatusPill } from './AppointmentListPage';
 import { auditLines, formatAppointmentRange, formatBerlinDateTime, toBerlinInput } from './format';
@@ -9,6 +16,7 @@ import { auditLines, formatAppointmentRange, formatBerlinDateTime, toBerlinInput
 export function AppointmentDetailPage() {
   const { id } = useParams();
   const location = useLocation();
+  const confirm = useConfirm();
   const flashed = (location.state as { syncWarning?: string | null } | null)?.syncWarning ?? null;
   const [appointment, setAppointment] = useState<AppointmentDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -16,6 +24,9 @@ export function AppointmentDetailPage() {
   const [loading, setLoading] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelledBy, setCancelledBy] = useState<'patient' | 'practice'>('patient');
+  const [cancelReason, setCancelReason] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -63,6 +74,32 @@ export function AppointmentDetailPage() {
     setReloadKey((valueKey) => valueKey + 1);
   }
 
+  async function onCancel(event: FormEvent) {
+    event.preventDefault();
+    const accepted = await confirm({
+      title: 'Termin absagen?',
+      description:
+        'Der Termin bleibt sichtbar, belegt den Kalender nicht mehr und wird aus dem verbundenen Kalender entfernt.',
+      confirmLabel: 'Absagen',
+    });
+    if (!accepted) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const saved = await api<AppointmentRecord>(`/api/appointments/${id}/cancel`, {
+        method: 'POST',
+        body: JSON.stringify({ cancelledBy, cancelReason }),
+      });
+      setNotice(saved.syncWarning);
+      setCancelling(false);
+      setReloadKey((value) => value + 1);
+    } catch (caught: unknown) {
+      setError(caught instanceof ApiError ? caught.message : 'Der Termin wurde nicht abgesagt.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <section className="page">
       <header className="page-head">
@@ -80,8 +117,15 @@ export function AppointmentDetailPage() {
       {loading && !appointment ? <p>Termin wird geladen …</p> : null}
       {appointment ? (
         <>
-          {appointment.pendingSync && appointment.status === 'confirmed' ? (
-            <p className="banner debug">Der Termin ist noch nicht im Kalender.</p>
+          {appointment.pendingSync &&
+          appointment.status === 'confirmed' &&
+          appointment.caldavConfigured ? (
+            <p className="banner debug">
+              Noch nicht mit dem externen Kalender abgeglichen.
+              {appointment.lastCaldavSyncAt
+                ? ` Letzter erfolgreicher Abgleich: ${formatBerlinDateTime(appointment.lastCaldavSyncAt)}.`
+                : ''}
+            </p>
           ) : null}
           {appointment.status === 'externally_changed' ? (
             <ChangedPanel appointment={appointment} busy={busy} onDecide={decide} />
@@ -109,6 +153,58 @@ export function AppointmentDetailPage() {
                   onSubmit={onSave}
                 />
               </div>
+              {cancelling ? (
+                <form className="panel cancel-panel" onSubmit={(event) => void onCancel(event)}>
+                  <h2>Termin absagen</h2>
+                  <div className="form-grid flat">
+                    <label>
+                      Abgesagt
+                      <select
+                        value={cancelledBy}
+                        onChange={(event) =>
+                          setCancelledBy(event.target.value as 'patient' | 'practice')
+                        }
+                      >
+                        {APPOINTMENT_CANCEL_BY.map((item) => (
+                          <option key={item.key} value={item.key}>
+                            {item.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="span-2">
+                      Grund
+                      <textarea
+                        maxLength={500}
+                        value={cancelReason}
+                        onChange={(event) => setCancelReason(event.target.value)}
+                      />
+                    </label>
+                  </div>
+                  <div className="form-actions">
+                    <button
+                      type="button"
+                      className="button ghost"
+                      onClick={() => setCancelling(false)}
+                    >
+                      Abbrechen
+                    </button>
+                    <button type="submit" className="button" disabled={busy}>
+                      Absagen
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <p className="toolbar">
+                  <button
+                    type="button"
+                    className="button ghost"
+                    onClick={() => setCancelling(true)}
+                  >
+                    Termin absagen
+                  </button>
+                </p>
+              )}
             </>
           ) : (
             <dl className="facts">
@@ -127,6 +223,24 @@ export function AppointmentDetailPage() {
                   <dt>Notiz</dt>
                   <dd>{appointment.notes}</dd>
                 </div>
+              ) : null}
+              {appointment.status === 'cancelled' ? (
+                <>
+                  <div>
+                    <dt>Abgesagt</dt>
+                    <dd>
+                      {appointment.cancelledBy
+                        ? appointmentCancelByLabel(appointment.cancelledBy)
+                        : 'abgesagt'}
+                    </dd>
+                  </div>
+                  {appointment.cancelReason ? (
+                    <div>
+                      <dt>Grund</dt>
+                      <dd>{appointment.cancelReason}</dd>
+                    </div>
+                  ) : null}
+                </>
               ) : null}
             </dl>
           )}

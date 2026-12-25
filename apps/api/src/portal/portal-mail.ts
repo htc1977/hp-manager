@@ -1,3 +1,5 @@
+import { escapeHtml, mailButton, mailCode } from '../mail/mail-layout';
+
 export const PORTAL_LOGIN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export const PORTAL_LINK_INVALID = 'Der Link ist ungültig oder abgelaufen.';
@@ -22,13 +24,13 @@ export function portalInviteMail(input: {
     '',
     `die Praxis hat Ihnen den Anamnese-Bogen „${input.templateName}“ zugewiesen.`,
     'Über diesen Link melden Sie sich einmalig im Patientenportal an und füllen den Bogen aus.',
-    'Der Link gilt sieben Tage:',
+    'Der Link gilt sieben Tage und nur einmal. Später öffnen Sie den Bogen über die Anmeldung mit Ihrer E-Mail-Adresse, sobald der Zugang eingerichtet ist.',
     '',
     input.url,
     '',
     'Wenn Sie diese E-Mail nicht erwarten, ignorieren Sie sie.',
   ].join('\n');
-  const html = `<p>${escapeHtml(greeting)}</p><p>die Praxis hat Ihnen den Anamnese-Bogen „${escapeHtml(input.templateName)}“ zugewiesen. Über diesen Link melden Sie sich einmalig im Patientenportal an und füllen den Bogen aus. Der Link gilt sieben Tage:</p><p><a href="${escapeHtml(input.url)}">${escapeHtml(input.url)}</a></p><p>Wenn Sie diese E-Mail nicht erwarten, ignorieren Sie sie.</p>`;
+  const html = `<p>${escapeHtml(greeting)}</p><p>die Praxis hat Ihnen den Anamnese-Bogen „${escapeHtml(input.templateName)}“ zugewiesen. Über diesen Link melden Sie sich einmalig im Patientenportal an und füllen den Bogen aus. Der Link gilt sieben Tage und nur einmal. Später öffnen Sie den Bogen über die Anmeldung mit Ihrer E-Mail-Adresse, sobald der Zugang eingerichtet ist.</p>${mailButton(input.url, 'Bogen ausfüllen')}<p>Wenn Sie diese E-Mail nicht erwarten, ignorieren Sie sie.</p>`;
   return { subject: 'Ihr Anamnese-Bogen', text, html };
 }
 
@@ -62,7 +64,7 @@ export function portalAccountInviteMail(input: { patientName: string; url: strin
     '',
     'Wenn Sie diese E-Mail nicht erwarten, ignorieren Sie sie.',
   ].join('\n');
-  const html = `<p>${escapeHtml(greeting)}</p><p>die Praxis lädt Sie ins Patientenportal ein. Über diesen Link bestätigen Sie Ihre E-Mail-Adresse. Der Link gilt sieben Tage und nur einmal:</p><p><a href="${escapeHtml(input.url)}">${escapeHtml(input.url)}</a></p><p>Danach melden Sie sich mit einem Code an, den wir an diese Adresse senden.</p><p>Wenn Sie diese E-Mail nicht erwarten, ignorieren Sie sie.</p>`;
+  const html = `<p>${escapeHtml(greeting)}</p><p>die Praxis lädt Sie ins Patientenportal ein. Über diesen Link bestätigen Sie Ihre E-Mail-Adresse. Der Link gilt sieben Tage und nur einmal.</p>${mailButton(input.url, 'E-Mail bestätigen')}<p>Danach melden Sie sich mit einem Code an, den wir an diese Adresse senden.</p><p>Wenn Sie diese E-Mail nicht erwarten, ignorieren Sie sie.</p>`;
   return { subject: 'Zugang zum Patientenportal', text, html };
 }
 
@@ -82,7 +84,7 @@ export function portalOtpMail(input: { code: string; minutes: number; debug: boo
   ]
     .filter((line): line is string => line !== null)
     .join('\n\n');
-  const html = `${note ? `<p>${escapeHtml(note)}</p>` : ''}<p>Ihr Code für die Anmeldung im Patientenportal lautet <strong>${escapeHtml(input.code)}</strong>.</p><p>Er gilt ${input.minutes} Minuten und nur einmal.</p><p>Wenn Sie diese E-Mail nicht erwarten, ignorieren Sie sie.</p>`;
+  const html = `${note ? `<p>${escapeHtml(note)}</p>` : ''}<p>Ihr Code für die Anmeldung im Patientenportal:</p>${mailCode(input.code, `Er gilt ${input.minutes} Minuten und nur einmal.`)}<p>Wenn Sie diese E-Mail nicht erwarten, ignorieren Sie sie.</p>`;
   return {
     subject: input.debug
       ? '[DEBUG] Ihr Anmeldecode für das Patientenportal'
@@ -97,12 +99,4 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function usablePatientEmail(value: string): boolean {
   const trimmed = value.trim();
   return trimmed.length > 0 && trimmed.length <= 255 && EMAIL.test(trimmed);
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
 }

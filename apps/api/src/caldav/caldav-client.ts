@@ -104,6 +104,20 @@ export class CaldavClient {
     };
   }
 
+  async remove(connection: CaldavConnection, href: string, ifMatch: string | null): Promise<void> {
+    const headers: Record<string, string> = {};
+    if (ifMatch) headers['If-Match'] = ifMatch;
+    const response = await this.request(connection, href, { method: 'DELETE', headers });
+    if (response.status === 404 || response.status === 410) return;
+    if (response.status === 412) {
+      const remote = await this.get(connection, href).catch(() => null);
+      throw new CaldavConflictError(remote);
+    }
+    if (response.status !== 200 && response.status !== 204) {
+      throw new CaldavRequestError('Der Termin konnte nicht aus dem Kalender entfernt werden.');
+    }
+  }
+
   private async request(
     connection: CaldavConnection,
     href: string,

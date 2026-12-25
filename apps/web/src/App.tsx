@@ -10,6 +10,7 @@ import { InvoiceLayoutPage } from './administration/InvoiceLayoutPage';
 import { CaldavPage } from './administration/CaldavPage';
 import { applyAppIcon } from './layout/app-icon';
 import { MailDebugPage } from './administration/MailDebugPage';
+import { PracticePage } from './administration/PracticePage';
 import { SmtpPage } from './administration/SmtpPage';
 import { AppointmentDetailPage } from './appointments/AppointmentDetailPage';
 import { AppointmentFormPage } from './appointments/AppointmentFormPage';
@@ -41,6 +42,8 @@ import { PortalAnamnesisPage } from './portal/PortalAnamnesisPage';
 import { PortalDocumentPage } from './portal/PortalDocumentPage';
 import { PortalHomePage } from './portal/PortalHomePage';
 import { PortalInvitePage } from './portal/PortalInvitePage';
+import { PortalLegalPage } from './portal/PortalLegalPage';
+import { PortalUnknownPage } from './portal/PortalChrome';
 import { PortalLoginPage } from './portal/PortalLoginPage';
 import { PortalShell } from './portal/PortalShell';
 import { InvoiceDetailPage } from './invoices/InvoiceDetailPage';
@@ -63,11 +66,15 @@ export function App() {
       <Route path="/rechnung/:token" element={<InvoiceDownloadPage />} />
       <Route path="/portal/anmelden" element={<PortalLoginPage />} />
       <Route path="/portal/einladung" element={<PortalInvitePage />} />
+      <Route path="/portal/impressum" element={<PortalLegalPage kind="impressum" />} />
+      <Route path="/portal/datenschutz" element={<PortalLegalPage kind="datenschutz" />} />
+      <Route path="/portal/einladung/*" element={<PortalInvitePage />} />
       <Route path="/portal" element={<PortalShell />}>
         <Route index element={<PortalHomePage />} />
         <Route path="dokumente/:id" element={<PortalDocumentPage />} />
         <Route path="anamnesen/:id" element={<PortalAnamnesisPage />} />
       </Route>
+      <Route path="/portal/*" element={<PortalUnknownPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/passwort-vergessen" element={<ForgotPasswordPage />} />
       <Route path="/passwort-zuruecksetzen" element={<ResetPasswordPage />} />
@@ -109,6 +116,7 @@ export function App() {
               path="/administration/anamnese-vorlagen/:templateId"
               element={<TemplateFormPage />}
             />
+            <Route path="/administration/praxis" element={<PracticePage />} />
             <Route path="/administration/smtp" element={<SmtpPage />} />
             <Route path="/administration/kalender" element={<CaldavPage />} />
             <Route path="/administration/termine" element={<AppointmentSettingsPage />} />

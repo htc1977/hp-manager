@@ -27,6 +27,10 @@ export class SmtpSettingsDto {
   @IsBoolean()
   secure!: boolean;
 
+  @IsOptional()
+  @IsBoolean()
+  requireTls?: boolean;
+
   @Transform(trim)
   @IsString()
   @MaxLength(255)

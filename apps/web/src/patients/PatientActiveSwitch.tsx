@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { PatientRecord } from '@hp/shared';
 import { ApiError, api } from '../api';
+import { useConfirm } from '../components/confirm-dialog';
 import { Switch } from '../components/switch';
 
 export function PatientActiveSwitch({
@@ -20,6 +21,7 @@ export function PatientActiveSwitch({
   caption?: string;
   disabled?: boolean;
 }) {
+  const confirm = useConfirm();
   const [checked, setChecked] = useState(active);
   const [saving, setSaving] = useState(false);
 
@@ -28,6 +30,14 @@ export function PatientActiveSwitch({
   }, [active]);
 
   async function onChange(next: boolean) {
+    if (!next) {
+      const accepted = await confirm({
+        title: 'Patient deaktivieren?',
+        description: `${name} erscheint danach nicht mehr in der Liste der aktiven Patienten.`,
+        confirmLabel: 'Deaktivieren',
+      });
+      if (!accepted) return;
+    }
     const previous = checked;
     setChecked(next);
     setSaving(true);

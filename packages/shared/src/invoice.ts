@@ -14,6 +14,17 @@ export function reminderStatusLabel(key: string): string {
   return REMINDER_STATUSES.find((item) => item.key === key)?.label ?? key;
 }
 
+export const PAYMENT_STATUSES = [
+  { key: 'open', label: 'offen' },
+  { key: 'paid', label: 'bezahlt' },
+] as const;
+
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number]['key'];
+
+export function paymentStatusLabel(key: string): string {
+  return PAYMENT_STATUSES.find((item) => item.key === key)?.label ?? key;
+}
+
 /** Ausstellung und Erinnerung. Der Assistent sieht Rechnungen und stellt sie nicht aus. */
 export function canIssueInvoices(role: string): boolean {
   return role === 'administrator' || role === 'heilpraktiker';
@@ -91,6 +102,8 @@ export interface InvoiceListItem {
   dueOn: string;
   grossAmount: string;
   reminderStatus: ReminderStatus;
+  paymentStatus: PaymentStatus;
+  paidOn: string | null;
 }
 
 export interface InvoiceListResponse {
@@ -109,6 +122,8 @@ export interface InvoiceDetail {
   issuedOn: string;
   dueOn: string;
   reminderStatus: ReminderStatus;
+  paymentStatus: PaymentStatus;
+  paidOn: string | null;
   parties: InvoiceParties;
   lines: InvoiceLineRecord[];
   totals: InvoiceTotals;
@@ -116,6 +131,8 @@ export interface InvoiceDetail {
   taxNote: string;
   /** Pfad ohne Host, zum Beispiel `/rechnung/…`. */
   downloadPath: string;
+  /** Vollständige Adresse für den Patienten. */
+  downloadUrl: string;
 }
 
 export interface InvoiceSetup {

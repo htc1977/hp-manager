@@ -14,6 +14,12 @@ export type Branding = {
   appTitle: string;
   logoPresent: boolean;
   logoVersion: string | null;
+  practiceName: string;
+  practiceStreet: string;
+  practicePostalCode: string;
+  practiceCity: string;
+  practiceEmail: string;
+  practicePhone: string;
   refresh: () => void;
 };
 
@@ -29,6 +35,12 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
     appTitle: DEFAULT_APP_TITLE,
     logoPresent: false,
     logoVersion: null as string | null,
+    practiceName: '',
+    practiceStreet: '',
+    practicePostalCode: '',
+    practiceCity: '',
+    practiceEmail: '',
+    practicePhone: '',
   });
 
   const refresh = useCallback(() => {
@@ -38,6 +50,12 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
           appTitle: row.appTitle || DEFAULT_APP_TITLE,
           logoPresent: row.logoPresent,
           logoVersion: row.logoVersion,
+          practiceName: row.practiceName ?? '',
+          practiceStreet: row.practiceStreet ?? '',
+          practicePostalCode: row.practicePostalCode ?? '',
+          practiceCity: row.practiceCity ?? '',
+          practiceEmail: row.practiceEmail ?? '',
+          practicePhone: row.practicePhone ?? '',
         });
       })
       .catch(() => undefined);
@@ -65,6 +83,12 @@ export function useBranding(): Branding {
       appTitle: DEFAULT_APP_TITLE,
       logoPresent: false,
       logoVersion: null,
+      practiceName: '',
+      practiceStreet: '',
+      practicePostalCode: '',
+      practiceCity: '',
+      practiceEmail: '',
+      practicePhone: '',
       refresh: () => undefined,
     };
   }

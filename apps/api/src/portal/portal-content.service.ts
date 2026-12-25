@@ -24,7 +24,7 @@ export class PortalContentService {
   appointments(patientId: number): Promise<PortalAppointment[]> {
     return withDatabase(async () => {
       const rows = await this.prisma.appointment.findMany({
-        where: { patientId, status: { not: 'externally_deleted' } },
+        where: { patientId, status: { notIn: ['externally_deleted', 'cancelled'] } },
         orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
         select: { id: true, title: true, startsAt: true, endsAt: true, location: true },
       });

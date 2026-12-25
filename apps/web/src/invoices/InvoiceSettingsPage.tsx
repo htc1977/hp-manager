@@ -103,11 +103,7 @@ export function InvoiceSettingsPage() {
         <SwitchField
           checked={settings.smallBusiness}
           disabled={!ready || saving}
-          label={
-            settings.smallBusiness
-              ? 'Kleingewerbe nach § 19 UStG ausschalten'
-              : 'Kleingewerbe nach § 19 UStG einschalten'
-          }
+          label="Kleingewerbe nach § 19 UStG"
           onChange={(smallBusiness) =>
             save({
               ...settings,
@@ -119,17 +115,13 @@ export function InvoiceSettingsPage() {
         <SwitchField
           checked={settings.allowPositionVat && !settings.smallBusiness}
           disabled={!ready || saving || settings.smallBusiness}
-          label={
-            settings.allowPositionVat
-              ? 'MwSt. auf einzelnen Positionen sperren'
-              : 'MwSt. auf einzelnen Positionen erlauben'
-          }
+          label="MwSt. auf einzelnen Positionen"
           onChange={(allowPositionVat) => save({ ...settings, allowPositionVat })}
         />
         <SwitchField
           checked={settings.zugferdEnabled}
           disabled={!ready || saving}
-          label={settings.zugferdEnabled ? 'ZUGFeRD ausschalten' : 'ZUGFeRD einschalten'}
+          label="ZUGFeRD"
           onChange={(zugferdEnabled) => save({ ...settings, zugferdEnabled })}
         />
       </div>

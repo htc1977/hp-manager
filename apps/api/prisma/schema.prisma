@@ -147,6 +147,8 @@ model Appointment {
   proposedStartsAt DateTime?         @map("proposed_starts_at")
   proposedEndsAt   DateTime?         @map("proposed_ends_at")
   reminderSentAt   DateTime?         @map("reminder_sent_at")
+  cancelledBy      String?           @map("cancelled_by") @db.VarChar(16)
+  cancelReason     String            @default("") @map("cancel_reason") @db.VarChar(500)
   createdAt        DateTime          @map("created_at")
   updatedAt        DateTime          @map("updated_at")
   tasks            AppointmentTask[]
@@ -353,6 +355,7 @@ model SmtpSettings {
   host           String  @db.VarChar(255)
   port           Int
   secure         Boolean @default(true)
+  requireTls     Boolean @default(false) @map("require_tls")
   username       String  @db.VarChar(255)
   passwordCipher String  @map("password_cipher") @db.Text
   fromAddress    String  @default("") @map("from_address") @db.VarChar(255)
@@ -514,6 +517,8 @@ model Invoice {
   dueOn          DateTime  @map("due_on") @db.Date
   title          String    @db.VarChar(200)
   reminderStatus String    @default("open") @map("reminder_status") @db.VarChar(16)
+  paymentStatus  String    @default("open") @map("payment_status") @db.VarChar(16)
+  paidOn         DateTime? @map("paid_on") @db.Date
   exemptNet      Decimal   @map("exempt_net") @db.Decimal(12, 2)
   taxableNet     Decimal   @map("taxable_net") @db.Decimal(12, 2)
   vatAmount      Decimal   @map("vat_amount") @db.Decimal(12, 2)
@@ -530,6 +535,7 @@ model Invoice {
 
   @@index([patientId, issuedOn], map: "invoice_patient_issued")
   @@index([reminderStatus], map: "invoice_reminder")
+  @@index([paymentStatus], map: "invoice_payment")
   @@map("invoice")
 }
 

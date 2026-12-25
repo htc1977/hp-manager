@@ -24,14 +24,18 @@ export function AppointmentWeekCalendar({
   endsAt,
   excludeId,
   draftLabel = 'Neuer Termin',
+  view = 'week',
   onPick,
+  onOpen,
   onItems,
 }: {
   startsAt: string;
   endsAt: string;
   excludeId?: number;
   draftLabel?: string;
+  view?: 'week' | 'day';
   onPick: (localStart: string) => void;
+  onOpen?: (id: number) => void;
   onItems?: (items: AppointmentCalendarItem[]) => void;
 }) {
   const today = todayInBerlin();
@@ -108,6 +112,14 @@ export function AppointmentWeekCalendar({
     if (next) setWeek(next);
   }
 
+  function goToday() {
+    const next = isoWeekOfBerlinDate(today);
+    if (next) setWeek(next);
+    setDayIndex(dayIndexInWeek(next ?? week, today));
+  }
+
+  const visibleDays = view === 'day' ? days.filter((_, index) => index === dayIndex) : days;
+
   return (
     <section className="week-calendar" aria-label="Wochenkalender">
       <div className="week-toolbar">
@@ -128,6 +140,9 @@ export function AppointmentWeekCalendar({
         </label>
         <button type="button" className="button ghost" onClick={() => shiftWeek(1)}>
           Nächste KW
+        </button>
+        <button type="button" className="button ghost" onClick={goToday}>
+          Heute
         </button>
         <p className="muted week-caption">
           KW {week.week}
@@ -159,7 +174,7 @@ export function AppointmentWeekCalendar({
       </div>
       <div className="week-scroll">
         <div
-          className="week-grid"
+          className={view === 'day' ? 'week-grid day' : 'week-grid'}
           style={{ ['--week-hours' as string]: String(hours.end - hours.start) }}
         >
           <div className="week-gutter">
@@ -170,20 +185,24 @@ export function AppointmentWeekCalendar({
               </div>
             ))}
           </div>
-          {days.map((date, index) => (
-            <DayColumn
-              key={date}
-              date={date}
-              weekday={WEEKDAYS[index] ?? ''}
-              hours={hours}
-              items={items.filter((item) => item.id !== excludeId && occupiesDay(item, date))}
-              draft={draft && occupiesRange(draft, date) ? draft : null}
-              conflictIds={conflictIds}
-              draftLabel={draftLabel}
-              active={index === dayIndex}
-              onPick={onPick}
-            />
-          ))}
+          {visibleDays.map((date) => {
+            const index = days.indexOf(date);
+            return (
+              <DayColumn
+                key={date}
+                date={date}
+                weekday={WEEKDAYS[index] ?? ''}
+                hours={hours}
+                items={items.filter((item) => item.id !== excludeId && occupiesDay(item, date))}
+                draft={draft && occupiesRange(draft, date) ? draft : null}
+                conflictIds={conflictIds}
+                draftLabel={draftLabel}
+                active={index === dayIndex}
+                onPick={onPick}
+                onOpen={onOpen}
+              />
+            );
+          })}
         </div>
       </div>
     </section>
@@ -200,6 +219,7 @@ function DayColumn({
   draftLabel,
   active,
   onPick,
+  onOpen,
 }: {
   date: string;
   weekday: string;
@@ -210,6 +230,7 @@ function DayColumn({
   draftLabel: string;
   active: boolean;
   onPick: (localStart: string) => void;
+  onOpen?: (id: number) => void;
 }) {
   const slots = slotStarts(hours);
   const height = (hours.end - hours.start) * 60 * PX_PER_MINUTE;
@@ -250,6 +271,7 @@ function DayColumn({
             hours={hours}
             conflict={conflictIds.has(item.id)}
             place={placed.get(`item-${item.id}`)}
+            onOpen={onOpen}
           />
         ))}
         {draft ? (
@@ -273,23 +295,49 @@ function EventBlock({
   hours,
   conflict,
   place,
+  onOpen,
 }: {
   item: AppointmentCalendarItem;
   date: string;
   hours: { start: number; end: number };
   conflict: boolean;
   place?: { col: number; cols: number };
+  onOpen?: (id: number) => void;
 }) {
   const box = blockBox(new Date(item.startsAt), new Date(item.endsAt), date, hours);
   if (!box) return null;
+  const className =
+    item.status === 'cancelled'
+      ? 'week-event cancelled'
+      : conflict
+        ? 'week-event conflict'
+        : 'week-event';
+  const body = (
+    <>
+      <strong>{item.title}</strong>
+      <span>{item.patientName}</span>
+    </>
+  );
+  if (onOpen) {
+    return (
+      <button
+        type="button"
+        className={`${className} open`}
+        style={{ top: box.top, height: box.height, ...columnStyle(place) }}
+        title={`${item.patientName}: ${item.title}`}
+        onClick={() => onOpen(item.id)}
+      >
+        {body}
+      </button>
+    );
+  }
   return (
     <div
-      className={conflict ? 'week-event conflict' : 'week-event'}
+      className={className}
       style={{ top: box.top, height: box.height, ...columnStyle(place) }}
       title={`${item.patientName}: ${item.title}`}
     >
-      <strong>{item.title}</strong>
-      <span>{item.patientName}</span>
+      {body}
     </div>
   );
 }
@@ -397,6 +445,7 @@ function overlapsDraft(
   item: AppointmentCalendarItem,
   draft: { startsAt: Date; endsAt: Date },
 ): boolean {
+  if (item.status === 'cancelled') return false;
   return rangesOverlap(
     draft.startsAt,
     draft.endsAt,

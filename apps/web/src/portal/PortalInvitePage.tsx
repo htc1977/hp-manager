@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { ApiError, api } from '../api';
+import { PORTAL_LOGIN_EMAIL_KEY, PortalChrome, PortalInvalidLink } from './PortalChrome';
 
 export function PortalInvitePage() {
   const [params] = useSearchParams();
@@ -14,10 +15,11 @@ export function PortalInvitePage() {
     setPending(true);
     setError(null);
     try {
-      await api('/api/portal/confirm', {
+      const result = await api<{ email: string }>('/api/portal/confirm', {
         method: 'POST',
         body: JSON.stringify({ token }),
       });
+      if (result.email.trim()) sessionStorage.setItem(PORTAL_LOGIN_EMAIL_KEY, result.email.trim());
       setDone(true);
     } catch (caught: unknown) {
       setError(
@@ -28,10 +30,12 @@ export function PortalInvitePage() {
     }
   }
 
+  const invalid = token.length === 0 || Boolean(error);
+
   return (
-    <main className="portal-shell">
-      <section className="page">
-        <h1>E-Mail bestätigen</h1>
+    <PortalChrome card>
+      <section className="portal-auth-card">
+        <h1>{done ? 'E-Mail-Adresse bestätigt' : 'E-Mail bestätigen'}</h1>
         {done ? (
           <>
             <p>
@@ -44,21 +48,22 @@ export function PortalInvitePage() {
               </Link>
             </p>
           </>
+        ) : invalid && token.length === 0 ? (
+          <PortalInvalidLink />
         ) : (
           <form className="portal-form" onSubmit={onSubmit}>
             <p className="muted">
               Der Link gilt sieben Tage und nur einmal. Danach melden Sie sich mit einem Code an.
             </p>
-            {token.length === 0 ? (
-              <p className="banner error">Der Link ist ungültig oder abgelaufen.</p>
-            ) : null}
-            {error ? <p className="banner error">{error}</p> : null}
-            <button className="button" type="submit" disabled={pending || token.length === 0}>
-              {pending ? 'Wird bestätigt …' : 'E-Mail bestätigen'}
-            </button>
+            {error ? <PortalInvalidLink /> : null}
+            {error ? null : (
+              <button className="button" type="submit" disabled={pending || token.length === 0}>
+                {pending ? 'Wird bestätigt …' : 'E-Mail bestätigen'}
+              </button>
+            )}
           </form>
         )}
       </section>
-    </main>
+    </PortalChrome>
   );
 }

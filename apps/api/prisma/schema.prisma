@@ -426,14 +426,34 @@ model InvoiceSettings {
   iban             String  @default("") @db.VarChar(34)
   bic              String  @default("") @db.VarChar(11)
   vatId            String  @default("") @map("vat_id") @db.VarChar(20)
+  numberPattern    String  @default("RE-{jahr}-{nummer}") @map("number_pattern") @db.VarChar(40)
+  numberStart      Int     @default(1) @map("number_start")
+  fontId           Int?    @map("font_id")
+  font             PracticeFont? @relation(fields: [fontId], references: [id], onDelete: SetNull, onUpdate: Restrict)
 
   @@map("invoice_settings")
+}
+
+/// Hochgeladene Schriftdatei. Schnitte derselben Familie gehören zusammen.
+model PracticeFont {
+  id        Int      @id @default(autoincrement())
+  label     String   @db.VarChar(80)
+  family    String   @db.VarChar(80)
+  style     String   @db.VarChar(16)
+  weight    Int      @default(400)
+  filename  String   @db.VarChar(80)
+  createdAt DateTime @map("created_at")
+  settings  InvoiceSettings[]
+
+  @@index([family, style], map: "practice_font_family")
+  @@map("practice_font")
 }
 
 /// Maße des Rechnungslayouts. Eine Zeile für die eine Praxis.
 model InvoiceLayout {
   id                 Int     @id @default(autoincrement())
   singleton          Int     @unique @default(1)
+  pageSize           String  @default("a4") @map("page_size") @db.VarChar(16)
   addressXMm         Decimal @default(24) @map("address_x_mm") @db.Decimal(6, 2)
   addressYMm         Decimal @default(53) @map("address_y_mm") @db.Decimal(6, 2)
   addressWidthMm     Decimal @default(85) @map("address_width_mm") @db.Decimal(6, 2)
@@ -466,7 +486,7 @@ model Invoice {
   id             Int       @id @default(autoincrement())
   patientId      Int       @map("patient_id")
   patient        Patient   @relation(fields: [patientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  number         String    @unique @db.VarChar(20)
+  number         String    @unique @db.VarChar(40)
   sequence       Int
   issuedOn       DateTime  @map("issued_on") @db.Date
   dueOn          DateTime  @map("due_on") @db.Date

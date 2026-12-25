@@ -1,5 +1,6 @@
 import { mkdir, rename, unlink, writeFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
+import { invoiceNumberFileSafe } from '@hp/shared';
 
 /** PDF oder YAML. Im Versand-Debugmodus unter `{root}/_debug/{Jahr}/`. */
 export function invoiceArchivePath(input: {
@@ -9,7 +10,7 @@ export function invoiceArchivePath(input: {
   number: string;
   extension: 'pdf' | 'yaml';
 }): string {
-  if (!/^RE-\d{4}-\d{4}$/.test(input.number)) {
+  if (!invoiceNumberFileSafe(input.number)) {
     throw new Error('Der Dateiname ist ungültig.');
   }
   const base = resolve(input.root);

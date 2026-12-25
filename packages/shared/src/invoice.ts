@@ -53,6 +53,13 @@ export interface InvoiceSettings {
   iban: string;
   bic: string;
   vatId: string;
+  numberPattern: string;
+  numberStart: number;
+  fontId: number | null;
+}
+
+export interface InvoiceSettingsView extends InvoiceSettings {
+  fonts: import('./fonts').PracticeFontInfo[];
 }
 
 export interface InvoiceLineRecord {

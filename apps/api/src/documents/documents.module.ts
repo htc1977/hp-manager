@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AdminModule } from '../admin/admin.module';
 import {
   DocumentTemplateAdminController,
   DocumentTemplateOptionsController,
@@ -13,6 +14,7 @@ import { DocumentsService } from './documents.service';
     DocumentTemplateAdminController,
     DocumentTemplateOptionsController,
   ],
+  imports: [AdminModule],
   providers: [DocumentsService, DocumentTemplateService],
   exports: [DocumentsService],
 })

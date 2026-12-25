@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { DEFAULT_INVOICE_LAYOUT, mmToPt } from '@hp/shared';
+import { readFileSync } from 'node:fs';
+import { DEFAULT_INVOICE_LAYOUT, defaultLayoutFor, mmToPt } from '@hp/shared';
 import { pdfPlainText } from '../documents/document-pdf';
 import { renderInvoicePdf, type InvoicePdfInput } from './invoice-pdf';
 
@@ -81,10 +82,37 @@ describe('Rechnungs-PDF', () => {
     assert.ok(marked.length > plain.length);
     assert.match(pdfPlainText(marked), /Mara Feld/);
   });
+
+  it('setzt DIN A5 als Seitenmaß', async () => {
+    const pdf = await renderInvoicePdf({ ...sample, layout: defaultLayoutFor('a5') });
+    const box = mediaBox(pdf);
+    assert.ok(box);
+    assert.ok(Math.abs(box.width - mmToPt(148)) < 1);
+    assert.ok(Math.abs(box.height - mmToPt(210)) < 1);
+  });
+
+  it('bettet die gewählte Schrift ein', async () => {
+    const regular = readFileSync('/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf');
+    const bold = readFileSync('/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf');
+    const pdf = await renderInvoicePdf({
+      ...sample,
+      fontFiles: { regular, bold, italic: null, boldItalic: null },
+    });
+    assert.match(pdf.toString('latin1'), /LiberationSans/);
+    assert.equal(pdf.toString('latin1').includes('/BaseFont /Helvetica'), false);
+  });
 });
 
 function addressY(pdf: Buffer): number | null {
   const raw = pdf.toString('latin1');
   const match = raw.match(/1 0 0 1 72\.28[0-9]* ([0-9.]+) Tm/);
   return match ? Number(match[1]) : null;
+}
+
+function mediaBox(pdf: Buffer): { width: number; height: number } | null {
+  const match = pdf
+    .toString('latin1')
+    .match(/\/MediaBox\s*\[\s*0\s+0\s+([0-9.]+)\s+([0-9.]+)\s*\]/);
+  if (!match) return null;
+  return { width: Number(match[1]), height: Number(match[2]) };
 }

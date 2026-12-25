@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   CONTENT_LEFT_MM,
   META_LINE_MM,
-  PAGE_HEIGHT_MM,
-  PAGE_WIDTH_MM,
+  pageSizeMm,
   type InvoiceLayout,
   type InvoiceLayoutView,
   type LetterheadKind,
@@ -29,10 +28,18 @@ export function InvoiceLayoutPreview({
     : (view.letterheadFollowVersion ?? view.letterheadFirstVersion);
   const slot = first || view.letterheadFollow === null ? 'first' : 'follow';
   const page = first ? 1 : 2;
+  const size = pageSizeMm(layout.pageSize);
 
   return (
-    <article className="sheet" aria-label={first ? 'Vorschau erste Seite' : 'Vorschau Folgeseite'}>
-      <div className="sheet-scale">
+    <article
+      className="sheet"
+      aria-label={first ? 'Vorschau erste Seite' : 'Vorschau Folgeseite'}
+      style={{ aspectRatio: `${size.widthMm} / ${size.heightMm}` }}
+    >
+      <div
+        className="sheet-scale"
+        style={{ ['--pt' as string]: `calc(100cqw / ${(size.widthMm * 72) / 25.4})` }}
+      >
         <Letterhead
           kind={kind}
           slot={slot}
@@ -43,19 +50,19 @@ export function InvoiceLayoutPreview({
         {!first ? (
           <p
             className="sheet-page-no"
-            style={box(layout.pageNumberXMm, layout.pageNumberYMm, 40, 6)}
+            style={box(layout.pageNumberXMm, layout.pageNumberYMm, 40, 6, size)}
           >
             Seite {page}
           </p>
         ) : null}
-        {first ? <Head layout={layout} /> : null}
+        {first ? <Head layout={layout} size={size} /> : null}
         <div
           className="sheet-body"
           style={{
-            top: y(first ? layout.contentTopFirstMm : layout.contentTopFollowMm),
-            bottom: y(first ? layout.bottomGapFirstMm : layout.bottomGapFollowMm),
-            left: x(CONTENT_LEFT_MM),
-            right: x(PAGE_WIDTH_MM - layout.contentRightMm),
+            top: y(first ? layout.contentTopFirstMm : layout.contentTopFollowMm, size.heightMm),
+            bottom: y(first ? layout.bottomGapFirstMm : layout.bottomGapFollowMm, size.heightMm),
+            left: x(CONTENT_LEFT_MM, size.widthMm),
+            right: x(size.widthMm - layout.contentRightMm, size.widthMm),
           }}
         >
           {first ? <h3 className="sheet-title">Behandlung Dezember</h3> : null}
@@ -89,7 +96,7 @@ export function InvoiceLayoutPreview({
                 </p>
                 <div
                   className="sheet-qr-wrap"
-                  style={{ width: `${(layout.qrSizeMm / PAGE_WIDTH_MM) * 100}cqi` }}
+                  style={{ width: `${(layout.qrSizeMm / size.widthMm) * 100}cqi` }}
                 >
                   <div className="sheet-qr" aria-label="GiroCode">
                     <GiroMark text={SAMPLE_GIRO} />
@@ -103,14 +110,22 @@ export function InvoiceLayoutPreview({
         </div>
         <div
           className="layout-line"
-          style={{ top: y(first ? layout.contentTopFirstMm : layout.contentTopFollowMm) }}
+          style={{
+            top: y(first ? layout.contentTopFirstMm : layout.contentTopFollowMm, size.heightMm),
+          }}
         />
       </div>
     </article>
   );
 }
 
-function Head({ layout }: { layout: InvoiceLayout }) {
+function Head({
+  layout,
+  size,
+}: {
+  layout: InvoiceLayout;
+  size: { widthMm: number; heightMm: number };
+}) {
   const address = ['Frau', 'Mara Feld', 'Lindenweg 4', '10115 Berlin'];
   const meta: Array<[string, string]> = [
     ['Rechnung', 'RE-2026-0001'],
@@ -126,6 +141,7 @@ function Head({ layout }: { layout: InvoiceLayout }) {
           layout.addressYMm,
           layout.addressWidthMm,
           layout.addressHeightMm,
+          size,
         )}
       >
         {address.map((line) => (
@@ -135,13 +151,13 @@ function Head({ layout }: { layout: InvoiceLayout }) {
       <dl
         className="sheet-meta"
         style={{
-          left: x(layout.metaXMm),
-          top: y(layout.metaYMm),
-          width: x(Math.max(36, layout.contentRightMm - layout.metaXMm)),
+          left: x(layout.metaXMm, size.widthMm),
+          top: y(layout.metaYMm, size.heightMm),
+          width: x(Math.max(36, layout.contentRightMm - layout.metaXMm), size.widthMm),
         }}
       >
         {meta.map(([label, value]) => (
-          <div key={label} style={{ height: `${(META_LINE_MM / PAGE_HEIGHT_MM) * 100}%` }}>
+          <div key={label} style={{ height: `${(META_LINE_MM / size.heightMm) * 100}%` }}>
             <dt>{label}</dt>
             <dd>{value}</dd>
           </div>
@@ -209,14 +225,25 @@ function GiroMark({ text }: { text: string }) {
   return src ? <img src={src} alt="" /> : <span>GiroCode</span>;
 }
 
-function x(mm: number): string {
-  return `${(mm / PAGE_WIDTH_MM) * 100}%`;
+function x(mm: number, widthMm: number): string {
+  return `${(mm / widthMm) * 100}%`;
 }
 
-function y(mm: number): string {
-  return `${(mm / PAGE_HEIGHT_MM) * 100}%`;
+function y(mm: number, heightMm: number): string {
+  return `${(mm / heightMm) * 100}%`;
 }
 
-function box(left: number, top: number, width: number, height: number) {
-  return { left: x(left), top: y(top), width: x(width), height: y(height) };
+function box(
+  left: number,
+  top: number,
+  width: number,
+  height: number,
+  size: { widthMm: number; heightMm: number },
+) {
+  return {
+    left: x(left, size.widthMm),
+    top: y(top, size.heightMm),
+    width: x(width, size.widthMm),
+    height: y(height, size.heightMm),
+  };
 }

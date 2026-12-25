@@ -16,6 +16,7 @@ import {
   type PatientDocumentItem,
 } from '@hp/shared';
 import { Prisma } from '@prisma/client';
+import { FontsService } from '../admin/fonts.service';
 import { APP_CONFIG } from '../config/app-config';
 import { assertPatientOpen, requireOpenPatient } from '../privacy/open-patient';
 import { formatDateOnly } from '../patients/patient-rules';
@@ -46,6 +47,7 @@ export class DocumentsService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(FontsService) private readonly fonts: FontsService,
   ) {}
 
   list(patientId: number): Promise<PatientDocumentItem[]> {
@@ -329,14 +331,17 @@ export class DocumentsService {
     patient: PreparedParties['patient'];
     practice: PreparedParties['practice'];
   }): Promise<PatientDocumentItem> {
-    const pdf = await renderDocumentPdf({
-      practice: input.practice,
-      patient: input.patient,
-      kind: input.kind,
-      title: input.title,
-      date: dotted(input.today),
-      body: input.renderedBody,
-    });
+    const pdf = await renderDocumentPdf(
+      {
+        practice: input.practice,
+        patient: input.patient,
+        kind: input.kind,
+        title: input.title,
+        date: dotted(input.today),
+        body: input.renderedBody,
+      },
+      await this.fonts.selectedFiles(),
+    );
     const stored = await this.writeFile(input.patientId, '.pdf', pdf);
     try {
       return await withDatabase(() =>

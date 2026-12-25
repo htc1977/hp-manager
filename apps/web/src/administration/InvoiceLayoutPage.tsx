@@ -2,9 +2,15 @@ import { Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   DEFAULT_INVOICE_LAYOUT,
+  INVOICE_PAGE_SIZES,
+  defaultLayoutFor,
+  fontFamilyOptions,
+  fontStyleLabel,
+  isInvoicePageSize,
   layoutError,
   type InvoiceLayout,
   type InvoiceLayoutView,
+  type InvoicePageSize,
 } from '@hp/shared';
 import { toast } from 'sonner';
 import { ApiError, api } from '../api';
@@ -12,7 +18,7 @@ import { DropZone } from '../components/drop-zone';
 import { IconAction } from '../components/icon-action';
 import { InvoiceLayoutPreview } from './InvoiceLayoutPreview';
 
-const FIELDS: Array<{ key: keyof InvoiceLayout; label: string }> = [
+const FIELDS: Array<{ key: Exclude<keyof InvoiceLayout, 'pageSize'>; label: string }> = [
   { key: 'addressXMm', label: 'Adressfeld, links' },
   { key: 'addressYMm', label: 'Adressfeld, oben' },
   { key: 'addressWidthMm', label: 'Adressfeld, Breite' },
@@ -30,11 +36,12 @@ const FIELDS: Array<{ key: keyof InvoiceLayout; label: string }> = [
   { key: 'rowPaddingMm', label: 'Innenabstand der Zeilen' },
 ];
 
-type Draft = Record<keyof InvoiceLayout, string>;
+type Draft = Record<Exclude<keyof InvoiceLayout, 'pageSize'>, string>;
 
 export function InvoiceLayoutPage() {
   const [view, setView] = useState<InvoiceLayoutView | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [pageSize, setPageSize] = useState<InvoicePageSize>('a4');
   const [sheet, setSheet] = useState<'first' | 'follow'>('first');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -46,6 +53,7 @@ export function InvoiceLayoutPage() {
       .then((loaded) => {
         setView(loaded);
         setDraft(toDraft(loaded.layout));
+        setPageSize(loaded.layout.pageSize);
       })
       .catch((caught: unknown) => {
         if (caught instanceof DOMException && caught.name === 'AbortError') return;
@@ -57,12 +65,24 @@ export function InvoiceLayoutPage() {
     return () => controller.abort();
   }, []);
 
-  const layout = useMemo(() => (draft ? parseDraft(draft) : null), [draft]);
+  const layout = useMemo(() => (draft ? parseDraft(draft, pageSize) : null), [draft, pageSize]);
   const problem = layout ? layoutError(layout) : 'Ein Maß ist keine Zahl.';
+  const families = view ? fontFamilyOptions(view.fonts) : [];
 
   function apply(next: InvoiceLayoutView) {
     setView(next);
     setDraft(toDraft(next.layout));
+    setPageSize(next.layout.pageSize);
+  }
+
+  function changePageSize(next: InvoicePageSize) {
+    setPageSize(next);
+    if (!layout) {
+      setDraft(toDraft(defaultLayoutFor(next)));
+      return;
+    }
+    const candidate = { ...layout, pageSize: next };
+    if (layoutError(candidate)) setDraft(toDraft(defaultLayoutFor(next)));
   }
 
   async function onSubmit(event: FormEvent) {
@@ -126,14 +146,70 @@ export function InvoiceLayoutPage() {
     }
   }
 
+  async function uploadFonts(files: File[]) {
+    setError(null);
+    try {
+      let saved: InvoiceLayoutView | null = null;
+      for (const file of files) {
+        const body = new FormData();
+        body.set('file', file);
+        saved = await api<InvoiceLayoutView>('/api/admin/invoice-layout/fonts', {
+          method: 'POST',
+          body,
+        });
+      }
+      if (saved) setView(saved);
+      toast.success(files.length === 1 ? 'Schrift gespeichert.' : 'Schriften gespeichert.');
+    } catch (caught) {
+      setError(
+        caught instanceof ApiError
+          ? caught.message
+          : 'Die Schrift konnte nicht gespeichert werden.',
+      );
+    }
+  }
+
+  async function removeFont(fontId: number) {
+    setError(null);
+    try {
+      const saved = await api<InvoiceLayoutView>(`/api/admin/invoice-layout/fonts/${fontId}`, {
+        method: 'DELETE',
+      });
+      setView(saved);
+      toast.success('Schrift entfernt.');
+    } catch (caught) {
+      setError(
+        caught instanceof ApiError ? caught.message : 'Die Schrift konnte nicht entfernt werden.',
+      );
+    }
+  }
+
+  async function selectFont(fontId: number | null) {
+    setError(null);
+    try {
+      const saved = await api<InvoiceLayoutView>('/api/admin/invoice-layout/font', {
+        method: 'PUT',
+        body: JSON.stringify({ fontId }),
+      });
+      setView(saved);
+      toast.success('Schrift gespeichert.');
+    } catch (caught) {
+      setError(
+        caught instanceof ApiError
+          ? caught.message
+          : 'Die Schrift konnte nicht gespeichert werden.',
+      );
+    }
+  }
+
   return (
     <section className="page">
       <header className="page-head">
         <div>
           <h1>Rechnungslayout</h1>
           <p className="muted">
-            Briefbogen und Maße in Millimetern. Die nächste Rechnung verwendet den gespeicherten
-            Stand.
+            Format, Briefbogen, Schriften und Maße in Millimetern. Die nächste Rechnung verwendet
+            den gespeicherten Stand.
           </p>
         </div>
       </header>
@@ -142,6 +218,24 @@ export function InvoiceLayoutPage() {
       {!loading && draft && view ? (
         <div className="layout-admin">
           <div>
+            <div className="logo-settings">
+              <label>
+                Formatgröße
+                <select
+                  value={pageSize}
+                  onChange={(event) => {
+                    const next = event.target.value;
+                    if (isInvoicePageSize(next)) changePageSize(next);
+                  }}
+                >
+                  {INVOICE_PAGE_SIZES.map((entry) => (
+                    <option key={entry.key} value={entry.key}>
+                      {entry.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
             <LetterheadSlot
               title="Briefbogen, erste Seite"
               present={view.letterheadFirst !== null}
@@ -155,6 +249,60 @@ export function InvoiceLayoutPage() {
               onFile={(file) => void upload('follow', file)}
               onRemove={() => void remove('follow')}
             />
+            <div className="logo-settings">
+              <p className="drop-zone-label">Schriften</p>
+              <p className="muted">
+                TrueType oder OpenType, höchstens 2 MB. Mehrere Schnitte derselben Familie gehören
+                zusammen. Dieselbe Familie gilt für Briefe, Atteste, Einverständnisse und Rezepte.
+              </p>
+              <label>
+                Schriftfamilie
+                <select
+                  value={view.fontId ?? ''}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    void selectFont(value === '' ? null : Number(value));
+                  }}
+                >
+                  <option value="">Standardschrift</option>
+                  {families.map((family) => (
+                    <option key={family.id} value={family.id}>
+                      {family.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {view.fonts.length > 0 ? (
+                <ul className="font-list">
+                  {view.fonts.map((font) => (
+                    <li key={font.id}>
+                      <span>
+                        {font.family} · {fontStyleLabel(font.style)} · {font.label}
+                      </span>
+                      {font.inUse ? (
+                        <span className="muted">verwendet</span>
+                      ) : (
+                        <IconAction
+                          label={`${font.label} entfernen`}
+                          onClick={() => void removeFont(font.id)}
+                        >
+                          <Trash2 aria-hidden className="size-4" />
+                        </IconAction>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="muted">Ohne Upload gilt die bisherige Standardschrift.</p>
+              )}
+              <DropZone
+                label="Schriften hochladen"
+                hint="TTF oder OTF hier ablegen oder auswählen. Höchstens 2 MB je Datei."
+                accept=".ttf,.otf,font/ttf,font/otf,application/font-sfnt"
+                multiple
+                onFiles={(files) => void uploadFonts(files)}
+              />
+            </div>
             <form className="customer-form" onSubmit={onSubmit}>
               <div className="form-grid measures">
                 {FIELDS.map((field) => (
@@ -245,8 +393,8 @@ function toDraft(layout: InvoiceLayout): Draft {
   return draft;
 }
 
-function parseDraft(draft: Draft): InvoiceLayout | null {
-  const numbers = { ...DEFAULT_INVOICE_LAYOUT };
+function parseDraft(draft: Draft, pageSize: InvoicePageSize): InvoiceLayout | null {
+  const numbers = { ...DEFAULT_INVOICE_LAYOUT, pageSize };
   for (const field of FIELDS) {
     const parsed = Number(draft[field.key].trim().replace(',', '.'));
     if (!Number.isFinite(parsed)) return null;

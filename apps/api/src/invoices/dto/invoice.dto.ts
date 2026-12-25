@@ -6,6 +6,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  ValidateIf,
   Max,
   MaxLength,
   Min,
@@ -131,6 +132,26 @@ export class InvoiceSettingsDto {
   @IsString()
   @MaxLength(20)
   vatId!: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(40)
+  numberPattern?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(999999)
+  numberStart?: number;
+
+  @IsOptional()
+  @Transform(({ value }) => (value === '' || value === undefined ? null : value))
+  @ValidateIf((_, value) => value !== null && value !== undefined)
+  @IsInt()
+  @Min(1)
+  fontId?: number | null;
 }
 
 export class ReminderDoneDto {

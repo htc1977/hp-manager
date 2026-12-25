@@ -1240,6 +1240,21 @@ tr.diff-changed {
   margin-top: 0.4rem;
 }
 
+.font-list {
+  list-style: none;
+  margin: 0.6rem 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.font-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
 .logo-current img {
   height: 2.6rem;
   width: auto;

@@ -159,7 +159,7 @@ export function Shell() {
       className={
         collapsed
           ? 'min-h-screen bg-paper md:grid md:grid-cols-[5.5rem_1fr]'
-          : 'min-h-screen bg-paper md:grid md:grid-cols-[16rem_1fr]'
+          : 'min-h-screen bg-paper md:grid md:grid-cols-[20rem_1fr]'
       }
       data-sidebar-collapsed={collapsed ? 'true' : 'false'}
     >
@@ -206,6 +206,9 @@ export function Shell() {
             <DialogTitle>Navigation</DialogTitle>
             <DialogDescription className="sr-only">Seiten der Anwendung</DialogDescription>
           </DialogHeader>
+          <div className="relative z-0 mb-4 shrink-0">
+            <BrandMark menu />
+          </div>
           <SideNav
             id="admin-nav-menu"
             collapsed={false}
@@ -233,40 +236,64 @@ export function Shell() {
 function Brand({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   return (
     <div
-      className={collapsed ? 'border-b border-line px-2 py-4' : 'border-b border-line px-5 py-5'}
+      className={collapsed ? 'border-b border-line px-2 py-4' : 'border-b border-line px-4 py-4'}
     >
-      <div className={collapsed ? 'flex justify-center' : 'flex items-start justify-between gap-2'}>
-        {collapsed ? <BrandMark small /> : <BrandMark />}
-        <button
-          type="button"
-          className="icon-button"
-          aria-pressed={collapsed}
-          aria-label={collapsed ? 'Sidebar ausklappen' : 'Sidebar einklappen'}
-          onClick={onToggle}
-        >
-          {collapsed ? (
+      {collapsed ? (
+        <div className="flex flex-col items-center gap-2">
+          <BrandMark small />
+          <button
+            type="button"
+            className="icon-button"
+            aria-pressed={collapsed}
+            aria-label="Sidebar ausklappen"
+            onClick={onToggle}
+          >
             <PanelLeftOpen className="size-4" aria-hidden />
-          ) : (
-            <PanelLeftClose className="size-4" aria-hidden />
-          )}
-        </button>
-      </div>
+          </button>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <div className="flex justify-end">
+            <button
+              type="button"
+              className="icon-button"
+              aria-pressed={collapsed}
+              aria-label="Sidebar einklappen"
+              onClick={onToggle}
+            >
+              <PanelLeftClose className="size-4" aria-hidden />
+            </button>
+          </div>
+          <BrandMark />
+        </div>
+      )}
     </div>
   );
 }
 
-function BrandMark({ small = false }: { small?: boolean }) {
+function BrandMark({ small = false, menu = false }: { small?: boolean; menu?: boolean }) {
   const branding = useBranding();
   const src = logoSrc(branding);
+  const frameClass = small
+    ? 'brand-logo-frame is-small'
+    : menu
+      ? 'brand-logo-frame is-menu'
+      : 'brand-logo-frame is-sidebar';
   return (
-    <div className={small ? 'flex min-w-0 items-center gap-2' : undefined}>
+    <div className={small ? 'flex min-w-0 items-center gap-2' : 'brand-mark'}>
       {src ? (
-        <img className={small ? 'brand-logo brand-logo-small' : 'brand-logo'} src={src} alt="" />
+        <span className={frameClass}>
+          <img className="brand-logo" src={src} alt="" />
+        </span>
       ) : small ? null : (
         <p className="text-sm font-semibold uppercase tracking-[0.08em] text-accent">Praxis</p>
       )}
       {small && src ? null : (
-        <p className={small ? 'truncate font-semibold' : 'mt-1 font-semibold leading-tight'}>
+        <p
+          className={
+            small ? 'truncate font-semibold' : 'mt-2 text-center font-semibold leading-tight'
+          }
+        >
           {branding.appTitle}
         </p>
       )}

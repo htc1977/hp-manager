@@ -38,11 +38,13 @@ export function LoginPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-paper px-4 py-10">
       <form
-        className="w-full max-w-md rounded-lg border border-line bg-card p-8 shadow-sm"
+        className="w-full max-w-xl rounded-lg border border-line bg-card p-8 shadow-sm"
         onSubmit={onSubmit}
       >
         {mark ? (
-          <img className="brand-logo" src={mark} alt="" />
+          <span className="brand-logo-frame is-login">
+            <img className="brand-logo" src={mark} alt="" />
+          </span>
         ) : (
           <p className="text-sm font-semibold uppercase tracking-[0.08em] text-accent">Praxis</p>
         )}

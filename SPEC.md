@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.15 (Stand: 24. Dezember 2026)
+SPEC Version: 0.16 (Stand: 25. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -428,7 +428,7 @@ Der Name hat 1 bis 80 Zeichen. Der Seed-Name ist „Praxisverwaltung“. Er ersc
 
 **Praxis-Logo**
 
-Das Logo liegt unter `/data/branding/` als SVG, PNG oder WebP, höchstens 1 MB. Ein SVG darf kein Skript enthalten. Die Datei ersetzt das bisherige Logo. Das Original bleibt erhalten. Es erscheint in der Sidebar, auf der Login-Seite und auf dem Briefbogen der Rechnung. Fehlt das Logo, bleibt die bisherige Textmarke. Entfernen stellt diesen Stand wieder her. Name und Logo sind ohne Sitzung lesbar, damit die Login-Seite sie zeigt. Der Upload und das Entfernen schreiben ein AuditEvent.
+Das Logo liegt unter `/data/branding/` als SVG, PNG oder WebP, höchstens 1 MB. Ein SVG darf kein Skript enthalten. Die Datei ersetzt das bisherige Logo. Das Original bleibt erhalten. Es erscheint in der Sidebar, auf der Login-Seite und auf dem Briefbogen der Rechnung. In der Sidebar steht es zentriert und proportional skaliert, bis etwa 150 bis 200 Pixel hoch, ohne die Navigation zu verdrängen. Auf der Login-Seite steht es zentriert und proportional, bis etwa 200 bis 300 Pixel hoch. Ein breites Logo nutzt die verfügbare Breite und bleibt dabei unverzerrt. Auf schmalen Ansichten bleibt es erkennbar, die Navigation bleibt bedienbar. Fehlt das Logo, bleibt die bisherige Textmarke in ihrer bisherigen Größe. Entfernen stellt diesen Stand wieder her. Die Anzeigegröße ändert die App-Icons nicht. Name und Logo sind ohne Sitzung lesbar, damit die Login-Seite sie zeigt. Der Upload und das Entfernen schreiben ein AuditEvent.
 
 **App-Icon**
 
@@ -477,6 +477,10 @@ Die Administration zeigt eine Live-Vorschau derselben Maße und des hochgeladene
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.16 – 25. Dezember 2026
+
+- Das Praxis-Logo erscheint in der Sidebar und auf der Login-Seite zentriert, gut lesbar und proportional skaliert. Ohne eigenes Logo bleibt die Textmarke. Die App-Icons bleiben unverändert.
 
 ### 0.15 – 24. Dezember 2026
 

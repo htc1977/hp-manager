@@ -1,7 +1,10 @@
 import { Type } from 'class-transformer';
-import { IsNumber } from 'class-validator';
+import { IsIn, IsNumber } from 'class-validator';
 
 export class InvoiceLayoutDto {
+  @IsIn(['a4', 'a5', 'letter'])
+  pageSize!: 'a4' | 'a5' | 'letter';
+
   @Type(() => Number)
   @IsNumber()
   addressXMm!: number;

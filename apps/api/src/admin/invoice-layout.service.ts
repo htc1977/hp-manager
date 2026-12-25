@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import {
   DEFAULT_INVOICE_LAYOUT,
+  isInvoicePageSize,
   layoutError,
   roundLayout,
   type AppConfig,
@@ -17,6 +18,7 @@ import { Prisma } from '@prisma/client';
 import { APP_CONFIG } from '../config/app-config';
 import { withDatabase } from '../prisma/database';
 import { PrismaService } from '../prisma/prisma.service';
+import { FontsService } from './fonts.service';
 import {
   letterheadDir,
   listLetterheads,
@@ -31,6 +33,7 @@ import {
 const ENTITY = 'invoice_layout';
 
 type LayoutRow = {
+  pageSize: string;
   addressXMm: Prisma.Decimal;
   addressYMm: Prisma.Decimal;
   addressWidthMm: Prisma.Decimal;
@@ -53,6 +56,7 @@ export class InvoiceLayoutService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(FontsService) private readonly fonts: FontsService,
   ) {}
 
   read(): Promise<InvoiceLayoutView> {
@@ -148,6 +152,22 @@ export class InvoiceLayoutService {
     return this.current();
   }
 
+  addFont(bytes: Buffer, originalName: string, actor: string): Promise<InvoiceLayoutView> {
+    return this.fonts.add(bytes, originalName, actor).then(() => this.read());
+  }
+
+  removeFont(fontId: number, actor: string): Promise<InvoiceLayoutView> {
+    return this.fonts.remove(fontId, actor).then(() => this.read());
+  }
+
+  selectFont(fontId: number | null, actor: string): Promise<InvoiceLayoutView> {
+    return withDatabase(() => this.fonts.select(fontId, actor)).then(() => this.read());
+  }
+
+  fontFile(fontId: number) {
+    return this.fonts.file(fontId);
+  }
+
   async file(slot: LetterheadSlot): Promise<{
     filename: string;
     kind: LetterheadKind;
@@ -163,10 +183,12 @@ export class InvoiceLayoutService {
   }
 
   private async current(): Promise<InvoiceLayoutView> {
-    const [row, practice, stored] = await Promise.all([
+    const [row, practice, stored, fonts, fontId] = await Promise.all([
       this.ensureRow(),
       this.prisma.practice.findFirst({ orderBy: { id: 'asc' } }),
       listLetterheads(this.dir()),
+      this.fonts.list(),
+      this.fonts.selectedFontId(),
     ]);
     const first = stored.find((entry) => entry.slot === 'letterhead-first') ?? null;
     const follow = stored.find((entry) => entry.slot === 'letterhead-follow') ?? null;
@@ -176,6 +198,8 @@ export class InvoiceLayoutService {
       letterheadFollow: follow?.kind ?? null,
       letterheadFirstVersion: first?.version ?? null,
       letterheadFollowVersion: follow?.version ?? null,
+      fontId,
+      fonts,
       practice: {
         name: practice?.name ?? 'Praxis',
         street: practice?.street ?? '',
@@ -198,6 +222,7 @@ export class InvoiceLayoutService {
 
 export function layoutFromRow(row: LayoutRow): InvoiceLayout {
   return {
+    pageSize: isInvoicePageSize(row.pageSize) ? row.pageSize : 'a4',
     addressXMm: Number(row.addressXMm),
     addressYMm: Number(row.addressYMm),
     addressWidthMm: Number(row.addressWidthMm),
@@ -218,6 +243,7 @@ export function layoutFromRow(row: LayoutRow): InvoiceLayout {
 
 function layoutData(layout: InvoiceLayout) {
   return {
+    pageSize: layout.pageSize,
     addressXMm: layout.addressXMm.toFixed(2),
     addressYMm: layout.addressYMm.toFixed(2),
     addressWidthMm: layout.addressWidthMm.toFixed(2),

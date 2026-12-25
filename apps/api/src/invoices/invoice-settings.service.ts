@@ -1,6 +1,13 @@
 import { Inject, Injectable, UnprocessableEntityException } from '@nestjs/common';
-import type { InvoiceSettings } from '@hp/shared';
+import {
+  DEFAULT_INVOICE_NUMBER_PATTERN,
+  DEFAULT_INVOICE_NUMBER_START,
+  invoiceNumberPatternError,
+  invoiceNumberStartError,
+  type InvoiceSettings,
+} from '@hp/shared';
 import { Prisma } from '@prisma/client';
+import { FontsService } from '../admin/fonts.service';
 import { diffRecords } from '../audit/record';
 import { withDatabase } from '../prisma/database';
 import { PrismaService } from '../prisma/prisma.service';
@@ -15,11 +22,23 @@ const DEFAULTS: InvoiceSettings = {
   iban: '',
   bic: '',
   vatId: '',
+  numberPattern: DEFAULT_INVOICE_NUMBER_PATTERN,
+  numberStart: DEFAULT_INVOICE_NUMBER_START,
+  fontId: null,
 };
+
+export type InvoiceSettingsWrite = Omit<
+  InvoiceSettings,
+  'numberPattern' | 'numberStart' | 'fontId'
+> &
+  Partial<Pick<InvoiceSettings, 'numberPattern' | 'numberStart' | 'fontId'>>;
 
 @Injectable()
 export class InvoiceSettingsService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(FontsService) private readonly fonts: FontsService,
+  ) {}
 
   read(): Promise<InvoiceSettings> {
     return withDatabase(async () => {
@@ -28,11 +47,17 @@ export class InvoiceSettingsService {
     });
   }
 
-  save(input: InvoiceSettings, actor: string): Promise<InvoiceSettings> {
-    const next = normalize(input);
+  save(input: InvoiceSettingsWrite, actor: string): Promise<InvoiceSettings> {
     return withDatabase(async () => {
       const current = await this.prisma.invoiceSettings.findUnique({ where: { singleton: 1 } });
       const before = current ? toSettings(current) : null;
+      const next = normalize({
+        ...input,
+        numberPattern: input.numberPattern ?? before?.numberPattern ?? DEFAULTS.numberPattern,
+        numberStart: input.numberStart ?? before?.numberStart ?? DEFAULTS.numberStart,
+        fontId: input.fontId !== undefined ? input.fontId : (before?.fontId ?? null),
+      });
+      await this.fonts.requireFont(next.fontId);
       if (before && same(before, next)) return before;
       await this.prisma.$transaction(async (tx) => {
         await tx.invoiceSettings.upsert({
@@ -81,6 +106,15 @@ export function normalize(input: InvoiceSettings): InvoiceSettings {
   if (vatId.length > 20 || (vatId.length > 0 && !/^[A-Z]{2}[A-Z0-9+*]{2,18}$/.test(vatId))) {
     throw new UnprocessableEntityException('Die USt-IdNr. ist ungültig.');
   }
+  const numberPattern = input.numberPattern.trim();
+  const patternProblem = invoiceNumberPatternError(numberPattern);
+  if (patternProblem) throw new UnprocessableEntityException(patternProblem);
+  const startProblem = invoiceNumberStartError(input.numberStart);
+  if (startProblem) throw new UnprocessableEntityException(startProblem);
+  const fontId = input.fontId;
+  if (fontId !== null && (!Number.isInteger(fontId) || fontId < 1)) {
+    throw new UnprocessableEntityException('Die Schriftart ist ungültig.');
+  }
   return {
     smallBusiness: input.smallBusiness,
     allowPositionVat: input.smallBusiness ? false : input.allowPositionVat,
@@ -90,6 +124,9 @@ export function normalize(input: InvoiceSettings): InvoiceSettings {
     iban,
     bic,
     vatId,
+    numberPattern,
+    numberStart: input.numberStart,
+    fontId,
   };
 }
 
@@ -102,6 +139,9 @@ function toSettings(row: {
   iban: string;
   bic: string;
   vatId: string;
+  numberPattern: string;
+  numberStart: number;
+  fontId: number | null;
 }): InvoiceSettings {
   return {
     smallBusiness: row.smallBusiness,
@@ -112,6 +152,9 @@ function toSettings(row: {
     iban: row.iban,
     bic: row.bic,
     vatId: row.vatId,
+    numberPattern: row.numberPattern || DEFAULT_INVOICE_NUMBER_PATTERN,
+    numberStart: row.numberStart || DEFAULT_INVOICE_NUMBER_START,
+    fontId: row.fontId,
   };
 }
 
@@ -125,6 +168,9 @@ function dataOf(settings: InvoiceSettings) {
     iban: settings.iban,
     bic: settings.bic,
     vatId: settings.vatId,
+    numberPattern: settings.numberPattern,
+    numberStart: settings.numberStart,
+    fontId: settings.fontId,
   };
 }
 
@@ -138,6 +184,9 @@ function flat(settings: InvoiceSettings): Record<string, string | boolean | null
     iban: settings.iban,
     bic: settings.bic,
     vatId: settings.vatId,
+    numberPattern: settings.numberPattern,
+    numberStart: String(settings.numberStart),
+    fontId: settings.fontId === null ? null : String(settings.fontId),
   };
 }
 

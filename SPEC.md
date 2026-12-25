@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.17 (Stand: 25. Dezember 2026)
+SPEC Version: 0.18 (Stand: 25. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -53,7 +53,7 @@ Nicht im Scope (vorerst):
 | Patientenportal | Login, Termine einsehen, Rechnungen/Dokumente herunterladen |
 | Statistiken | Umsatz, Auslastung, häufige Behandlungen, offene Rechnungen |
 | DSGVO | Einwilligungen, Löschkonzepte, Audit-Logs |
-| Administration | Einstellungen, Firmen/Praxisdaten, Logo, App-Icon, Anwendungsname, Rechnungslayout, Debug-Modus, Vorlagen |
+| Administration | Einstellungen, Firmen/Praxisdaten, Logo, App-Icon, Anwendungsname, Rechnungslayout, Nummernkreis, Schriften, Debug-Modus, Vorlagen |
 
 ### 2.2 Out of Scope (vorerst)
 
@@ -255,7 +255,7 @@ Die Praxis ist die Ausstellerin. Name, Straße, PLZ und Ort stehen auf der Rechn
 
 **Rechnung**
 
-Eine Rechnung gehört zu einem aktiven Patienten mit gültiger E-Mail. Sie hat einen Titel und mindestens eine, höchstens 40 Positionen. Das Ausstellungsdatum ist der heutige Tag in Europe/Berlin. Die Nummer lautet `RE-Jahr-laufendeNummer`, vierstellig je Kalenderjahr, beginnend bei 1. Eine Lücke nach einem fehlgeschlagenen Versand ist zulässig. Das Zahlungsziel kommt aus der Administration, Standard 14 Tage, zulässig 0 bis 365. Beim Anlegen einer Rechnung ist das Feld Name der Praxis leer. Die übrigen Praxisdaten dürfen vorausgefüllt sein. Ohne Namen wird die Ausstellung abgelehnt.
+Eine Rechnung gehört zu einem aktiven Patienten mit gültiger E-Mail. Sie hat einen Titel und mindestens eine, höchstens 40 Positionen. Das Ausstellungsdatum ist der heutige Tag in Europe/Berlin. Die Nummer folgt dem Nummernkreis aus der Administration. Das Muster darf die Variablen `{nummer}`, `{jahr}`, `{monat}` und `{tag}` enthalten. `{nummer}` ist die laufende Zahl, standardmäßig vierstellig; `{nummer:n}` setzt die Stellenzahl. Die Voreinstellung ist `RE-{jahr}-{nummer}` und ergibt weiter `RE-2026-0001`. Enthält das Muster `{jahr}`, beginnt die laufende Zahl in jedem Kalenderjahr neu, sonst läuft sie fort. Die Startnummer gilt für die erste Rechnung dieses Kreises, Standard 1. Wird die Startnummer später höher gesetzt als die zuletzt vergebene Zahl, beginnt die nächste Rechnung bei der Startnummer. Eine bereits vergebene Nummer wird nicht erneut verwendet. Das Muster ergibt 1 bis 40 Zeichen aus Buchstaben, Ziffern, Punkt, Unterstrich und Bindestrich. Eine Lücke nach einem fehlgeschlagenen Versand ist zulässig. Das Zahlungsziel kommt aus der Administration, Standard 14 Tage, zulässig 0 bis 365. Beim Anlegen einer Rechnung ist das Feld Name der Praxis leer. Die übrigen Praxisdaten dürfen vorausgefüllt sein. Ohne Namen wird die Ausstellung abgelehnt.
 
 **Position**
 
@@ -273,7 +273,7 @@ Kleingewerbe nach § 19 UStG ist ein Schalter in der Administration, standardmä
 
 Die Ausstellung speichert die Rechnung, schreibt PDF und YAML und versendet die Mail mit dem Download-Link. Schlägt der Versand fehl, entsteht keine Rechnung und keine Sitzung wird abgerechnet. Im Versand-Debugmodus geht keine Mail an die Patientenadresse. PDF und YAML liegen dann unter `{Rechnungen}/_debug/{Jahr}/`, die Mail unter `/_debug/`. Sonst liegen PDF und YAML unter `{Rechnungen}/{Jahr}/` und die Mail geht an die Patientenadresse.
 
-Das YAML hat Version 1 und enthält Aussteller, Patient, Positionen, Steuersätze und Summen. Die PDF folgt dem Rechnungslayout aus Abschnitt 3.12: Adressfeld, Datenblock, Inhaltsbeginn, GiroCode und Seitenzahl stehen an den gespeicherten Maßen. Liegt ein Briefbogen der ersten Seite vor, liegt er unter dem Inhalt. Fehlt er, entsteht der Briefbogen aus den Praxisdaten; ein vorhandenes Praxis-Logo steht darauf. Die Folgeseite nutzt ihren eigenen Bogen, sonst den der ersten Seite, sonst denselben gezeichneten Bogen. Liegen Kontoinhaber, IBAN, BIC und ein positiver Bruttobetrag vor, enthält sie einen GiroCode nach EPC069-12. ZUGFeRD ist standardmäßig aus. Ist es an, hängt die Anwendung `factur-x.xml` im Profil EN 16931 an die PDF. Dafür brauchen Praxis und Patient eine Anschrift. Bankverbindung und USt-IdNr. sind optional und liegen in der Administration. Eine bereits ausgestellte PDF bleibt unverändert.
+Das YAML hat Version 1 und enthält Aussteller, Patient, Positionen, Steuersätze und Summen. Die PDF folgt dem Rechnungslayout aus Abschnitt 3.12: Formatgröße, Adressfeld, Datenblock, Inhaltsbeginn, GiroCode und Seitenzahl stehen am gespeicherten Stand. Der Rechnungstext verwendet die gewählte Schriftfamilie aus Abschnitt 3.12, sonst die bisherige Standardschrift. Liegt ein Briefbogen der ersten Seite vor, liegt er unter dem Inhalt. Fehlt er, entsteht der Briefbogen aus den Praxisdaten; ein vorhandenes Praxis-Logo steht darauf. Die Folgeseite nutzt ihren eigenen Bogen, sonst den der ersten Seite, sonst denselben gezeichneten Bogen. Liegen Kontoinhaber, IBAN, BIC und ein positiver Bruttobetrag vor, enthält sie einen GiroCode nach EPC069-12. ZUGFeRD ist standardmäßig aus. Ist es an, hängt die Anwendung `factur-x.xml` im Profil EN 16931 an die PDF. Dafür brauchen Praxis und Patient eine Anschrift. Bankverbindung, USt-IdNr., Nummernkreis und Startnummer liegen in der Administration. Eine bereits ausgestellte PDF bleibt unverändert.
 
 **Download**
 
@@ -397,7 +397,7 @@ Jeder angemeldete Mitarbeiter erzeugt aus einer aktiven Vorlage ein Dokument fü
 
 Der Titel hat 1 bis 200 Zeichen. Fehlt er, gilt der Name der Vorlage. Der Zusatztext ist optional und hat höchstens 20 000 Zeichen. Er ersetzt `{{text}}`. Enthält die Vorlage diesen Platzhalter nicht und ist der Zusatztext nicht leer, hängt die Anwendung ihn als eigenen Absatz an.
 
-Beim Erzeugen liest die Anwendung den aktuellen Text der Vorlage, ersetzt die Platzhalter und speichert den ersetzten Text, den Namen der Vorlage, die Art und eine PDF. Die PDF trägt den Briefbogen aus den Praxisdaten, die Anschrift des Patienten, das Datum, die Art, den Titel und den ersetzten Text. Sie liegt als Dokument am Patienten. Die Freigabe ist zunächst aus.
+Beim Erzeugen liest die Anwendung den aktuellen Text der Vorlage, ersetzt die Platzhalter und speichert den ersetzten Text, den Namen der Vorlage, die Art und eine PDF. Die PDF trägt den Briefbogen aus den Praxisdaten, die Anschrift des Patienten, das Datum, die Art, den Titel und den ersetzten Text. Der Text verwendet dieselbe Schriftfamilie wie die Rechnung. Sie liegt als Dokument am Patienten. Die Freigabe ist zunächst aus.
 
 Eine spätere Änderung der Vorlage ändert bestehende Dokumente nicht. PDF und gespeicherter Text bleiben. Ein neu erzeugtes Dokument verwendet den neuen Text.
 
@@ -440,7 +440,11 @@ Uploads erfolgen über Drop-Flächen. Eine ungültige Datei wird mit einer verst
 
 ### 3.12 Rechnungslayout
 
-Die Administration pflegt das Rechnungslayout der Praxis. Nur die Rolle Administrator ändert es. Die Oberfläche blendet den Bereich sonst aus, die Schnittstelle antwortet mit 403. Maße und Briefbogen folgen dem Muster aus OIM, gelten aber für die eine Praxis.
+Die Administration pflegt das Rechnungslayout der Praxis. Nur die Rolle Administrator ändert es. Die Oberfläche blendet den Bereich sonst aus, die Schnittstelle antwortet mit 403. Maße, Briefbogen und Schriften folgen dem Muster aus OIM, gelten aber für die eine Praxis.
+
+**Formatgröße**
+
+Die Rechnung hat DIN A4, DIN A5 oder Letter. Die Voreinstellung ist DIN A4. Die Maße gelten in Millimetern auf dem gewählten Format. Ein Maß über den Seitenrand des Formats wird abgelehnt. Die Live-Vorschau zeigt dasselbe Format. Die nächste ausgestellte Rechnung verwendet die gespeicherte Formatgröße.
 
 **Briefbogen**
 
@@ -448,11 +452,17 @@ Je Seite gibt es einen Briefbogen: erste Seite und Folgeseiten. Die Datei ist PD
 
 **Maße**
 
-Die Maße stehen in Millimetern auf A4 und liegen in der Datenbank. Einstellbar sind das Adressfeld (links, oben, Breite, Höhe), der Datenblock (links, oben), der Beginn des Inhalts auf der ersten Seite und auf Folgeseiten, der Abstand zum Seitenende, die Seitenzahl (links, oben), die Kantenlänge des GiroCodes, die rechte Kante und der Innenabstand der Tabellenzeilen. Die Voreinstellung entspricht dem bisherigen OIM-Aufbau: Adressfeld 24/53/85/40, Datenblock 125/53, Inhalt ab 100 bzw. 28, Seitenende 22 bzw. 18, Seitenzahl 155/14, GiroCode 32, rechte Kante 200, Zeilenabstand 1,2. Ein Maß außerhalb der zulässigen Spanne oder über den Seitenrand wird abgelehnt.
+Die Maße stehen in Millimetern auf dem gewählten Format und liegen in der Datenbank. Einstellbar sind das Adressfeld (links, oben, Breite, Höhe), der Datenblock (links, oben), der Beginn des Inhalts auf der ersten Seite und auf Folgeseiten, der Abstand zum Seitenende, die Seitenzahl (links, oben), die Kantenlänge des GiroCodes, die rechte Kante und der Innenabstand der Tabellenzeilen. Die Voreinstellung auf DIN A4 entspricht dem bisherigen OIM-Aufbau: Adressfeld 24/53/85/40, Datenblock 125/53, Inhalt ab 100 bzw. 28, Seitenende 22 bzw. 18, Seitenzahl 155/14, GiroCode 32, rechte Kante 200, Zeilenabstand 1,2. Für DIN A5 und Letter gelten angepasste Voreinstellungen. Ein Maß außerhalb der zulässigen Spanne oder über den Seitenrand wird abgelehnt.
+
+**Schriften**
+
+Schriftfamilien lassen sich als TrueType oder OpenType hochladen, höchstens 2 MB je Datei. Mehrere Schnitte derselben Familie (normal, fett, kursiv, fett kursiv) gehören zusammen. Die Dateien liegen unter `/data/fonts/`. Familie und Schnitt liest die Anwendung aus der Datei. Eine ungültige Datei wird mit einer verständlichen Meldung abgelehnt. Uploads erfolgen über Drop-Flächen, per Ablegen und per Auswahl.
+
+Die Administration wählt eine Familie für den Rechnungstext. Dieselbe Familie gilt für Briefe, Atteste, Einverständniserklärungen und Rezepte. Fehlt ein Schnitt, bleibt der Text im vorhandenen Schnitt derselben Familie. Ohne Auswahl gilt die bisherige Standardschrift. Eine verwendete Schrift lässt sich nicht entfernen. Speichern, Upload und Entfernen schreiben ein AuditEvent.
 
 **Vorschau**
 
-Die Administration zeigt eine Live-Vorschau derselben Maße und des hochgeladenen Bogens, getrennt für die erste Seite und die Folgeseite. Ungespeicherte Maßänderungen erscheinen sofort in der Vorschau. Die nächste ausgestellte Rechnung verwendet den gespeicherten Stand. Speichern, Upload und Entfernen schreiben ein AuditEvent.
+Die Administration zeigt eine Live-Vorschau derselben Maße, des Formats und des hochgeladenen Bogens, getrennt für die erste Seite und die Folgeseite. Ungespeicherte Maßänderungen erscheinen sofort in der Vorschau. Die nächste ausgestellte Rechnung verwendet den gespeicherten Stand. Speichern, Upload und Entfernen schreiben ein AuditEvent.
 
 ### 3.13 Mitarbeiter-OTP
 
@@ -499,6 +509,12 @@ Aktivieren, Wechsel und Abschalten schreiben ein AuditEvent ohne Geheimnis und o
 
 ## Changelog der Spec
 
+### 0.18 – 25. Dezember 2026
+
+- Das Rechnungslayout kennt die Formatgröße DIN A4, DIN A5 oder Letter. Die nächste Rechnung verwendet das gespeicherte Format.
+- Der Nummernkreis ist ein Muster mit `{nummer}`, `{jahr}`, `{monat}` und `{tag}`. Die Startnummer ist einstellbar. Die Voreinstellung bleibt `RE-{jahr}-{nummer}` ab 1.
+- Schriftfamilien lassen sich hochladen. Die gewählte Familie gilt für Rechnungen, Briefe, Atteste, Einverständniserklärungen und Rezepte.
+
 ### 0.17 – 25. Dezember 2026
 
 - Jeder Mitarbeiter aktiviert OTP im eigenen Profil, per Authenticator-App oder per E-Mail. Die Aktivierung gilt erst nach korrekter Bestätigung des Codes.
@@ -514,7 +530,7 @@ Aktivieren, Wechsel und Abschalten schreiben ein AuditEvent ohne Geheimnis und o
 ### 0.15 – 24. Dezember 2026
 
 - Beim Anlegen einer Rechnung ist das Feld Name der Praxis leer. Die übrigen Praxisdaten dürfen vorausgefüllt bleiben.
-- Datei-Uploads für Dokumente, Briefbogen, Logo und Icon laufen über Drop-Flächen, per Ablegen und per Auswahl.
+- Datei-Uploads für Dokumente, Briefbogen, Logo, Icon und Schriften laufen über Drop-Flächen, per Ablegen und per Auswahl.
 - Patientendokumente dürfen PDF, PNG, JPEG, Text und Markdown sein. PDF, Text und Markdown lassen sich im Browser anzeigen, auch im Portal, wenn sie freigegeben sind. Die Liste zeigt, wo möglich, eine Vorschau der Datei.
 - Administrator und Heilpraktiker löschen eine erfasste Einwilligung nach Bestätigung. Das Löschen schreibt ein AuditEvent. Der Assistent wird abgelehnt.
 

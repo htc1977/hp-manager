@@ -1,11 +1,37 @@
 /**
- * Rechnungslayout der Praxis, Millimeter auf A4.
+ * Rechnungslayout der Praxis, Millimeter auf dem gewählten Format.
  * Dieselben Werte setzen Vorschau und PDF.
  */
 
 export const PAGE_WIDTH_MM = 210;
 export const PAGE_HEIGHT_MM = 297;
 export const MM_TO_PT = 72 / 25.4;
+
+export const INVOICE_PAGE_SIZES = [
+  { key: 'a4', label: 'DIN A4', widthMm: 210, heightMm: 297 },
+  { key: 'a5', label: 'DIN A5', widthMm: 148, heightMm: 210 },
+  { key: 'letter', label: 'Letter', widthMm: 215.9, heightMm: 279.4 },
+] as const;
+
+export type InvoicePageSize = (typeof INVOICE_PAGE_SIZES)[number]['key'];
+
+export function isInvoicePageSize(value: string): value is InvoicePageSize {
+  return INVOICE_PAGE_SIZES.some((entry) => entry.key === value);
+}
+
+export function invoicePageSizeLabel(key: string): string {
+  return INVOICE_PAGE_SIZES.find((entry) => entry.key === key)?.label ?? key;
+}
+
+export function pageSizeMm(size: InvoicePageSize | string | null | undefined): {
+  widthMm: number;
+  heightMm: number;
+} {
+  const found = INVOICE_PAGE_SIZES.find((entry) => entry.key === size);
+  return found
+    ? { widthMm: found.widthMm, heightMm: found.heightMm }
+    : { widthMm: PAGE_WIDTH_MM, heightMm: PAGE_HEIGHT_MM };
+}
 
 /** Linke Kante der Tabelle. Dieselbe Kante nutzt das PDF. */
 export const CONTENT_LEFT_MM = 20;
@@ -48,6 +74,7 @@ export function rowPaddingOf(value: number | null | undefined): number {
 
 /** Entspricht dem bisherigen Aufbau, solange die Praxis nichts verschoben hat. */
 export const DEFAULT_INVOICE_LAYOUT: InvoiceLayout = {
+  pageSize: 'a4',
   addressXMm: 24,
   addressYMm: 53,
   addressWidthMm: 85,
@@ -65,7 +92,52 @@ export const DEFAULT_INVOICE_LAYOUT: InvoiceLayout = {
   rowPaddingMm: DEFAULT_ROW_PADDING_MM,
 };
 
+const DEFAULT_A5_LAYOUT: InvoiceLayout = {
+  pageSize: 'a5',
+  addressXMm: 16,
+  addressYMm: 38,
+  addressWidthMm: 68,
+  addressHeightMm: 32,
+  metaXMm: 86,
+  metaYMm: 38,
+  contentTopFirstMm: 76,
+  contentTopFollowMm: 22,
+  bottomGapFirstMm: 16,
+  bottomGapFollowMm: 14,
+  pageNumberXMm: 100,
+  pageNumberYMm: 10,
+  qrSizeMm: 22,
+  contentRightMm: 140,
+  rowPaddingMm: DEFAULT_ROW_PADDING_MM,
+};
+
+const DEFAULT_LETTER_LAYOUT: InvoiceLayout = {
+  pageSize: 'letter',
+  addressXMm: 24,
+  addressYMm: 50,
+  addressWidthMm: 85,
+  addressHeightMm: 38,
+  metaXMm: 128,
+  metaYMm: 50,
+  contentTopFirstMm: 96,
+  contentTopFollowMm: 26,
+  bottomGapFirstMm: 20,
+  bottomGapFollowMm: 16,
+  pageNumberXMm: 160,
+  pageNumberYMm: 12,
+  qrSizeMm: 32,
+  contentRightMm: 205,
+  rowPaddingMm: DEFAULT_ROW_PADDING_MM,
+};
+
+export function defaultLayoutFor(size: InvoicePageSize): InvoiceLayout {
+  if (size === 'a5') return { ...DEFAULT_A5_LAYOUT };
+  if (size === 'letter') return { ...DEFAULT_LETTER_LAYOUT };
+  return { ...DEFAULT_INVOICE_LAYOUT };
+}
+
 export type InvoiceLayout = {
+  pageSize: InvoicePageSize;
   addressXMm: number;
   addressYMm: number;
   addressWidthMm: number;
@@ -93,6 +165,8 @@ export type InvoiceLayoutView = {
   letterheadFollow: LetterheadKind | null;
   letterheadFirstVersion: string | null;
   letterheadFollowVersion: string | null;
+  fontId: number | null;
+  fonts: import('./fonts').PracticeFontInfo[];
   practice: {
     name: string;
     street: string;
@@ -110,25 +184,31 @@ export function mmToPt(millimetres: number): number {
 export function contentHeightMm(layout: InvoiceLayout, page: number): number {
   const top = page === 1 ? layout.contentTopFirstMm : layout.contentTopFollowMm;
   const bottom = page === 1 ? layout.bottomGapFirstMm : layout.bottomGapFollowMm;
-  return Math.max(30, PAGE_HEIGHT_MM - top - bottom);
+  return Math.max(30, pageSizeMm(layout.pageSize).heightMm - top - bottom);
 }
 
 export function layoutError(layout: InvoiceLayout): string | null {
+  if (!isInvoicePageSize(layout.pageSize)) return 'Die Formatgröße ist ungültig.';
+  const page = pageSizeMm(layout.pageSize);
+  const width = page.widthMm;
+  const height = page.heightMm;
+  const sx = (value: number) => Math.round((value / PAGE_WIDTH_MM) * width * 100) / 100;
+  const sy = (value: number) => Math.round((value / PAGE_HEIGHT_MM) * height * 100) / 100;
   const fields: Array<[string, number, number, number]> = [
-    ['Adressfeld, links', layout.addressXMm, 0, 160],
-    ['Adressfeld, oben', layout.addressYMm, 0, 220],
-    ['Adressfeld, Breite', layout.addressWidthMm, 30, 120],
+    ['Adressfeld, links', layout.addressXMm, 0, sx(160)],
+    ['Adressfeld, oben', layout.addressYMm, 0, sy(220)],
+    ['Adressfeld, Breite', layout.addressWidthMm, 30, Math.min(120, width - 8)],
     ['Adressfeld, Höhe', layout.addressHeightMm, 15, 80],
-    ['Datenblock, links', layout.metaXMm, 80, 190],
-    ['Datenblock, oben', layout.metaYMm, 0, 220],
-    ['Inhaltsbeginn, erste Seite', layout.contentTopFirstMm, 40, 220],
-    ['Inhaltsbeginn, Folgeseiten', layout.contentTopFollowMm, 10, 160],
+    ['Datenblock, links', layout.metaXMm, Math.min(80, sx(80)), Math.min(sx(190), width - 8)],
+    ['Datenblock, oben', layout.metaYMm, 0, sy(220)],
+    ['Inhaltsbeginn, erste Seite', layout.contentTopFirstMm, 40, sy(220)],
+    ['Inhaltsbeginn, Folgeseiten', layout.contentTopFollowMm, 10, Math.min(160, sy(160))],
     ['Abstand zum Seitenende, erste Seite', layout.bottomGapFirstMm, 8, 80],
     ['Abstand zum Seitenende, Folgeseiten', layout.bottomGapFollowMm, 8, 80],
-    ['Seite x, links', layout.pageNumberXMm, 0, 190],
-    ['Seite x, oben', layout.pageNumberYMm, 0, 280],
+    ['Seite x, links', layout.pageNumberXMm, 0, Math.min(sx(190), width - 8)],
+    ['Seite x, oben', layout.pageNumberYMm, 0, Math.min(sy(280), height - 8)],
     ['GiroCode', layout.qrSizeMm, 15, 70],
-    ['Rechte Kante', layout.contentRightMm, 150, 205],
+    ['Rechte Kante', layout.contentRightMm, Math.min(150, sx(150)), Math.min(sx(205), width - 4)],
     ['Innenabstand der Zeilen', layout.rowPaddingMm, 0, 6],
   ];
   for (const [label, value, min, max] of fields) {
@@ -139,18 +219,19 @@ export function layoutError(layout: InvoiceLayout): string | null {
     }
   }
   if (
-    layout.contentTopFirstMm + layout.bottomGapFirstMm > 250 ||
-    layout.contentTopFollowMm + layout.bottomGapFollowMm > 250
+    layout.contentTopFirstMm + layout.bottomGapFirstMm > sy(250) ||
+    layout.contentTopFollowMm + layout.bottomGapFollowMm > sy(250)
   ) {
     return 'Für den Inhalt bleibt zu wenig Platz auf der Seite.';
   }
-  if (layout.addressXMm + layout.addressWidthMm > PAGE_WIDTH_MM) {
+  if (layout.addressXMm + layout.addressWidthMm > width) {
     return 'Das Adressfeld ragt über die Seite hinaus.';
   }
   if (layout.contentRightMm <= layout.metaXMm + 36) {
     return 'Der Datenblock braucht Platz bis zur rechten Kante.';
   }
-  if (layout.contentRightMm - layout.qrSizeMm < 120) {
+  const giroRoom = layout.pageSize === 'a5' ? 70 : 120;
+  if (layout.contentRightMm - layout.qrSizeMm < giroRoom) {
     return 'Der GiroCode passt nicht mehr neben den Zahlungstext.';
   }
   return null;
@@ -159,6 +240,7 @@ export function layoutError(layout: InvoiceLayout): string | null {
 export function roundLayout(layout: InvoiceLayout): InvoiceLayout {
   const round = (value: number) => Math.round(value * 100) / 100;
   return {
+    pageSize: isInvoicePageSize(layout.pageSize) ? layout.pageSize : 'a4',
     addressXMm: round(layout.addressXMm),
     addressYMm: round(layout.addressYMm),
     addressWidthMm: round(layout.addressWidthMm),

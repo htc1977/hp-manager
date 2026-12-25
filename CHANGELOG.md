@@ -4,6 +4,7 @@ Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist
 
 ## 0.1.0 – 14. Dezember 2026
 
+- Rechnungslayout mit Formatgröße DIN A4, DIN A5 oder Letter. Der Nummernkreis folgt einem Muster mit Startnummer. Schriftfamilien lassen sich hochladen und gelten für Rechnungen, Briefe, Atteste, Einverständnisse und Rezepte.
 - Mitarbeiter aktivieren OTP im Profil per Authenticator-App oder E-Mail. Nach der Bestätigung verlangt die Anmeldung den Code. `DISABLE_OTP=true` schaltet die Abfrage global ab. Geheimnisse liegen verschlüsselt.
 - Das Praxis-Logo erscheint in der Sidebar und auf der Login-Seite größer, zentriert und proportional. Ohne eigenes Logo bleibt die Textmarke. Die App-Icons bleiben unverändert.
 - SVG-Uploads für Logo, Icon und Briefbogen akzeptieren gültige Inkscape-Dateien. Abgelehnt werden nur tatsächliche Skript-Elemente, `javascript:`-URLs und Event-Handler.

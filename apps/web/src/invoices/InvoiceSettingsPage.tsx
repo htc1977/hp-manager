@@ -1,5 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import type { InvoiceSettings } from '@hp/shared';
+import {
+  DEFAULT_INVOICE_NUMBER_PATTERN,
+  DEFAULT_INVOICE_NUMBER_START,
+  type InvoiceSettings,
+} from '@hp/shared';
 import { ApiError, api } from '../api';
 import { SwitchField } from '../components/switch';
 
@@ -12,6 +16,9 @@ const EMPTY: InvoiceSettings = {
   iban: '',
   bic: '',
   vatId: '',
+  numberPattern: DEFAULT_INVOICE_NUMBER_PATTERN,
+  numberStart: DEFAULT_INVOICE_NUMBER_START,
+  fontId: null,
 };
 
 export function InvoiceSettingsPage() {
@@ -70,6 +77,16 @@ export function InvoiceSettingsPage() {
     });
   }
 
+  async function onNumbering(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    await save({
+      ...settings,
+      numberPattern: String(data.get('numberPattern') ?? ''),
+      numberStart: Number(data.get('numberStart')),
+    });
+  }
+
   return (
     <section className="page">
       <header className="page-head">
@@ -116,6 +133,36 @@ export function InvoiceSettingsPage() {
           onChange={(zugferdEnabled) => save({ ...settings, zugferdEnabled })}
         />
       </div>
+      <form className="panel" onSubmit={onNumbering}>
+        <div className="form-grid flat">
+          <label>
+            Muster des Nummernkreises
+            <input
+              name="numberPattern"
+              defaultValue={settings.numberPattern}
+              key={`pattern-${settings.numberPattern}`}
+            />
+          </label>
+          <label>
+            Startnummer
+            <input
+              name="numberStart"
+              type="number"
+              min={1}
+              max={999999}
+              defaultValue={settings.numberStart}
+              key={`start-${settings.numberStart}`}
+            />
+          </label>
+        </div>
+        <p className="muted">
+          Variablen: {'{nummer}'}, {'{nummer:n}'}, {'{jahr}'}, {'{monat}'}, {'{tag}'}. Die nächste
+          Rechnung verwendet das gespeicherte Muster.
+        </p>
+        <button className="button" type="submit" disabled={!ready || saving}>
+          Nummernkreis speichern
+        </button>
+      </form>
       <form className="panel" onSubmit={onBank}>
         <div className="form-grid flat">
           <label>

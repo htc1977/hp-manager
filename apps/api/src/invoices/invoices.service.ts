@@ -11,6 +11,8 @@ import {
 } from '@nestjs/common';
 import {
   INVOICE_PAGE_SIZE,
+  formatInvoiceNumber,
+  invoiceNumberUsesYear,
   type AppConfig,
   type BillableSession,
   type InvoiceDetail,
@@ -24,6 +26,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { diffRecords } from '../audit/record';
 import { BrandingService } from '../admin/branding.service';
+import { FontsService } from '../admin/fonts.service';
 import { InvoiceLayoutService } from '../admin/invoice-layout.service';
 import { APP_CONFIG } from '../config/app-config';
 import { SmtpMailer } from '../mail/smtp-mailer';
@@ -40,7 +43,6 @@ import {
   addCalendarDays,
   formatQuantity,
   giroCodeText,
-  invoiceNumber,
   practiceError,
   priceInvoice,
   sessionPositionText,
@@ -73,6 +75,7 @@ export class InvoicesService {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     @Inject(BrandingService) private readonly branding: BrandingService,
     @Inject(InvoiceLayoutService) private readonly layouts: InvoiceLayoutService,
+    @Inject(FontsService) private readonly fonts: FontsService,
   ) {}
 
   setup(): Promise<{ practice: InvoicePractice; settings: InvoiceSettings }> {
@@ -440,8 +443,12 @@ export class InvoicesService {
     return withDatabase(() =>
       this.prisma.$transaction(async (tx) => {
         const year = todayYear(input.issuedOn);
-        const sequence = await nextSequence(tx, year);
-        const number = invoiceNumber(year, sequence);
+        const sequenceYear = invoiceNumberUsesYear(input.settings.numberPattern) ? year : 0;
+        const sequence = await nextSequence(tx, sequenceYear, input.settings.numberStart);
+        const number = formatInvoiceNumber(input.settings.numberPattern, input.issuedOn, sequence);
+        if (!number) {
+          throw new UnprocessableEntityException('Die Rechnungsnummer ist ungültig.');
+        }
         const token = randomUUID();
         const root = this.config.paths.invoices;
         const pdfPath = invoiceArchivePath({
@@ -549,9 +556,10 @@ export class InvoicesService {
       grossAmount: input.priced.grossAmount,
       reference: input.issued.number,
     });
-    const [layout, letterheads] = await Promise.all([
+    const [layout, letterheads, fontFiles] = await Promise.all([
       this.layouts.layout(),
       this.layouts.letterheads(),
+      this.fonts.selectedFiles(),
     ]);
     let pdf = await renderInvoicePdf({
       number: input.issued.number,
@@ -571,6 +579,7 @@ export class InvoicesService {
       layout,
       letterheadFirst: letterheads.first,
       letterheadFollow: letterheads.follow,
+      fontFiles,
     });
     if (input.settings.zugferdEnabled) {
       const factur = buildFacturX({
@@ -819,12 +828,16 @@ function readParties(value: Prisma.JsonValue): InvoiceParties {
   return { practice: record.practice, patient: record.patient };
 }
 
-async function nextSequence(tx: Prisma.TransactionClient, year: number): Promise<number> {
+async function nextSequence(
+  tx: Prisma.TransactionClient,
+  year: number,
+  start: number,
+): Promise<number> {
   const existing = await tx.invoiceYearSequence.findUnique({ where: { year } });
   if (!existing) {
     try {
-      await tx.invoiceYearSequence.create({ data: { year, lastValue: 1 } });
-      return 1;
+      await tx.invoiceYearSequence.create({ data: { year, lastValue: start } });
+      return start;
     } catch (error) {
       if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') {
         throw error;
@@ -835,7 +848,12 @@ async function nextSequence(tx: Prisma.TransactionClient, year: number): Promise
     where: { year },
     data: { lastValue: { increment: 1 } },
   });
-  return updated.lastValue;
+  if (updated.lastValue >= start) return updated.lastValue;
+  const raised = await tx.invoiceYearSequence.update({
+    where: { year },
+    data: { lastValue: start },
+  });
+  return raised.lastValue;
 }
 
 function berlinToday(): string {

@@ -1,5 +1,6 @@
 import { documentTemplateKindLabel, type DocumentTemplateKind } from '@hp/shared';
 import PDFDocument from 'pdfkit';
+import { registerPdfFonts, type PdfFontFiles, type PdfFonts } from './pdf-fonts';
 
 export type DocumentPdfInput = {
   practice: {
@@ -26,14 +27,20 @@ export type DocumentPdfInput = {
 };
 
 /** PDF mit demselben gezeichneten Briefbogen wie die Rechnung. */
-export function renderDocumentPdf(input: DocumentPdfInput): Promise<Buffer> {
-  return pdfBuffer((doc) => draw(doc, input));
+export function renderDocumentPdf(
+  input: DocumentPdfInput,
+  fontFiles: PdfFontFiles | null = null,
+): Promise<Buffer> {
+  return pdfBuffer((doc) => {
+    const fonts = registerPdfFonts(doc, fontFiles);
+    draw(doc, input, fonts);
+  });
 }
 
-function draw(doc: PDFKit.PDFDocument, input: DocumentPdfInput): void {
+function draw(doc: PDFKit.PDFDocument, input: DocumentPdfInput, fonts: PdfFonts): void {
   const left = doc.page.margins.left;
   const width = doc.page.width - doc.page.margins.right - left;
-  drawLetterhead(doc, input.practice, left, width);
+  drawLetterhead(doc, input.practice, left, width, fonts);
   const address = [
     input.patient.salutation,
     input.patient.name,
@@ -43,19 +50,19 @@ function draw(doc: PDFKit.PDFDocument, input: DocumentPdfInput): void {
     `${input.patient.postalCode} ${input.patient.city}`.trim(),
   ].filter((line) => line.trim().length > 0);
   const addressTop = doc.y;
-  doc.font('Helvetica').fontSize(11);
+  doc.font(fonts.regular).fontSize(11);
   for (const line of address) doc.text(line, left, doc.y, { width: width * 0.62 });
   const addressBottom = doc.y;
-  doc.font('Helvetica').fontSize(10);
+  doc.font(fonts.regular).fontSize(10);
   doc.text(input.date, left + width * 0.62, addressTop, { width: width * 0.38, align: 'right' });
   doc.text(documentTemplateKindLabel(input.kind), left + width * 0.62, doc.y, {
     width: width * 0.38,
     align: 'right',
   });
   doc.y = Math.max(addressBottom, doc.y) + 18;
-  doc.font('Helvetica-Bold').fontSize(14).text(input.title, left, doc.y, { width });
+  doc.font(fonts.bold).fontSize(14).text(input.title, left, doc.y, { width });
   doc.moveDown(0.7);
-  drawBody(doc, input.body, left, width);
+  drawBody(doc, input.body, left, width, fonts);
 }
 
 function drawLetterhead(
@@ -63,9 +70,10 @@ function drawLetterhead(
   practice: DocumentPdfInput['practice'],
   left: number,
   width: number,
+  fonts: PdfFonts,
 ): void {
-  doc.font('Helvetica-Bold').fontSize(16).text(practice.name, left, 46, { width });
-  doc.font('Helvetica').fontSize(9);
+  doc.font(fonts.bold).fontSize(16).text(practice.name, left, 46, { width });
+  doc.font(fonts.regular).fontSize(9);
   const contact = [
     practice.street,
     `${practice.postalCode} ${practice.city}`.trim(),
@@ -81,8 +89,14 @@ function drawLetterhead(
   doc.y = rule + 16;
 }
 
-function drawBody(doc: PDFKit.PDFDocument, body: string, left: number, width: number): void {
-  doc.font('Helvetica').fontSize(11);
+function drawBody(
+  doc: PDFKit.PDFDocument,
+  body: string,
+  left: number,
+  width: number,
+  fonts: PdfFonts,
+): void {
+  doc.font(fonts.regular).fontSize(11);
   const lines = body.replace(/\r\n/g, '\n').split('\n');
   for (const line of lines) {
     if (line.length === 0) {

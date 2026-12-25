@@ -1,6 +1,6 @@
-import { useState, type DragEvent } from 'react';
+import { useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 
-/** Ablagefläche statt eines Datei-Textfelds. */
+/** Ablagefläche statt eines Datei-Textfelds. Ablegen und Klick wählen die Datei. */
 export function DropZone({
   label,
   hint,
@@ -19,6 +19,7 @@ export function DropZone({
   onFiles?: (files: File[]) => void;
 }) {
   const [hot, setHot] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   function take(list: FileList | null) {
     const files = Array.from(list ?? []);
@@ -27,9 +28,25 @@ export function DropZone({
     else if (files[0]) onFile?.(files[0]);
   }
 
+  function openPicker() {
+    if (!disabled) inputRef.current?.click();
+  }
+
+  function onKey(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      openPicker();
+    }
+  }
+
   return (
     <div
       className={hot ? 'drop-zone is-hot' : 'drop-zone'}
+      role="button"
+      tabIndex={disabled ? -1 : 0}
+      aria-disabled={disabled}
+      onClick={openPicker}
+      onKeyDown={onKey}
       onDragOver={(event) => {
         event.preventDefault();
         if (!disabled) setHot(true);
@@ -37,26 +54,27 @@ export function DropZone({
       onDragLeave={() => setHot(false)}
       onDrop={(event: DragEvent<HTMLDivElement>) => {
         event.preventDefault();
+        event.stopPropagation();
         setHot(false);
         take(event.dataTransfer.files);
       }}
     >
       <span className="drop-zone-label">{label}</span>
       <span className="muted">{hint}</span>
-      <label className="button ghost">
-        {multiple ? 'Dateien auswählen' : 'Datei auswählen'}
-        <input
-          className="sr-only"
-          type="file"
-          accept={accept}
-          multiple={multiple}
-          disabled={disabled}
-          onChange={(event) => {
-            take(event.target.files);
-            event.target.value = '';
-          }}
-        />
-      </label>
+      <span className="button ghost">{multiple ? 'Dateien auswählen' : 'Datei auswählen'}</span>
+      <input
+        ref={inputRef}
+        className="sr-only"
+        type="file"
+        accept={accept}
+        multiple={multiple}
+        disabled={disabled}
+        onClick={(event) => event.stopPropagation()}
+        onChange={(event) => {
+          take(event.target.files);
+          event.target.value = '';
+        }}
+      />
     </div>
   );
 }

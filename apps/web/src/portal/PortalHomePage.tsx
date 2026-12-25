@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  documentCanPreview,
   documentTemplateKindLabel,
   type PortalAnamnesisItem,
   type PortalAppointment,
@@ -10,6 +11,7 @@ import { Link } from 'react-router';
 import { ApiError, api } from '../api';
 import { formatAppointmentRange } from '../appointments/format';
 import { formatGermanDate, formatGermanTimestamp } from '../patients/format';
+import { DocumentThumb } from '../documents/DocumentThumb';
 import { downloadPortalFile } from './download';
 
 export function PortalHomePage() {
@@ -102,7 +104,26 @@ function Documents() {
       {!items && !error ? <p className="muted">Dokumente werden geladen …</p> : null}
       <ul className="portal-list">
         {(items ?? []).map((item) => (
-          <li key={item.id} className="portal-card">
+          <li key={item.id} className="portal-card document-card">
+            {documentCanPreview(item.mimeType) ? (
+              <Link
+                className="document-thumb-link"
+                to={`/portal/dokumente/${item.id}`}
+                aria-label={`${item.title} anzeigen`}
+              >
+                <DocumentThumb
+                  fileUrl={`/api/portal/documents/${item.id}/file?inline=1`}
+                  mimeType={item.mimeType}
+                  title={item.title}
+                />
+              </Link>
+            ) : (
+              <DocumentThumb
+                fileUrl={`/api/portal/documents/${item.id}/file?inline=1`}
+                mimeType={item.mimeType}
+                title={item.title}
+              />
+            )}
             <div>
               <strong>{item.title}</strong>
               {item.kind ? (
@@ -110,6 +131,11 @@ function Documents() {
               ) : null}
               <span className="muted">{formatGermanTimestamp(item.createdAt)}</span>
             </div>
+            {documentCanPreview(item.mimeType) ? (
+              <Link className="button ghost" to={`/portal/dokumente/${item.id}`}>
+                Anzeigen
+              </Link>
+            ) : null}
             <button
               type="button"
               className="button"

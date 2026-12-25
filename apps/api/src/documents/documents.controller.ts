@@ -11,6 +11,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Query,
   Req,
   UploadedFile,
   UseFilters,
@@ -91,8 +92,12 @@ export class DocumentsController {
   }
 
   @Get('patients/:id/documents/:documentId/file')
-  file(@Param('id', patientId) id: number, @Param('documentId', documentId) docId: number) {
-    return this.documents.file(id, docId);
+  file(
+    @Param('id', patientId) id: number,
+    @Param('documentId', documentId) docId: number,
+    @Query('inline') inline?: string,
+  ) {
+    return this.documents.file(id, docId, inline === '1');
   }
 
   @Patch('patients/:id/documents/:documentId')

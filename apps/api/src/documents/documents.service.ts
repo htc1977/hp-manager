@@ -27,6 +27,7 @@ import {
   detectDocument,
   documentBytesError,
   documentTitleError,
+  inlineDisposition,
   pathInside,
 } from './document-rules';
 import { extraTextError, fillTemplate, generatedFileName } from './document-template-rules';
@@ -64,17 +65,17 @@ export class DocumentsService {
     file: UploadedBytes | undefined,
     actor: string,
   ): Promise<PatientDocumentItem> {
-    const label = typeof title === 'string' ? title : '';
-    const titleError = documentTitleError(label);
-    if (titleError) throw new UnprocessableEntityException(titleError);
     if (!file || !Buffer.isBuffer(file.buffer)) {
       throw new UnprocessableEntityException('Die Datei fehlt.');
     }
-    const bytesError = documentBytesError(file.buffer);
+    const given = typeof title === 'string' ? title.trim() : '';
+    const label = given || titleFromFileName(file.originalname);
+    const titleError = documentTitleError(label);
+    if (titleError) throw new UnprocessableEntityException(titleError);
+    const bytesError = documentBytesError(file.buffer, file.originalname);
     if (bytesError) throw new UnprocessableEntityException(bytesError);
-    const kind = detectDocument(file.buffer);
-    if (!kind)
-      throw new UnprocessableEntityException('Die Datei muss ein PDF, PNG oder JPEG sein.');
+    const kind = detectDocument(file.buffer, file.originalname);
+    if (!kind) throw new UnprocessableEntityException(bytesError ?? 'Die Datei ist ungültig.');
     await withDatabase(() => requireOpenPatient(this.prisma, patientId));
     const stored = await this.writeFile(patientId, kind.extension, file.buffer);
     try {
@@ -143,7 +144,7 @@ export class DocumentsService {
     );
   }
 
-  async file(patientId: number, id: number): Promise<StreamableFile> {
+  async file(patientId: number, id: number, inline = false): Promise<StreamableFile> {
     const row = await withDatabase(() =>
       this.prisma.patientDocument.findFirst({
         where: { id, patientId },
@@ -156,6 +157,7 @@ export class DocumentsService {
       row.storagePath,
       row.mimeType,
       row.fileName,
+      inline,
     );
   }
 
@@ -398,6 +400,7 @@ export async function readStoredDocument(
   storagePath: string,
   mimeType: string,
   fileName: string,
+  inline = false,
 ): Promise<StreamableFile> {
   const target = resolve(storagePath);
   const base = resolve(root);
@@ -410,7 +413,7 @@ export async function readStoredDocument(
   }
   return new StreamableFile(bytes, {
     type: mimeType,
-    disposition: attachmentDisposition(fileName),
+    disposition: inline ? inlineDisposition(fileName) : attachmentDisposition(fileName),
   });
 }
 
@@ -445,6 +448,7 @@ function toItem(row: {
   id: number;
   title: string;
   fileName: string;
+  mimeType: string;
   released: boolean;
   createdAt: Date;
   origin: string;
@@ -455,6 +459,7 @@ function toItem(row: {
     id: row.id,
     title: row.title,
     fileName: row.fileName,
+    mimeType: row.mimeType,
     released: row.released,
     createdAt: row.createdAt.toISOString(),
     origin: row.origin === 'generated' ? 'generated' : 'upload',
@@ -485,6 +490,14 @@ function dotted(iso: string): string {
   const [year, month, day] = iso.split('-');
   if (!year || !month || !day) return iso;
   return `${day}.${month}.${year}`;
+}
+
+function titleFromFileName(name: string): string {
+  const base = name
+    .replace(/^.*[\\/]/, '')
+    .replace(/\.[^.]+$/, '')
+    .trim();
+  return base.slice(0, 200);
 }
 
 function safeOriginalName(name: string, extension: string): string {

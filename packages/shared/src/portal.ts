@@ -23,6 +23,7 @@ export interface PortalDocument {
   id: number;
   title: string;
   fileName: string;
+  mimeType: string;
   createdAt: string;
   /** Art eines erzeugten Dokuments. Bei einem Upload leer. */
   kind: DocumentTemplateKind | null;
@@ -33,11 +34,24 @@ export interface PatientDocumentItem {
   id: number;
   title: string;
   fileName: string;
+  mimeType: string;
   released: boolean;
   createdAt: string;
   origin: DocumentOrigin;
   kind: DocumentTemplateKind | null;
   templateName: string | null;
+}
+
+/** True, wenn die Datei im Browser angezeigt werden kann. */
+export function documentCanPreview(mimeType: string): boolean {
+  const mime = mimeType.split(';')[0]?.trim().toLowerCase() ?? '';
+  return (
+    mime === 'application/pdf' ||
+    mime === 'text/plain' ||
+    mime === 'text/markdown' ||
+    mime === 'image/png' ||
+    mime === 'image/jpeg'
+  );
 }
 
 export type PortalAccountState = 'none' | 'invited' | 'active';

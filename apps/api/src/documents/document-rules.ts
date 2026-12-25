@@ -1,7 +1,7 @@
 import { sep } from 'node:path';
 import { DOCUMENT_MAX_BYTES, DOCUMENT_TITLE_MAX } from '@hp/shared';
 
-export const DOCUMENT_TYPE_INVALID = 'Die Datei muss ein PDF, PNG oder JPEG sein.';
+export const DOCUMENT_TYPE_INVALID = 'Die Datei muss ein PDF, PNG, JPEG, Text oder Markdown sein.';
 export const DOCUMENT_TOO_LARGE = 'Die Datei ist zu groß. Erlaubt sind 15 MiB.';
 export const DOCUMENT_MISSING = 'Die Datei fehlt.';
 
@@ -17,7 +17,7 @@ export function documentTitleError(title: string): string | null {
   return null;
 }
 
-export function detectDocument(bytes: Buffer): DocumentKind | null {
+export function detectDocument(bytes: Buffer, fileName = ''): DocumentKind | null {
   if (bytes.length >= 4 && bytes.subarray(0, 4).toString('latin1') === '%PDF') {
     return { mime: 'application/pdf', extension: '.pdf' };
   }
@@ -33,13 +33,15 @@ export function detectDocument(bytes: Buffer): DocumentKind | null {
   if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
     return { mime: 'image/jpeg', extension: '.jpg' };
   }
+  const text = textKind(fileName);
+  if (text && isUtf8Text(bytes)) return text;
   return null;
 }
 
-export function documentBytesError(bytes: Buffer): string | null {
+export function documentBytesError(bytes: Buffer, fileName = ''): string | null {
   if (bytes.length === 0) return DOCUMENT_MISSING;
   if (bytes.length > DOCUMENT_MAX_BYTES) return DOCUMENT_TOO_LARGE;
-  if (!detectDocument(bytes)) return DOCUMENT_TYPE_INVALID;
+  if (!detectDocument(bytes, fileName)) return DOCUMENT_TYPE_INVALID;
   return null;
 }
 
@@ -50,13 +52,42 @@ export function downloadFileName(name: string): string {
 }
 
 export function attachmentDisposition(fileName: string): string {
-  const name = downloadFileName(fileName);
-  const ascii = name.replace(/[^\x20-\x7E]/g, '_') || 'dokument';
-  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`;
+  return contentDisposition('attachment', fileName);
+}
+
+export function inlineDisposition(fileName: string): string {
+  return contentDisposition('inline', fileName);
 }
 
 /** True, wenn die Datei im Dokumentenverzeichnis liegt. */
 export function pathInside(root: string, target: string): boolean {
   const base = root.endsWith(sep) ? root : `${root}${sep}`;
   return target === root || target.startsWith(base);
+}
+
+function contentDisposition(kind: 'attachment' | 'inline', fileName: string): string {
+  const name = downloadFileName(fileName);
+  const ascii = name.replace(/[^\x20-\x7E]/g, '_') || 'dokument';
+  return `${kind}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`;
+}
+
+function textKind(fileName: string): DocumentKind | null {
+  const lower = fileName.trim().toLowerCase();
+  if (lower.endsWith('.md') || lower.endsWith('.markdown')) {
+    return { mime: 'text/markdown; charset=utf-8', extension: '.md' };
+  }
+  if (lower.endsWith('.txt')) {
+    return { mime: 'text/plain; charset=utf-8', extension: '.txt' };
+  }
+  return null;
+}
+
+function isUtf8Text(bytes: Buffer): boolean {
+  if (bytes.includes(0)) return false;
+  try {
+    new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    return true;
+  } catch {
+    return false;
+  }
 }

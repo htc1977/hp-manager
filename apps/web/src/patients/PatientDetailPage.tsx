@@ -126,7 +126,7 @@ export function PatientDetailPage() {
           <PatientTherapyPlans patientId={patient.id} />
           <PatientPortalAccess patientId={patient.id} />
           <PatientPrescriptions patientId={patient.id} />
-          <PatientDocuments patientId={patient.id} />
+          <PatientDocuments patientId={patient.id} locked={patient.deletion !== null} />
           <h2>Änderungen</h2>
           {patient.audit.length === 0 ? (
             <p className="muted">Noch keine Änderungen.</p>

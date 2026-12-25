@@ -20,6 +20,7 @@ import { HomePage } from './pages/home-page';
 import { LoginPage } from './pages/login-page';
 import { ResetPasswordPage } from './pages/reset-password-page';
 import { PatientDetailPage } from './patients/PatientDetailPage';
+import { DocumentViewPage } from './patients/DocumentViewPage';
 import { PatientFormPage } from './patients/PatientFormPage';
 import { PatientListPage } from './patients/PatientListPage';
 import { SessionDetailPage } from './sessions/SessionDetailPage';
@@ -34,6 +35,7 @@ import { TemplateListPage as DocumentTemplateListPage } from './templates/Templa
 import { TherapyDetailPage } from './therapy/TherapyDetailPage';
 import { TherapyFormPage } from './therapy/TherapyFormPage';
 import { PortalAnamnesisPage } from './portal/PortalAnamnesisPage';
+import { PortalDocumentPage } from './portal/PortalDocumentPage';
 import { PortalHomePage } from './portal/PortalHomePage';
 import { PortalInvitePage } from './portal/PortalInvitePage';
 import { PortalLoginPage } from './portal/PortalLoginPage';
@@ -60,6 +62,7 @@ export function App() {
       <Route path="/portal/einladung" element={<PortalInvitePage />} />
       <Route path="/portal" element={<PortalShell />}>
         <Route index element={<PortalHomePage />} />
+        <Route path="dokumente/:id" element={<PortalDocumentPage />} />
         <Route path="anamnesen/:id" element={<PortalAnamnesisPage />} />
       </Route>
       <Route path="/login" element={<LoginPage />} />
@@ -76,6 +79,7 @@ export function App() {
           <Route path="/patienten/:id/anamnesen/:anamnesisId" element={<AnamnesisDetailPage />} />
           <Route path="/patienten/:id/therapieplaene/neu" element={<TherapyFormPage />} />
           <Route path="/patienten/:id/therapieplaene/:planId" element={<TherapyDetailPage />} />
+          <Route path="/patienten/:id/dokumente/:documentId" element={<DocumentViewPage />} />
           <Route path="/patienten/:id" element={<PatientDetailPage />} />
           <Route path="/sitzungen" element={<SessionListPage />} />
           <Route path="/termine" element={<AppointmentListPage />} />

@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import {
   LOGO_BYTE_LIMIT,
   brandingDir,
@@ -13,15 +14,15 @@ import {
 } from './branding-logo';
 
 const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
+const webp = Buffer.from('UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=', 'base64');
+const inkscapeLogo = fileURLToPath(new URL('./fixtures/Logo.svg', import.meta.url));
 
 describe('detectLogo', () => {
-  it('erkennt PNG, WebP und SVG ohne Skript', () => {
+  it('erkennt PNG, WebP und SVG ohne Skript', async () => {
     assert.equal(detectLogo(png), 'png');
-    const webp = Buffer.alloc(16);
-    webp.write('RIFF', 0);
-    webp.write('WEBP', 8);
     assert.equal(detectLogo(webp), 'webp');
     assert.equal(detectLogo(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>')), 'svg');
+    assert.equal(detectLogo(await readFile(inkscapeLogo)), 'svg');
   });
 
   it('lehnt Skript, leere und zu große Dateien ab', () => {
@@ -43,8 +44,10 @@ describe('writeStoredLogo', () => {
     const root = await mkdtemp(join(tmpdir(), 'hp-brand-'));
     try {
       assert.equal(await writeStoredLogo(root, png), 'png');
+      assert.equal(await writeStoredLogo(root, webp), 'webp');
       const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>');
       assert.equal(await writeStoredLogo(root, svg), 'svg');
+      assert.equal(await writeStoredLogo(root, await readFile(inkscapeLogo)), 'svg');
       const stored = await readStoredLogo(root);
       assert.equal(stored?.kind, 'svg');
       assert.equal(

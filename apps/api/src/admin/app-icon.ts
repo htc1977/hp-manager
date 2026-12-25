@@ -2,6 +2,7 @@ import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path';
 import { ICON_BYTE_LIMIT } from '@hp/shared';
 import { Resvg } from '@resvg/resvg-js';
+import { svgContainsScript } from './svg-script';
 
 export { ICON_BYTE_LIMIT };
 
@@ -296,7 +297,7 @@ function detectSvg(bytes: Buffer): boolean {
     .trimStart();
   if (!text.startsWith('<')) return false;
   if (!/<svg[\s>/]/i.test(text)) return false;
-  if (/<script\b|javascript:|on[a-z]+\s*=/i.test(text)) return false;
+  if (svgContainsScript(text)) return false;
   if (text.includes('<!ENTITY') || text.includes('<!DOCTYPE')) return false;
   return true;
 }

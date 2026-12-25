@@ -17,6 +17,14 @@ const svg = Buffer.from(
 describe('Briefbogen-Dateien', () => {
   it('erkennt SVG und PDF und lehnt Skript und Fremdformat ab', () => {
     assert.equal(classifyLetterhead(svg), 'svg');
+    assert.equal(
+      classifyLetterhead(
+        Buffer.from(
+          '<?xml version="1.0" encoding="UTF-8" standalone="no"?><svg xmlns="http://www.w3.org/2000/svg" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"></svg>',
+        ),
+      ),
+      'svg',
+    );
     assert.equal(classifyLetterhead(Buffer.from('%PDF-1.4\n')), 'pdf');
     assert.equal(classifyLetterhead(Buffer.from('kein bogen')), null);
     assert.equal(

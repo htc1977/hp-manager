@@ -1,6 +1,7 @@
 import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
 import { LOGO_BYTE_LIMIT } from '@hp/shared';
+import { svgContainsScript } from './svg-script';
 
 export { LOGO_BYTE_LIMIT };
 
@@ -60,7 +61,7 @@ function detectSvg(bytes: Buffer): 'svg' | null {
     .trimStart();
   if (!text.startsWith('<')) return null;
   if (!/<svg[\s>/]/i.test(text)) return null;
-  if (/<script\b|javascript:|on[a-z]+\s*=/i.test(text)) return null;
+  if (svgContainsScript(text)) return null;
   if (text.includes('<!ENTITY') || text.includes('<!DOCTYPE')) return null;
   return 'svg';
 }

@@ -2,7 +2,14 @@ import { berlinParts, parseAppointmentInstant, startOfBerlinDay } from './time';
 import type { AppointmentStatus } from './appointments';
 
 export const APPOINTMENT_DEFAULT_DURATION_MINUTES = 60;
+export const APPOINTMENT_DURATION_MIN = 1;
+export const APPOINTMENT_DURATION_MAX = 1440;
+export const APPOINTMENT_REMINDER_DAYS_DEFAULT = 1;
+export const APPOINTMENT_REMINDER_DAYS_MIN = 1;
+export const APPOINTMENT_REMINDER_DAYS_MAX = 30;
 export const APPOINTMENT_CALENDAR_MAX_DAYS = 31;
+export const APPOINTMENT_REMINDER_JOB = 'appointment_reminder';
+export const APPOINTMENT_REMINDER_SCHEDULE_LABEL = 'alle 15 Minuten';
 
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -102,6 +109,43 @@ export function addBerlinMinutes(local: string, minutes: number): string | null 
   const next = new Date(start.getTime() + minutes * 60_000);
   const parts = berlinParts(next);
   return `${pad(parts.year, 4)}-${pad(parts.month)}-${pad(parts.day)}T${pad(parts.hour)}:${pad(parts.minute)}`;
+}
+
+export function appointmentDurationError(value: number): string | null {
+  if (
+    !Number.isInteger(value) ||
+    value < APPOINTMENT_DURATION_MIN ||
+    value > APPOINTMENT_DURATION_MAX
+  ) {
+    return 'Die Standardlänge liegt zwischen 1 und 1440 Minuten.';
+  }
+  return null;
+}
+
+export function appointmentReminderDaysError(value: number): string | null {
+  if (
+    !Number.isInteger(value) ||
+    value < APPOINTMENT_REMINDER_DAYS_MIN ||
+    value > APPOINTMENT_REMINDER_DAYS_MAX
+  ) {
+    return 'Der Erinnerungszeitraum liegt zwischen 1 und 30 Tagen.';
+  }
+  return null;
+}
+
+/** Erinnerung ist fällig, sobald der Berliner Kalendertag den Vorlauf erreicht und der Beginn noch aussteht. */
+export function appointmentReminderDue(startsAt: Date, now: Date, reminderDays: number): boolean {
+  if (now.getTime() >= startsAt.getTime()) return false;
+  const appointmentDay = berlinDateOfInstant(startsAt.toISOString());
+  if (!appointmentDay) return false;
+  const reminderDay = addCalendarDays(appointmentDay, -reminderDays);
+  if (!reminderDay) return false;
+  return berlinDay(now) >= reminderDay;
+}
+
+function berlinDay(date: Date): string {
+  const parts = berlinParts(date);
+  return `${pad(parts.year, 4)}-${pad(parts.month)}-${pad(parts.day)}`;
 }
 
 export function calendarDayCount(from: string, to: string): number | null {

@@ -146,6 +146,7 @@ model Appointment {
   needsPush        Boolean           @default(true) @map("needs_push")
   proposedStartsAt DateTime?         @map("proposed_starts_at")
   proposedEndsAt   DateTime?         @map("proposed_ends_at")
+  reminderSentAt   DateTime?         @map("reminder_sent_at")
   createdAt        DateTime          @map("created_at")
   updatedAt        DateTime          @map("updated_at")
   tasks            AppointmentTask[]
@@ -358,6 +359,16 @@ model SmtpSettings {
   fromName       String  @default("") @map("from_name") @db.VarChar(200)
 
   @@map("smtp_settings")
+}
+
+/// Standardlänge neuer Termine und Erinnerungszeitraum. Genau eine Zeile.
+model AppointmentSettings {
+  id                     Int @id @default(autoincrement())
+  singleton              Int @unique @default(1)
+  defaultDurationMinutes Int @map("default_duration_minutes")
+  reminderDays           Int @map("reminder_days")
+
+  @@map("appointment_settings")
 }
 
 /// Ein CalDAV-Kalender. Das Passwort liegt verschlüsselt.

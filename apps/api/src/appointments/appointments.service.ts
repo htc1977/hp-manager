@@ -180,7 +180,15 @@ export class AppointmentsService {
         await this.prisma.$transaction(async (tx) => {
           const saved = await tx.appointment.update({
             where: { id },
-            data: { ...draft, needsPush: true, updatedAt: now },
+            data: {
+              ...draft,
+              needsPush: true,
+              updatedAt: now,
+              reminderSentAt:
+                draft.startsAt.getTime() === current.startsAt.getTime()
+                  ? current.reminderSentAt
+                  : null,
+            },
           });
           await tx.auditEvent.create({
             data: {
@@ -237,6 +245,10 @@ export class AppointmentsService {
           proposedEndsAt: null,
           needsPush: false,
           updatedAt: now,
+          reminderSentAt:
+            (current.proposedStartsAt ?? current.startsAt).getTime() === current.startsAt.getTime()
+              ? current.reminderSentAt
+              : null,
         },
       });
       await closeTasks(tx, current.id, 'accepted', now);
@@ -265,6 +277,12 @@ export class AppointmentsService {
     try {
       const saved = await this.sync.pushConfirmed(current, fields);
       const now = new Date();
+      if (saved.startsAt.getTime() !== current.startsAt.getTime() && saved.reminderSentAt) {
+        await this.prisma.appointment.update({
+          where: { id: saved.id },
+          data: { reminderSentAt: null },
+        });
+      }
       await this.prisma.$transaction(async (tx) => {
         await closeTasks(tx, current.id, resolution, now);
         await writeAudit(tx, actor, now, current, saved);

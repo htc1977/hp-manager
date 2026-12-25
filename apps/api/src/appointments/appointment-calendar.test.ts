@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   addBerlinMinutes,
+  appointmentDurationError,
+  appointmentReminderDaysError,
+  appointmentReminderDue,
   isoWeekOfBerlinDate,
   mondayOfIsoWeek,
   occupyingRange,
@@ -60,5 +63,24 @@ describe('Terminkalender', () => {
     assert.deepEqual(parseWeekInput('2026-W52'), { year: 2026, week: 52 });
     assert.equal(mondayOfIsoWeek(2026, 53), '2026-12-28');
     assert.equal(addBerlinMinutes('2026-12-21T10:00', 60), '2026-12-21T11:00');
+    assert.equal(addBerlinMinutes('2026-12-21T10:00', 45), '2026-12-21T10:45');
+  });
+
+  it('lehnt eine Standardlänge von 0 oder negativ ab', () => {
+    assert.equal(appointmentDurationError(45), null);
+    assert.match(appointmentDurationError(0) ?? '', /Standardlänge/);
+    assert.match(appointmentDurationError(-15) ?? '', /Standardlänge/);
+  });
+
+  it('hält den Erinnerungszeitraum in ganzen Tagen', () => {
+    assert.equal(appointmentReminderDaysError(2), null);
+    assert.match(appointmentReminderDaysError(0) ?? '', /Erinnerungszeitraum/);
+  });
+
+  it('meldet die Erinnerung am konfigurierten Kalendertag in Europe/Berlin', () => {
+    const start = new Date('2026-12-27T09:00:00.000Z');
+    assert.equal(appointmentReminderDue(start, new Date('2026-12-24T12:00:00.000Z'), 2), false);
+    assert.equal(appointmentReminderDue(start, new Date('2026-12-25T08:00:00.000Z'), 2), true);
+    assert.equal(appointmentReminderDue(start, new Date('2026-12-27T09:00:00.000Z'), 2), false);
   });
 });

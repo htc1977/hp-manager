@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.19 (Stand: 25. Dezember 2026)
+SPEC Version: 0.20 (Stand: 25. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -53,7 +53,7 @@ Nicht im Scope (vorerst):
 | Patientenportal | Login, Termine einsehen, Rechnungen/Dokumente herunterladen |
 | Statistiken | Umsatz, Auslastung, häufige Behandlungen, offene Rechnungen |
 | DSGVO | Einwilligungen, Löschkonzepte, Audit-Logs |
-| Administration | Einstellungen, Firmen/Praxisdaten, Logo, App-Icon, Anwendungsname, Rechnungslayout, Nummernkreis, Schriften, Briefpapier, Debug-Modus, Vorlagen |
+| Administration | Einstellungen, Firmen/Praxisdaten, Logo, App-Icon, Anwendungsname, Termineinstellungen, Rechnungslayout, Nummernkreis, Schriften, Briefpapier, Debug-Modus, Vorlagen |
 
 ### 2.2 Out of Scope (vorerst)
 
@@ -189,7 +189,20 @@ Anlegen und Ändern schreiben ein AuditEvent mit Akteur, Zeitpunkt und dem Stand
 
 ### 3.3 Termine & CalDAV
 
-Termine werden in der Anwendung verwaltet und per CalDAV mit einem Kalender synchronisiert. Diese Fassung versendet noch keine E-Mails. Erinnerungen per E-Mail (konfigurierbare Vorlaufzeit) bleiben vorgesehen und werden später nur für bestätigte, nicht gelöschte Termine versendet. Solange ein Termin extern gelöscht ist, entsteht keine Erinnerungsaufgabe.
+Termine werden in der Anwendung verwaltet und per CalDAV mit einem Kalender synchronisiert. Solange ein Termin extern gelöscht ist, entsteht keine Erinnerungsaufgabe.
+
+**Termineinstellungen**
+
+Die Administration legt unter Termineinstellungen zwei Werte fest. Beide sind klar beschriftet und speichern sofort. Eine Änderung schreibt ein AuditEvent.
+
+- Standardlänge neuer Termine in Minuten. Voreinstellung 60. Zulässig sind ganze Zahlen von 1 bis 1440. 0 und negative Werte werden abgelehnt.
+- Erinnerungszeitraum in Kalendertagen vor dem Termin. Voreinstellung 1. Zulässig sind ganze Zahlen von 1 bis 30.
+
+Beim Anlegen eines Termins schlägt die Oberfläche das Ende als Beginn plus Standardlänge vor. Das Ende bleibt änderbar. Fehlt beim Setzen des Beginns ein gültiges Ende, gilt dieselbe Standardlänge. Eine Änderung der Standardlänge ändert bestehende Termine nicht.
+
+**Terminerinnerungen**
+
+Ein Job prüft alle 15 Minuten in Europe/Berlin. Er versendet eine E-Mail an den Patienten, sobald der Berliner Kalendertag den Erinnerungstag erreicht oder überschritten hat und der Beginn noch nicht erreicht ist. Der Erinnerungstag ist der Berliner Kalendertag des Beginns minus den gespeicherten Erinnerungszeitraum. Nur bestätigte Termine erhalten eine Erinnerung. Extern geänderte und extern gelöschte Termine erhalten keine. Jeder Termin erhält höchstens eine Erinnerung je Beginn. Ändert sich der Beginn, darf erneut erinnert werden. Im Versand-Debugmodus liegt die Mail unter `/_debug/`. Schlägt der Versand fehl, bleibt die Erinnerung offen und der nächste Lauf versucht sie erneut.
 
 Ein Termin gehört zu genau einem Patienten. Neue Termine und ein Wechsel des Patienten sind nur mit einem aktiven Patienten möglich. Ein bereits zugeordneter inaktiver Patient darf bleiben.
 
@@ -211,7 +224,7 @@ Die Übersicht zeigt Termine ab heute in Europe/Berlin, 30 Zeilen, Beginn aufste
 
 „Termin anlegen“ auf der Patientenseite öffnet das Formular mit diesem Patienten vorausgewählt. Der Patient bleibt änderbar. Ohne diesen Einstieg bleibt die Auswahl leer.
 
-Beim Anlegen und Ändern zeigt die Oberfläche eine Wochenansicht in Europe/Berlin mit Kalenderwochen-Auswahl. Sichtbar sind die belegenden Termine der Woche: bestätigt mit der bestätigten Zeit, extern geändert mit der vorgeschlagenen Zeit. Extern gelöschte Termine erscheinen nicht. Ein Klick auf eine freie Zeit setzt den Beginn; fehlt ein gültiges Ende oder liegt es nicht nach dem Beginn, gilt eine Stunde Dauer. Überlappt der Entwurf einen anderen belegenden Termin, sind die betroffenen Termine hervorgehoben und eine Warnung erscheint. Speichern bleibt nach Bestätigung möglich. Die Anlage und das Ändern bleiben ohne Kalenderansicht möglich, auch wenn die Wochenansicht nicht geladen werden kann. Auf schmalen Displays bleibt die Ansicht bedienbar, mit Tageswahl innerhalb der Woche.
+Beim Anlegen und Ändern zeigt die Oberfläche eine Wochenansicht in Europe/Berlin mit Kalenderwochen-Auswahl. Sichtbar sind die belegenden Termine der Woche: bestätigt mit der bestätigten Zeit, extern geändert mit der vorgeschlagenen Zeit. Extern gelöschte Termine erscheinen nicht. Ein Klick auf eine freie Zeit setzt den Beginn; fehlt ein gültiges Ende oder liegt es nicht nach dem Beginn, gilt die Standardlänge aus den Termineinstellungen. Überlappt der Entwurf einen anderen belegenden Termin, sind die betroffenen Termine hervorgehoben und eine Warnung erscheint. Speichern bleibt nach Bestätigung möglich. Die Anlage und das Ändern bleiben ohne Kalenderansicht möglich, auch wenn die Wochenansicht nicht geladen werden kann. Auf schmalen Displays bleibt die Ansicht bedienbar, mit Tageswahl innerhalb der Woche.
 
 Jeder angemeldete Mitarbeiter darf Termine anlegen, ändern und externe Änderungen entscheiden. Anlegen, Ändern, die Entscheidung und der erkannte externe Wechsel schreiben ein AuditEvent. Der Abgleich selbst ist der Akteur „CalDAV-Abgleich“.
 
@@ -521,13 +534,19 @@ Speichern der Formatgröße, Upload und Entfernen schreiben ein AuditEvent.
 ## 5. Offene Punkte / nächste Entscheidungen
 
 1. CalDAV-Client: Anbindung an bestehende (z. B. Nextcloud, Google, Apple, grommunio)? - Ja!
-2. Erinnerungszeiten und Vorlagen für Terminerinnerungen. In den Admin-Einstellungen konfigurierbar.
+2. Vorlagen für Terminerinnerungen.
 
 ---
 
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.20 – 25. Dezember 2026
+
+- Unter Administration lassen sich die Standardlänge neuer Termine und der Erinnerungszeitraum in Tagen festlegen. Beide Werte speichern sofort.
+- Beim Anlegen eines Termins schlägt die Oberfläche das Ende aus der Standardlänge vor. Bestehende Termine bleiben unverändert.
+- Ein Job versendet Terminerinnerungen an bestätigte Termine, sobald der konfigurierte Kalendertag in Europe/Berlin erreicht ist.
 
 ### 0.19 – 25. Dezember 2026
 

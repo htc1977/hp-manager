@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   APPOINTMENT_DEFAULT_DURATION_MINUTES,
   addBerlinMinutes,
   parseAppointmentInstant,
   rangesOverlap,
   type AppointmentCalendarItem,
+  type AppointmentSettings,
   type AppointmentWrite,
   type PatientOption,
 } from '@hp/shared';
@@ -17,6 +18,7 @@ export function AppointmentForm({
   patientName,
   excludeId,
   submitLabel,
+  creating = false,
   onSubmit,
   onCancel,
 }: {
@@ -24,6 +26,7 @@ export function AppointmentForm({
   patientName?: string;
   excludeId?: number;
   submitLabel: string;
+  creating?: boolean;
   onSubmit: (value: AppointmentWrite) => Promise<void>;
   onCancel?: () => void;
 }) {
@@ -38,14 +41,37 @@ export function AppointmentForm({
   const [location, setLocation] = useState(initial?.location ?? '');
   const [notes, setNotes] = useState(initial?.notes ?? '');
   const [weekItems, setWeekItems] = useState<AppointmentCalendarItem[]>([]);
+  const [defaultDuration, setDefaultDuration] = useState(APPOINTMENT_DEFAULT_DURATION_MINUTES);
+  const loadedDuration = useRef(APPOINTMENT_DEFAULT_DURATION_MINUTES);
 
   useEffect(() => {
     const controller = new AbortController();
     api<PatientOption[]>('/api/patients/options', { signal: controller.signal })
       .then(setOptions)
       .catch(() => setOptions([]));
+    api<AppointmentSettings>('/api/appointment-settings', { signal: controller.signal })
+      .then((settings) => setDefaultDuration(settings.defaultDurationMinutes))
+      .catch(() => setDefaultDuration(APPOINTMENT_DEFAULT_DURATION_MINUTES));
     return () => controller.abort();
   }, []);
+
+  useEffect(() => {
+    if (!creating || !startsAt) {
+      loadedDuration.current = defaultDuration;
+      return;
+    }
+    const previous = loadedDuration.current;
+    loadedDuration.current = defaultDuration;
+    const currentStart = parseAppointmentInstant(startsAt);
+    const currentEnd = parseAppointmentInstant(endsAt);
+    const currentMinutes =
+      currentStart && currentEnd && currentEnd.getTime() > currentStart.getTime()
+        ? Math.round((currentEnd.getTime() - currentStart.getTime()) / 60_000)
+        : null;
+    if (endsAt && currentMinutes !== previous) return;
+    const nextEnd = addBerlinMinutes(startsAt, defaultDuration);
+    if (nextEnd) setEndsAt(nextEnd);
+  }, [creating, defaultDuration, endsAt, startsAt]);
 
   const selectedId = patientId ? Number(patientId) : initial?.patientId;
   const choices =
@@ -72,7 +98,7 @@ export function AppointmentForm({
     const duration =
       currentStart && currentEnd && currentEnd.getTime() > currentStart.getTime()
         ? Math.round((currentEnd.getTime() - currentStart.getTime()) / 60_000)
-        : APPOINTMENT_DEFAULT_DURATION_MINUTES;
+        : defaultDuration;
     const nextEnd = addBerlinMinutes(localStart, duration);
     if (nextEnd) setEndsAt(nextEnd);
   }
@@ -162,7 +188,11 @@ export function AppointmentForm({
             type="datetime-local"
             required
             value={startsAt}
-            onChange={(event) => setStartsAt(event.target.value)}
+            onChange={(event) => {
+              const next = event.target.value;
+              if (creating) applyStart(next);
+              else setStartsAt(next);
+            }}
           />
         </label>
         <label>

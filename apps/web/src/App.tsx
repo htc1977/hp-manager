@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { Navigate, Outlet, Route, Routes } from 'react-router';
 import { api } from './api';
 import { useAuth } from './auth/auth-context';
+import { AppointmentSettingsPage } from './administration/AppointmentSettingsPage';
 import { BrandingPage } from './administration/BrandingPage';
 import { DocumentLetterheadPage } from './administration/DocumentLetterheadPage';
 import { InvoiceLayoutPage } from './administration/InvoiceLayoutPage';
@@ -110,6 +111,7 @@ export function App() {
             />
             <Route path="/administration/smtp" element={<SmtpPage />} />
             <Route path="/administration/kalender" element={<CaldavPage />} />
+            <Route path="/administration/termine" element={<AppointmentSettingsPage />} />
             <Route path="/administration/rechnung" element={<InvoiceSettingsPage />} />
             <Route path="/administration/rechnungslayout" element={<InvoiceLayoutPage />} />
             <Route path="/administration/briefpapier" element={<DocumentLetterheadPage />} />

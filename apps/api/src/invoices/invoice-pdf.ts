@@ -10,10 +10,8 @@ import {
   type InvoiceLayout,
   type InvoiceParties,
 } from '@hp/shared';
-import { PDFDocument } from 'pdf-lib';
 import PDFDocumentKit from 'pdfkit';
 import QRCode from 'qrcode';
-import SVGtoPDF from 'svg-to-pdfkit';
 import type { LetterheadFile } from '../admin/letterhead-store';
 import {
   HELVETICA_FONTS,
@@ -21,6 +19,7 @@ import {
   type PdfFontFiles,
   type PdfFonts,
 } from '../documents/pdf-fonts';
+import { underlayLetterhead } from '../documents/pdf-underlay';
 import { formatEuro, germanDate, type PricedLine } from './invoice-rules';
 
 const GIRO_HINT =
@@ -76,7 +75,7 @@ export async function renderInvoicePdf(input: InvoicePdfInput): Promise<Buffer> 
     true,
   );
   if (!first && !follow) return content;
-  return underlay(content, first, follow, pageSize);
+  return underlayLetterhead(content, first, follow, pageSize);
 }
 
 function draw(
@@ -449,47 +448,6 @@ function euro(amount: string): string {
   const [whole, fraction = '00'] = amount.split('.');
   const cents = BigInt(whole || '0') * 100n + BigInt(fraction.padEnd(2, '0').slice(0, 2));
   return formatEuro(cents);
-}
-
-async function underlay(
-  content: Buffer,
-  first: LetterheadFile | null,
-  follow: LetterheadFile | null,
-  pageSize: [number, number],
-): Promise<Buffer> {
-  const contentDoc = await PDFDocument.load(content);
-  const out = await PDFDocument.create();
-  const firstPage = first ? await letterheadPage(first, pageSize) : null;
-  const followPage = follow ? await letterheadPage(follow, pageSize) : firstPage;
-  const count = contentDoc.getPageCount();
-  for (let index = 0; index < count; index += 1) {
-    const background = index === 0 ? firstPage : followPage;
-    const page = out.addPage(pageSize);
-    if (background) {
-      const loaded = await PDFDocument.load(background);
-      const [bg] = await out.embedPdf(loaded, [0]);
-      page.drawPage(bg, { x: 0, y: 0, width: pageSize[0], height: pageSize[1] });
-    }
-    const [fg] = await out.embedPdf(contentDoc, [index]);
-    page.drawPage(fg, { x: 0, y: 0, width: pageSize[0], height: pageSize[1] });
-  }
-  return Buffer.from(await out.save());
-}
-
-async function letterheadPage(file: LetterheadFile, pageSize: [number, number]): Promise<Buffer> {
-  if (file.kind === 'pdf') return file.bytes;
-  return pdfBuffer(
-    (doc) => {
-      SVGtoPDF(doc, file.svg, 0, 0, {
-        width: doc.page.width,
-        height: doc.page.height,
-        preserveAspectRatio: 'xMidYMid meet',
-        warningCallback: () => undefined,
-      });
-    },
-    pageSize,
-    false,
-  );
 }
 
 function pdfBuffer(

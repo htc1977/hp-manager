@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.18 (Stand: 25. Dezember 2026)
+SPEC Version: 0.19 (Stand: 25. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -53,7 +53,7 @@ Nicht im Scope (vorerst):
 | Patientenportal | Login, Termine einsehen, Rechnungen/Dokumente herunterladen |
 | Statistiken | Umsatz, Auslastung, häufige Behandlungen, offene Rechnungen |
 | DSGVO | Einwilligungen, Löschkonzepte, Audit-Logs |
-| Administration | Einstellungen, Firmen/Praxisdaten, Logo, App-Icon, Anwendungsname, Rechnungslayout, Nummernkreis, Schriften, Debug-Modus, Vorlagen |
+| Administration | Einstellungen, Firmen/Praxisdaten, Logo, App-Icon, Anwendungsname, Rechnungslayout, Nummernkreis, Schriften, Briefpapier, Debug-Modus, Vorlagen |
 
 ### 2.2 Out of Scope (vorerst)
 
@@ -338,7 +338,7 @@ Drei Rollen. Dieselbe Regel gilt in der Oberfläche und in der Schnittstelle. Fe
 
 **Administrator** darf alles. Dazu gehören die fachliche Arbeit, die Rechnungsausstellung, die Benutzerverwaltung, die Administration, die Löschvormerkung, der Löschlauf und die Datenschutz-Einstellungen.
 
-**Heilpraktiker** hat die vollen fachlichen Rechte: Patienten, Sitzungen, Termine, Anamnesen, Therapiepläne, Dokumente, Rezepte, Rechnungen einschließlich Ausstellung und Zahlungserinnerung, Einwilligungen einschließlich Löschen, das Audit der Akte, die Statistiken, die Löschvormerkung und den Löschlauf. Keine Administration: keine Benutzer, keine Vorlagen, kein SMTP, kein Kalenderzugang, keine Rechnungseinstellungen, kein Rechnungslayout, kein Versand-Debugmodus, keine Aufbewahrungsfrist und keine Wochenkapazität.
+**Heilpraktiker** hat die vollen fachlichen Rechte: Patienten, Sitzungen, Termine, Anamnesen, Therapiepläne, Dokumente, Rezepte, Rechnungen einschließlich Ausstellung und Zahlungserinnerung, Einwilligungen einschließlich Löschen, das Audit der Akte, die Statistiken, die Löschvormerkung und den Löschlauf. Keine Administration: keine Benutzer, keine Vorlagen, kein SMTP, kein Kalenderzugang, keine Rechnungseinstellungen, kein Rechnungslayout, kein Briefpapier, kein Versand-Debugmodus, keine Aufbewahrungsfrist und keine Wochenkapazität.
 
 **Assistent** arbeitet an Patienten, Sitzungen, Terminen, Anamnesen, Therapieplänen, Dokumenten und Rezepten. Er sieht Rechnungen, Einwilligungen, das Audit und die Statistiken. Er stellt keine Rechnung aus und setzt keine Zahlungserinnerung. Er löscht keine Einwilligung. Er verwaltet keine Benutzer, öffnet keine Administration, merkt keine Löschung vor und startet keinen Löschlauf.
 
@@ -397,7 +397,7 @@ Jeder angemeldete Mitarbeiter erzeugt aus einer aktiven Vorlage ein Dokument fü
 
 Der Titel hat 1 bis 200 Zeichen. Fehlt er, gilt der Name der Vorlage. Der Zusatztext ist optional und hat höchstens 20 000 Zeichen. Er ersetzt `{{text}}`. Enthält die Vorlage diesen Platzhalter nicht und ist der Zusatztext nicht leer, hängt die Anwendung ihn als eigenen Absatz an.
 
-Beim Erzeugen liest die Anwendung den aktuellen Text der Vorlage, ersetzt die Platzhalter und speichert den ersetzten Text, den Namen der Vorlage, die Art und eine PDF. Die PDF trägt den Briefbogen aus den Praxisdaten, die Anschrift des Patienten, das Datum, die Art, den Titel und den ersetzten Text. Der Text verwendet dieselbe Schriftfamilie wie die Rechnung. Sie liegt als Dokument am Patienten. Die Freigabe ist zunächst aus.
+Beim Erzeugen liest die Anwendung den aktuellen Text der Vorlage, ersetzt die Platzhalter und speichert den ersetzten Text, den Namen der Vorlage, die Art und eine PDF. Die PDF trägt das Briefpapier der Art aus Abschnitt 3.14, sonst den Briefbogen aus den Praxisdaten, im gespeicherten Format der Art, die Anschrift des Patienten, das Datum, die Art, den Titel und den ersetzten Text. Der Text verwendet dieselbe Schriftfamilie wie die Rechnung. Sie liegt als Dokument am Patienten. Die Freigabe ist zunächst aus.
 
 Eine spätere Änderung der Vorlage ändert bestehende Dokumente nicht. PDF und gespeicherter Text bleiben. Ein neu erzeugtes Dokument verwendet den neuen Text.
 
@@ -405,7 +405,7 @@ Deaktivieren des Patienten lässt die Dokumente bestehen. Neue Dokumente sind we
 
 **Rezept**
 
-Ein Rezept ist ein Dokument der Art Rezept. Es entsteht aus einer aktiven Rezeptvorlage oder ohne Vorlage aus Titel und Text. Ohne Vorlage ist der Text Pflicht, hat 1 bis 20 000 Zeichen und ist der Inhalt. Platzhalter außer `{{text}}` werden auch dann ersetzt. Mit Vorlage ist der Text der Zusatztext und darf leer sein. Die PDF und die Zuordnung folgen den Regeln oben. Das Rezept steht in der Patientenakte. Ist es freigegeben, erscheint es im Portal unter den Dokumenten und lässt sich herunterladen. Ein nicht freigegebenes Rezept erscheint dort nicht.
+Ein Rezept ist ein Dokument der Art Rezept. Es entsteht aus einer aktiven Rezeptvorlage oder ohne Vorlage aus Titel und Text. Ohne Vorlage ist der Text Pflicht, hat 1 bis 20 000 Zeichen und ist der Inhalt. Platzhalter außer `{{text}}` werden auch dann ersetzt. Mit Vorlage ist der Text der Zusatztext und darf leer sein. Die PDF und die Zuordnung folgen den Regeln oben, einschließlich Briefpapier und Format der Art Rezept. Das Rezept steht in der Patientenakte. Ist es freigegeben, erscheint es im Portal unter den Dokumenten und lässt sich herunterladen. Ein nicht freigegebenes Rezept erscheint dort nicht.
 
 Rechnungspositionsvorlagen, die GebüH-Automatik und die Lagerverwaltung gehören nicht zu dieser Fassung.
 
@@ -483,6 +483,26 @@ Die Umgebungsvariable `DISABLE_OTP=true` schaltet die OTP-Abfrage global ab, etw
 
 Aktivieren, Wechsel und Abschalten schreiben ein AuditEvent ohne Geheimnis und ohne Code.
 
+### 3.14 Briefpapier
+
+Die Administration hinterlegt je Art Brief, Attest, Einverständnis und Rezept ein eigenes Briefpapier. Nur die Rolle Administrator ändert es. Die Oberfläche blendet den Bereich sonst aus, die Schnittstelle antwortet mit 403. Das Briefpapier der Rechnung bleibt Abschnitt 3.12 und gilt nicht für diese Dokumente.
+
+**Formatgröße**
+
+Brief, Attest und Einverständnis haben DIN A4, DIN A5 oder Letter. Die Voreinstellung ist DIN A4. Das Rezept hat DIN A5, DIN A6 oder eine eigene Größe aus Höhe und Breite in Millimetern. Die Voreinstellung des Rezepts ist DIN A5. Die eigene Größe liegt zwischen 50 und 420 mm je Kante. Eine ungültige Größe wird abgelehnt. Die nächste erzeugte PDF dieser Art verwendet die gespeicherte Formatgröße. Bereits erzeugte PDFs bleiben unverändert.
+
+**Vorlage**
+
+Je Art gibt es ein Briefpapier der ersten Seite und optional eines der Folgeseiten. Die Datei ist PDF oder SVG, höchstens 8 MB. Ein SVG darf kein Skript enthalten. Die Dateien liegen unter `/data/document-letterheads/`. Der Upload ersetzt die bisherige Datei derselben Art und Seite. Entfernen der ersten Seite stellt den gezeichneten Briefbogen aus den Praxisdaten wieder her. Entfernen der Folgeseite lässt zuerst das Briefpapier der ersten Seite gelten, sonst den gezeichneten Bogen. Ohne Upload entsteht das Dokument mit dem Standardlayout aus den Praxisdaten. Uploads erfolgen über Drop-Flächen, per Ablegen und per Auswahl. Eine ungültige Datei wird mit einer verständlichen Meldung abgelehnt.
+
+Liegt ein Briefpapier, liegt es unter dem Inhalt. Fehlt es, zeichnet die Anwendung den Briefbogen aus den Praxisdaten. Die Folgeseite nutzt ihr eigenes Briefpapier, sonst das der ersten Seite, sonst denselben gezeichneten Bogen.
+
+**Schriften**
+
+Briefe, Atteste, Einverständniserklärungen und Rezepte verwenden die Schriftfamilie aus Abschnitt 3.12. Fehlt ein Schnitt, bleibt der Text im vorhandenen Schnitt derselben Familie. Ohne Auswahl gilt die bisherige Standardschrift.
+
+Speichern der Formatgröße, Upload und Entfernen schreiben ein AuditEvent.
+
 ---
 
 ## 4. Technischer Stack (übernommen aus OIM)
@@ -508,6 +528,12 @@ Aktivieren, Wechsel und Abschalten schreiben ein AuditEvent ohne Geheimnis und o
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.19 – 25. Dezember 2026
+
+- Unter Administration lässt sich je Art Brief, Attest, Einverständnis und Rezept ein Briefpapier als PDF oder SVG hinterlegen, getrennt für die erste Seite und optional für Folgeseiten.
+- Brief, Attest und Einverständnis haben DIN A4, DIN A5 oder Letter. Das Rezept hat DIN A5, DIN A6 oder eine eigene Größe. Die nächste erzeugte PDF verwendet das gespeicherte Format und das hinterlegte Briefpapier als Hintergrund.
+- Ohne Upload bleibt das Standardlayout aus den Praxisdaten. Die Schriftfamilie kommt aus dem Rechnungslayout.
 
 ### 0.18 – 25. Dezember 2026
 

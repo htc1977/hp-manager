@@ -1,0 +1,354 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, describe, it } from 'node:test';
+import {
+  mmToPt,
+  type DocumentLetterheadView,
+  type PatientDetail,
+  type PatientDocumentItem,
+} from '@hp/shared';
+import type { INestApplication } from '@nestjs/common';
+import { PrismaClient } from '@prisma/client';
+import { PDFDocument } from 'pdf-lib';
+import { SESSION_COOKIE } from '../auth/session.middleware';
+import { loadConfig } from '../config/load-config';
+import { createApplication } from '../create-application';
+import { pdfPlainText } from '../documents/document-pdf';
+import { databaseUrl } from '../prisma/database-url';
+import { prepareDatabase } from '../prisma/prepare-database';
+
+const password = 'korr3ktes-passwort';
+const dbPassword = 'hp-local-dev';
+const originals = {
+  config: process.env.HP_CONFIG_PATH,
+  web: process.env.HP_WEB_ROOT,
+  tz: process.env.TZ,
+};
+
+const letterPaper = Buffer.from(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm"><rect width="210mm" height="18mm" fill="#c41e3a"/></svg>',
+);
+const prescriptionPaper = Buffer.from(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="148mm" height="210mm"><rect width="148mm" height="14mm" fill="#1e4ac4"/></svg>',
+);
+
+let app: INestApplication;
+let base: string;
+let scratch: string;
+let prisma: PrismaClient;
+
+before(async () => {
+  provisionDatabase();
+  scratch = mkdtempSync(join(tmpdir(), 'hp-paper-'));
+  const configPath = join(scratch, 'config.yaml');
+  writeFileSync(
+    configPath,
+    `app:
+  port: 3000
+  timezone: Europe/Berlin
+database:
+  host: 127.0.0.1
+  port: 3306
+  user: hp
+  password: ${dbPassword}
+  database: hp_letterhead_test
+paths:
+  invoices: ${join(scratch, 'invoices')}
+  documents: ${join(scratch, 'documents')}
+  data: ${join(scratch, 'data')}
+secrets:
+  encryptionKey: test-encryption-key
+auth:
+  sessionSecret: test-session-secret-value
+  cookieSecure: false
+  sessionTtlMinutes: 30
+  users:
+    - username: admin
+      displayName: Verwaltung
+      password: ${password}
+      email: admin@praxis.test
+`,
+  );
+  process.env.HP_CONFIG_PATH = configPath;
+  process.env.TZ = 'Europe/Berlin';
+  delete process.env.HP_WEB_ROOT;
+  await prepareDatabase();
+  const running = await createApplication(false);
+  app = running.app;
+  await app.listen(0, '127.0.0.1');
+  const address = app.getHttpServer().address();
+  if (!address || typeof address === 'string') throw new Error('Testserver hat keinen Port');
+  base = `http://127.0.0.1:${address.port}`;
+  prisma = new PrismaClient({ datasourceUrl: databaseUrl(loadConfig().database) });
+  await prisma.practice.updateMany({
+    data: {
+      name: 'Lindenpraxis',
+      street: 'Waldweg 1',
+      postalCode: '70173',
+      city: 'Stuttgart',
+    },
+  });
+});
+
+after(async () => {
+  await prisma?.$disconnect().catch(() => undefined);
+  await app?.close();
+  if (scratch) rmSync(scratch, { recursive: true, force: true });
+  restore('HP_CONFIG_PATH', originals.config);
+  restore('HP_WEB_ROOT', originals.web);
+  restore('TZ', originals.tz);
+});
+
+describe('Briefpapier der Dokumente', { concurrency: 1 }, () => {
+  it('verwendet hinterlegtes Briefpapier, Format und Standardlayout', async () => {
+    const cookie = await adminCookie();
+    const patient = await createPatient(cookie);
+    const letterTemplate = await createTemplate(
+      cookie,
+      'letter',
+      'Hinweis',
+      'Guten Tag {{patient.name}}.',
+    );
+    const prescriptionTemplate = await createTemplate(
+      cookie,
+      'prescription',
+      'Rezeptur',
+      'Rezept für {{patient.name}}.',
+    );
+
+    const initial = (await (
+      await fetch(`${base}/api/admin/document-letterheads`, { headers: { cookie: pair(cookie) } })
+    ).json()) as DocumentLetterheadView;
+    const letterKind = initial.kinds.find((entry) => entry.kind === 'letter');
+    const prescriptionKind = initial.kinds.find((entry) => entry.kind === 'prescription');
+    assert.equal(letterKind?.pageSize, 'a4');
+    assert.equal(prescriptionKind?.pageSize, 'a5');
+    assert.equal(letterKind?.letterheadFirst, null);
+
+    const plainLetter = await generateLetter(cookie, patient.id, letterTemplate, 'Ohne Papier');
+    const plainPdf = await readPdf(cookie, patient.id, plainLetter.id);
+    assert.match(pdfPlainText(plainPdf), /Lindenpraxis/);
+    await assertBox(plainPdf, 210, 297);
+
+    const invalid = await upload(
+      '/api/admin/document-letterheads/letter/first',
+      cookie,
+      Buffer.from('kein papier'),
+      'papier.txt',
+    );
+    assert.equal(invalid.status, 422);
+    assert.match(((await invalid.json()) as { message: string }).message, /SVG oder PDF/);
+
+    const uploaded = await upload(
+      '/api/admin/document-letterheads/letter/first',
+      cookie,
+      letterPaper,
+      'brief.svg',
+    );
+    assert.equal(uploaded.status, 201, await uploaded.clone().text());
+    assert.equal(
+      ((await uploaded.json()) as DocumentLetterheadView).kinds.find(
+        (entry) => entry.kind === 'letter',
+      )?.letterheadFirst,
+      'svg',
+    );
+    assert.equal(
+      readFileSync(join(scratch, 'data', 'document-letterheads', 'letter-first.svg')).equals(
+        letterPaper,
+      ),
+      true,
+    );
+
+    const formatted = await send('/api/admin/document-letterheads/letter', cookie, 'PUT', {
+      pageSize: 'a4',
+    });
+    assert.equal(formatted.status, 200, await formatted.clone().text());
+
+    const paperLetter = await generateLetter(cookie, patient.id, letterTemplate, 'Mit Papier');
+    const paperPdf = await readPdf(cookie, patient.id, paperLetter.id);
+    await assertBox(paperPdf, 210, 297);
+    assert.equal(pdfPlainText(paperPdf).includes('Lindenpraxis'), false);
+    assert.match(pdfPlainText(paperPdf), /Mara Feld/);
+    assert.equal(paperPdf.equals(plainPdf), false);
+
+    const rxUpload = await upload(
+      '/api/admin/document-letterheads/prescription/first',
+      cookie,
+      prescriptionPaper,
+      'rezept.svg',
+    );
+    assert.equal(rxUpload.status, 201, await rxUpload.clone().text());
+
+    const letterAgain = await generateLetter(cookie, patient.id, letterTemplate, 'Weiter Brief');
+    const letterAgainPdf = await readPdf(cookie, patient.id, letterAgain.id);
+    await assertBox(letterAgainPdf, 210, 297);
+    assert.equal(pdfPlainText(letterAgainPdf).includes('Lindenpraxis'), false);
+
+    const prescription = await send(`/api/patients/${patient.id}/prescriptions`, cookie, 'POST', {
+      templateId: prescriptionTemplate,
+      title: 'Rezept Mara',
+      text: '',
+    });
+    assert.equal(prescription.status, 201, await prescription.clone().text());
+    const rx = (await prescription.json()) as PatientDocumentItem;
+    const rxPdf = await readPdf(cookie, patient.id, rx.id);
+    await assertBox(rxPdf, 148, 210);
+    assert.equal(pdfPlainText(rxPdf).includes('Lindenpraxis'), false);
+
+    const a5 = await send('/api/admin/document-letterheads/letter', cookie, 'PUT', {
+      pageSize: 'a5',
+    });
+    assert.equal(a5.status, 200, await a5.clone().text());
+    const a5Letter = await generateLetter(cookie, patient.id, letterTemplate, 'A5 Brief');
+    await assertBox(await readPdf(cookie, patient.id, a5Letter.id), 148, 210);
+
+    const follow = await upload(
+      '/api/admin/document-letterheads/letter/follow',
+      cookie,
+      letterPaper,
+      'folge.svg',
+    );
+    assert.equal(follow.status, 201, await follow.clone().text());
+  });
+});
+
+function provisionDatabase(): void {
+  const sql = [
+    "CREATE USER IF NOT EXISTS 'hp'@'127.0.0.1' IDENTIFIED BY 'hp-local-dev'",
+    "ALTER USER 'hp'@'127.0.0.1' IDENTIFIED BY 'hp-local-dev'",
+    'DROP DATABASE IF EXISTS hp_letterhead_test',
+    'CREATE DATABASE hp_letterhead_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci',
+    "GRANT ALL PRIVILEGES ON hp_letterhead_test.* TO 'hp'@'127.0.0.1'",
+    'FLUSH PRIVILEGES',
+  ].join('; ');
+  execFileSync('sudo', ['mysql', '--socket=/var/run/mysqld/mysqld.sock', '-e', sql], {
+    stdio: 'inherit',
+  });
+}
+
+async function adminCookie(): Promise<string> {
+  const response = await fetch(`${base}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: 'admin', password }),
+  });
+  assert.equal(response.status, 200, await response.clone().text());
+  const cookie = setCookies(response).find((line) => line.startsWith(`${SESSION_COOKIE}=`));
+  assert.ok(cookie);
+  return cookie;
+}
+
+async function createPatient(cookie: string): Promise<PatientDetail> {
+  const response = await send('/api/patients', cookie, 'POST', {
+    name: 'Mara Feld',
+    salutation: 'Frau',
+    street: 'Lindenweg',
+    houseNumber: '4',
+    postalCode: '10115',
+    city: 'Berlin',
+    email: 'mara.feld@praxis.test',
+    phone: '',
+    birthDate: '1990-04-12',
+    gender: 'weiblich',
+    notes: '',
+  });
+  assert.equal(response.status, 201, await response.clone().text());
+  return (await response.json()) as PatientDetail;
+}
+
+async function createTemplate(
+  cookie: string,
+  kind: string,
+  name: string,
+  body: string,
+): Promise<number> {
+  const response = await send('/api/admin/document-templates', cookie, 'POST', {
+    kind,
+    name,
+    body,
+  });
+  assert.equal(response.status, 201, await response.clone().text());
+  return ((await response.json()) as { id: number }).id;
+}
+
+async function generateLetter(
+  cookie: string,
+  patientId: number,
+  templateId: number,
+  title: string,
+): Promise<PatientDocumentItem> {
+  const response = await send(
+    `/api/patients/${patientId}/documents/from-template`,
+    cookie,
+    'POST',
+    {
+      templateId,
+      title,
+      text: '',
+    },
+  );
+  assert.equal(response.status, 201, await response.clone().text());
+  return (await response.json()) as PatientDocumentItem;
+}
+
+async function readPdf(cookie: string, patientId: number, id: number): Promise<Buffer> {
+  const response = await fetch(`${base}/api/patients/${patientId}/documents/${id}/file`, {
+    headers: { cookie: pair(cookie) },
+  });
+  assert.equal(response.status, 200);
+  return Buffer.from(await response.arrayBuffer());
+}
+
+async function assertBox(pdf: Buffer, widthMm: number, heightMm: number): Promise<void> {
+  const document = await PDFDocument.load(pdf);
+  const page = document.getPage(0);
+  assert.ok(Math.abs(page.getWidth() - mmToPt(widthMm)) < 1);
+  assert.ok(Math.abs(page.getHeight() - mmToPt(heightMm)) < 1);
+}
+
+async function send(
+  path: string,
+  cookie: string,
+  method: string,
+  body: unknown,
+): Promise<Response> {
+  return fetch(`${base}${path}`, {
+    method,
+    headers: { cookie: pair(cookie), 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+async function upload(
+  path: string,
+  cookie: string,
+  bytes: Buffer,
+  filename: string,
+): Promise<Response> {
+  const body = new FormData();
+  body.set('file', new Blob([bytes]), filename);
+  return fetch(`${base}${path}`, {
+    method: 'POST',
+    headers: { cookie: pair(cookie) },
+    body,
+  });
+}
+
+function setCookies(response: Response): string[] {
+  return typeof response.headers.getSetCookie === 'function' ? response.headers.getSetCookie() : [];
+}
+
+function pair(setCookie: string): string {
+  return setCookie.split(';')[0] ?? '';
+}
+
+function restore(name: 'HP_CONFIG_PATH' | 'HP_WEB_ROOT' | 'TZ', value: string | undefined): void {
+  if (value === undefined) {
+    delete process.env[name];
+    return;
+  }
+  process.env[name] = value;
+}

@@ -449,6 +449,17 @@ model PracticeFont {
   @@map("practice_font")
 }
 
+/// Briefpapier einer Dokumentart. Dateien liegen unter /data/document-letterheads.
+model DocumentLetterhead {
+  id             Int      @id @default(autoincrement())
+  kind           String   @unique @db.VarChar(32)
+  pageSize       String   @map("page_size") @db.VarChar(16)
+  customWidthMm  Decimal? @map("custom_width_mm") @db.Decimal(6, 2)
+  customHeightMm Decimal? @map("custom_height_mm") @db.Decimal(6, 2)
+
+  @@map("document_letterhead")
+}
+
 /// Maße des Rechnungslayouts. Eine Zeile für die eine Praxis.
 model InvoiceLayout {
   id                 Int     @id @default(autoincrement())

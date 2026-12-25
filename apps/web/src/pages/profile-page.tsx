@@ -1,0 +1,319 @@
+import {
+  STAFF_OTP_EMAIL,
+  STAFF_OTP_TOTP,
+  type StaffOtpSetup,
+  type StaffOtpStatus,
+} from '@hp/shared';
+import { useEffect, useState, type FormEvent } from 'react';
+import QRCode from 'qrcode';
+import { toast } from 'sonner';
+import { ApiError, api } from '../api';
+import { PasswordForm } from '../users/PasswordForm';
+
+export function ProfilePage() {
+  const [status, setStatus] = useState<StaffOtpStatus | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [setup, setSetup] = useState<StaffOtpSetup | null>(null);
+  const [qr, setQr] = useState<string | null>(null);
+  const [code, setCode] = useState('');
+  const [currentCode, setCurrentCode] = useState('');
+  const [password, setPassword] = useState('');
+  const [pending, setPending] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
+
+  async function reload() {
+    const next = await api<StaffOtpStatus>('/api/auth/otp');
+    setStatus(next);
+  }
+
+  useEffect(() => {
+    reload().catch((caught: unknown) => {
+      setError(
+        caught instanceof ApiError ? caught.message : 'Das Profil konnte nicht geladen werden.',
+      );
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!setup?.otpauthUrl) {
+      setQr(null);
+      return;
+    }
+    let alive = true;
+    QRCode.toDataURL(setup.otpauthUrl, { errorCorrectionLevel: 'M', margin: 1, width: 220 })
+      .then((url) => {
+        if (alive) setQr(url);
+      })
+      .catch(() => {
+        if (alive) setQr(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [setup]);
+
+  async function start(method: typeof STAFF_OTP_TOTP | typeof STAFF_OTP_EMAIL) {
+    setPending(true);
+    setError(null);
+    try {
+      const next = await api<StaffOtpSetup>('/api/auth/otp/setup', {
+        method: 'POST',
+        body: JSON.stringify({
+          method,
+          ...(status?.enabled ? { currentCode } : {}),
+        }),
+      });
+      setSetup(next);
+      setCode('');
+      toast.success(
+        method === STAFF_OTP_TOTP
+          ? 'QR-Code erzeugt. Bitte den Code aus der App bestätigen.'
+          : 'Ein Code wurde an die hinterlegte E-Mail gesendet.',
+      );
+    } catch (caught: unknown) {
+      setError(
+        caught instanceof ApiError ? caught.message : 'OTP konnte nicht vorbereitet werden.',
+      );
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function confirm(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPending(true);
+    setError(null);
+    try {
+      const next = await api<StaffOtpStatus>('/api/auth/otp/confirm', {
+        method: 'POST',
+        body: JSON.stringify({ code }),
+      });
+      setStatus(next);
+      setSetup(null);
+      setCode('');
+      setCurrentCode('');
+      toast.success('OTP ist aktiv.');
+    } catch (caught: unknown) {
+      setError(caught instanceof ApiError ? caught.message : 'Die Bestätigung ist fehlgeschlagen.');
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function disable(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPending(true);
+    setError(null);
+    try {
+      const next = await api<StaffOtpStatus>('/api/auth/otp/disable', {
+        method: 'POST',
+        body: JSON.stringify({ password, code: currentCode }),
+      });
+      setStatus(next);
+      setPassword('');
+      setCode('');
+      toast.success('OTP ist ausgeschaltet.');
+    } catch (caught: unknown) {
+      setError(
+        caught instanceof ApiError ? caught.message : 'OTP konnte nicht abgeschaltet werden.',
+      );
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <section className="page">
+      <h1>Profil</h1>
+      <p className="lead">Passwort und OTP für das eigene Konto.</p>
+      {error ? <p className="banner error">{error}</p> : null}
+      {status?.globallyDisabled ? (
+        <p className="banner note">
+          OTP ist global abgeschaltet. Die Anmeldung verlangt derzeit keinen Code.
+        </p>
+      ) : null}
+
+      <div className="panel">
+        <h2>Passwort</h2>
+        {changingPassword ? (
+          <PasswordForm
+            onCancel={() => setChangingPassword(false)}
+            onSaved={() => {
+              setChangingPassword(false);
+              toast.success('Passwort geändert.');
+            }}
+          />
+        ) : (
+          <p>
+            <button type="button" className="button" onClick={() => setChangingPassword(true)}>
+              Passwort ändern
+            </button>
+          </p>
+        )}
+      </div>
+
+      <div className="panel" style={{ marginTop: '1rem' }}>
+        <h2>OTP</h2>
+        {!status ? (
+          <p>OTP-Stand wird geladen …</p>
+        ) : (
+          <>
+            <p>
+              {status.enabled
+                ? `OTP ist aktiv (${status.method === STAFF_OTP_TOTP ? 'Authenticator-App' : 'E-Mail'}).`
+                : 'OTP ist aus.'}
+            </p>
+            {status.enabled && !setup ? (
+              <div className="form-grid flat">
+                {status.method === STAFF_OTP_EMAIL ? (
+                  <p className="span-2">
+                    <button
+                      type="button"
+                      className="button ghost"
+                      disabled={pending}
+                      onClick={() => {
+                        setPending(true);
+                        setError(null);
+                        api<void>('/api/auth/otp/challenge', { method: 'POST' })
+                          .then(() =>
+                            toast.success('Ein Code wurde an die hinterlegte E-Mail gesendet.'),
+                          )
+                          .catch((caught: unknown) => {
+                            setError(
+                              caught instanceof ApiError
+                                ? caught.message
+                                : 'Der Code konnte nicht gesendet werden.',
+                            );
+                          })
+                          .finally(() => setPending(false));
+                      }}
+                    >
+                      Code senden
+                    </button>
+                  </p>
+                ) : null}
+                <label className="span-2">
+                  Aktueller OTP-Code
+                  <input
+                    className="otp-input"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    size={6}
+                    value={currentCode}
+                    onChange={(event) => setCurrentCode(event.target.value)}
+                  />
+                </label>
+              </div>
+            ) : null}
+            {!setup ? (
+              <div className="form-actions">
+                <button
+                  type="button"
+                  className="button"
+                  disabled={pending}
+                  onClick={() => void start(STAFF_OTP_TOTP)}
+                >
+                  Authenticator-App
+                </button>
+                <button
+                  type="button"
+                  className="button"
+                  disabled={pending || !status.emailAvailable}
+                  onClick={() => void start(STAFF_OTP_EMAIL)}
+                >
+                  E-Mail
+                </button>
+              </div>
+            ) : (
+              <form className="record-form" onSubmit={confirm}>
+                {setup.method === STAFF_OTP_TOTP ? (
+                  <>
+                    <p>
+                      Scannen Sie den QR-Code mit der Authenticator-App oder geben Sie das Geheimnis
+                      ein.
+                    </p>
+                    {qr ? (
+                      <img className="otp-qr" src={qr} alt="QR-Code für die Authenticator-App" />
+                    ) : null}
+                    {setup.secret ? (
+                      <p>
+                        Geheimnis: <code>{setup.secret}</code>
+                      </p>
+                    ) : null}
+                  </>
+                ) : (
+                  <p>Geben Sie den Code aus der E-Mail ein. OTP wird erst danach aktiv.</p>
+                )}
+                <div className="form-grid flat">
+                  <label className="span-2">
+                    Bestätigungscode
+                    <input
+                      className="otp-input"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      size={6}
+                      required
+                      value={code}
+                      onChange={(event) => setCode(event.target.value)}
+                    />
+                  </label>
+                </div>
+                <div className="form-actions">
+                  <button
+                    type="button"
+                    className="button ghost"
+                    onClick={() => {
+                      setSetup(null);
+                      setCode('');
+                    }}
+                  >
+                    Abbrechen
+                  </button>
+                  <button type="submit" className="button" disabled={pending}>
+                    OTP aktivieren
+                  </button>
+                </div>
+              </form>
+            )}
+            {status.enabled && !setup ? (
+              <form className="record-form" onSubmit={disable}>
+                <div className="form-grid flat">
+                  <label className="span-2">
+                    Passwort
+                    <input
+                      type="password"
+                      autoComplete="current-password"
+                      required
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                    />
+                  </label>
+                  <label className="span-2">
+                    OTP-Code zum Abschalten
+                    <input
+                      className="otp-input"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      size={6}
+                      required
+                      value={currentCode}
+                      onChange={(event) => setCurrentCode(event.target.value)}
+                    />
+                  </label>
+                </div>
+                <div className="form-actions">
+                  <button type="submit" className="button ghost" disabled={pending}>
+                    OTP abschalten
+                  </button>
+                </div>
+              </form>
+            ) : null}
+          </>
+        )}
+      </div>
+    </section>
+  );
+}

@@ -36,15 +36,23 @@ model Role {
 }
 
 model User {
-  id           Int                  @id @default(autoincrement())
-  username     String               @unique @db.VarChar(64)
-  displayName  String               @map("display_name") @db.VarChar(200)
-  email        String?              @db.VarChar(255)
-  emailKey     String?              @unique @map("email_key") @db.VarChar(255)
-  passwordHash String               @map("password_hash") @db.VarChar(255)
-  roleId       Int                  @map("role_id")
-  role         Role                 @relation(fields: [roleId], references: [id])
-  resetTokens  PasswordResetToken[]
+  id                     Int                  @id @default(autoincrement())
+  username               String               @unique @db.VarChar(64)
+  displayName            String               @map("display_name") @db.VarChar(200)
+  email                  String?              @db.VarChar(255)
+  emailKey               String?              @unique @map("email_key") @db.VarChar(255)
+  passwordHash           String               @map("password_hash") @db.VarChar(255)
+  roleId                 Int                  @map("role_id")
+  role                   Role                 @relation(fields: [roleId], references: [id])
+  resetTokens            PasswordResetToken[]
+  otpMethod              String?              @map("otp_method") @db.VarChar(16)
+  otpSecretCipher        String?              @map("otp_secret_cipher") @db.Text
+  otpEnabledAt           DateTime?            @map("otp_enabled_at")
+  otpPendingMethod       String?              @map("otp_pending_method") @db.VarChar(16)
+  otpPendingSecretCipher String?              @map("otp_pending_secret_cipher") @db.Text
+  otpPendingCodeHash     String?              @map("otp_pending_code_hash") @db.VarChar(64)
+  otpPendingExpiresAt    DateTime?            @map("otp_pending_expires_at")
+  otpPendingAttempts     Int                  @default(0) @map("otp_pending_attempts")
 
   @@index([roleId])
   @@map("user")

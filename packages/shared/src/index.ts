@@ -61,6 +61,36 @@ export interface AuthUser {
   role: string;
 }
 
+export const STAFF_OTP_TOTP = 'totp';
+export const STAFF_OTP_EMAIL = 'email';
+export type StaffOtpMethod = typeof STAFF_OTP_TOTP | typeof STAFF_OTP_EMAIL;
+
+/** Zweiter Schritt der Mitarbeiter-Anmeldung. Noch keine Sitzung. */
+export interface StaffOtpChallenge {
+  otpRequired: true;
+  method: StaffOtpMethod;
+}
+
+export type StaffLoginResult = AuthUser | StaffOtpChallenge;
+
+export function isStaffOtpChallenge(value: StaffLoginResult): value is StaffOtpChallenge {
+  return 'otpRequired' in value && value.otpRequired === true;
+}
+
+export interface StaffOtpStatus {
+  enabled: boolean;
+  method: StaffOtpMethod | null;
+  emailAvailable: boolean;
+  globallyDisabled: boolean;
+  pendingMethod: StaffOtpMethod | null;
+}
+
+export interface StaffOtpSetup {
+  method: StaffOtpMethod;
+  secret?: string;
+  otpauthUrl?: string;
+}
+
 export const ADMINISTRATOR_ROLE = 'administrator';
 export const HEILPRAKTIKER_ROLE = 'heilpraktiker';
 export const ASSISTENT_ROLE = 'assistent';

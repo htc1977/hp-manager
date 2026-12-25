@@ -27,6 +27,8 @@ cp .env.example .env
 
 In der `.env` die Passwörter und optional `HP_IMAGE` und `HP_PORT` setzen, danach erneut `docker compose up -d`. Ein `$` in einem Wert steht in der `.env` als `$$`. Die Anwendung schreibt den Datenbankzugang nur beim ersten Anlegen von `/config/config.yaml`. Eine vorhandene Datei bleibt unverändert.
 
+`DISABLE_OTP=true` in der Umgebung des App-Containers schaltet die OTP-Abfrage beim Mitarbeiter-Login ab. Bestehende Sitzungen bleiben gültig. Fehlt die Variable, verlangt die Anmeldung wieder den Code, sobald OTP am Konto aktiv ist. Das Patientenportal bleibt davon unberührt.
+
 Ein veröffentlichtes Image statt des lokalen Baus:
 
 ```bash

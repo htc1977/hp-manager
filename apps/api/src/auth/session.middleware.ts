@@ -22,6 +22,8 @@ declare module 'express-session' {
   interface SessionData {
     user?: import('@hp/shared').AuthUser;
     portal?: import('@hp/shared').PortalPrincipal;
+    pendingStaffOtp?: import('./staff-otp').PendingStaffOtp;
+    pendingStaffOtpManage?: import('./staff-otp').PendingStaffOtp;
   }
 }
 

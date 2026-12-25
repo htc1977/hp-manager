@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.16 (Stand: 25. Dezember 2026)
+SPEC Version: 0.17 (Stand: 25. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -309,7 +309,7 @@ Fünf falsche Eingaben sperren den laufenden Code. Ein falscher, abgelaufener, g
 
 Im Versand-Debugmodus liegt die Code-Mail unter `/_debug/` und geht nicht an die Patientenadresse. Die Antwort an den Patienten bleibt dieselbe.
 
-Ein Passwort-Reset für Patienten gibt es nicht. Die Mitarbeiter-Anmeldung mit Passwort bleibt.
+Ein Passwort-Reset für Patienten gibt es nicht. Die Mitarbeiter-Anmeldung mit Passwort bleibt. Hat der Mitarbeiter OTP aktiviert, folgt nach dem Passwort der zweite Faktor aus Abschnitt 3.13.
 
 **Anamnese-Link**
 
@@ -341,6 +341,8 @@ Drei Rollen. Dieselbe Regel gilt in der Oberfläche und in der Schnittstelle. Fe
 **Heilpraktiker** hat die vollen fachlichen Rechte: Patienten, Sitzungen, Termine, Anamnesen, Therapiepläne, Dokumente, Rezepte, Rechnungen einschließlich Ausstellung und Zahlungserinnerung, Einwilligungen einschließlich Löschen, das Audit der Akte, die Statistiken, die Löschvormerkung und den Löschlauf. Keine Administration: keine Benutzer, keine Vorlagen, kein SMTP, kein Kalenderzugang, keine Rechnungseinstellungen, kein Rechnungslayout, kein Versand-Debugmodus, keine Aufbewahrungsfrist und keine Wochenkapazität.
 
 **Assistent** arbeitet an Patienten, Sitzungen, Terminen, Anamnesen, Therapieplänen, Dokumenten und Rezepten. Er sieht Rechnungen, Einwilligungen, das Audit und die Statistiken. Er stellt keine Rechnung aus und setzt keine Zahlungserinnerung. Er löscht keine Einwilligung. Er verwaltet keine Benutzer, öffnet keine Administration, merkt keine Löschung vor und startet keinen Löschlauf.
+
+Jeder Mitarbeiter, unabhängig von der Rolle, verwaltet OTP für das eigene Konto im Profil.
 
 ### 3.7 DSGVO
 
@@ -452,6 +454,25 @@ Die Maße stehen in Millimetern auf A4 und liegen in der Datenbank. Einstellbar 
 
 Die Administration zeigt eine Live-Vorschau derselben Maße und des hochgeladenen Bogens, getrennt für die erste Seite und die Folgeseite. Ungespeicherte Maßänderungen erscheinen sofort in der Vorschau. Die nächste ausgestellte Rechnung verwendet den gespeicherten Stand. Speichern, Upload und Entfernen schreiben ein AuditEvent.
 
+### 3.13 Mitarbeiter-OTP
+
+Jeder angemeldete Mitarbeiter aktiviert OTP für das eigene Konto im Profil. Das Patientenportal bleibt unverändert: dort gilt weiter der Einmalcode aus Abschnitt 3.5.
+
+Zwei Methoden, genau eine je Konto:
+
+- Authenticator-App: die Anwendung erzeugt ein Geheimnis, zeigt einen QR-Code und das Geheimnis zur manuellen Eingabe. Das Geheimnis liegt mit dem Schlüssel aus der Konfiguration verschlüsselt. Die Oberfläche und die Leseschnittstelle zeigen es nach der Aktivierung nicht mehr.
+- E-Mail: ein sechsstelliger Code geht an die hinterlegte E-Mail. Fehlt eine gültige Adresse, wird diese Methode abgelehnt. Gespeichert wird nur der Hash. Der Code gilt zehn Minuten und nur einmal. Fünf Fehlversuche sperren ihn. Im Versand-Debugmodus liegt die Mail unter `/_debug/` und geht nicht an die Mitarbeiteradresse.
+
+Die Aktivierung beginnt mit der gewählten Methode. OTP ist erst aktiv, nachdem der angezeigte oder gesendete Code korrekt bestätigt wurde. Ein falscher, abgelaufener oder gesperrter Code lässt OTP aus. Ein erneuter Start ersetzt den unbestätigten Stand. Wechsel der Methode und Abschalten verlangen den aktuellen Code der aktiven Methode. Abschalten entfernt Geheimnis und Methode.
+
+Nach der Aktivierung verlangt die Anmeldung nach Benutzername und Passwort den OTP-Code. Ohne richtigen Code entsteht keine Sitzung. Bei der E-Mail-Methode sendet die Anwendung den Code nach dem richtigen Passwort. Fünf Fehlversuche beenden den zweiten Schritt; die Anmeldung beginnt dann von vorn. Die Antwort bei einem Fehlversuch nennt nicht, welcher Faktor falsch war.
+
+Bestehende Sitzungen bleiben gültig, bis sie ablaufen. Neue Anmeldungen beachten den aktuellen Stand.
+
+Die Umgebungsvariable `DISABLE_OTP=true` schaltet die OTP-Abfrage global ab, etwa wenn eine Methode ausfällt. Ist sie gesetzt, gelingt die Anmeldung mit Benutzername und Passwort, auch wenn OTP am Konto aktiv ist. Fehlt die Variable oder ist sie nicht wahr, gilt wieder die Einstellung des Kontos. Aktivieren und Abschalten im Profil bleiben möglich. Das Patientenportal liest diese Variable nicht.
+
+Aktivieren, Wechsel und Abschalten schreiben ein AuditEvent ohne Geheimnis und ohne Code.
+
 ---
 
 ## 4. Technischer Stack (übernommen aus OIM)
@@ -477,6 +498,14 @@ Die Administration zeigt eine Live-Vorschau derselben Maße und des hochgeladene
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.17 – 25. Dezember 2026
+
+- Jeder Mitarbeiter aktiviert OTP im eigenen Profil, per Authenticator-App oder per E-Mail. Die Aktivierung gilt erst nach korrekter Bestätigung des Codes.
+- Nach aktiviertem OTP verlangt die Anmeldung neben Benutzername und Passwort den Code. Bestehende Sitzungen bleiben bis zum Ablauf gültig.
+- Das Authenticator-Geheimnis liegt verschlüsselt. E-Mail-Codes liegen nur als Hash.
+- `DISABLE_OTP=true` schaltet die OTP-Abfrage global ab. Fehlt die Variable, gilt wieder die Einstellung des Kontos.
+- Das Patientenportal bleibt unverändert.
 
 ### 0.16 – 25. Dezember 2026
 

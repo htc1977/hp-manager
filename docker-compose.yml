@@ -40,6 +40,7 @@ services:
       HP_DATABASE_USER: ${MARIADB_USER:-hp}
       HP_DATABASE_PASSWORD: ${MARIADB_PASSWORD:-CHANGE_ME}
       HP_DATABASE_NAME: ${MARIADB_DATABASE:-hp}
+      DISABLE_OTP: ${DISABLE_OTP:-}
     volumes:
       - data:/volumes/hp
     healthcheck:

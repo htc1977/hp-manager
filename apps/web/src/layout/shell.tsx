@@ -63,6 +63,7 @@ const adminLinks = [
   { to: '/administration/smtp', label: 'SMTP-Versand', icon: Mail },
   { to: '/administration/rechnung', label: 'Rechnung', icon: Receipt },
   { to: '/administration/rechnungslayout', label: 'Rechnungslayout', icon: FileText },
+  { to: '/administration/briefpapier', label: 'Briefpapier', icon: FileText },
   { to: '/administration/versand-debug', label: 'Versand-Debugmodus', icon: Bug },
 ];
 

@@ -9,6 +9,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
+  documentPageSizeMm,
   isDocumentTemplateKind,
   todayInBerlin,
   type AppConfig,
@@ -16,6 +17,7 @@ import {
   type PatientDocumentItem,
 } from '@hp/shared';
 import { Prisma } from '@prisma/client';
+import { DocumentLetterheadService } from '../admin/document-letterhead.service';
 import { FontsService } from '../admin/fonts.service';
 import { APP_CONFIG } from '../config/app-config';
 import { assertPatientOpen, requireOpenPatient } from '../privacy/open-patient';
@@ -48,6 +50,7 @@ export class DocumentsService {
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     @Inject(FontsService) private readonly fonts: FontsService,
+    @Inject(DocumentLetterheadService) private readonly letterheads: DocumentLetterheadService,
   ) {}
 
   list(patientId: number): Promise<PatientDocumentItem[]> {
@@ -331,6 +334,8 @@ export class DocumentsService {
     patient: PreparedParties['patient'];
     practice: PreparedParties['practice'];
   }): Promise<PatientDocumentItem> {
+    const layout = await this.letterheads.layout(input.kind);
+    const paper = await this.letterheads.letterheads(input.kind);
     const pdf = await renderDocumentPdf(
       {
         practice: input.practice,
@@ -339,6 +344,9 @@ export class DocumentsService {
         title: input.title,
         date: dotted(input.today),
         body: input.renderedBody,
+        pageSize: documentPageSizeMm(layout),
+        letterheadFirst: paper.first,
+        letterheadFollow: paper.follow,
       },
       await this.fonts.selectedFiles(),
     );

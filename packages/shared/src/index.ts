@@ -505,6 +505,25 @@ export {
   type PracticeFontStyle,
 } from './fonts';
 export {
+  DOCUMENT_CUSTOM_SIZE_MAX_MM,
+  DOCUMENT_CUSTOM_SIZE_MIN_MM,
+  DOCUMENT_LETTER_PAGE_SIZES,
+  DOCUMENT_PAGE_SIZES,
+  DOCUMENT_PRESCRIPTION_PAGE_SIZES,
+  allowedDocumentPageSizes,
+  defaultDocumentLetterhead,
+  defaultDocumentPageSize,
+  documentLetterheadError,
+  documentPageSizeLabel,
+  documentPageSizeMm,
+  isDocumentPageSize,
+  roundDocumentLetterhead,
+  type DocumentLetterheadKindView,
+  type DocumentLetterheadLayout,
+  type DocumentLetterheadView,
+  type DocumentPageSize,
+} from './document-letterhead';
+export {
   DOCUMENT_TEMPLATE_BODY_MAX,
   DOCUMENT_TEMPLATE_KIND_KEYS,
   DOCUMENT_TEMPLATE_KINDS,

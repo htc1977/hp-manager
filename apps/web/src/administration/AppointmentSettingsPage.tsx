@@ -94,7 +94,6 @@ export function AppointmentSettingsPage() {
         return;
       }
       if (duration === settings.defaultDurationMinutes && reminder === settings.reminderDays) {
-        setError(null);
         return;
       }
       void save({ defaultDurationMinutes: duration, reminderDays: reminder });

@@ -148,6 +148,15 @@ describe('Termineinstellungen und Erinnerungen', { concurrency: 1 }, () => {
     assert.equal(loaded.endsAt, beforeEnd);
   });
 
+  it('meldet fehlendes SMTP beim manuellen Erinnerungslauf', async () => {
+    const cookie = await adminCookie();
+    const debugOff = await send('/api/admin/mail-debug', cookie, 'PUT', { enabled: false });
+    assert.equal(debugOff.status, 200, await debugOff.clone().text());
+    const run = await send('/api/admin/appointment-reminders/run', cookie, 'POST');
+    assert.equal(run.status, 422, await run.clone().text());
+    assert.match(((await run.json()) as { message: string }).message, /SMTP-Zugang/);
+  });
+
   it('versendet Erinnerungen zum eingestellten Kalendertag und nicht erneut', async () => {
     const cookie = await adminCookie();
     const debug = await send('/api/admin/mail-debug', cookie, 'PUT', { enabled: true });

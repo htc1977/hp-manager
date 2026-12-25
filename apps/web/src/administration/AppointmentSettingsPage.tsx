@@ -89,6 +89,8 @@ export function AppointmentSettingsPage() {
       const reminderProblem = appointmentReminderDaysError(reminder);
       if (durationProblem || reminderProblem) {
         setError(durationProblem ?? reminderProblem);
+        setDurationText(String(settings.defaultDurationMinutes));
+        setReminderText(String(settings.reminderDays));
         return;
       }
       if (duration === settings.defaultDurationMinutes && reminder === settings.reminderDays) {

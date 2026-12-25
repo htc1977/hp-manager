@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, UnprocessableEntityException } from '@nestjs/common';
 import { appointmentReminderDue, type AppointmentReminderRunView } from '@hp/shared';
 import { AppointmentSettingsService } from '../admin/appointment-settings.service';
 import { Exclusive } from '../caldav/exclusive';
@@ -30,7 +30,7 @@ export class AppointmentReminderService {
         try {
           await this.mailer.assertConfigured();
         } catch (error) {
-          if (requireMail) throw error;
+          if (requireMail) throw new UnprocessableEntityException(failureText(error));
           return { sent: 0, skipped: 0, failed: 0 };
         }
       }

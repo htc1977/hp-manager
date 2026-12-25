@@ -103,6 +103,20 @@ export interface AnamnesisRecord {
   portal: boolean;
 }
 
+export const ANAMNESIS_FILL_STATUSES = [
+  { key: 'practice', label: 'in der Praxis ausgefüllt' },
+  { key: 'open', label: 'offen' },
+  { key: 'started', label: 'begonnen' },
+  { key: 'completed', label: 'beendet' },
+] as const;
+
+export type AnamnesisFillStatus = (typeof ANAMNESIS_FILL_STATUSES)[number]['key'];
+
+export function anamnesisFillStatusLabel(key: string, completedOn?: string | null): string {
+  if (key === 'completed' && completedOn) return `beendet am ${completedOn}`;
+  return ANAMNESIS_FILL_STATUSES.find((item) => item.key === key)?.label ?? key;
+}
+
 export interface AnamnesisListItem {
   id: number;
   patientId: number;
@@ -111,6 +125,11 @@ export interface AnamnesisListItem {
   date: string;
   excerpt: string;
   portal: boolean;
+  fillStatus: AnamnesisFillStatus;
+  /** ISO-Zeitpunkt der letzten abgeschlossenen Version. */
+  completedAt: string | null;
+  /** ISO-Zeitpunkt, bis zu dem der Portal-Link gilt. */
+  linkExpiresAt: string | null;
 }
 
 /** Abgeschlossener Stand einer Portal-Anamnese. */

@@ -4,13 +4,14 @@ Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist
 
 ## 0.1.0 – 14. Dezember 2026
 
+- Offene Bedienfehler und Lücken aus den Issues: Datumsfilter, Rechnungsbeträge mit Komma, SMTP-STARTTLS, Praxisdaten in der Administration, Terminabsage, Zahlungsstatus, Dokumenttitel, Briefpapier, Anamnesestatus, Portal-Einladung, HTML-Mails, getrennte Portal-Sitzung, Portal-Auftritt, Terminkalender in der Übersicht und weitere Oberflächenkorrekturen.
 - Termineinstellungen unter Administration: Standardlänge neuer Termine und Erinnerungszeitraum in Tagen, beide mit Sofortspeicherung. Neue Termine schlagen das Ende aus der Standardlänge vor. Ein Job versendet Terminerinnerungen zum eingestellten Kalendertag.
 - Briefpapier unter Administration für Briefe, Atteste, Einverständnisse und Rezepte: PDF oder SVG, Formatgröße und optional eigene Vorlage für Folgeseiten. Die nächste erzeugte PDF verwendet den gespeicherten Stand.
 - Rechnungslayout mit Formatgröße DIN A4, DIN A5 oder Letter. Der Nummernkreis folgt einem Muster mit Startnummer. Schriftfamilien lassen sich hochladen und gelten für Rechnungen, Briefe, Atteste, Einverständnisse und Rezepte.
 - Mitarbeiter aktivieren OTP im Profil per Authenticator-App oder E-Mail. Nach der Bestätigung verlangt die Anmeldung den Code. `DISABLE_OTP=true` schaltet die Abfrage global ab. Geheimnisse liegen verschlüsselt.
 - Das Praxis-Logo erscheint in der Sidebar und auf der Login-Seite größer, zentriert und proportional. Ohne eigenes Logo bleibt die Textmarke. Die App-Icons bleiben unverändert.
 - SVG-Uploads für Logo, Icon und Briefbogen akzeptieren gültige Inkscape-Dateien. Abgelehnt werden nur tatsächliche Skript-Elemente, `javascript:`-URLs und Event-Handler.
-- Beim Anlegen einer Rechnung ist das Feld Name der Praxis leer.
+- Praxisdaten liegen unter Administration. Das Rechnungsformular zeigt den gespeicherten Stand und ändert ihn nicht.
 - Datei-Uploads laufen über Drop-Flächen. Dokumente dürfen zusätzlich Text und Markdown sein und lassen sich im Browser anzeigen. Die Liste zeigt, wo möglich, eine Vorschau.
 - Administrator und Heilpraktiker löschen eine erfasste Einwilligung nach Bestätigung. Das Löschen schreibt ein AuditEvent.
 - Terminanlage von der Patientenseite wählt den Patienten vor. Eine Wochenansicht mit Kalenderwoche zeigt bestehende Termine, setzt den Beginn per Klick und hebt Überschneidungen hervor. Das Formular bleibt ohne Kalender nutzbar.
@@ -30,7 +31,7 @@ Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist
 - Monorepo-Grundgerüst: pnpm-Workspaces, NestJS-API, React/Vite, Shared-Package, Docker, Prisma/MariaDB.
 - Laufzeitkonfiguration über `config/config.example.yaml` und `/config/config.yaml`.
 - `GET /api/health` ohne Anmeldung und ohne Datenbank.
-- Staff-Anmeldung mit serverseitiger Session (HttpOnly-Cookie, Pfad `/api`, SameSite=Lax).
+- Staff-Anmeldung mit serverseitiger Session (HttpOnly-Cookie `hp.sid`, Pfad `/api`, SameSite=Lax). Das Portal nutzt das eigene Cookie `hp.portal.sid`.
 - Passwort-Reset per E-Mail, Token 15 Minuten, einmalig gültig.
 - Benutzerverwaltung unter Administration. Der letzte Administrator bleibt.
 - Grundlayout mit einklappbarer Sidebar. Der Zustand bleibt im Browser.

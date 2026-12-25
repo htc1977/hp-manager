@@ -89,6 +89,12 @@ export class PrivacyController {
     await this.deletion.revoke(id, actorFrom(request));
   }
 
+  @Get('privacy/purge-due')
+  purgeDue(@Req() request: Request) {
+    requirePatientErasure(request);
+    return this.deletion.dueCount();
+  }
+
   @Post('privacy/purge')
   @HttpCode(HttpStatus.OK)
   purge(@Req() request: Request) {

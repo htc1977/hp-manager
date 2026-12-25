@@ -226,12 +226,18 @@ export class AnamnesisService {
   listForPatient(patientId: number): Promise<AnamnesisListItem[]> {
     return withDatabase(async () => {
       await this.requirePatient(this.prisma, patientId);
-      const rows = await this.prisma.anamnesis.findMany({
-        where: { patientId },
-        include: anamnesisInclude,
-        orderBy: [{ recordedOn: 'desc' }, { id: 'desc' }],
-      });
-      return rows.map(toListItem);
+      const [rows, link] = await Promise.all([
+        this.prisma.anamnesis.findMany({
+          where: { patientId },
+          include: anamnesisListInclude,
+          orderBy: [{ recordedOn: 'desc' }, { id: 'desc' }],
+        }),
+        this.prisma.portalLoginToken.findFirst({
+          where: { patientId, usedAt: null, expiresAt: { gt: new Date() } },
+          orderBy: [{ expiresAt: 'desc' }, { id: 'desc' }],
+        }),
+      ]);
+      return rows.map((row) => toListItem(row, link?.expiresAt ?? null));
     });
   }
 
@@ -616,8 +622,13 @@ export class AnamnesisService {
 }
 
 const anamnesisInclude = { patient: { select: { name: true } } } satisfies Prisma.AnamnesisInclude;
+const anamnesisListInclude = {
+  patient: { select: { name: true } },
+  versions: { orderBy: [{ createdAt: 'desc' as const }, { id: 'desc' as const }], take: 1 },
+} satisfies Prisma.AnamnesisInclude;
 
 type AnamnesisRow = Prisma.AnamnesisGetPayload<{ include: typeof anamnesisInclude }>;
+type AnamnesisListRow = Prisma.AnamnesisGetPayload<{ include: typeof anamnesisListInclude }>;
 
 function draftOrThrow(fields: AnamnesisField[], date: string, answers: unknown) {
   const error = answersError(fields, date, answers, todayInBerlin());
@@ -644,9 +655,11 @@ function templateProfile(row: Prisma.AnamnesisTemplateGetPayload<object>): Templ
   };
 }
 
-function toListItem(row: AnamnesisRow): AnamnesisListItem {
+function toListItem(row: AnamnesisListRow, linkExpiresAt: Date | null): AnamnesisListItem {
   const fields = parseStoredFields(row.fields);
   const answers = parseStoredAnswers(fields, row.answers);
+  const completedAt = row.versions[0]?.createdAt ?? null;
+  const fillStatus = fillStatusOf(row.portal, answers, completedAt);
   return {
     id: row.id,
     patientId: row.patientId,
@@ -655,7 +668,29 @@ function toListItem(row: AnamnesisRow): AnamnesisListItem {
     date: formatDateOnly(row.recordedOn),
     excerpt: anamnesisExcerpt(fields, answers),
     portal: row.portal,
+    fillStatus,
+    completedAt: completedAt ? completedAt.toISOString() : null,
+    linkExpiresAt:
+      row.portal && (fillStatus === 'open' || fillStatus === 'started') && linkExpiresAt
+        ? linkExpiresAt.toISOString()
+        : null,
   };
+}
+
+function fillStatusOf(
+  portal: boolean,
+  answers: AnamnesisAnswers,
+  completedAt: Date | null,
+): AnamnesisListItem['fillStatus'] {
+  if (!portal) return 'practice';
+  if (completedAt) return 'completed';
+  const started = Object.values(answers).some((value) => {
+    if (value === null || value === undefined) return false;
+    if (typeof value === 'string') return value.trim().length > 0;
+    if (Array.isArray(value)) return value.length > 0;
+    return false;
+  });
+  return started ? 'started' : 'open';
 }
 
 function toRecord(row: AnamnesisRow): AnamnesisRecord {

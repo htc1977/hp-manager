@@ -19,7 +19,7 @@ import { loadConfig } from '../config/load-config';
 import { prepareDatabase } from '../prisma/prepare-database';
 import { databaseUrl } from '../prisma/database-url';
 import { MAIL_DEBUG_DIR } from '../mail/smtp-mailer';
-import { SESSION_COOKIE } from '../auth/session.middleware';
+import { PORTAL_SESSION_COOKIE, SESSION_COOKIE } from '../auth/session.middleware';
 import { readdirSync } from 'node:fs';
 
 const password = 'korr3ktes-passwort';
@@ -142,7 +142,8 @@ describe('Patientenportal', { concurrency: 1 }, () => {
     assert.equal(sink.messages.length, 0);
 
     const confirmed = await post('/api/portal/confirm', { token: secondToken });
-    assert.equal(confirmed.status, 204);
+    assert.equal(confirmed.status, 200);
+    assert.equal(((await confirmed.json()) as { email: string }).email.length > 0, true);
     const reused = await post('/api/portal/confirm', { token: secondToken });
     assert.equal(reused.status, 422);
 
@@ -164,7 +165,7 @@ describe('Patientenportal', { concurrency: 1 }, () => {
       code: wrongCode,
     });
     assert.equal(wrong.status, 401);
-    assert.equal(sessionCookie(wrong), undefined);
+    assert.equal(portalSessionCookie(wrong), undefined);
 
     await prisma.portalLoginCode.updateMany({
       where: { account: { patientId: mira.id }, usedAt: null },
@@ -175,7 +176,7 @@ describe('Patientenportal', { concurrency: 1 }, () => {
       code,
     });
     assert.equal(expired.status, 401);
-    assert.equal(sessionCookie(expired), undefined);
+    assert.equal(portalSessionCookie(expired), undefined);
 
     sink.messages.length = 0;
     const freshRequest = await post('/api/portal/login-code', { email: 'mira.holz@praxis.test' });
@@ -186,7 +187,7 @@ describe('Patientenportal', { concurrency: 1 }, () => {
       password: 'irgendein-passwort',
     });
     assert.equal(byPassword.status, 400);
-    assert.equal(sessionCookie(byPassword), undefined);
+    assert.equal(portalSessionCookie(byPassword), undefined);
     const login = await post('/api/portal/login', {
       email: 'mira.holz@praxis.test',
       code: fresh,
@@ -194,7 +195,7 @@ describe('Patientenportal', { concurrency: 1 }, () => {
     assert.equal(login.status, 200);
     const principal = (await login.json()) as PortalPrincipal;
     assert.equal(principal.patientId, mira.id);
-    const portalCookie = sessionCookie(login);
+    const portalCookie = portalSessionCookie(login);
     assert.ok(portalCookie);
     assert.match(portalCookie, /httponly/i);
     const spent = await post('/api/portal/login', {
@@ -202,7 +203,7 @@ describe('Patientenportal', { concurrency: 1 }, () => {
       code: fresh,
     });
     assert.equal(spent.status, 401);
-    assert.equal(sessionCookie(spent), undefined);
+    assert.equal(portalSessionCookie(spent), undefined);
     const resetGone = await post('/api/portal/password-reset', {
       email: 'mira.holz@praxis.test',
     });
@@ -220,6 +221,10 @@ describe('Patientenportal', { concurrency: 1 }, () => {
       headers: { cookie: pair(cookie) },
     });
     assert.equal(portalBlocked.status, 401);
+    const staffStill = await fetch(`${base}/api/auth/me`, {
+      headers: { cookie: `${pair(cookie)}; ${pair(portalCookie)}` },
+    });
+    assert.equal(staffStill.status, 200);
 
     const appointments = await fetch(`${base}/api/portal/appointments`, {
       headers: { cookie: pair(portalCookie) },
@@ -286,7 +291,7 @@ describe('Patientenportal', { concurrency: 1 }, () => {
     const invited = await send(`/api/patients/${patient.id}/portal-invite`, cookie, 'POST');
     assert.equal(invited.status, 200);
     const token = tokenFrom(sink.messages[0] ?? '', 'einladung');
-    assert.equal((await post('/api/portal/confirm', { token })).status, 204);
+    assert.equal((await post('/api/portal/confirm', { token })).status, 200);
 
     sink.messages.length = 0;
     await post('/api/portal/login-code', { email: 'ruth.kern@praxis.test' });
@@ -300,7 +305,7 @@ describe('Patientenportal', { concurrency: 1 }, () => {
       code: first,
     });
     assert.equal(replaced.status, 401);
-    assert.equal(sessionCookie(replaced), undefined);
+    assert.equal(portalSessionCookie(replaced), undefined);
 
     const wrong = second === '111111' ? '222222' : '111111';
     for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -309,14 +314,14 @@ describe('Patientenportal', { concurrency: 1 }, () => {
         code: wrong,
       });
       assert.equal(rejected.status, 401);
-      assert.equal(sessionCookie(rejected), undefined);
+      assert.equal(portalSessionCookie(rejected), undefined);
     }
     const locked = await post('/api/portal/login', {
       email: 'ruth.kern@praxis.test',
       code: second,
     });
     assert.equal(locked.status, 401);
-    assert.equal(sessionCookie(locked), undefined);
+    assert.equal(portalSessionCookie(locked), undefined);
 
     sink.messages.length = 0;
     await post('/api/portal/login-code', { email: 'ruth.kern@praxis.test' });
@@ -326,7 +331,7 @@ describe('Patientenportal', { concurrency: 1 }, () => {
       code: fresh,
     });
     assert.equal(login.status, 200);
-    assert.ok(sessionCookie(login));
+    assert.ok(portalSessionCookie(login));
   });
 
   it('legt ohne Mail kein Konto an und lehnt doppelte oder fehlende Adressen ab', async () => {
@@ -392,13 +397,15 @@ describe('Patientenportal', { concurrency: 1 }, () => {
       const invited = await send(`/api/patients/${patient.id}/portal-invite`, cookie, 'POST');
       assert.equal(invited.status, 200);
       assert.equal(sink.messages.length, 0);
-      const created = readdirSync(MAIL_DEBUG_DIR).filter((name) => !before.has(name));
+      const created = readdirSync(MAIL_DEBUG_DIR).filter(
+        (name) => name.endsWith('.txt') && !before.has(name),
+      );
       assert.equal(created.length, 1);
       const raw = readFileSync(join(MAIL_DEBUG_DIR, created[0] ?? ''), 'utf8');
       assert.match(raw, /debug\.portal@praxis\.test/);
       assert.match(raw, /portal\/einladung\?token=/);
       const token = tokenFrom(raw, 'einladung');
-      assert.equal((await post('/api/portal/confirm', { token })).status, 204);
+      assert.equal((await post('/api/portal/confirm', { token })).status, 200);
       const beforeCode = new Set(readdirSync(MAIL_DEBUG_DIR));
       sink.messages.length = 0;
       const requested = await post('/api/portal/login-code', {
@@ -406,7 +413,9 @@ describe('Patientenportal', { concurrency: 1 }, () => {
       });
       assert.equal(requested.status, 200);
       assert.equal(sink.messages.length, 0);
-      const codeFiles = readdirSync(MAIL_DEBUG_DIR).filter((name) => !beforeCode.has(name));
+      const codeFiles = readdirSync(MAIL_DEBUG_DIR).filter(
+        (name) => name.endsWith('.txt') && !beforeCode.has(name),
+      );
       assert.equal(codeFiles.length, 1);
       const codeRaw = readFileSync(join(MAIL_DEBUG_DIR, codeFiles[0] ?? ''), 'utf8');
       assert.match(codeRaw, /debug\.portal@praxis\.test/);
@@ -417,13 +426,13 @@ describe('Patientenportal', { concurrency: 1 }, () => {
         code,
       });
       assert.equal(login.status, 200);
-      assert.match(sessionCookie(login) ?? '', /httponly/i);
+      assert.match(portalSessionCookie(login) ?? '', /httponly/i);
       const spent = await post('/api/portal/login', {
         email: 'debug.portal@praxis.test',
         code,
       });
       assert.equal(spent.status, 401);
-      assert.equal(sessionCookie(spent), undefined);
+      assert.equal(portalSessionCookie(spent), undefined);
     } finally {
       await send('/api/admin/mail-debug', cookie, 'PUT', { enabled: false });
     }
@@ -583,6 +592,10 @@ function send(path: string, cookie: string, method: string, body?: unknown): Pro
 
 function sessionCookie(response: Response): string | undefined {
   return setCookies(response).find((line) => line.startsWith(`${SESSION_COOKIE}=`));
+}
+
+function portalSessionCookie(response: Response): string | undefined {
+  return setCookies(response).find((line) => line.startsWith(`${PORTAL_SESSION_COOKIE}=`));
 }
 
 function setCookies(response: Response): string[] {

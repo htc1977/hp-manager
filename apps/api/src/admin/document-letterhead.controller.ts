@@ -43,6 +43,18 @@ export class DocumentLetterheadController {
     return this.letterheads.read();
   }
 
+  @Post('admin/document-letterheads/invoice/copy')
+  copyInvoice(@Req() request: Request): Promise<DocumentLetterheadView> {
+    requireAdministrator(request);
+    return this.letterheads.copyFromInvoice(actorFrom(request));
+  }
+
+  @Post('admin/document-letterheads/:kind/copy')
+  copy(@Param('kind') kind: string, @Req() request: Request): Promise<DocumentLetterheadView> {
+    requireAdministrator(request);
+    return this.letterheads.copyToOthers(parseKind(kind), actorFrom(request));
+  }
+
   @Put('admin/document-letterheads/:kind')
   async save(
     @Param('kind') kind: string,

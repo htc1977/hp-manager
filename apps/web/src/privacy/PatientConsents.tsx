@@ -128,9 +128,9 @@ export function PatientConsents({ patientId, locked }: { patientId: number; lock
         </form>
       )}
       {rows.length === 0 ? (
-        <p className="muted">Noch keine Einwilligung.</p>
+        <p className="muted consent-table">Noch keine Einwilligung.</p>
       ) : (
-        <div className="table-wrap">
+        <div className="table-wrap consent-table">
           <table className="data">
             <thead>
               <tr>

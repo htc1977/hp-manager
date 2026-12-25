@@ -264,8 +264,18 @@ function ibanChecksum(iban: string): boolean {
   return rest === 1;
 }
 
+/** Komma oder Punkt als Dezimaltrennzeichen. Tausenderpunkte nur zusammen mit Komma. */
+export function normalizeDecimal(value: string): string {
+  const compact = value.trim().replace(/\s+/g, '');
+  if (compact.includes(',') && compact.includes('.')) {
+    if (!/^\d{1,3}(\.\d{3})+,\d{1,3}$/.test(compact)) return compact;
+    return compact.replace(/\./g, '').replace(',', '.');
+  }
+  return compact.replace(',', '.');
+}
+
 function parseQuantity(value: string): { milli: bigint; canonical: string } | null {
-  const match = QUANTITY.exec(value.trim());
+  const match = QUANTITY.exec(normalizeDecimal(value));
   if (!match) return null;
   const whole = match[1] ?? '0';
   const fraction = (match[2] ?? '').padEnd(3, '0');
@@ -275,7 +285,7 @@ function parseQuantity(value: string): { milli: bigint; canonical: string } | nu
 }
 
 function parseMoney(value: string): { cents: bigint } | null {
-  const match = MONEY.exec(value.trim());
+  const match = MONEY.exec(normalizeDecimal(value));
   if (!match) return null;
   const whole = match[1] ?? '0';
   const fraction = (match[2] ?? '').padEnd(2, '0');

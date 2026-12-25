@@ -1,4 +1,5 @@
 import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
+import { mailButton } from '../mail/mail-layout';
 
 const SCRYPT_N = 16_384;
 const SCRYPT_R = 8;
@@ -90,7 +91,7 @@ export function passwordResetMail(url: string): { subject: string; text: string;
     '',
     'Wenn Sie das nicht waren, ignorieren Sie diese E-Mail.',
   ].join('\n');
-  const html = `<p>Guten Tag,</p><p>für Ihr Konto wurde ein neues Passwort angefordert. Der Link gilt 15 Minuten und nur einmal:</p><p><a href="${escapeHtml(url)}">${escapeHtml(url)}</a></p><p>Wenn Sie das nicht waren, ignorieren Sie diese E-Mail.</p>`;
+  const html = `<p>Guten Tag,</p><p>für Ihr Konto wurde ein neues Passwort angefordert. Der Link gilt 15 Minuten und nur einmal.</p>${mailButton(url, 'Passwort zurücksetzen')}<p>Wenn Sie das nicht waren, ignorieren Sie diese E-Mail.</p>`;
   return { subject: 'Passwort zurücksetzen', text, html };
 }
 
@@ -106,12 +107,4 @@ function scryptKey(
       else resolve(key as Buffer);
     });
   });
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
 }

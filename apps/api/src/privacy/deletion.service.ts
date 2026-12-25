@@ -100,6 +100,16 @@ export class DeletionService {
     );
   }
 
+  dueCount(): Promise<{ count: number }> {
+    const today = parseDateOnly(todayInBerlin());
+    return withDatabase(async () => {
+      const count = await this.prisma.patient.count({
+        where: { deletionRequestedAt: { not: null }, purgeAfter: { lte: today } },
+      });
+      return { count };
+    });
+  }
+
   /** Entfernt jeden vorgemerkten Patienten, dessen Fristende heute oder früher liegt. */
   async purge(actor: string): Promise<PurgeResult> {
     const today = parseDateOnly(todayInBerlin());

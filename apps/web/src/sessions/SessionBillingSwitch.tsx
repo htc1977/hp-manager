@@ -57,7 +57,7 @@ export function SessionBillingSwitch({
         }
         onChange={onChange}
       />
-      <span aria-hidden="true">Abgerechnet</span>
+      <span aria-hidden="true">{checked ? 'abgerechnet' : 'nicht abgerechnet'}</span>
     </div>
   );
 }

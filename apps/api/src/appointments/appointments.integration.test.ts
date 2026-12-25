@@ -195,6 +195,51 @@ describe('CalDAV-Termine', { concurrency: 1 }, () => {
     );
   });
 
+  it('sagt einen bestätigten Termin ab und nimmt ihn aus dem Kalender', async () => {
+    const cookie = await adminCookie();
+    await ensureCalendar(cookie);
+    const patient = await createPatient(cookie, 'Lina Absage', 'lina.absage@praxis.test');
+    const created = await createAppointment(cookie, patient.id, 'Absagetermin');
+    assert.ok(objects.get(pathOf(created.uid)));
+
+    const cancelled = await send(`/api/appointments/${created.id}/cancel`, cookie, 'POST', {
+      cancelledBy: 'patient',
+      cancelReason: 'Patientin ist erkrankt',
+    });
+    const cancelledRaw = await cancelled.text();
+    assert.equal(cancelled.status, 200, cancelledRaw);
+    const body = JSON.parse(cancelledRaw) as AppointmentRecord;
+    assert.equal(body.status, 'cancelled');
+    assert.equal(body.cancelledBy, 'patient');
+    assert.equal(body.cancelReason, 'Patientin ist erkrankt');
+    assert.equal(objects.get(pathOf(created.uid)), undefined);
+
+    const week = (await (
+      await fetch(`${base}/api/appointments/calendar?from=2026-12-14&to=2026-12-20`, {
+        headers: { cookie: pair(cookie) },
+      })
+    ).json()) as AppointmentCalendarResponse;
+    assert.equal(
+      week.items.some((item) => item.id === created.id && item.status === 'cancelled'),
+      true,
+    );
+
+    const again = await send(`/api/appointments/${created.id}/cancel`, cookie, 'POST', {
+      cancelledBy: 'practice',
+    });
+    assert.equal(again.status, 422);
+
+    const edit = await send(`/api/appointments/${created.id}`, cookie, 'PATCH', {
+      patientId: patient.id,
+      title: 'Geändert',
+      startsAt: '2026-12-20T10:00',
+      endsAt: '2026-12-20T10:45',
+      location: 'Praxis',
+      notes: '',
+    });
+    assert.equal(edit.status, 409);
+  });
+
   it('setzt eine Verschiebung auf extern geändert und legt eine Aufgabe an', async () => {
     const cookie = await adminCookie();
     await ensureCalendar(cookie);
@@ -438,6 +483,24 @@ async function handleCalendar(request: IncomingMessage, response: ServerResponse
       ETag: stored.etag,
       'Last-Modified': stored.lastModified,
     });
+    response.end();
+    return;
+  }
+  if (request.method === 'DELETE') {
+    const current = objects.get(path);
+    if (!current) {
+      response.writeHead(404);
+      response.end();
+      return;
+    }
+    const ifMatch = request.headers['if-match'];
+    if (typeof ifMatch === 'string' && ifMatch !== current.etag) {
+      response.writeHead(412);
+      response.end();
+      return;
+    }
+    objects.delete(path);
+    response.writeHead(204);
     response.end();
     return;
   }

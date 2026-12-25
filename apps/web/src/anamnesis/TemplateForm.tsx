@@ -10,6 +10,7 @@ import {
 } from '@hp/shared';
 import { ChevronDown, ChevronUp, Trash2 } from 'lucide-react';
 import { ApiError } from '../api';
+import { useConfirm } from '../components/confirm-dialog';
 import { IconAction } from '../components/icon-action';
 
 type DraftField = {
@@ -35,6 +36,7 @@ export function TemplateForm({
   const [fields, setFields] = useState<DraftField[]>(
     initial ? initial.fields.map(toDraft) : [blankField([])],
   );
+  const confirm = useConfirm();
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -56,7 +58,13 @@ export function TemplateForm({
     });
   }
 
-  function remove(index: number) {
+  async function remove(index: number) {
+    const accepted = await confirm({
+      title: 'Feld entfernen?',
+      description: 'Das Feld verschwindet aus dieser Vorlage.',
+      confirmLabel: 'Entfernen',
+    });
+    if (!accepted) return;
     setFields((current) => current.filter((_, at) => at !== index));
   }
 
@@ -112,22 +120,24 @@ export function TemplateForm({
           <article key={field.key} className="field-card">
             <div className="field-card-head">
               <strong>Feld {index + 1}</strong>
-              <span>
-                <IconAction
-                  label="Nach oben"
-                  disabled={index === 0}
-                  onClick={() => move(index, -1)}
-                >
-                  <ChevronUp className="size-4" />
-                </IconAction>
-                <IconAction
-                  label="Nach unten"
-                  disabled={index === fields.length - 1}
-                  onClick={() => move(index, 1)}
-                >
-                  <ChevronDown className="size-4" />
-                </IconAction>
-                <IconAction label="Feld entfernen" onClick={() => remove(index)}>
+              <span className="field-card-actions">
+                <span>
+                  <IconAction
+                    label="Nach oben"
+                    disabled={index === 0}
+                    onClick={() => move(index, -1)}
+                  >
+                    <ChevronUp className="size-4" />
+                  </IconAction>
+                  <IconAction
+                    label="Nach unten"
+                    disabled={index === fields.length - 1}
+                    onClick={() => move(index, 1)}
+                  >
+                    <ChevronDown className="size-4" />
+                  </IconAction>
+                </span>
+                <IconAction label="Feld entfernen" onClick={() => void remove(index)}>
                   <Trash2 className="size-4" />
                 </IconAction>
               </span>

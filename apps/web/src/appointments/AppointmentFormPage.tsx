@@ -9,6 +9,8 @@ export function AppointmentFormPage() {
   const [params] = useSearchParams();
   const requested = params.get('patientId');
   const patientId = requested && /^[1-9]\d*$/.test(requested) ? Number(requested) : null;
+  const start = params.get('start')?.trim() ?? '';
+  const startsAt = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(start) ? start : '';
   const [patient, setPatient] = useState<{ id: number; name: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -62,7 +64,10 @@ export function AppointmentFormPage() {
         <div className="panel">
           <AppointmentForm
             key={patient?.id ?? 'neu'}
-            initial={patientId ? { patientId } : undefined}
+            initial={{
+              ...(patientId ? { patientId } : {}),
+              ...(startsAt ? { startsAt } : {}),
+            }}
             patientName={patient?.name}
             submitLabel="Anlegen"
             creating

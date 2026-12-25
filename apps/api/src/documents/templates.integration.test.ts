@@ -7,7 +7,7 @@ import { after, before, describe, it } from 'node:test';
 import type { PatientDocumentItem, PatientRecord, RoleItem } from '@hp/shared';
 import { PrismaClient } from '@prisma/client';
 import type { INestApplication } from '@nestjs/common';
-import { SESSION_COOKIE } from '../auth/session.middleware';
+import { PORTAL_SESSION_COOKIE, SESSION_COOKIE } from '../auth/session.middleware';
 import { loadConfig } from '../config/load-config';
 import { createApplication } from '../create-application';
 import { pdfPlainText } from './document-pdf';
@@ -458,20 +458,26 @@ async function portalCookie(email: string, patientId: number, staff: string): Pr
   const beforeInvite = new Set(readdirSync(MAIL_DEBUG_DIR));
   const invited = await send(`/api/patients/${patientId}/portal-invite`, staff, 'POST');
   assert.equal(invited.status, 200, await invited.clone().text());
-  const inviteFile = readdirSync(MAIL_DEBUG_DIR).find((name) => !beforeInvite.has(name));
+  const inviteFile = readdirSync(MAIL_DEBUG_DIR).find(
+    (name) => name.endsWith('.txt') && !beforeInvite.has(name),
+  );
   assert.ok(inviteFile);
   const token = tokenFrom(readFileSync(join(MAIL_DEBUG_DIR, inviteFile), 'utf8'));
   const confirmed = await post('/api/portal/confirm', { token });
-  assert.equal(confirmed.status, 204, await confirmed.clone().text());
+  assert.equal(confirmed.status, 200, await confirmed.clone().text());
   const beforeCode = new Set(readdirSync(MAIL_DEBUG_DIR));
   const requested = await post('/api/portal/login-code', { email });
   assert.equal(requested.status, 200);
-  const codeFile = readdirSync(MAIL_DEBUG_DIR).find((name) => !beforeCode.has(name));
+  const codeFile = readdirSync(MAIL_DEBUG_DIR).find(
+    (name) => name.endsWith('.txt') && !beforeCode.has(name),
+  );
   assert.ok(codeFile);
   const code = codeFrom(readFileSync(join(MAIL_DEBUG_DIR, codeFile), 'utf8'));
   const loginResponse = await post('/api/portal/login', { email, code });
   assert.equal(loginResponse.status, 200, await loginResponse.clone().text());
-  const cookie = sessionCookie(loginResponse);
+  const cookie = setCookies(loginResponse).find((line) =>
+    line.startsWith(`${PORTAL_SESSION_COOKIE}=`),
+  );
   assert.ok(cookie);
   return cookie;
 }

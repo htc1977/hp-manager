@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import {
   APPOINTMENT_PAGE_SIZE,
+  CALDAV_SYNC_JOB,
   type AppointmentAuditChange,
   type AppointmentCalendarItem,
   type AppointmentCalendarResponse,
@@ -28,6 +29,7 @@ import { snapshot, AppointmentSyncService } from '../caldav/sync.service';
 import { PENDING_DELETION } from '../privacy/privacy-rules';
 import { withDatabase } from '../prisma/database';
 import { PrismaService } from '../prisma/prisma.service';
+import type { AppointmentCancelDto } from './dto/appointment-cancel.dto';
 import type { AppointmentDecisionDto } from './dto/appointment-decision.dto';
 import type { AppointmentWriteDto } from './dto/appointment-write.dto';
 import {
@@ -207,6 +209,39 @@ export class AppointmentsService {
     );
   }
 
+  cancel(id: number, input: AppointmentCancelDto, actor: string): Promise<AppointmentRecord> {
+    const reason = (input.cancelReason ?? '').trim();
+    if (reason.length > 500) {
+      throw new UnprocessableEntityException('Der Grund ist zu lang.');
+    }
+    return this.sync.exclusive(() =>
+      withDatabase(async () => {
+        const current = await this.requireRow(id);
+        if (current.status !== 'confirmed') {
+          throw new UnprocessableEntityException('Nur ein bestätigter Termin lässt sich absagen.');
+        }
+        const now = new Date();
+        await this.prisma.$transaction(async (tx) => {
+          const saved = await tx.appointment.update({
+            where: { id },
+            data: {
+              status: 'cancelled',
+              cancelledBy: input.cancelledBy,
+              cancelReason: reason,
+              needsPush: false,
+              updatedAt: now,
+            },
+          });
+          await closeTasks(tx, id, 'cancelled', now);
+          await writeAudit(tx, actor, now, current, saved);
+        });
+        const latest = await this.requireRow(id);
+        const syncWarning = await this.sync.removeRemote(latest);
+        return this.record(id, syncWarning);
+      }),
+    );
+  }
+
   decide(id: number, input: AppointmentDecisionDto, actor: string): Promise<AppointmentRecord> {
     return this.sync.exclusive(() =>
       withDatabase(async () => {
@@ -336,11 +371,30 @@ export class AppointmentsService {
         orderBy: [{ at: 'desc' }, { id: 'desc' }],
       }),
     ]);
+    const caldav = await this.caldavState();
     return {
       ...toRecord(row, syncWarning),
       openTask: openTask ? toTask(openTask) : null,
       audit: audit.map(toAudit),
+      caldavConfigured: caldav.configured,
+      lastCaldavSyncAt: caldav.lastSyncAt,
     };
+  }
+
+  private async caldavState(): Promise<{ configured: boolean; lastSyncAt: string | null }> {
+    const settings = await this.prisma.caldavSettings.findUnique({ where: { singleton: 1 } });
+    const configured = Boolean(
+      settings && settings.calendarUrl.trim().length > 0 && settings.username.trim().length > 0,
+    );
+    if (!configured) return { configured: false, lastSyncAt: null };
+    const last = await this.prisma.syncRun.findFirst({
+      where: {
+        job: CALDAV_SYNC_JOB,
+        status: { in: ['succeeded', 'succeeded_with_warnings'] },
+      },
+      orderBy: [{ finishedAt: 'desc' }, { id: 'desc' }],
+    });
+    return { configured: true, lastSyncAt: last?.finishedAt?.toISOString() ?? null };
   }
 
   private async requireRow(id: number): Promise<Appointment> {
@@ -409,6 +463,9 @@ function adjustedFields(row: Appointment, input: AppointmentDecisionDto) {
 
 function assertEditable(row: Appointment): void {
   if (row.status === 'confirmed') return;
+  if (row.status === 'cancelled') {
+    throw new ConflictException('Der Termin ist abgesagt und lässt sich nicht ändern.');
+  }
   if (row.status === 'externally_deleted') {
     throw new ConflictException('Der Termin ist extern gelöscht. Er kann reaktiviert werden.');
   }
@@ -445,6 +502,17 @@ function calendarWhere(query: AppointmentCalendarQuery): Prisma.AppointmentWhere
 }
 
 function toCalendarItem(row: AppointmentRow): AppointmentCalendarItem | null {
+  if (row.status === 'cancelled') {
+    return {
+      id: row.id,
+      patientId: row.patientId,
+      patientName: row.patient.name,
+      title: row.title,
+      startsAt: row.startsAt.toISOString(),
+      endsAt: row.endsAt.toISOString(),
+      status: 'cancelled',
+    };
+  }
   const occupying = occupyingRange({
     status: row.status as AppointmentStatus,
     startsAt: row.startsAt.toISOString(),
@@ -521,6 +589,9 @@ function toRecord(row: AppointmentRow, syncWarning: string | null): AppointmentR
     uid: row.uid,
     proposedStartsAt: row.proposedStartsAt?.toISOString() ?? null,
     proposedEndsAt: row.proposedEndsAt?.toISOString() ?? null,
+    cancelledBy:
+      row.cancelledBy === 'patient' || row.cancelledBy === 'practice' ? row.cancelledBy : null,
+    cancelReason: row.cancelReason,
     pendingSync: row.needsPush,
     syncWarning,
   };

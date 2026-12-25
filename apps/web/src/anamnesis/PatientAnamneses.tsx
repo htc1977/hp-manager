@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react';
-import type { AnamnesisListItem, AnamnesisRecord, AnamnesisTemplateOption } from '@hp/shared';
+import {
+  anamnesisFillStatusLabel,
+  type AnamnesisListItem,
+  type AnamnesisRecord,
+  type AnamnesisTemplateOption,
+} from '@hp/shared';
 import { Link } from 'react-router';
 import { ApiError, api } from '../api';
-import { formatGermanDate } from '../patients/format';
+import { formatGermanDate, formatGermanTimestamp } from '../patients/format';
 
 export function PatientAnamneses({ patientId }: { patientId: number }) {
   const [items, setItems] = useState<AnamnesisListItem[] | null>(null);
@@ -60,7 +65,7 @@ export function PatientAnamneses({ patientId }: { patientId: number }) {
         method: 'POST',
         body: JSON.stringify({ templateId }),
       });
-      setNotice('Die E-Mail mit dem Portal-Link ist unterwegs.');
+      setNotice('Die E-Mail mit dem einmaligen Portal-Link ist unterwegs.');
       setAssigning(false);
       setReloadKey((value) => value + 1);
     } catch (caught: unknown) {
@@ -112,7 +117,10 @@ export function PatientAnamneses({ patientId }: { patientId: number }) {
               </label>
             </div>
           )}
-          <p className="muted">Der Patient erhält eine E-Mail mit dem Link zum Portal.</p>
+          <p className="muted">
+            Der Patient erhält eine E-Mail mit einem einmaligen Link zum Ausfüllen. Der Link richtet
+            kein Portal-Konto ein.
+          </p>
           <div className="form-actions">
             <button type="button" className="button ghost" onClick={() => setAssigning(false)}>
               Abbrechen
@@ -134,6 +142,7 @@ export function PatientAnamneses({ patientId }: { patientId: number }) {
             <tr>
               <th>Datum</th>
               <th>Vorlage</th>
+              <th>Status</th>
               <th>Auszug</th>
             </tr>
           </thead>
@@ -149,12 +158,27 @@ export function PatientAnamneses({ patientId }: { patientId: number }) {
                   {item.templateName}
                   {item.portal ? <span className="muted"> · Portal</span> : null}
                 </td>
+                <td>
+                  {anamnesisFillStatusLabel(
+                    item.fillStatus,
+                    item.completedAt ? formatGermanTimestamp(item.completedAt) : null,
+                  )}
+                  {item.portal && (item.fillStatus === 'open' || item.fillStatus === 'started') ? (
+                    <span className="muted">
+                      {' '}
+                      · zugewiesen {formatGermanDate(item.date)}
+                      {item.linkExpiresAt
+                        ? ` · Link bis ${formatGermanTimestamp(item.linkExpiresAt)}`
+                        : ''}
+                    </span>
+                  ) : null}
+                </td>
                 <td>{item.excerpt || '—'}</td>
               </tr>
             ))}
             {!loading && (items?.length ?? 0) === 0 ? (
               <tr>
-                <td colSpan={3} className="muted">
+                <td colSpan={4} className="muted">
                   Noch keine Anamnese.
                 </td>
               </tr>

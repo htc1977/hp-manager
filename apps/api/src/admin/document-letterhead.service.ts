@@ -25,6 +25,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import {
   documentLetterheadDir,
   documentLetterheadSlot,
+  letterheadDir,
   listLetterheads,
   readLetterhead,
   readLetterheadFile,
@@ -146,6 +147,55 @@ export class DocumentLetterheadService {
       }),
     );
     return this.current();
+  }
+
+  async copyToOthers(kind: DocumentTemplateKind, actor: string): Promise<DocumentLetterheadView> {
+    const source = await this.letterheads(kind);
+    for (const other of DOCUMENT_TEMPLATE_KIND_KEYS) {
+      if (other === kind) continue;
+      for (const page of ['first', 'follow'] as const) {
+        const file = page === 'first' ? source.first : source.follow;
+        if (file) {
+          const bytes = file.kind === 'pdf' ? file.bytes : Buffer.from(file.svg, 'utf8');
+          await this.upload(other, page, bytes, actor);
+        } else await this.remove(other, page, actor);
+      }
+    }
+    await this.copyFilesToInvoice(source, actor);
+    return this.current();
+  }
+
+  async copyFromInvoice(actor: string): Promise<DocumentLetterheadView> {
+    const dir = letterheadDir(this.config.paths.data);
+    const [first, follow] = await Promise.all([
+      readLetterheadFile(dir, 'letterhead-first'),
+      readLetterheadFile(dir, 'letterhead-follow'),
+    ]);
+    for (const kind of DOCUMENT_TEMPLATE_KIND_KEYS) {
+      if (first) await this.upload(kind, 'first', first.bytes, actor);
+      else await this.remove(kind, 'first', actor);
+      if (follow) await this.upload(kind, 'follow', follow.bytes, actor);
+      else await this.remove(kind, 'follow', actor);
+    }
+    return this.current();
+  }
+
+  private async copyFilesToInvoice(
+    source: { first: LetterheadFile | null; follow: LetterheadFile | null },
+    actor: string,
+  ): Promise<void> {
+    const dir = letterheadDir(this.config.paths.data);
+    for (const page of ['first', 'follow'] as const) {
+      const file = page === 'first' ? source.first : source.follow;
+      const slot = page === 'first' ? 'letterhead-first' : 'letterhead-follow';
+      if (file) {
+        const bytes = file.kind === 'pdf' ? file.bytes : Buffer.from(file.svg, 'utf8');
+        await saveLetterhead(dir, slot, bytes);
+      } else {
+        await removeLetterhead(dir, slot);
+      }
+    }
+    void actor;
   }
 
   async file(

@@ -33,6 +33,7 @@ export function PrivacyPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [dueCount, setDueCount] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -51,12 +52,19 @@ export function PrivacyPage() {
         ),
       );
     }
+    if (canErase) {
+      loads.push(
+        api<{ count: number }>('/api/privacy/purge-due', { signal: controller.signal }).then(
+          (row) => setDueCount(row.count),
+        ),
+      );
+    }
     Promise.all(loads).catch((caught: unknown) => {
       if (caught instanceof DOMException && caught.name === 'AbortError') return;
       setError(caught instanceof ApiError ? caught.message : 'Datenschutz ist nicht erreichbar.');
     });
     return () => controller.abort();
-  }, [admin]);
+  }, [admin, canErase]);
 
   async function saveSettings(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -92,6 +100,7 @@ export function PrivacyPage() {
       const result = await api<PurgeResult>('/api/privacy/purge', { method: 'POST' });
       const fresh = await api<DeletionProtocolItem[]>('/api/privacy/protocols');
       setProtocols(fresh);
+      setDueCount(0);
       setNotice(
         result.purged === 1
           ? '1 Patient endgültig gelöscht.'
@@ -169,11 +178,6 @@ export function PrivacyPage() {
             Verarbeiter.
           </p>
         </div>
-        {canErase ? (
-          <button type="button" className="button" onClick={purge}>
-            Löschlauf starten
-          </button>
-        ) : null}
       </header>
       {error ? <p className="banner error">{error}</p> : null}
       {notice ? <p className="banner note">{notice}</p> : null}
@@ -194,23 +198,6 @@ export function PrivacyPage() {
                 }
               />
             </label>
-            <label>
-              Wochenkapazität in Minuten
-              <input
-                name="weeklyCapacityMinutes"
-                type="number"
-                min={60}
-                max={10080}
-                required
-                value={settings.weeklyCapacityMinutes}
-                onChange={(event) =>
-                  setSettings({
-                    ...settings,
-                    weeklyCapacityMinutes: Number(event.target.value),
-                  })
-                }
-              />
-            </label>
           </div>
           <div className="form-actions">
             <button type="submit" className="button" disabled={saving}>
@@ -218,6 +205,26 @@ export function PrivacyPage() {
             </button>
           </div>
         </form>
+      ) : null}
+      {canErase ? (
+        <div className="purge-panel">
+          <h2>Löschlauf</h2>
+          <p className="muted">
+            {dueCount === 0
+              ? 'Derzeit ist kein vorgemerkter Patient fällig.'
+              : dueCount === 1
+                ? '1 vorgemerkter Patient ist fällig.'
+                : `${dueCount} vorgemerkte Patienten sind fällig.`}
+          </p>
+          <button
+            type="button"
+            className="button ghost"
+            disabled={dueCount === 0}
+            onClick={() => void purge()}
+          >
+            Löschlauf starten
+          </button>
+        </div>
       ) : null}
       <h2>Löschprotokoll</h2>
       {protocols.length === 0 ? (

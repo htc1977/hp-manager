@@ -354,10 +354,12 @@ describe('Rechnungen', { concurrency: 1 }, () => {
       })
     ).json()) as InvoiceListResponse;
     assert.equal(list.items[0]?.reminderStatus, 'sent');
-    const done = await send(`/api/invoices/${invoice.id}/reminder`, cookie, 'PATCH', {
-      status: 'done',
+    const paid = await send(`/api/invoices/${invoice.id}/payment`, cookie, 'PATCH', {
+      status: 'paid',
     });
-    assert.equal(done.status, 200);
+    assert.equal(paid.status, 200);
+    const paidBody = (await paid.json()) as InvoiceDetail;
+    assert.equal(paidBody.paymentStatus, 'paid');
     const detail = (await (
       await fetch(`${base}/api/patients/${patient.id}`, { headers: { cookie: pair(cookie) } })
     ).json()) as PatientDetail;

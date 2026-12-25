@@ -22,6 +22,7 @@ type InvoiceRow = {
   issuedOn: Date;
   grossAmount: Prisma.Decimal;
   reminderStatus: string;
+  paymentStatus: string;
 };
 
 type AppointmentRow = {
@@ -42,7 +43,7 @@ export class StatisticsService {
       const selected = year ?? Number(todayInBerlin().slice(0, 4));
       const [invoices, appointments, settings] = await Promise.all([
         this.prisma.invoice.findMany({
-          select: { issuedOn: true, grossAmount: true, reminderStatus: true },
+          select: { issuedOn: true, grossAmount: true, reminderStatus: true, paymentStatus: true },
         }),
         this.prisma.appointment.findMany({
           select: {
@@ -82,7 +83,7 @@ export function buildReport(
     const issuedMonth = Number(issued.slice(5, 7));
     years.add(issuedYear);
     revenueTotal = revenueTotal.plus(invoice.grossAmount);
-    if (invoice.reminderStatus !== 'done') {
+    if (invoice.paymentStatus !== 'paid') {
       openInvoices += 1;
       openAmount = openAmount.plus(invoice.grossAmount);
     }
@@ -138,7 +139,7 @@ export function buildReport(
 }
 
 function effectiveSpan(row: AppointmentRow): { start: Date; end: Date } | null {
-  if (row.status === 'externally_deleted') return null;
+  if (row.status === 'externally_deleted' || row.status === 'cancelled') return null;
   if (row.status === 'externally_changed' && row.proposedStartsAt && row.proposedEndsAt) {
     return { start: row.proposedStartsAt, end: row.proposedEndsAt };
   }

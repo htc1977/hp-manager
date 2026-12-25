@@ -473,6 +473,7 @@ function invoiceRow(
     dueOn: new Date(Date.UTC(year, month - 1, day)),
     title: 'Behandlung',
     reminderStatus,
+    paymentStatus: reminderStatus === 'done' ? 'paid' : 'open',
     exemptNet: gross,
     taxableNet: '0.00',
     vatAmount: '0.00',

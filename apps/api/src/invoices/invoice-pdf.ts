@@ -424,8 +424,9 @@ function columnLayout(
   measured[3] = Math.max(measured[3] ?? 0, doc.widthOfString('19 %'));
   measured[4] = Math.max(measured[4] ?? 0, doc.widthOfString('9.999,99 €'));
   const numeric = measured.reduce((sum, value) => sum + value, 0) + gap * measured.length;
-  const desc = Math.max(48, width - numeric);
-  const scale = desc + numeric > width ? (width - 48) / numeric : 1;
+  const minDesc = Math.max(120, width * 0.42);
+  const available = Math.max(48, width - minDesc);
+  const scale = numeric > available ? available / numeric : 1;
   const widths = measured.map((value) => value * scale);
   const columns: TableColumn[] = [
     {

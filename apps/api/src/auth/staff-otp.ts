@@ -1,5 +1,6 @@
 import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
 import { STAFF_OTP_EMAIL, STAFF_OTP_TOTP, type StaffOtpMethod } from '@hp/shared';
+import { escapeHtml, mailCode } from '../mail/mail-layout';
 
 export const STAFF_OTP_TTL_MS = 10 * 60 * 1000;
 export const STAFF_OTP_ATTEMPTS = 5;
@@ -55,7 +56,7 @@ export function staffOtpMail(input: { code: string; minutes: number; debug: bool
   ]
     .filter((line): line is string => line !== null)
     .join('\n\n');
-  const html = `${note ? `<p>${escapeHtml(note)}</p>` : ''}<p>Ihr Code für die Mitarbeiter-Anmeldung lautet <strong>${escapeHtml(input.code)}</strong>.</p><p>Er gilt ${input.minutes} Minuten und nur einmal.</p><p>Wenn Sie diese E-Mail nicht erwarten, ignorieren Sie sie.</p>`;
+  const html = `${note ? `<p>${escapeHtml(note)}</p>` : ''}<p>Ihr Code für die Mitarbeiter-Anmeldung:</p>${mailCode(input.code, `Er gilt ${input.minutes} Minuten und nur einmal.`)}<p>Wenn Sie diese E-Mail nicht erwarten, ignorieren Sie sie.</p>`;
   return {
     subject: input.debug
       ? '[DEBUG] Ihr Code für die Mitarbeiter-Anmeldung'
@@ -75,12 +76,4 @@ export function staffOtpCodesMatch(storedHash: string, code: string): boolean {
 
 export function normalizeStaffOtpCode(code: string): string {
   return code.replace(/\s+/g, '');
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
 }

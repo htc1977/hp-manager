@@ -43,12 +43,38 @@ export class BrandingService {
   }
 
   async publicBranding(): Promise<PublicBranding> {
-    const [title, logo] = await Promise.all([this.appTitle(), readStoredLogo(this.dir())]);
+    const [title, logo, practice] = await Promise.all([
+      this.appTitle(),
+      readStoredLogo(this.dir()),
+      this.publicPractice(),
+    ]);
     return {
       appTitle: title,
       logoPresent: logo !== null,
       logoVersion: logo?.version ?? null,
+      ...practice,
     };
+  }
+
+  private publicPractice(): Promise<{
+    practiceName: string;
+    practiceStreet: string;
+    practicePostalCode: string;
+    practiceCity: string;
+    practiceEmail: string;
+    practicePhone: string;
+  }> {
+    return withDatabase(async () => {
+      const row = await this.prisma.practice.findFirst({ orderBy: { id: 'asc' } });
+      return {
+        practiceName: row?.name ?? '',
+        practiceStreet: row?.street ?? '',
+        practicePostalCode: row?.postalCode ?? '',
+        practiceCity: row?.city ?? '',
+        practiceEmail: row?.email ?? '',
+        practicePhone: row?.phone ?? '',
+      };
+    });
   }
 
   async iconInfo(): Promise<{

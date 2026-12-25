@@ -59,16 +59,32 @@ export class PortalAccountService {
   ) {}
 
   status(patientId: number): Promise<PortalAccountStatus> {
-    return withDatabase(async () => {
-      const patient = await this.prisma.patient.findUnique({
-        where: { id: patientId },
-        select: { id: true },
-      });
-      if (!patient) throw new NotFoundException('Patient nicht gefunden.');
-      const account = await this.prisma.portalAccount.findUnique({ where: { patientId } });
-      if (!account) return { state: 'none' };
-      return { state: account.activatedAt ? 'active' : 'invited' };
+    return withDatabase(() => this.readStatus(patientId));
+  }
+
+  private async readStatus(patientId: number): Promise<PortalAccountStatus> {
+    const patient = await this.prisma.patient.findUnique({
+      where: { id: patientId },
+      select: { id: true, email: true },
     });
+    if (!patient) throw new NotFoundException('Patient nicht gefunden.');
+    const [account, anamnesis] = await Promise.all([
+      this.prisma.portalAccount.findUnique({
+        where: { patientId },
+        include: {
+          inviteTokens: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 1 },
+        },
+      }),
+      this.prisma.anamnesis.findFirst({ where: { patientId, portal: true }, select: { id: true } }),
+    ]);
+    const invite = account?.inviteTokens[0] ?? null;
+    return {
+      state: !account ? 'none' : account.activatedAt ? 'active' : 'invited',
+      email: patient.email,
+      invitedAt: invite?.createdAt.toISOString() ?? null,
+      inviteExpiresAt: invite?.expiresAt.toISOString() ?? null,
+      anamnesisLinkSent: anamnesis !== null,
+    };
   }
 
   async invite(patientId: number, pageBase: string, actor: string): Promise<PortalAccountStatus> {
@@ -103,12 +119,12 @@ export class PortalAccountService {
         },
       });
     });
-    return { state: 'invited' };
+    return this.status(patientId);
   }
 
-  async confirm(token: string): Promise<void> {
+  async confirm(token: string): Promise<{ email: string }> {
     const now = new Date();
-    await withDatabase(() =>
+    const email = await withDatabase(() =>
       this.prisma.$transaction(async (tx) => {
         const row = await tx.portalInviteToken.findUnique({
           where: { tokenHash: hashResetToken(token) },
@@ -153,8 +169,10 @@ export class PortalAccountService {
             after: { emailConfirmed: true },
           },
         });
+        return row.account.patient.email.trim();
       }),
     );
+    return { email };
   }
 
   async requestCode(email: string): Promise<string> {

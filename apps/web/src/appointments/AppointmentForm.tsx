@@ -139,100 +139,106 @@ export function AppointmentForm({
   return (
     <form onSubmit={onFormSubmit} className="appointment-compose">
       {error ? <p className="banner error">{error}</p> : null}
-      <AppointmentWeekCalendar
-        startsAt={startsAt}
-        endsAt={endsAt}
-        excludeId={excludeId}
-        draftLabel={excludeId ? 'Dieser Termin' : 'Neuer Termin'}
-        onPick={applyStart}
-        onItems={setWeekItems}
-      />
-      {conflicts.length > 0 ? (
-        <p className="banner error" role="status">
-          Warnung: Der gewählte Zeitraum überschneidet sich mit einem bestehenden Termin.
-        </p>
-      ) : null}
-      <div className="form-grid flat">
-        <label className="span-2">
-          Patient
-          <select
-            name="patientId"
-            required
-            value={patientId}
-            onChange={(event) => setPatientId(event.target.value)}
-          >
-            <option value="" disabled>
-              Patient wählen
-            </option>
-            {choices.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="span-2">
-          Titel
-          <input
-            name="title"
-            required
-            maxLength={200}
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
+      <div className="appointment-compose-grid">
+        <div className="appointment-fields">
+          <div className="form-grid flat">
+            <label className="span-2">
+              Patient
+              <select
+                name="patientId"
+                required
+                value={patientId}
+                onChange={(event) => setPatientId(event.target.value)}
+              >
+                <option value="" disabled>
+                  Patient wählen
+                </option>
+                {choices.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="span-2">
+              Titel
+              <input
+                name="title"
+                required
+                maxLength={200}
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+              />
+            </label>
+            <label>
+              Beginn
+              <input
+                name="startsAt"
+                type="datetime-local"
+                required
+                value={startsAt}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  if (creating) applyStart(next);
+                  else setStartsAt(next);
+                }}
+              />
+            </label>
+            <label>
+              Ende
+              <input
+                name="endsAt"
+                type="datetime-local"
+                required
+                value={endsAt}
+                onChange={(event) => setEndsAt(event.target.value)}
+              />
+            </label>
+            <label className="span-2">
+              Ort
+              <input
+                name="location"
+                maxLength={200}
+                value={location}
+                onChange={(event) => setLocation(event.target.value)}
+              />
+            </label>
+            <label className="span-2">
+              Notiz
+              <textarea
+                name="notes"
+                maxLength={4000}
+                value={notes}
+                onChange={(event) => setNotes(event.target.value)}
+              />
+            </label>
+          </div>
+          <div className="form-actions">
+            {onCancel ? (
+              <button type="button" className="button ghost" onClick={onCancel}>
+                Abbrechen
+              </button>
+            ) : null}
+            <button type="submit" className="button" disabled={saving}>
+              {saving ? 'Speichert …' : submitLabel}
+            </button>
+          </div>
+        </div>
+        <div className="appointment-calendar">
+          <AppointmentWeekCalendar
+            startsAt={startsAt}
+            endsAt={endsAt}
+            excludeId={excludeId}
+            draftLabel={excludeId ? 'Dieser Termin' : 'Neuer Termin'}
+            onPick={applyStart}
+            onItems={setWeekItems}
           />
-        </label>
-        <label>
-          Beginn
-          <input
-            name="startsAt"
-            type="datetime-local"
-            required
-            value={startsAt}
-            onChange={(event) => {
-              const next = event.target.value;
-              if (creating) applyStart(next);
-              else setStartsAt(next);
-            }}
-          />
-        </label>
-        <label>
-          Ende
-          <input
-            name="endsAt"
-            type="datetime-local"
-            required
-            value={endsAt}
-            onChange={(event) => setEndsAt(event.target.value)}
-          />
-        </label>
-        <label className="span-2">
-          Ort
-          <input
-            name="location"
-            maxLength={200}
-            value={location}
-            onChange={(event) => setLocation(event.target.value)}
-          />
-        </label>
-        <label className="span-2">
-          Notiz
-          <textarea
-            name="notes"
-            maxLength={4000}
-            value={notes}
-            onChange={(event) => setNotes(event.target.value)}
-          />
-        </label>
-      </div>
-      <div className="form-actions">
-        {onCancel ? (
-          <button type="button" className="button ghost" onClick={onCancel}>
-            Abbrechen
-          </button>
-        ) : null}
-        <button type="submit" className="button" disabled={saving}>
-          {saving ? 'Speichert …' : submitLabel}
-        </button>
+          {conflicts.length > 0 ? (
+            <p className="banner error" role="status">
+              Warnung: Der gewählte Zeitraum überschneidet sich mit einem bestehenden Termin.
+            </p>
+          ) : null}
+        </div>
       </div>
     </form>
   );
@@ -250,6 +256,7 @@ function overlappingItems(
   return items.filter(
     (item) =>
       item.id !== excludeId &&
+      item.status !== 'cancelled' &&
       rangesOverlap(start, end, new Date(item.startsAt), new Date(item.endsAt)),
   );
 }

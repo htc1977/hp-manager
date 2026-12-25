@@ -78,9 +78,10 @@ export class InvoiceLineDto {
 }
 
 export class InvoiceCreateDto {
+  @IsOptional()
   @ValidateNested()
   @Type(() => InvoicePracticeDto)
-  practice!: InvoicePracticeDto;
+  practice?: InvoicePracticeDto;
 
   @IsInt()
   @Min(1)
@@ -155,6 +156,11 @@ export class InvoiceSettingsDto {
 }
 
 export class ReminderDoneDto {
+  @IsString()
+  status!: string;
+}
+
+export class PaymentStatusDto {
   @IsString()
   status!: string;
 }

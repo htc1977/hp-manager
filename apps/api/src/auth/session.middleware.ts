@@ -1,8 +1,9 @@
 import type { AppConfig } from '@hp/shared';
-import type { CookieOptions, RequestHandler, Response } from 'express';
+import type { CookieOptions, Request, RequestHandler, Response } from 'express';
 import session from 'express-session';
 
 export const SESSION_COOKIE = 'hp.sid';
+export const PORTAL_SESSION_COOKIE = 'hp.portal.sid';
 
 export function sessionMaxAgeMs(minutes: number): number {
   return minutes * 60 * 1000;
@@ -42,19 +43,41 @@ export const sessionControl: {
 };
 
 export function createSessionMiddleware(config: AppConfig): RequestHandler {
-  const store = new ProcessSessionStore();
+  const staffStore = new ProcessSessionStore();
+  const portalStore = new ProcessSessionStore();
   sessionControl.endUserSessions = (userId, exceptSessionId) =>
-    store.endUserSessions(userId, exceptSessionId);
-  sessionControl.updateUser = (userId, patch) => store.updateUser(userId, patch);
-  return session({
+    staffStore.endUserSessions(userId, exceptSessionId);
+  sessionControl.updateUser = (userId, patch) => staffStore.updateUser(userId, patch);
+  const staff = session({
     name: SESSION_COOKIE,
     secret: config.auth.sessionSecret,
     resave: false,
     saveUninitialized: false,
     rolling: true,
-    store,
+    store: staffStore,
     cookie: sessionCookieOptions(config),
   });
+  const portal = session({
+    name: PORTAL_SESSION_COOKIE,
+    secret: config.auth.sessionSecret,
+    resave: false,
+    saveUninitialized: false,
+    rolling: true,
+    store: portalStore,
+    cookie: sessionCookieOptions(config),
+  });
+  return (request, response, next) => {
+    if (isPortalApi(request)) {
+      portal(request, response, next);
+      return;
+    }
+    staff(request, response, next);
+  };
+}
+
+export function isPortalApi(request: Pick<Request, 'path' | 'url'>): boolean {
+  const path = request.path || request.url.split('?')[0] || '';
+  return path === '/api/portal' || path.startsWith('/api/portal/');
 }
 
 /**
@@ -103,8 +126,12 @@ class ProcessSessionStore extends session.Store {
   }
 }
 
-export function clearSessionCookie(response: Response, secure: boolean): void {
-  response.clearCookie(SESSION_COOKIE, {
+export function clearSessionCookie(
+  response: Response,
+  secure: boolean,
+  name: string = SESSION_COOKIE,
+): void {
+  response.clearCookie(name, {
     httpOnly: true,
     sameSite: 'lax',
     secure,

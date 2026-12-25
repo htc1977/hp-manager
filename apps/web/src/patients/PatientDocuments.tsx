@@ -3,9 +3,12 @@ import {
   templateUsesExtraText,
   type DocumentTemplateOption,
   type PatientDocumentItem,
+  type PatientRecord,
+  type PracticeRecord,
 } from '@hp/shared';
 import { ApiError, api } from '../api';
 import { DropZone } from '../components/drop-zone';
+import { practiceUnkept, previewTemplate } from '../template-preview';
 import { DocumentRows } from './DocumentRows';
 
 const DOCUMENT_ACCEPT =
@@ -13,13 +16,16 @@ const DOCUMENT_ACCEPT =
 
 export function PatientDocuments({
   patientId,
+  patient,
   locked = false,
 }: {
   patientId: number;
+  patient: PatientRecord;
   locked?: boolean;
 }) {
   const [items, setItems] = useState<PatientDocumentItem[] | null>(null);
   const [templates, setTemplates] = useState<DocumentTemplateOption[]>([]);
+  const [practice, setPractice] = useState<PracticeRecord | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [pending, setPending] = useState(false);
@@ -46,10 +52,16 @@ export function PatientDocuments({
 
   useEffect(() => {
     const controller = new AbortController();
-    api<DocumentTemplateOption[]>('/api/document-templates/options', {
-      signal: controller.signal,
-    })
-      .then((rows) => setTemplates(rows.filter((row) => row.kind !== 'prescription')))
+    Promise.all([
+      api<DocumentTemplateOption[]>('/api/document-templates/options', {
+        signal: controller.signal,
+      }),
+      api<PracticeRecord>('/api/practice', { signal: controller.signal }),
+    ])
+      .then(([rows, loaded]) => {
+        setTemplates(rows.filter((row) => row.kind !== 'prescription'));
+        setPractice(loaded);
+      })
       .catch((caught: unknown) => {
         if (caught instanceof DOMException && caught.name === 'AbortError') return;
         setError(
@@ -121,6 +133,12 @@ export function PatientDocuments({
     <section>
       <h2>Dokumente</h2>
       {error ? <p className="banner error">{error}</p> : null}
+      {practiceUnkept(practice) ? (
+        <p className="banner note">
+          Die Praxisdaten sind noch nicht gepflegt. Dokumente tragen sonst nur „Praxis“ als
+          Absender.
+        </p>
+      ) : null}
       {locked ? (
         <p className="muted">
           Solange eine Löschung vorgemerkt ist, kommt kein neues Dokument dazu.
@@ -189,7 +207,11 @@ export function PatientDocuments({
               Ohne {'{{text}}'} in der Vorlage wird der Zusatztext angehängt.
             </p>
           )}
-          {selected ? <pre className="protocol span-2">{selected.body}</pre> : null}
+          {selected && practice ? (
+            <pre className="protocol span-2">
+              {previewTemplate(selected.body, patient, practice, extra)}
+            </pre>
+          ) : null}
           <div className="span-2 form-actions">
             <button className="button" type="submit" disabled={pending}>
               {pending ? 'Wird erzeugt …' : 'Dokument erzeugen'}
@@ -202,6 +224,9 @@ export function PatientDocuments({
         patientId={patientId}
         items={documents}
         onReleased={(saved) =>
+          setItems((current) => current?.map((row) => (row.id === saved.id ? saved : row)) ?? null)
+        }
+        onTitled={(saved) =>
           setItems((current) => current?.map((row) => (row.id === saved.id ? saved : row)) ?? null)
         }
         onRemoved={(id) => setItems((current) => current?.filter((row) => row.id !== id) ?? null)}

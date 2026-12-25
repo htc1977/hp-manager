@@ -26,6 +26,7 @@ import { actorFrom } from '../audit/actor';
 import { parseDto } from '../http/parse-dto';
 import { appointmentStatusOrAll } from './appointment-rules';
 import { AppointmentsService } from './appointments.service';
+import { AppointmentCancelDto } from './dto/appointment-cancel.dto';
 import { AppointmentDecisionDto } from './dto/appointment-decision.dto';
 import { AppointmentWriteDto } from './dto/appointment-write.dto';
 
@@ -110,6 +111,14 @@ export class AppointmentsController {
   update(@Param('id', appointmentId) id: number, @Body() body: unknown, @Req() request: Request) {
     return parseDto(AppointmentWriteDto, body).then((parsed) =>
       this.appointments.update(id, parsed, actorFrom(request)),
+    );
+  }
+
+  @Post('appointments/:id/cancel')
+  @HttpCode(HttpStatus.OK)
+  cancel(@Param('id', appointmentId) id: number, @Body() body: unknown, @Req() request: Request) {
+    return parseDto(AppointmentCancelDto, body).then((parsed) =>
+      this.appointments.cancel(id, parsed, actorFrom(request)),
     );
   }
 

@@ -21,6 +21,7 @@ import {
   type InvoiceParties,
   type InvoicePractice,
   type InvoiceSettings,
+  type PaymentStatus,
   type ReminderStatus,
 } from '@hp/shared';
 import { Prisma } from '@prisma/client';
@@ -30,6 +31,7 @@ import { FontsService } from '../admin/fonts.service';
 import { InvoiceLayoutService } from '../admin/invoice-layout.service';
 import { APP_CONFIG } from '../config/app-config';
 import { SmtpMailer } from '../mail/smtp-mailer';
+import { smtpFailureText } from '../mail/smtp-errors';
 import { usablePatientEmail } from '../portal/portal-mail';
 import { formatDateOnly, parseDateOnly } from '../patients/patient-rules';
 import { withDatabase } from '../prisma/database';
@@ -116,12 +118,30 @@ export class InvoicesService {
   list(query: {
     patientId: number | null;
     reminder: ReminderStatus | 'all';
+    payment: PaymentStatus | 'all';
+    q: string;
+    from: string | null;
+    to: string | null;
     page: number;
   }): Promise<InvoiceListResponse> {
     return withDatabase(async () => {
       const where: Prisma.InvoiceWhereInput = {};
       if (query.patientId !== null) where.patientId = query.patientId;
       if (query.reminder !== 'all') where.reminderStatus = query.reminder;
+      if (query.payment !== 'all') where.paymentStatus = query.payment;
+      if (query.q.trim().length > 0) {
+        const term = query.q.trim();
+        where.OR = [
+          { number: { contains: term } },
+          { patient: { name: { contains: term } } },
+          { title: { contains: term } },
+        ];
+      }
+      if (query.from || query.to) {
+        where.issuedOn = {};
+        if (query.from) where.issuedOn.gte = parseDateOnly(query.from);
+        if (query.to) where.issuedOn.lte = parseDateOnly(query.to);
+      }
       const [total, rows] = await Promise.all([
         this.prisma.invoice.count({ where }),
         this.prisma.invoice.findMany({
@@ -143,6 +163,8 @@ export class InvoicesService {
           dueOn: formatDateOnly(row.dueOn),
           grossAmount: row.grossAmount.toFixed(2),
           reminderStatus: row.reminderStatus as ReminderStatus,
+          paymentStatus: row.paymentStatus as PaymentStatus,
+          paidOn: row.paidOn ? formatDateOnly(row.paidOn) : null,
         })),
         total,
         page: query.page,
@@ -166,11 +188,31 @@ export class InvoicesService {
     return fileOf(row.pdfPath, row.number);
   }
 
+  private async resolvePractice(input: InvoicePractice | undefined): Promise<InvoicePractice> {
+    if (input) return normalizePractice(input);
+    const row = await withDatabase(() =>
+      this.prisma.practice.findFirst({ orderBy: { id: 'asc' } }),
+    );
+    if (!row) {
+      throw new UnprocessableEntityException(
+        'Die Praxisdaten fehlen. Bitte unter Administration pflegen.',
+      );
+    }
+    const practice = practiceOf(row);
+    const problem = practiceError(practice);
+    if (problem) {
+      throw new UnprocessableEntityException(
+        'Die Praxisdaten sind unvollständig. Bitte unter Administration pflegen.',
+      );
+    }
+    return normalizePractice(practice);
+  }
+
   async create(input: InvoiceCreateDto, actor: string, pageBase: string): Promise<InvoiceDetail> {
     if (!/^https?:\/\/[^/\s]+(?::\d+)?$/i.test(pageBase)) {
       throw new UnprocessableEntityException('Die Adresse für den Download-Link fehlt.');
     }
-    const practice = normalizePractice(input.practice);
+    const practice = await this.resolvePractice(input.practice);
     const settings = await this.settings.read();
     const title = input.title.trim();
     if (title.length === 0) {
@@ -191,7 +233,7 @@ export class InvoicesService {
       try {
         await this.mailer.assertConfigured();
       } catch (error) {
-        throw new UnprocessableEntityException(failureText(error));
+        throw new UnprocessableEntityException(smtpFailureText(error));
       }
     }
     const issuedOn = berlinToday();
@@ -260,7 +302,7 @@ export class InvoicesService {
     } catch (error) {
       await this.revert(issued, prepared.previousPractice);
       throw new UnprocessableEntityException(
-        `${failureText(error)} Die Rechnung wurde nicht ausgestellt.`,
+        `${smtpFailureText(error)} Die Rechnung wurde nicht ausgestellt.`,
       );
     }
     await this.auditIssue({
@@ -289,6 +331,9 @@ export class InvoicesService {
       }),
     );
     if (!row) throw new NotFoundException('Rechnung nicht gefunden.');
+    if (row.paymentStatus === 'paid') {
+      throw new UnprocessableEntityException('Die Rechnung ist bereits bezahlt.');
+    }
     if (row.reminderStatus === 'done') {
       throw new UnprocessableEntityException('Die Zahlungserinnerung ist bereits erledigt.');
     }
@@ -304,7 +349,7 @@ export class InvoicesService {
     try {
       await this.mailer.sendOutgoing({ to: row.patient.email, ...message }, 'erinnerung');
     } catch (error) {
-      throw new UnprocessableEntityException(failureText(error));
+      throw new UnprocessableEntityException(smtpFailureText(error));
     }
     if (row.reminderStatus !== 'sent') {
       await withDatabase(() =>
@@ -326,6 +371,79 @@ export class InvoicesService {
         }),
       );
     }
+    return this.detail(id);
+  }
+
+  async resend(id: number, actor: string, pageBase: string): Promise<InvoiceDetail> {
+    if (!/^https?:\/\/[^/\s]+(?::\d+)?$/i.test(pageBase)) {
+      throw new UnprocessableEntityException('Die Adresse für den Download-Link fehlt.');
+    }
+    const row = await withDatabase(() =>
+      this.prisma.invoice.findUnique({
+        where: { id },
+        include: { patient: { select: { name: true, email: true } } },
+      }),
+    );
+    if (!row) throw new NotFoundException('Rechnung nicht gefunden.');
+    const parties = readParties(row.parties);
+    const message = invoiceMail({
+      patientName: parties.patient.name || row.patient.name,
+      number: row.number,
+      issuedOn: formatDateOnly(row.issuedOn),
+      dueOn: formatDateOnly(row.dueOn),
+      title: row.title,
+      grossAmount: row.grossAmount.toFixed(2),
+      url: `${pageBase}/rechnung/${row.downloadToken}`,
+    });
+    try {
+      await this.mailer.sendOutgoing({ to: row.patient.email, ...message }, 'rechnung');
+    } catch (error) {
+      throw new UnprocessableEntityException(smtpFailureText(error));
+    }
+    await withDatabase(() =>
+      this.prisma.auditEvent.create({
+        data: {
+          actor,
+          at: new Date(),
+          entityType: INVOICE_ENTITY,
+          entityId: String(id),
+          before: Prisma.DbNull,
+          after: { resent: true },
+        },
+      }),
+    );
+    return this.detail(id);
+  }
+
+  async setPayment(id: number, status: PaymentStatus, actor: string): Promise<InvoiceDetail> {
+    await withDatabase(() =>
+      this.prisma.$transaction(async (tx) => {
+        const row = await tx.invoice.findUnique({
+          where: { id },
+          select: { paymentStatus: true, paidOn: true },
+        });
+        if (!row) throw new NotFoundException('Rechnung nicht gefunden.');
+        if (row.paymentStatus === status) return;
+        const paidOn = status === 'paid' ? parseDateOnly(berlinToday()) : null;
+        await tx.invoice.update({
+          where: { id },
+          data: { paymentStatus: status, paidOn },
+        });
+        await tx.auditEvent.create({
+          data: {
+            actor,
+            at: new Date(),
+            entityType: INVOICE_ENTITY,
+            entityId: String(id),
+            before: {
+              paymentStatus: row.paymentStatus,
+              paidOn: row.paidOn ? formatDateOnly(row.paidOn) : null,
+            },
+            after: { paymentStatus: status, paidOn: paidOn ? berlinToday() : null },
+          },
+        });
+      }),
+    );
     return this.detail(id);
   }
 
@@ -483,6 +601,7 @@ export class InvoicesService {
             dueOn: parseDateOnly(input.dueOn),
             title: input.title,
             reminderStatus: 'open',
+            paymentStatus: 'open',
             exemptNet: input.priced.exemptNet,
             taxableNet: input.priced.taxableNet,
             vatAmount: input.priced.vatAmount,
@@ -745,6 +864,8 @@ export class InvoicesService {
       issuedOn: formatDateOnly(row.issuedOn),
       dueOn: formatDateOnly(row.dueOn),
       reminderStatus: row.reminderStatus as ReminderStatus,
+      paymentStatus: row.paymentStatus as PaymentStatus,
+      paidOn: row.paidOn ? formatDateOnly(row.paidOn) : null,
       parties,
       lines,
       totals: {
@@ -756,7 +877,13 @@ export class InvoicesService {
       smallBusiness: row.smallBusiness,
       taxNote: taxNote(row.smallBusiness, exemptNet !== '0.00', taxableNet !== '0.00'),
       downloadPath: `/rechnung/${row.downloadToken}`,
+      downloadUrl: this.downloadUrl(row.downloadToken),
     };
+  }
+
+  private downloadUrl(token: string): string {
+    const path = `/rechnung/${token}`;
+    return this.config.app.publicUrl ? `${this.config.app.publicUrl}${path}` : path;
   }
 }
 
@@ -863,12 +990,6 @@ function berlinToday(): string {
     month: '2-digit',
     day: '2-digit',
   }).format(new Date());
-}
-
-function failureText(error: unknown): string {
-  const raw = error instanceof Error ? error.message : 'Der Versand ist fehlgeschlagen.';
-  const cleaned = raw.replace(/\s+/g, ' ').trim().slice(0, 400);
-  return cleaned.length > 0 ? cleaned : 'Der Versand ist fehlgeschlagen.';
 }
 
 export function todayYear(issuedOn: string): number {

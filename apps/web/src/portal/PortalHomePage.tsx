@@ -27,25 +27,78 @@ export function PortalHomePage() {
 
 function Appointments() {
   const { items, error } = useList<PortalAppointment>('/api/portal/appointments');
+  const now = Date.now();
+  const upcoming = (items ?? [])
+    .filter((item) => new Date(item.endsAt).getTime() >= now)
+    .sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.id - b.id);
+  const past = (items ?? [])
+    .filter((item) => new Date(item.endsAt).getTime() < now)
+    .sort((a, b) => b.startsAt.localeCompare(a.startsAt) || b.id - a.id);
   return (
     <section id="termine">
       <h2>Termine</h2>
       {error ? <p className="banner error">{error}</p> : null}
       {!items && !error ? <p className="muted">Termine werden geladen …</p> : null}
       <ul className="portal-list">
-        {(items ?? []).map((item) => (
-          <li key={item.id} className="portal-card">
+        {upcoming.map((item, index) => (
+          <li key={item.id} className={index === 0 ? 'portal-card next' : 'portal-card'}>
             <div>
               <strong>{item.title}</strong>
-              <span className="muted">{formatAppointmentRange(item.startsAt, item.endsAt)}</span>
+              {index === 0 ? <span className="pill">Nächster Termin</span> : null}
+              <span className="muted">{formatPortalAppointment(item.startsAt, item.endsAt)}</span>
               {item.location.trim().length > 0 ? <span>{item.location}</span> : null}
             </div>
           </li>
         ))}
       </ul>
+      {items && upcoming.length === 0 ? <p className="muted">Keine kommenden Termine.</p> : null}
+      {past.length > 0 ? (
+        <details className="portal-past">
+          <summary>Vergangene Termine</summary>
+          <ul className="portal-list">
+            {past.map((item) => (
+              <li key={item.id} className="portal-card">
+                <div>
+                  <strong>{item.title}</strong>
+                  <span className="muted">
+                    {formatPortalAppointment(item.startsAt, item.endsAt)}
+                  </span>
+                  {item.location.trim().length > 0 ? <span>{item.location}</span> : null}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
       {items && items.length === 0 ? <p className="muted">Keine Termine.</p> : null}
     </section>
   );
+}
+
+function formatPortalAppointment(startsAt: string, endsAt: string): string {
+  const start = new Date(startsAt);
+  const end = new Date(endsAt);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    return formatAppointmentRange(startsAt, endsAt);
+  }
+  const day = new Intl.DateTimeFormat('de-DE', {
+    timeZone: 'Europe/Berlin',
+    weekday: 'short',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(start);
+  const from = new Intl.DateTimeFormat('de-DE', {
+    timeZone: 'Europe/Berlin',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(start);
+  const to = new Intl.DateTimeFormat('de-DE', {
+    timeZone: 'Europe/Berlin',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(end);
+  return `${day}, ${from}–${to}`;
 }
 
 function Invoices() {

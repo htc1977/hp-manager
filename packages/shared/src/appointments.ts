@@ -7,7 +7,19 @@ export const APPOINTMENT_STATUSES = [
   { key: 'confirmed', label: 'bestätigt' },
   { key: 'externally_changed', label: 'extern geändert' },
   { key: 'externally_deleted', label: 'extern gelöscht' },
+  { key: 'cancelled', label: 'abgesagt' },
 ] as const;
+
+export const APPOINTMENT_CANCEL_BY = [
+  { key: 'patient', label: 'durch Patient' },
+  { key: 'practice', label: 'durch Praxis' },
+] as const;
+
+export type AppointmentCancelBy = (typeof APPOINTMENT_CANCEL_BY)[number]['key'];
+
+export function appointmentCancelByLabel(key: string): string {
+  return APPOINTMENT_CANCEL_BY.find((item) => item.key === key)?.label ?? key;
+}
 
 export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number]['key'];
 
@@ -129,6 +141,8 @@ export interface AppointmentRecord {
   uid: string;
   proposedStartsAt: string | null;
   proposedEndsAt: string | null;
+  cancelledBy: AppointmentCancelBy | null;
+  cancelReason: string;
   pendingSync: boolean;
   syncWarning: string | null;
 }
@@ -209,4 +223,6 @@ export interface AppointmentAuditChange {
 export interface AppointmentDetail extends AppointmentRecord {
   openTask: AppointmentTaskItem | null;
   audit: AppointmentAuditChange[];
+  caldavConfigured: boolean;
+  lastCaldavSyncAt: string | null;
 }

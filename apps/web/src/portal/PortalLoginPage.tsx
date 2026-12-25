@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { PortalPrincipal } from '@hp/shared';
 import { useNavigate, useSearchParams } from 'react-router';
 import { ApiError, api } from '../api';
+import { PORTAL_LOGIN_EMAIL_KEY, PortalChrome, PortalInvalidLink } from './PortalChrome';
 
 const pendingLogins = new Map<string, Promise<PortalPrincipal>>();
 
@@ -20,7 +21,7 @@ export function PortalLoginPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const token = params.get('token')?.trim() ?? '';
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(() => sessionStorage.getItem(PORTAL_LOGIN_EMAIL_KEY) ?? '');
   const [code, setCode] = useState('');
   const [step, setStep] = useState<'email' | 'code'>('email');
   const [notice, setNotice] = useState<string | null>(null);
@@ -54,6 +55,7 @@ export function PortalLoginPage() {
         method: 'POST',
         body: JSON.stringify({ email }),
       });
+      sessionStorage.setItem(PORTAL_LOGIN_EMAIL_KEY, email);
       setNotice(result.message);
       setCode('');
       setStep('code');
@@ -80,6 +82,7 @@ export function PortalLoginPage() {
         method: 'POST',
         body: JSON.stringify({ email, code }),
       });
+      sessionStorage.removeItem(PORTAL_LOGIN_EMAIL_KEY);
       navigate('/portal', { replace: true });
     } catch (caught: unknown) {
       setError(caught instanceof ApiError ? caught.message : 'Anmeldung fehlgeschlagen.');
@@ -89,13 +92,12 @@ export function PortalLoginPage() {
   }
 
   return (
-    <main className="portal-shell">
-      <section className="page">
-        <p className="crumb">Praxis</p>
+    <PortalChrome card>
+      <section className="portal-auth-card">
         <h1>Patientenportal</h1>
         {token.length > 0 ? (
           error ? (
-            <p className="banner error">{error}</p>
+            <PortalInvalidLink />
           ) : (
             <p>Anmeldung läuft …</p>
           )
@@ -124,6 +126,21 @@ export function PortalLoginPage() {
         ) : (
           <form className="portal-form" onSubmit={onSubmit}>
             {notice ? <p className="banner note">{notice}</p> : null}
+            <p>
+              Code für {email}{' '}
+              <button
+                type="button"
+                className="linkish"
+                onClick={() => {
+                  setStep('email');
+                  setError(null);
+                  setCode('');
+                }}
+              >
+                Ändern
+              </button>
+            </p>
+            <p className="muted">Sehen Sie auch im Spam-Ordner nach.</p>
             {error ? <p className="banner error">{error}</p> : null}
             <label htmlFor="code">
               Einmalcode
@@ -146,20 +163,10 @@ export function PortalLoginPage() {
               <button type="button" disabled={pending} onClick={() => void requestCode()}>
                 Code erneut senden
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setStep('email');
-                  setError(null);
-                  setCode('');
-                }}
-              >
-                Andere E-Mail-Adresse
-              </button>
             </p>
           </form>
         )}
       </section>
-    </main>
+    </PortalChrome>
   );
 }

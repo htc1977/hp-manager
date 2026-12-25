@@ -58,6 +58,13 @@ export type PortalAccountState = 'none' | 'invited' | 'active';
 
 export interface PortalAccountStatus {
   state: PortalAccountState;
+  email: string;
+  /** ISO-Zeitpunkt der letzten Einladung. */
+  invitedAt: string | null;
+  /** ISO-Zeitpunkt, bis zu dem der Einladungslink gilt. */
+  inviteExpiresAt: string | null;
+  /** True, wenn eine zugewiesene Anamnese einen einmaligen Portal-Link verschickt hat. */
+  anamnesisLinkSent: boolean;
 }
 
 export const DOCUMENT_TITLE_MAX = 200;

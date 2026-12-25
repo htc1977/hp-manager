@@ -84,54 +84,24 @@ export function TreatmentChart({
       </figure>
     );
   }
-  const width = 360;
-  const row = 28;
-  const height = items.length * row + 8;
   const max = Math.max(1, ...items.map((item) => item.count));
-  const labelWidth = 118;
-  const countWidth = 28;
-  const barMax = width - labelWidth - countWidth - 12;
   return (
-    <figure className="chart" data-chart={title}>
+    <figure className="chart treatment-chart" data-chart={title}>
       <figcaption>{title}</figcaption>
-      <svg role="img" aria-label={title} viewBox={`0 0 ${width} ${height}`}>
-        {items.map((item, index) => {
-          const bar = Math.max(4, (item.count / max) * barMax);
-          const y = index * row + 6;
-          return (
-            <g key={`${item.title}-${index}`}>
-              <title>{`${item.title}: ${item.count}`}</title>
-              <text x="0" y={y + 14} fill="#1c1915" fontSize="12" fontFamily={FONT}>
-                {shorten(item.title)}
-              </text>
-              <rect x={labelWidth} y={y + 2} width={bar} height="16" rx="3" fill="#8a5a2a" />
-              <text
-                x={labelWidth + bar + 6}
-                y={y + 15}
-                fill="#6f655b"
-                fontSize="12"
-                fontFamily={FONT}
-              >
-                {item.count}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
-      <table className="chart-data">
-        <tbody>
-          {items.map((item) => (
-            <tr key={item.title}>
-              <th scope="row">{item.title}</th>
-              <td>{item.count}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <ul className="treatment-bars">
+        {items.map((item) => (
+          <li key={item.title}>
+            <span className="treatment-name">{item.title}</span>
+            <span className="treatment-track">
+              <span
+                className="treatment-bar"
+                style={{ width: `${Math.max(6, (item.count / max) * 100)}%` }}
+              />
+            </span>
+            <span className="treatment-count">{item.count}</span>
+          </li>
+        ))}
+      </ul>
     </figure>
   );
-}
-
-function shorten(value: string): string {
-  return value.length > 16 ? `${value.slice(0, 15)}…` : value;
 }

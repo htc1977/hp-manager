@@ -19,7 +19,7 @@ import { loadConfig } from '../config/load-config';
 import { prepareDatabase } from '../prisma/prepare-database';
 import { databaseUrl } from '../prisma/database-url';
 import { MAIL_DEBUG_DIR } from '../mail/smtp-mailer';
-import { SESSION_COOKIE } from '../auth/session.middleware';
+import { PORTAL_SESSION_COOKIE, SESSION_COOKIE } from '../auth/session.middleware';
 
 const password = 'korr3ktes-passwort';
 const dbPassword = 'hp-local-dev';
@@ -134,7 +134,7 @@ describe('Anamnese im Portal', { concurrency: 1 }, () => {
     const principal = (await login.json()) as PortalPrincipal;
     assert.equal(principal.patientId, patient.id);
     assert.equal(principal.name, 'Nora Berg');
-    const portalCookie = sessionCookie(login);
+    const portalCookie = portalSessionCookie(login);
     assert.ok(portalCookie);
     const staffBlocked = await fetch(`${base}/api/patients`, {
       headers: { cookie: pair(portalCookie) },
@@ -343,6 +343,10 @@ function send(
 
 function sessionCookie(response: Response): string | undefined {
   return setCookies(response).find((line) => line.startsWith(`${SESSION_COOKIE}=`));
+}
+
+function portalSessionCookie(response: Response): string | undefined {
+  return setCookies(response).find((line) => line.startsWith(`${PORTAL_SESSION_COOKIE}=`));
 }
 
 function setCookies(response: Response): string[] {

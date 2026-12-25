@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { SessionListResponse } from '@hp/shared';
 import { Link } from 'react-router';
 import { ApiError, api } from '../api';
+import { isCompleteDate, isOrderedRange } from '../date-filter';
 import { formatGermanDate } from '../patients/format';
 import { PatientFilter, type PatientChoice } from './PatientFilter';
 import { SessionBillingSwitch } from './SessionBillingSwitch';
@@ -27,6 +28,13 @@ export function SessionListPage() {
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
+    if (!isCompleteDate(from) || !isCompleteDate(to)) return;
+    if (!isOrderedRange(from, to)) {
+      setData(null);
+      setError('Der Zeitraum ist ungültig.');
+      setLoading(false);
+      return;
+    }
     const controller = new AbortController();
     const params = new URLSearchParams({
       billing,
@@ -47,6 +55,7 @@ export function SessionListPage() {
       })
       .catch((caught: unknown) => {
         if (caught instanceof DOMException && caught.name === 'AbortError') return;
+        setData(null);
         setError(
           caught instanceof ApiError
             ? caught.message
@@ -152,8 +161,8 @@ export function SessionListPage() {
                     {session.patientName}
                   </Link>
                 </td>
-                <td>{formatSessionTiming(session)}</td>
-                <td>{session.excerpt}</td>
+                <td className="nowrap">{formatSessionTiming(session)}</td>
+                <td className="excerpt">{session.excerpt}</td>
                 <td>
                   <SessionBillingSwitch
                     id={session.id}

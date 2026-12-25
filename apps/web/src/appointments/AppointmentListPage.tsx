@@ -4,14 +4,25 @@ import {
   type AppointmentListResponse,
   type AppointmentStatus,
 } from '@hp/shared';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { ApiError, api } from '../api';
+import { isCompleteDate, isOrderedRange } from '../date-filter';
 import { PatientFilter, type PatientChoice } from '../sessions/PatientFilter';
+import { AppointmentWeekCalendar } from './AppointmentWeekCalendar';
 import { formatAppointmentRange } from './format';
 
 type StatusFilter = AppointmentStatus | 'all';
+type OverviewView = 'week' | 'day' | 'list';
+const VIEW_KEY = 'hp.appointments-view';
+
+function storedView(): OverviewView {
+  const value = localStorage.getItem(VIEW_KEY);
+  return value === 'day' || value === 'list' || value === 'week' ? value : 'week';
+}
 
 export function AppointmentListPage() {
+  const navigate = useNavigate();
+  const [view, setView] = useState<OverviewView>(storedView);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [status, setStatus] = useState<StatusFilter>('all');
@@ -22,6 +33,13 @@ export function AppointmentListPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!isCompleteDate(from) || !isCompleteDate(to)) return;
+    if (!isOrderedRange(from, to)) {
+      setData(null);
+      setError('Der Zeitraum ist ungültig.');
+      setLoading(false);
+      return;
+    }
     const controller = new AbortController();
     const params = new URLSearchParams({ status, page: String(page) });
     if (from) params.set('from', from);
@@ -39,6 +57,7 @@ export function AppointmentListPage() {
       })
       .catch((caught: unknown) => {
         if (caught instanceof DOMException && caught.name === 'AbortError') return;
+        setData(null);
         setError(
           caught instanceof ApiError ? caught.message : 'Die Termine sind nicht erreichbar.',
         );
@@ -59,7 +78,13 @@ export function AppointmentListPage() {
         <div>
           <h1>Termine</h1>
           <p className="muted">
-            {loading && !data ? 'Liste wird geladen …' : `${total} Termine ab heute`}
+            {loading && !data
+              ? 'Liste wird geladen …'
+              : error && !data
+                ? 'Keine Liste für diesen Zeitraum.'
+                : from || to
+                  ? `${total} ${total === 1 ? 'Termin' : 'Termine'} im gewählten Zeitraum`
+                  : `${total} ${total === 1 ? 'Termin' : 'Termine'} ab heute`}
           </p>
         </div>
         <Link className="button" to="/termine/neu">
@@ -67,113 +92,144 @@ export function AppointmentListPage() {
         </Link>
       </header>
       {error ? <p className="banner error">{error}</p> : null}
-      <div className="toolbar">
-        <label className="field">
-          Von
-          <input
-            type="date"
-            aria-label="Zeitraum von"
-            value={from}
-            onChange={(event) => {
-              setFrom(event.target.value);
-              setPage(1);
+      <div className="toolbar" role="tablist" aria-label="Ansicht">
+        {(['week', 'day', 'list'] as const).map((item) => (
+          <button
+            key={item}
+            type="button"
+            role="tab"
+            aria-selected={view === item}
+            className={view === item ? 'button' : 'button ghost'}
+            onClick={() => {
+              setView(item);
+              localStorage.setItem(VIEW_KEY, item);
             }}
-          />
-        </label>
-        <label className="field">
-          Bis
-          <input
-            type="date"
-            aria-label="Zeitraum bis"
-            value={to}
-            onChange={(event) => {
-              setTo(event.target.value);
-              setPage(1);
-            }}
-          />
-        </label>
-        <PatientFilter
-          selected={patient}
-          onSelect={(next) => {
-            setPatient(next);
-            setPage(1);
-          }}
+          >
+            {item === 'week' ? 'Woche' : item === 'day' ? 'Tag' : 'Liste'}
+          </button>
+        ))}
+      </div>
+      {view !== 'list' ? (
+        <AppointmentWeekCalendar
+          startsAt=""
+          endsAt=""
+          view={view}
+          onPick={(localStart) => navigate(`/termine/neu?start=${encodeURIComponent(localStart)}`)}
+          onOpen={(id) => navigate(`/termine/${id}`)}
         />
-        <label className="field">
-          Status
-          <select
-            aria-label="Terminstatus"
-            value={status}
-            onChange={(event) => {
-              setStatus(event.target.value as StatusFilter);
-              setPage(1);
-            }}
-          >
-            <option value="all">alle</option>
-            <option value="confirmed">bestätigt</option>
-            <option value="externally_changed">extern geändert</option>
-            <option value="externally_deleted">extern gelöscht</option>
-          </select>
-        </label>
-      </div>
-      <div className="table-wrap">
-        <table className="data">
-          <thead>
-            <tr>
-              <th>Zeit</th>
-              <th>Patient</th>
-              <th>Titel</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(data?.items ?? []).map((item) => (
-              <tr key={item.id}>
-                <td>
-                  <Link className="row-link" to={`/termine/${item.id}`}>
-                    {formatAppointmentRange(item.startsAt, item.endsAt)}
-                  </Link>
-                </td>
-                <td>{item.patientName}</td>
-                <td>{item.title}</td>
-                <td>
-                  <StatusPill status={item.status} />
-                  {item.openTask ? <span className="muted"> · Aufgabe</span> : null}
-                </td>
-              </tr>
-            ))}
-            {!loading && (data?.items.length ?? 0) === 0 ? (
-              <tr>
-                <td colSpan={4} className="muted">
-                  Keine Termine.
-                </td>
-              </tr>
-            ) : null}
-          </tbody>
-        </table>
-      </div>
-      {total > pageSize ? (
-        <div className="pager">
-          <button
-            type="button"
-            className="button ghost"
-            disabled={page <= 1}
-            onClick={() => setPage((current) => Math.max(1, current - 1))}
-          >
-            Zurück
-          </button>
-          <p>
-            Seite {page} von {pages}
-          </p>
-          <button
-            type="button"
-            className="button ghost"
-            disabled={page >= pages}
-            onClick={() => setPage((current) => current + 1)}
-          >
-            Weiter
-          </button>
-        </div>
+      ) : null}
+      {view === 'list' ? (
+        <>
+          <div className="toolbar">
+            <label className="field">
+              Von
+              <input
+                type="date"
+                aria-label="Zeitraum von"
+                value={from}
+                onChange={(event) => {
+                  setFrom(event.target.value);
+                  setPage(1);
+                }}
+              />
+            </label>
+            <label className="field">
+              Bis
+              <input
+                type="date"
+                aria-label="Zeitraum bis"
+                value={to}
+                onChange={(event) => {
+                  setTo(event.target.value);
+                  setPage(1);
+                }}
+              />
+            </label>
+            <PatientFilter
+              selected={patient}
+              onSelect={(next) => {
+                setPatient(next);
+                setPage(1);
+              }}
+            />
+            <label className="field">
+              Status
+              <select
+                aria-label="Terminstatus"
+                value={status}
+                onChange={(event) => {
+                  setStatus(event.target.value as StatusFilter);
+                  setPage(1);
+                }}
+              >
+                <option value="all">alle</option>
+                <option value="confirmed">bestätigt</option>
+                <option value="externally_changed">extern geändert</option>
+                <option value="externally_deleted">extern gelöscht</option>
+                <option value="cancelled">abgesagt</option>
+              </select>
+            </label>
+          </div>
+          <div className="table-wrap">
+            <table className="data">
+              <thead>
+                <tr>
+                  <th>Zeit</th>
+                  <th>Patient</th>
+                  <th>Titel</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(data?.items ?? []).map((item) => (
+                  <tr key={item.id}>
+                    <td>
+                      <Link className="row-link" to={`/termine/${item.id}`}>
+                        {formatAppointmentRange(item.startsAt, item.endsAt)}
+                      </Link>
+                    </td>
+                    <td>{item.patientName}</td>
+                    <td>{item.title}</td>
+                    <td>
+                      <StatusPill status={item.status} />
+                      {item.openTask ? <span className="muted"> · Aufgabe</span> : null}
+                    </td>
+                  </tr>
+                ))}
+                {!loading && (data?.items.length ?? 0) === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="muted">
+                      Keine Termine.
+                    </td>
+                  </tr>
+                ) : null}
+              </tbody>
+            </table>
+          </div>
+          {total > pageSize ? (
+            <div className="pager">
+              <button
+                type="button"
+                className="button ghost"
+                disabled={page <= 1}
+                onClick={() => setPage((current) => Math.max(1, current - 1))}
+              >
+                Zurück
+              </button>
+              <p>
+                Seite {page} von {pages}
+              </p>
+              <button
+                type="button"
+                className="button ghost"
+                disabled={page >= pages}
+                onClick={() => setPage((current) => current + 1)}
+              >
+                Weiter
+              </button>
+            </div>
+          ) : null}
+        </>
       ) : null}
     </section>
   );
@@ -181,6 +237,10 @@ export function AppointmentListPage() {
 
 export function StatusPill({ status }: { status: string }) {
   const tone =
-    status === 'externally_deleted' ? 'bad' : status === 'externally_changed' ? 'warn' : '';
+    status === 'externally_deleted' || status === 'cancelled'
+      ? 'bad'
+      : status === 'externally_changed'
+        ? 'warn'
+        : '';
   return <span className={tone ? `pill ${tone}` : 'pill'}>{appointmentStatusLabel(status)}</span>;
 }

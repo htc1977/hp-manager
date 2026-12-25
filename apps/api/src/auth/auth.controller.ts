@@ -10,7 +10,7 @@ import {
   Res,
   UnauthorizedException,
 } from '@nestjs/common';
-import type { AuthUser } from '@hp/shared';
+import type { AuthUser, StaffLoginResult, StaffOtpSetup, StaffOtpStatus } from '@hp/shared';
 import type { Request, Response } from 'express';
 import { resetPageBase } from './user-rules';
 import { AuthService } from './auth.service';
@@ -20,18 +20,22 @@ import { parseDto } from '../http/parse-dto';
 import { actorFrom } from '../audit/actor';
 import { ChangePasswordDto, ResetConfirmDto, ResetRequestDto } from '../users/dto/password.dto';
 import { UsersService } from '../users/users.service';
+import { StaffOtpCodeDto, StaffOtpDisableDto, StaffOtpSetupDto } from './dto/staff-otp.dto';
+import { StaffOtpService } from './staff-otp.service';
+import { STAFF_OTP_ATTEMPTS, STAFF_OTP_FAILED } from './staff-otp';
 
 @Controller('auth')
 export class AuthController {
   constructor(
     @Inject(AuthService) private readonly auth: AuthService,
     @Inject(UsersService) private readonly users: UsersService,
+    @Inject(StaffOtpService) private readonly otp: StaffOtpService,
   ) {}
 
   @Public()
   @Post('login')
   @HttpCode(200)
-  async login(@Body() body: unknown, @Req() request: Request): Promise<AuthUser> {
+  async login(@Body() body: unknown, @Req() request: Request): Promise<StaffLoginResult> {
     const credentials = readCredentials(body);
     const user = credentials
       ? await this.auth.authenticate(credentials.username, credentials.password)
@@ -40,10 +44,39 @@ export class AuthController {
       Logger.warn(`Anmeldung abgelehnt (${labelFor(credentials?.username ?? '')})`, 'Auth');
       throw new UnauthorizedException('Anmeldung fehlgeschlagen.');
     }
+    const pending = await this.auth.beginOtp(user);
     await regenerateSession(request);
+    if (pending) {
+      request.session.pendingStaffOtp = pending;
+      Logger.log(`Anmeldung ${user.username} wartet auf OTP`, 'Auth');
+      return { otpRequired: true, method: pending.method };
+    }
     request.session.user = user;
     Logger.log(`Anmeldung ${user.username}`, 'Auth');
     return user;
+  }
+
+  @Public()
+  @Post('login/otp')
+  @HttpCode(200)
+  async loginOtp(@Body() body: unknown, @Req() request: Request): Promise<AuthUser> {
+    const pending = request.session.pendingStaffOtp;
+    const parsed = await parseDto(StaffOtpCodeDto, body);
+    try {
+      const user = await this.auth.finishOtp(pending, parsed.code);
+      await regenerateSession(request);
+      request.session.user = user;
+      Logger.log(`Anmeldung ${user.username}`, 'Auth');
+      return user;
+    } catch (error) {
+      if (pending) request.session.pendingStaffOtp = pending;
+      if (pending && pending.attempts >= STAFF_OTP_ATTEMPTS) {
+        delete request.session.pendingStaffOtp;
+      }
+      throw error instanceof UnauthorizedException
+        ? error
+        : new UnauthorizedException(STAFF_OTP_FAILED);
+    }
   }
 
   @Get('me')
@@ -79,6 +112,58 @@ export class AuthController {
     );
   }
 
+  @Get('otp')
+  otpStatus(@Req() request: Request): Promise<StaffOtpStatus> {
+    const user = requireStaff(request);
+    return this.otp.status(user.id);
+  }
+
+  @Post('otp/setup')
+  async otpSetup(@Body() body: unknown, @Req() request: Request): Promise<StaffOtpSetup> {
+    const user = requireStaff(request);
+    const parsed = await parseDto(StaffOtpSetupDto, body);
+    const setup = await this.otp.startSetup(
+      user.id,
+      parsed.method,
+      actorFrom(request),
+      parsed.currentCode,
+      request.session.pendingStaffOtpManage,
+    );
+    delete request.session.pendingStaffOtpManage;
+    return setup;
+  }
+
+  @Post('otp/confirm')
+  async otpConfirm(@Body() body: unknown, @Req() request: Request): Promise<StaffOtpStatus> {
+    const user = requireStaff(request);
+    const parsed = await parseDto(StaffOtpCodeDto, body);
+    return this.otp.confirmSetup(user.id, parsed.code, actorFrom(request));
+  }
+
+  @Post('otp/challenge')
+  @HttpCode(204)
+  async otpChallenge(@Req() request: Request): Promise<void> {
+    const user = requireStaff(request);
+    const pending = await this.otp.prepareActiveChallenge(user.id);
+    if (pending) request.session.pendingStaffOtpManage = pending;
+    else delete request.session.pendingStaffOtpManage;
+  }
+
+  @Post('otp/disable')
+  async otpDisable(@Body() body: unknown, @Req() request: Request): Promise<StaffOtpStatus> {
+    const user = requireStaff(request);
+    const parsed = await parseDto(StaffOtpDisableDto, body);
+    const status = await this.otp.disable(
+      user.id,
+      parsed.password,
+      parsed.code,
+      actorFrom(request),
+      request.session.pendingStaffOtpManage,
+    );
+    delete request.session.pendingStaffOtpManage;
+    return status;
+  }
+
   @Public()
   @Post('password-reset')
   @HttpCode(200)
@@ -103,6 +188,12 @@ export class AuthController {
     const parsed = await parseDto(ResetConfirmDto, body);
     await this.users.confirmReset(parsed.token, parsed.password, parsed.passwordRepeat);
   }
+}
+
+function requireStaff(request: Request): AuthUser {
+  const user = request.session.user;
+  if (!user) throw new UnauthorizedException();
+  return user;
 }
 
 function readCredentials(body: unknown): { username: string; password: string } | null {

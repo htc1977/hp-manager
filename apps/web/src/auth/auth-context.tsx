@@ -1,4 +1,9 @@
-import type { AuthUser } from '@hp/shared';
+import {
+  isStaffOtpChallenge,
+  type AuthUser,
+  type StaffLoginResult,
+  type StaffOtpMethod,
+} from '@hp/shared';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
 type Status = 'loading' | 'anonymous' | 'authenticated';
@@ -6,7 +11,8 @@ type Status = 'loading' | 'anonymous' | 'authenticated';
 type AuthContextValue = {
   status: Status;
   user: AuthUser | null;
-  login: (username: string, password: string) => Promise<void>;
+  login: (username: string, password: string) => Promise<StaffOtpMethod | null>;
+  confirmOtp: (code: string) => Promise<void>;
   logout: () => Promise<void>;
 };
 
@@ -48,6 +54,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!response.ok) {
       throw new Error('Anmeldung fehlgeschlagen.');
     }
+    const result = (await response.json()) as StaffLoginResult;
+    if (isStaffOtpChallenge(result)) {
+      return result.method;
+    }
+    setUser(result);
+    setStatus('authenticated');
+    return null;
+  };
+
+  const confirmOtp = async (code: string) => {
+    const response = await fetch('/api/auth/login/otp', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ code }),
+    });
+    if (!response.ok) {
+      throw new Error('Anmeldung fehlgeschlagen.');
+    }
     setUser((await response.json()) as AuthUser);
     setStatus('authenticated');
   };
@@ -62,7 +87,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ status, user, login, logout }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ status, user, login, confirmOtp, logout }}>
+      {children}
+    </AuthContext.Provider>
   );
 }
 

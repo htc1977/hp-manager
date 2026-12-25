@@ -272,6 +272,26 @@ td.actions {
   padding: 0;
 }
 
+.otp-qr {
+  display: block;
+  width: 220px;
+  height: 220px;
+  margin: 0.6rem 0;
+  background: #fff;
+}
+
+input.otp-input {
+  box-sizing: border-box;
+  width: calc(6ch + 0.5em + 1.75rem);
+  max-width: 100%;
+  padding-left: 0.55rem;
+  padding-right: 0.55rem;
+  align-self: flex-start;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
 .panel {
   background: #fff;
   border: 1px solid var(--color-line);

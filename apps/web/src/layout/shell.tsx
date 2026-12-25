@@ -19,6 +19,7 @@ import {
   PanelLeftOpen,
   Shield,
   SlidersHorizontal,
+  UserRound,
   Users,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -177,6 +178,7 @@ export function Shell() {
           role={roleLabel(user?.role ?? '')}
           onLogout={onLogout}
           onPassword={openPassword}
+          onProfile={() => navigate('/profil')}
         />
       </aside>
       <div className="flex min-h-screen min-w-0 flex-col">
@@ -218,6 +220,16 @@ export function Shell() {
             onNavigate={() => setMenuOpen(false)}
           />
           <div className="mt-6 flex flex-col gap-2">
+            <Button
+              variant="secondary"
+              className="w-full"
+              onClick={() => {
+                setMenuOpen(false);
+                navigate('/profil');
+              }}
+            >
+              Profil
+            </Button>
             <Button variant="secondary" className="w-full" onClick={openPassword}>
               Passwort ändern
             </Button>
@@ -389,19 +401,24 @@ function Account({
   role,
   onLogout,
   onPassword,
+  onProfile,
 }: {
   collapsed: boolean;
   userName: string;
   role: string;
   onLogout: () => void;
   onPassword: () => void;
+  onProfile: () => void;
 }) {
   if (collapsed) {
     return (
       <div className="mt-auto border-t border-line px-2 py-3">
+        <Button variant="secondary" className="w-full px-0" aria-label="Profil" onClick={onProfile}>
+          <UserRound className="size-4" />
+        </Button>
         <Button
           variant="secondary"
-          className="w-full px-0"
+          className="mt-2 w-full px-0"
           aria-label="Passwort ändern"
           onClick={onPassword}
         >
@@ -423,7 +440,10 @@ function Account({
     <div className="mt-auto border-t border-line px-4 py-4">
       <p className="truncate text-sm font-semibold">{userName}</p>
       <p className="text-xs text-ink/70">{role}</p>
-      <Button variant="secondary" className="mt-3 w-full" onClick={onPassword}>
+      <Button variant="secondary" className="mt-3 w-full" onClick={onProfile}>
+        Profil
+      </Button>
+      <Button variant="secondary" className="mt-2 w-full" onClick={onPassword}>
         Passwort ändern
       </Button>
       <Button variant="secondary" className="mt-2 w-full" onClick={onLogout}>

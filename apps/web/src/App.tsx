@@ -18,6 +18,7 @@ import { Shell } from './layout/shell';
 import { ForgotPasswordPage } from './pages/forgot-password-page';
 import { HomePage } from './pages/home-page';
 import { LoginPage } from './pages/login-page';
+import { ProfilePage } from './pages/profile-page';
 import { ResetPasswordPage } from './pages/reset-password-page';
 import { PatientDetailPage } from './patients/PatientDetailPage';
 import { DocumentViewPage } from './patients/DocumentViewPage';
@@ -71,6 +72,7 @@ export function App() {
       <Route element={<RequireAuth />}>
         <Route element={<StaffShell />}>
           <Route path="/" element={<HomePage />} />
+          <Route path="/profil" element={<ProfilePage />} />
           <Route path="/patienten" element={<PatientListPage />} />
           <Route path="/patienten/neu" element={<PatientFormPage />} />
           <Route path="/patienten/:id/sitzungen/neu" element={<SessionFormPage />} />

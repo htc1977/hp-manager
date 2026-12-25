@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { after, before, describe, it } from 'node:test';
 import type { BrandingSettings, PublicBranding, RoleItem } from '@hp/shared';
 import type { INestApplication } from '@nestjs/common';
@@ -23,6 +24,15 @@ const originals = {
 
 const squareSvg = Buffer.from(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#8a5a2a"/></svg>',
+);
+const inkscapeLogo = readFileSync(fileURLToPath(new URL('./fixtures/Logo.svg', import.meta.url)));
+const pngLogo = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+);
+const webpLogo = Buffer.from(
+  'UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=',
+  'base64',
 );
 const wideSvg = Buffer.from(
   '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="32" viewBox="0 0 80 32"><rect width="80" height="32" fill="#8a5a2a"/></svg>',
@@ -106,12 +116,33 @@ describe('Logo, Icon und Anwendungsname', () => {
     const message = ((await invalid.json()) as { message: string }).message;
     assert.match(message, /SVG, PNG und WebP/);
 
+    const scripted = await upload(
+      '/api/admin/branding/logo',
+      cookie,
+      Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'),
+      'logo.svg',
+    );
+    assert.equal(scripted.status, 422);
+    assert.match(((await scripted.json()) as { message: string }).message, /Skript/);
+
     const denied = await fetch(`${base}/api/admin/branding`);
     assert.equal(denied.status, 401);
   });
 
   it('speichert Logo, Name und quadratisches Icon und behält sie nach dem Lesen', async () => {
     const cookie = await adminCookie();
+    const inkscape = await upload('/api/admin/branding/logo', cookie, inkscapeLogo, 'Logo.svg');
+    assert.equal(inkscape.status, 201);
+    assert.equal(((await inkscape.json()) as BrandingSettings).logoPresent, true);
+    const storedInkscape = await fetch(`${base}/api/branding/logo`);
+    assert.equal(storedInkscape.status, 200);
+    assert.equal(Buffer.from(await storedInkscape.arrayBuffer()).equals(inkscapeLogo), true);
+
+    const pngUpload = await upload('/api/admin/branding/logo', cookie, pngLogo, 'logo.png');
+    assert.equal(pngUpload.status, 201);
+    const webpUpload = await upload('/api/admin/branding/logo', cookie, webpLogo, 'logo.webp');
+    assert.equal(webpUpload.status, 201);
+
     const logo = await upload('/api/admin/branding/logo', cookie, wideSvg, 'logo.svg');
     assert.equal(logo.status, 201);
     const afterLogo = (await logo.json()) as BrandingSettings;

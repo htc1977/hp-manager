@@ -20,6 +20,14 @@ const squareSvg = Buffer.from(
 describe('App-Icon', () => {
   it('erkennt quadratische Bilder und lehnt Skript und ungleiche Seiten ab', async () => {
     assert.equal(detectIcon(squareSvg), 'svg');
+    assert.equal(
+      detectIcon(
+        Buffer.from(
+          '<?xml version="1.0" encoding="UTF-8" standalone="no"?><svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="64" height="64" viewBox="0 0 64 64"></svg>',
+        ),
+      ),
+      'svg',
+    );
     assert.equal(detectIcon(Buffer.from('<svg><script>alert(1)</script></svg>')), null);
     const wide = Buffer.from(
       '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20" viewBox="0 0 40 20"></svg>',

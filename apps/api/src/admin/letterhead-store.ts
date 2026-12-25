@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { LETTERHEAD_BYTE_LIMIT } from '@hp/shared';
 import { PDFDocument } from 'pdf-lib';
+import { svgContainsScript } from './svg-script';
 
 export { LETTERHEAD_BYTE_LIMIT };
 
@@ -48,7 +49,7 @@ export function classifyLetterhead(bytes: Buffer): LetterheadExtension | null {
     .trimStart();
   if (!text.startsWith('<')) return null;
   if (!/<svg[\s>/]/i.test(text)) return null;
-  if (/<script\b|javascript:|on[a-z]+\s*=/i.test(text)) return null;
+  if (svgContainsScript(text)) return null;
   if (text.includes('<!ENTITY') || text.includes('<!DOCTYPE')) return null;
   return 'svg';
 }

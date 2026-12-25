@@ -4,6 +4,7 @@ Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist
 
 ## 0.1.0 – 14. Dezember 2026
 
+- SVG-Uploads für Logo, Icon und Briefbogen akzeptieren gültige Inkscape-Dateien. Abgelehnt werden nur tatsächliche Skript-Elemente, `javascript:`-URLs und Event-Handler.
 - Beim Anlegen einer Rechnung ist das Feld Name der Praxis leer.
 - Datei-Uploads laufen über Drop-Flächen. Dokumente dürfen zusätzlich Text und Markdown sein und lassen sich im Browser anzeigen. Die Liste zeigt, wo möglich, eine Vorschau.
 - Administrator und Heilpraktiker löschen eine erfasste Einwilligung nach Bestätigung. Das Löschen schreibt ein AuditEvent.

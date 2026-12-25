@@ -144,7 +144,7 @@ export function DocumentLetterheadPage() {
               </button>
             ))}
           </div>
-          <FormatFields current={current} onSave={saveFormat} />
+          <FormatFields key={current.kind} current={current} onSave={saveFormat} />
           <LetterheadSlot
             title="Briefpapier, erste Seite"
             present={current.letterheadFirst !== null}

@@ -36,6 +36,18 @@ export const APPOINTMENT_DECISIONS = [
 
 export type AppointmentDecision = (typeof APPOINTMENT_DECISIONS)[number];
 
+/** Termineinstellungen. Beide Werte speichern sofort. */
+export interface AppointmentSettings {
+  defaultDurationMinutes: number;
+  reminderDays: number;
+}
+
+export interface AppointmentReminderRunView {
+  sent: number;
+  skipped: number;
+  failed: number;
+}
+
 /** CalDAV aus der Administration. Das Passwort steht hier nicht. */
 export interface CaldavSettingsView {
   calendarUrl: string;

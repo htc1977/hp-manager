@@ -60,6 +60,7 @@ const adminLinks = [
   { to: '/administration/vorlagen', label: 'Vorlagen', icon: FileText },
   { to: '/administration/anamnese-vorlagen', label: 'Anamnese-Vorlagen', icon: ClipboardList },
   { to: '/administration/kalender', label: 'Kalender', icon: CalendarClock },
+  { to: '/administration/termine', label: 'Termine', icon: Calendar },
   { to: '/administration/smtp', label: 'SMTP-Versand', icon: Mail },
   { to: '/administration/rechnung', label: 'Rechnung', icon: Receipt },
   { to: '/administration/rechnungslayout', label: 'Rechnungslayout', icon: FileText },

@@ -1,0 +1,193 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  APPOINTMENT_DEFAULT_DURATION_MINUTES,
+  APPOINTMENT_DURATION_MAX,
+  APPOINTMENT_DURATION_MIN,
+  APPOINTMENT_REMINDER_DAYS_DEFAULT,
+  APPOINTMENT_REMINDER_DAYS_MAX,
+  APPOINTMENT_REMINDER_DAYS_MIN,
+  APPOINTMENT_REMINDER_SCHEDULE_LABEL,
+  appointmentDurationError,
+  appointmentReminderDaysError,
+  type AppointmentReminderRunView,
+  type AppointmentSettings,
+} from '@hp/shared';
+import { toast } from 'sonner';
+import { ApiError, api } from '../api';
+
+const EMPTY: AppointmentSettings = {
+  defaultDurationMinutes: APPOINTMENT_DEFAULT_DURATION_MINUTES,
+  reminderDays: APPOINTMENT_REMINDER_DAYS_DEFAULT,
+};
+
+export function AppointmentSettingsPage() {
+  const [settings, setSettings] = useState<AppointmentSettings>(EMPTY);
+  const [durationText, setDurationText] = useState(String(EMPTY.defaultDurationMinutes));
+  const [reminderText, setReminderText] = useState(String(EMPTY.reminderDays));
+  const [ready, setReady] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [running, setRunning] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const timer = useRef<number | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api<AppointmentSettings>('/api/admin/appointment-settings', { signal: controller.signal })
+      .then((stored) => {
+        setSettings(stored);
+        setDurationText(String(stored.defaultDurationMinutes));
+        setReminderText(String(stored.reminderDays));
+      })
+      .catch((caught: unknown) => {
+        if (caught instanceof DOMException && caught.name === 'AbortError') return;
+        setError(
+          caught instanceof ApiError ? caught.message : 'Die Einstellungen sind nicht erreichbar.',
+        );
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setReady(true);
+      });
+    return () => {
+      controller.abort();
+      if (timer.current !== null) window.clearTimeout(timer.current);
+    };
+  }, []);
+
+  async function save(next: AppointmentSettings) {
+    const previous = settings;
+    setSettings(next);
+    setSaving(true);
+    setError(null);
+    try {
+      const stored = await api<AppointmentSettings>('/api/admin/appointment-settings', {
+        method: 'PUT',
+        body: JSON.stringify(next),
+      });
+      setSettings(stored);
+      setDurationText(String(stored.defaultDurationMinutes));
+      setReminderText(String(stored.reminderDays));
+      toast.success('Termineinstellungen gespeichert.');
+    } catch (caught: unknown) {
+      setSettings(previous);
+      setDurationText(String(previous.defaultDurationMinutes));
+      setReminderText(String(previous.reminderDays));
+      setError(
+        caught instanceof ApiError ? caught.message : 'Die Einstellung wurde nicht gespeichert.',
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function scheduleSave(nextDuration: string, nextReminder: string) {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      timer.current = null;
+      const duration = Number(nextDuration);
+      const reminder = Number(nextReminder);
+      const durationProblem = appointmentDurationError(duration);
+      const reminderProblem = appointmentReminderDaysError(reminder);
+      if (durationProblem || reminderProblem) {
+        setError(durationProblem ?? reminderProblem);
+        return;
+      }
+      if (duration === settings.defaultDurationMinutes && reminder === settings.reminderDays) {
+        setError(null);
+        return;
+      }
+      void save({ defaultDurationMinutes: duration, reminderDays: reminder });
+    }, 250);
+  }
+
+  async function onRun() {
+    setRunning(true);
+    setError(null);
+    try {
+      const result = await api<AppointmentReminderRunView>('/api/admin/appointment-reminders/run', {
+        method: 'POST',
+      });
+      toast.success(
+        `Erinnerungen: ${result.sent} gesendet, ${result.failed} fehlgeschlagen, ${result.skipped} übersprungen.`,
+      );
+    } catch (caught: unknown) {
+      setError(
+        caught instanceof ApiError
+          ? caught.message
+          : 'Die Terminerinnerungen konnten nicht gestartet werden.',
+      );
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  return (
+    <section className="page">
+      <header className="page-head">
+        <div>
+          <h1>Termine</h1>
+          <p className="muted">
+            Beide Werte speichern sofort. Die Standardlänge gilt nur für neue Termine.
+          </p>
+        </div>
+      </header>
+      {error ? <p className="banner error">{error}</p> : null}
+      <div className="panel">
+        <div className="form-grid flat">
+          <label>
+            Standardlänge neuer Termine in Minuten
+            <input
+              name="defaultDurationMinutes"
+              type="number"
+              min={APPOINTMENT_DURATION_MIN}
+              max={APPOINTMENT_DURATION_MAX}
+              step={1}
+              disabled={!ready || saving}
+              value={durationText}
+              onChange={(event) => {
+                const next = event.target.value;
+                setDurationText(next);
+                scheduleSave(next, reminderText);
+              }}
+              onBlur={() => scheduleSave(durationText, reminderText)}
+            />
+          </label>
+          <label>
+            Terminerinnerung in Tagen vor dem Termin
+            <input
+              name="reminderDays"
+              type="number"
+              min={APPOINTMENT_REMINDER_DAYS_MIN}
+              max={APPOINTMENT_REMINDER_DAYS_MAX}
+              step={1}
+              disabled={!ready || saving}
+              value={reminderText}
+              onChange={(event) => {
+                const next = event.target.value;
+                setReminderText(next);
+                scheduleSave(durationText, next);
+              }}
+              onBlur={() => scheduleSave(durationText, reminderText)}
+            />
+          </label>
+        </div>
+      </div>
+      <h2>Erinnerungen</h2>
+      <div className="panel">
+        <p className="muted">
+          Der Job prüft {APPOINTMENT_REMINDER_SCHEDULE_LABEL} in Europe/Berlin und versendet
+          Erinnerungen an bestätigte Termine.
+        </p>
+        <div className="form-actions">
+          <button
+            type="button"
+            className="button"
+            disabled={!ready || running}
+            onClick={() => void onRun()}
+          >
+            {running ? 'läuft …' : 'Jetzt ausführen'}
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}

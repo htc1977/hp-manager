@@ -65,6 +65,7 @@ export function AppointmentFormPage() {
             initial={patientId ? { patientId } : undefined}
             patientName={patient?.name}
             submitLabel="Anlegen"
+            creating
             onSubmit={onSubmit}
           />
         </div>

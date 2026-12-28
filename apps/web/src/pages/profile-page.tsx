@@ -71,7 +71,9 @@ export function ProfilePage() {
       );
     } catch (caught: unknown) {
       setError(
-        caught instanceof ApiError ? caught.message : 'OTP konnte nicht vorbereitet werden.',
+        caught instanceof ApiError
+          ? caught.message
+          : 'Das Einmalpasswort konnte nicht vorbereitet werden.',
       );
     } finally {
       setPending(false);
@@ -90,7 +92,7 @@ export function ProfilePage() {
       setStatus(next);
       setSetup(null);
       setCode('');
-      toast.success('OTP ist aktiv.');
+      toast.success('Das Einmalpasswort ist aktiv.');
     } catch (caught: unknown) {
       setError(caught instanceof ApiError ? caught.message : 'Die Bestätigung ist fehlgeschlagen.');
     } finally {
@@ -110,10 +112,12 @@ export function ProfilePage() {
       setStatus(next);
       setPassword('');
       setCode('');
-      toast.success('OTP ist ausgeschaltet.');
+      toast.success('Das Einmalpasswort ist ausgeschaltet.');
     } catch (caught: unknown) {
       setError(
-        caught instanceof ApiError ? caught.message : 'OTP konnte nicht abgeschaltet werden.',
+        caught instanceof ApiError
+          ? caught.message
+          : 'Das Einmalpasswort konnte nicht abgeschaltet werden.',
       );
     } finally {
       setPending(false);
@@ -123,11 +127,12 @@ export function ProfilePage() {
   return (
     <section className="page">
       <h1>Profil</h1>
-      <p className="lead">Passwort und OTP für das eigene Konto.</p>
+      <p className="lead">Passwort und Einmalpasswort (OTP) für das eigene Konto.</p>
       {error ? <p className="banner error">{error}</p> : null}
       {status?.globallyDisabled ? (
         <p className="banner note">
-          OTP ist global abgeschaltet. Die Anmeldung verlangt derzeit keinen Code.
+          Das Einmalpasswort (OTP) ist global abgeschaltet. Die Anmeldung verlangt derzeit keinen
+          Code.
         </p>
       ) : null}
 
@@ -151,15 +156,24 @@ export function ProfilePage() {
       </div>
 
       <div className="panel" style={{ marginTop: '1rem' }}>
-        <h2>OTP</h2>
+        <h2>Zwei-Faktor-Anmeldung mit Einmalpasswort (OTP)</h2>
+        <p className="muted">
+          Mit einem Einmalpasswort (OTP, engl. „One-Time Password“) wird die Anmeldung zusätzlich
+          zum Passwort durch einen sechsstelligen Code geschützt. Der Code ist nur kurze Zeit gültig
+          und kann mit einer Authenticator-App auf dem Smartphone erzeugt oder per E-Mail
+          zugeschickt werden. Zur Einrichtung „Authenticator-App“ wählen, den QR-Code mit der App
+          scannen und den angezeigten Code zur Bestätigung eingeben – oder „E-Mail“ wählen und den
+          zugesandten Code eingeben. Bei der nächsten Anmeldung wird dann zusätzlich dieser Code
+          abgefragt.
+        </p>
         {!status ? (
-          <p>OTP-Stand wird geladen …</p>
+          <p>Einmalpasswort-Stand wird geladen …</p>
         ) : (
           <>
             <p>
               {status.enabled
-                ? `OTP ist aktiv (${status.method === STAFF_OTP_TOTP ? 'Authenticator-App' : 'E-Mail'}).`
-                : 'OTP ist aus.'}
+                ? `Das Einmalpasswort ist aktiv (${status.method === STAFF_OTP_TOTP ? 'Authenticator-App' : 'E-Mail'}).`
+                : 'Das Einmalpasswort ist aus.'}
             </p>
             {status.enabled && !setup ? (
               <div className="form-grid flat">
@@ -191,7 +205,7 @@ export function ProfilePage() {
                   </p>
                 ) : null}
                 <label className="span-2">
-                  Aktueller OTP-Code
+                  Aktueller Einmalpasswort-Code
                   <input
                     className="otp-input"
                     inputMode="numeric"
@@ -228,8 +242,8 @@ export function ProfilePage() {
                 {setup.method === STAFF_OTP_TOTP ? (
                   <>
                     <p>
-                      Scannen Sie den QR-Code mit der Authenticator-App oder geben Sie das Geheimnis
-                      ein.
+                      Scannen Sie den QR-Code mit der Authenticator-App (zeitbasiertes
+                      Einmalpasswort, TOTP) oder geben Sie das Geheimnis ein.
                     </p>
                     {qr ? (
                       <img className="otp-qr" src={qr} alt="QR-Code für die Authenticator-App" />
@@ -241,7 +255,10 @@ export function ProfilePage() {
                     ) : null}
                   </>
                 ) : (
-                  <p>Geben Sie den Code aus der E-Mail ein. OTP wird erst danach aktiv.</p>
+                  <p>
+                    Geben Sie den Code aus der E-Mail ein. Das Einmalpasswort wird erst danach
+                    aktiv.
+                  </p>
                 )}
                 <div className="form-grid flat">
                   <label className="span-2">
@@ -270,7 +287,7 @@ export function ProfilePage() {
                     Abbrechen
                   </button>
                   <button type="submit" className="button" disabled={pending}>
-                    OTP aktivieren
+                    Einmalpasswort aktivieren
                   </button>
                 </div>
               </form>
@@ -289,7 +306,7 @@ export function ProfilePage() {
                     />
                   </label>
                   <label className="span-2">
-                    OTP-Code zum Abschalten
+                    Einmalpasswort-Code zum Abschalten
                     <input
                       className="otp-input"
                       inputMode="numeric"
@@ -304,7 +321,7 @@ export function ProfilePage() {
                 </div>
                 <div className="form-actions">
                   <button type="submit" className="button ghost" disabled={pending}>
-                    OTP abschalten
+                    Einmalpasswort abschalten
                   </button>
                 </div>
               </form>

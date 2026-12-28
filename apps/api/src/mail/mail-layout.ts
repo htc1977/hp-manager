@@ -44,8 +44,8 @@ export function wrapMailHtml(innerHtml: string, layout: MailLayout): string {
 <tr><td align="center" style="padding:24px 12px;">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:${CARD};border:1px solid ${LINE};">
 <tr><td style="padding:24px 28px 12px;border-bottom:1px solid ${LINE};">${header}</td></tr>
-<tr><td style="padding:24px 28px;font-family:Georgia,'Times New Roman',serif;font-size:16px;line-height:1.55;color:${INK};">${innerHtml}</td></tr>
-<tr><td style="padding:16px 28px 24px;border-top:1px solid ${LINE};font-family:Georgia,'Times New Roman',serif;">
+<tr><td style="padding:24px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.55;color:${INK};">${innerHtml}</td></tr>
+<tr><td style="padding:16px 28px 24px;border-top:1px solid ${LINE};font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
 <p style="margin:0 0 10px;font-size:15px;line-height:1.45;color:${INK};">Mit freundlichen Grüßen</p>
 ${footer}
 </td></tr>
@@ -58,7 +58,7 @@ ${footer}
 
 export function mailButton(url: string, label: string): string {
   const href = escapeHtml(url);
-  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:18px 0 8px;"><tr><td style="background:${ACCENT};border-radius:4px;"><a href="${href}" style="display:inline-block;padding:12px 18px;font-family:Georgia,'Times New Roman',serif;font-size:16px;line-height:1.2;color:#ffffff;text-decoration:none;">${escapeHtml(label)}</a></td></tr></table><p style="margin:0 0 12px;font-size:13px;line-height:1.45;color:${MUTED};word-break:break-all;"><a href="${href}" style="color:${ACCENT};">${href}</a></p>`;
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:18px 0 8px;"><tr><td style="background:${ACCENT};border-radius:4px;"><a href="${href}" style="display:inline-block;padding:12px 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.2;color:#ffffff;text-decoration:none;">${escapeHtml(label)}</a></td></tr></table><p style="margin:0 0 12px;font-size:13px;line-height:1.45;color:${MUTED};word-break:break-all;"><a href="${href}" style="color:${ACCENT};">${href}</a></p>`;
 }
 
 export function mailCode(code: string, validity: string): string {

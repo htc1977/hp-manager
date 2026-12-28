@@ -1,9 +1,19 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { DEFAULT_INVOICE_LAYOUT, defaultLayoutFor, mmToPt } from '@hp/shared';
+import {
+  CONTENT_LEFT_MM,
+  DEFAULT_INVOICE_LAYOUT,
+  defaultLayoutFor,
+  layoutError,
+  mmToPt,
+  pageSizeMm,
+  type InvoiceLayout,
+} from '@hp/shared';
+import PDFDocumentKit from 'pdfkit';
 import { pdfPlainText } from '../documents/document-pdf';
-import { renderInvoicePdf, type InvoicePdfInput } from './invoice-pdf';
+import { registerPdfFonts, type PdfFontFiles } from '../documents/pdf-fonts';
+import { columnLayout, renderInvoicePdf, type InvoicePdfInput } from './invoice-pdf';
 
 const sample: InvoicePdfInput = {
   number: 'RE-2026-0001',
@@ -101,7 +111,91 @@ describe('Rechnungs-PDF', () => {
     assert.match(pdf.toString('latin1'), /LiberationSans/);
     assert.equal(pdf.toString('latin1').includes('/BaseFont /Helvetica'), false);
   });
+
+  it('hält jeden Spaltenkopf in der gezeichneten Schrift in seiner Spalte', () => {
+    const uploaded: PdfFontFiles = {
+      regular: readFileSync('/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf'),
+      bold: readFileSync('/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf'),
+      italic: null,
+      boldItalic: null,
+    };
+    const layouts = [DEFAULT_INVOICE_LAYOUT, smallestA4TableLayout()];
+    for (const fontFiles of [null, uploaded]) {
+      for (const layout of layouts) {
+        assert.equal(layout.pageSize, 'a4');
+        assert.equal(layoutError(layout), null);
+        assertHeadersFit(layout, fontFiles);
+      }
+    }
+  });
+
+  it('hält auf DIN A4 die festen Spaltenbreiten unabhängig vom Inhalt', () => {
+    const width = mmToPt(DEFAULT_INVOICE_LAYOUT.contentRightMm - CONTENT_LEFT_MM);
+    const columns = columnLayout(0, width);
+    const expected = [94, 14, 15, 19, 9, 19];
+    expected.forEach((millimetres, index) => {
+      assert.ok(Math.abs((columns[index]?.width ?? 0) - mmToPt(millimetres)) < 0.05);
+    });
+  });
+
+  it('lässt 99.999,99 € einzeilig in der Betragsspalte', () => {
+    const amount = '99.999,99 €';
+    const layouts = [DEFAULT_INVOICE_LAYOUT, smallestA4TableLayout()];
+    for (const layout of layouts) {
+      const width = mmToPt(layout.contentRightMm - CONTENT_LEFT_MM);
+      const columns = columnLayout(0, width);
+      const doc = new PDFDocumentKit({ size: 'A4', margin: 0 });
+      doc.font('Helvetica').fontSize(9);
+      assert.ok(doc.widthOfString(amount) <= (columns[3]?.width ?? 0));
+      assert.ok(doc.widthOfString(amount) <= (columns[5]?.width ?? 0));
+      doc.end();
+    }
+  });
 });
+
+const TABLE_HEADERS: Array<[string, number, 'left' | 'right']> = [
+  ['Beschreibung', 0, 'left'],
+  ['Menge', 1, 'right'],
+  ['Einheit', 2, 'left'],
+  ['Einzelpreis', 3, 'right'],
+  ['USt.', 4, 'right'],
+  ['Netto', 5, 'right'],
+];
+
+function assertHeadersFit(layout: InvoiceLayout, fontFiles: PdfFontFiles | null): void {
+  const width = mmToPt(layout.contentRightMm - CONTENT_LEFT_MM);
+  const columns = columnLayout(0, width);
+  const doc = new PDFDocumentKit({ size: 'A4', margin: 0 });
+  const fonts = registerPdfFonts(doc, fontFiles);
+  doc.font(fonts.bold).fontSize(8);
+  for (const [label, index] of TABLE_HEADERS) {
+    const column = columns[index];
+    assert.ok(column, label);
+    assert.ok(
+      doc.widthOfString(label) <= column.width,
+      `${label} passt nicht in ${column.width.toFixed(2)} pt bei ${layout.pageSize} ${layout.contentRightMm} mm`,
+    );
+  }
+  doc.end();
+}
+
+function smallestA4TableLayout(): InvoiceLayout {
+  const base = defaultLayoutFor('a4');
+  const page = pageSizeMm('a4');
+  const minRight = 150;
+  const minMeta = 80;
+  for (const metaXMm of [base.metaXMm, minMeta]) {
+    for (
+      let right = minRight;
+      right <= page.widthMm;
+      right = Math.round((right + 0.01) * 100) / 100
+    ) {
+      const layout = { ...base, metaXMm, contentRightMm: right };
+      if (layoutError(layout) === null) return layout;
+    }
+  }
+  throw new Error('Keine gültige A4-Tabelle gefunden.');
+}
 
 function addressY(pdf: Buffer): number | null {
   const raw = pdf.toString('latin1');

@@ -43,5 +43,10 @@ describe('Mail-Vorlage', () => {
     assert.match(html, /Öffnen/);
     assert.match(html, /123456/);
     assert.match(html, /Gilt 10 Minuten/);
+    const stack =
+      "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;";
+    assert.equal(html.split(stack).length - 1, 3);
+    assert.equal(html.includes('Georgia'), false);
+    assert.equal(html.includes('Times New Roman'), false);
   });
 });

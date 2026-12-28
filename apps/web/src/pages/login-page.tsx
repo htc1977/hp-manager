@@ -72,7 +72,7 @@ export function LoginPage() {
                 : 'Geben Sie den Code aus der Authenticator-App ein.'}
             </p>
             <label className="mt-4 block text-sm font-semibold" htmlFor="otp">
-              OTP-Code
+              Einmalpasswort-Code
             </label>
             <input
               id="otp"

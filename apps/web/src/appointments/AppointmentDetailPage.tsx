@@ -6,7 +6,7 @@ import {
   type AppointmentRecord,
   type AppointmentWrite,
 } from '@hp/shared';
-import { Link, useLocation, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ApiError, api } from '../api';
 import { useConfirm } from '../components/confirm-dialog';
 import { AppointmentForm } from './AppointmentForm';
@@ -16,6 +16,7 @@ import { auditLines, formatAppointmentRange, formatBerlinDateTime, toBerlinInput
 export function AppointmentDetailPage() {
   const { id } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
   const confirm = useConfirm();
   const flashed = (location.state as { syncWarning?: string | null } | null)?.syncWarning ?? null;
   const [appointment, setAppointment] = useState<AppointmentDetail | null>(null);
@@ -63,6 +64,14 @@ export function AppointmentDetailPage() {
     } finally {
       setBusy(false);
     }
+  }
+
+  function discardEdits() {
+    if (location.key === 'default') {
+      navigate('/termine');
+      return;
+    }
+    navigate(-1);
   }
 
   async function onSave(value: AppointmentWrite) {
@@ -151,6 +160,7 @@ export function AppointmentDetailPage() {
                   excludeId={appointment.id}
                   submitLabel="Speichern"
                   onSubmit={onSave}
+                  onCancel={discardEdits}
                 />
               </div>
               {cancelling ? (

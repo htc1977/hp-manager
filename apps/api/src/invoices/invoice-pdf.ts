@@ -287,8 +287,7 @@ function drawTableHeader(
 ): void {
   const pad = mmToPt(rowPaddingOf(input.layout.rowPaddingMm));
   const y = doc.y;
-  doc.font(input.fonts.bold).fontSize(8).fillColor('#000000');
-  const columns = columnLayout(doc, input.fonts, left, width);
+  const columns = columnLayout(left, width);
   const labels: Array<[string, number, number, 'left' | 'right']> = [
     ['Beschreibung', columns[0].x, columns[0].width, 'left'],
     ['Menge', columns[1].x, columns[1].width, 'right'],
@@ -297,8 +296,9 @@ function drawTableHeader(
     ['USt.', columns[4].x, columns[4].width, 'right'],
     ['Netto', columns[5].x, columns[5].width, 'right'],
   ];
+  doc.font(input.fonts.bold).fontSize(8).fillColor('#000000');
   for (const [label, x, cell, align] of labels) {
-    doc.text(label, x, y + pad, { width: cell, align });
+    doc.text(label, x, y + pad, { width: cell, align, lineBreak: false });
   }
   const lineY = y + pad + 12;
   doc
@@ -315,30 +315,41 @@ function drawTable(
   width: number,
   ensure: (needed: number) => void,
 ): void {
-  const columns = columnLayout(doc, input.fonts, left, width);
+  const columns = columnLayout(left, width);
   const pad = mmToPt(rowPaddingOf(input.layout.rowPaddingMm));
-  doc.font(input.fonts.regular).fontSize(9);
   input.lines.forEach((line, index) => {
+    doc.font(input.fonts.regular).fontSize(9);
     const textHeight = doc.heightOfString(line.text, { width: columns[0].width });
-    ensure(textHeight + pad * 2 + 8);
+    const unit = unitLayout(doc, line.unit, columns[2].width);
+    const rowInner = Math.max(textHeight, unit.height, 11);
+    ensure(rowInner + pad * 2 + 8);
     const y = doc.y;
+    doc.font(input.fonts.regular).fontSize(9);
     doc.text(line.text, columns[0].x, y + pad, { width: columns[0].width });
     const next = doc.y;
-    doc.text(line.quantity, columns[1].x, y + pad, { width: columns[1].width, align: 'right' });
-    doc.text(line.unit, columns[2].x, y + pad, { width: columns[2].width });
+    doc.text(line.quantity, columns[1].x, y + pad, {
+      width: columns[1].width,
+      align: 'right',
+      lineBreak: false,
+    });
+    drawUnit(doc, line.unit, columns[2].x, y + pad, columns[2].width, unit);
+    doc.font(input.fonts.regular).fontSize(9);
     doc.text(euro(line.unitPrice), columns[3].x, y + pad, {
       width: columns[3].width,
       align: 'right',
+      lineBreak: false,
     });
     doc.text(line.vat ? '19 %' : '0 %', columns[4].x, y + pad, {
       width: columns[4].width,
       align: 'right',
+      lineBreak: false,
     });
     doc.text(euro(line.lineNet), columns[5].x, y + pad, {
       width: columns[5].width,
       align: 'right',
+      lineBreak: false,
     });
-    doc.y = Math.max(next, y + textHeight + pad * 2);
+    doc.y = Math.max(next, y + rowInner + pad * 2);
     if (index < input.lines.length - 1) doc.y += 2;
   });
 }
@@ -406,43 +417,59 @@ function drawPayment(
 
 type TableColumn = { x: number; width: number };
 
-/** Spaltenbreiten folgen der Schrift, damit DIN A5 die Beschriftung nicht übereinanderlegt. */
-function columnLayout(
-  doc: PDFKit.PDFDocument,
-  fonts: PdfFonts,
-  left: number,
-  width: number,
-): [TableColumn, TableColumn, TableColumn, TableColumn, TableColumn, TableColumn] {
-  const gap = 6;
-  doc.font(fonts.bold).fontSize(8);
-  const heads = ['Menge', 'Einheit', 'Einzelpreis', 'USt.', 'Netto'];
-  const measured = heads.map((label) => doc.widthOfString(label) + 2);
-  doc.font(fonts.regular).fontSize(9);
-  measured[0] = Math.max(measured[0] ?? 0, doc.widthOfString('9999,999'));
-  measured[1] = Math.max(measured[1] ?? 0, doc.widthOfString('Stück'));
-  measured[2] = Math.max(measured[2] ?? 0, doc.widthOfString('9.999,99 €'));
-  measured[3] = Math.max(measured[3] ?? 0, doc.widthOfString('19 %'));
-  measured[4] = Math.max(measured[4] ?? 0, doc.widthOfString('9.999,99 €'));
-  const numeric = measured.reduce((sum, value) => sum + value, 0) + gap * measured.length;
-  const minDesc = Math.max(120, width * 0.42);
-  const available = Math.max(48, width - minDesc);
-  const scale = numeric > available ? available / numeric : 1;
-  const widths = measured.map((value) => value * scale);
-  const columns: TableColumn[] = [
-    {
-      x: left,
-      width: Math.max(
-        48,
-        width - widths.reduce((sum, value) => sum + value, 0) - gap * widths.length,
-      ),
-    },
-  ];
-  let x = left + (columns[0]?.width ?? 48) + gap;
-  for (const columnWidth of widths) {
+const TABLE_GAP_MM = 2;
+/** Menge, Einheit, Einzelpreis, USt., Netto. Beschreibung erhält den Rest. Maßstab ist DIN A4. */
+const TABLE_FIXED_MM = [14, 15, 19, 9, 19] as const;
+
+type TableColumns = [TableColumn, TableColumn, TableColumn, TableColumn, TableColumn, TableColumn];
+
+/** Feste Spaltenbreiten für DIN A4; nur die Beschreibung nimmt die restliche Tabellenbreite. */
+export function columnLayout(left: number, width: number): TableColumns {
+  const gap = mmToPt(TABLE_GAP_MM);
+  const numeric = TABLE_FIXED_MM.map((value) => mmToPt(value));
+  const desc = Math.max(
+    0,
+    width - numeric.reduce((sum, value) => sum + value, 0) - gap * numeric.length,
+  );
+  const columns: TableColumn[] = [{ x: left, width: desc }];
+  let x = left + desc + gap;
+  for (const columnWidth of numeric) {
     columns.push({ x, width: columnWidth });
     x += columnWidth + gap;
   }
-  return columns as [TableColumn, TableColumn, TableColumn, TableColumn, TableColumn, TableColumn];
+  return columns as TableColumns;
+}
+
+type UnitLayout = { size: number; height: number; wrap: boolean };
+
+/** Lange Einheiten umbrechen nur zwischen Wörtern oder werden kleiner gezeichnet. */
+function unitLayout(doc: PDFKit.PDFDocument, text: string, width: number): UnitLayout {
+  const words = text.split(/\s+/).filter((word) => word.length > 0);
+  const longest = words.reduce((best, word) => (word.length > best.length ? word : best), '');
+  let size = 9;
+  doc.fontSize(size);
+  while (size > 4 && longest.length > 0 && doc.widthOfString(longest) > width) {
+    size -= 0.5;
+    doc.fontSize(size);
+  }
+  const longestFits = longest.length === 0 || doc.widthOfString(longest) <= width;
+  const wrap = longestFits && doc.widthOfString(text) > width;
+  const height = wrap ? doc.heightOfString(text, { width }) : doc.currentLineHeight();
+  doc.fontSize(9);
+  return { size, height, wrap };
+}
+
+function drawUnit(
+  doc: PDFKit.PDFDocument,
+  text: string,
+  x: number,
+  y: number,
+  width: number,
+  layout: UnitLayout,
+): void {
+  doc.fontSize(layout.size);
+  doc.text(text, x, y, { width, lineBreak: layout.wrap });
+  doc.fontSize(9);
 }
 
 function euro(amount: string): string {

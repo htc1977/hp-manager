@@ -10,12 +10,14 @@ export function PatientDeletionPanel({
   deletion,
   onChanged,
   onError,
+  noticeOnly = false,
 }: {
   patientId: number;
   patientName: string;
   deletion: PatientDeletion | null;
   onChanged: () => void;
   onError: (message: string) => void;
+  noticeOnly?: boolean;
 }) {
   const { user } = useAuth();
   const confirm = useConfirm();
@@ -55,14 +57,15 @@ export function PatientDeletionPanel({
   }
 
   if (!deletion) {
+    if (noticeOnly) return null;
     return (
-      <div className="form-actions">
-        <button type="button" className="button danger" onClick={request}>
-          Löschung vormerken
-        </button>
-      </div>
+      <button type="button" className="button danger" onClick={request}>
+        Löschung vormerken
+      </button>
     );
   }
+
+  if (!noticeOnly) return null;
 
   return (
     <div className="banner note">

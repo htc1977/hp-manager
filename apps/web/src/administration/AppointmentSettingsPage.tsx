@@ -18,6 +18,7 @@ import {
 } from '@hp/shared';
 import { toast } from 'sonner';
 import { ApiError, api } from '../api';
+import { TimeField } from '../components/time-field';
 
 const EMPTY: AppointmentSettings = {
   defaultDurationMinutes: APPOINTMENT_DEFAULT_DURATION_MINUTES,
@@ -37,6 +38,7 @@ export function AppointmentSettingsPage() {
   const [saving, setSaving] = useState(false);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [hourErrors, setHourErrors] = useState<Record<string, string>>({});
   const timer = useRef<number | null>(null);
 
   useEffect(() => {
@@ -118,13 +120,22 @@ export function AppointmentSettingsPage() {
     }, 250);
   }
 
-  function saveHours(calendarHours: CalendarDayHours[]) {
+  function saveHours(calendarHours: CalendarDayHours[], fieldKey?: string): string | null {
     const problem = calendarHoursError(calendarHours);
     if (problem) {
-      setError(problem);
-      return;
+      if (fieldKey) setHourErrors((current) => ({ ...current, [fieldKey]: problem }));
+      else setError(problem);
+      return problem;
+    }
+    if (fieldKey) {
+      setHourErrors((current) => {
+        const next = { ...current };
+        delete next[fieldKey];
+        return next;
+      });
     }
     void save({ ...settings, calendarHours });
+    return null;
   }
 
   async function saveCapacity() {
@@ -275,38 +286,34 @@ export function AppointmentSettingsPage() {
                 />{' '}
                 geschlossen
               </label>
-              <label>
-                Beginn
-                <input
-                  type="time"
-                  value={day.start}
-                  disabled={!ready || saving || day.closed}
-                  onChange={(event) =>
-                    saveHours(
-                      settings.calendarHours.map((item) =>
-                        item.weekday === day.weekday
-                          ? { ...item, start: event.target.value }
-                          : item,
-                      ),
-                    )
-                  }
-                />
-              </label>
-              <label>
-                Ende
-                <input
-                  type="time"
-                  value={day.end}
-                  disabled={!ready || saving || day.closed}
-                  onChange={(event) =>
-                    saveHours(
-                      settings.calendarHours.map((item) =>
-                        item.weekday === day.weekday ? { ...item, end: event.target.value } : item,
-                      ),
-                    )
-                  }
-                />
-              </label>
+              <TimeField
+                label="Beginn"
+                value={day.start}
+                disabled={!ready || saving || day.closed}
+                error={hourErrors[`${day.weekday}-start`] ?? null}
+                onCommit={(start) =>
+                  saveHours(
+                    settings.calendarHours.map((item) =>
+                      item.weekday === day.weekday ? { ...item, start } : item,
+                    ),
+                    `${day.weekday}-start`,
+                  )
+                }
+              />
+              <TimeField
+                label="Ende"
+                value={day.end}
+                disabled={!ready || saving || day.closed}
+                error={hourErrors[`${day.weekday}-end`] ?? null}
+                onCommit={(end) =>
+                  saveHours(
+                    settings.calendarHours.map((item) =>
+                      item.weekday === day.weekday ? { ...item, end } : item,
+                    ),
+                    `${day.weekday}-end`,
+                  )
+                }
+              />
             </fieldset>
           ))}
         </div>

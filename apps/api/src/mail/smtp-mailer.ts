@@ -2,7 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import type { AppConfig } from '@hp/shared';
+import { DEFAULT_BRANDING_COLORS, type AppConfig } from '@hp/shared';
 import nodemailer from 'nodemailer';
 import { brandingDir } from '../admin/branding-logo';
 import { logoPng } from '../admin/logo-png';
@@ -10,7 +10,13 @@ import { passwordResetMail } from '../auth/password';
 import { APP_CONFIG } from '../config/app-config';
 import { withDatabase } from '../prisma/database';
 import { PrismaService } from '../prisma/prisma.service';
-import { MAIL_LOGO_CID, wrapMailHtml, type MailLayout, type MailPractice } from './mail-layout';
+import {
+  MAIL_LOGO_CID,
+  wrapMailHtml,
+  type MailColors,
+  type MailLayout,
+  type MailPractice,
+} from './mail-layout';
 import { SmtpAccess, type SmtpConnection } from './smtp-access';
 
 function transportOptions(account: SmtpConnection) {
@@ -158,11 +164,30 @@ export class SmtpMailer {
   }
 
   private async layout(): Promise<MailLayout> {
-    const [practice, logo] = await Promise.all([
+    const [practice, logo, colors] = await Promise.all([
       this.practice(),
       logoPng(brandingDir(this.config.paths.data)),
+      this.colors(),
     ]);
-    return { practice, logoCid: logo ? MAIL_LOGO_CID : null };
+    return { practice, logoCid: logo ? MAIL_LOGO_CID : null, colors };
+  }
+
+  private colors(): Promise<MailColors> {
+    return withDatabase(async () => {
+      try {
+        const row = await this.prisma.appSetting.findUnique({ where: { singleton: 1 } });
+        if (!row) return { ...DEFAULT_BRANDING_COLORS };
+        return {
+          paper: row.colorPaper,
+          card: row.colorCard,
+          ink: row.colorInk,
+          accent: row.colorAccent,
+          line: row.colorLine,
+        };
+      } catch {
+        return { ...DEFAULT_BRANDING_COLORS };
+      }
+    });
   }
 
   private practice(): Promise<MailPractice> {

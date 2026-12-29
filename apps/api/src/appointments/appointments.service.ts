@@ -20,7 +20,6 @@ import {
   type AppointmentTaskItem,
   type AppointmentTaskKind,
   type AppointmentTaskListResponse,
-  occupyingRange,
 } from '@hp/shared';
 import { Prisma, type Appointment } from '@prisma/client';
 import { CaldavConflictError } from '../caldav/caldav-client';
@@ -92,15 +91,28 @@ export class AppointmentsService {
         },
         orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
       });
+      const own = await this.prisma.appointment.findMany({
+        select: {
+          uid: true,
+          title: true,
+          startsAt: true,
+          endsAt: true,
+          proposedStartsAt: true,
+          proposedEndsAt: true,
+        },
+      });
+      const ownUids = new Set(own.map((row) => row.uid));
       return {
         items: rows.map(toCalendarItem).filter((item) => item !== null),
-        external: external.map((row) => ({
-          id: row.id,
-          title: row.title,
-          startsAt: row.startsAt.toISOString(),
-          endsAt: row.endsAt.toISOString(),
-          allDay: row.allDay,
-        })),
+        external: external
+          .filter((row) => !isOwnExternal(row, own, ownUids))
+          .map((row) => ({
+            id: row.id,
+            title: row.title,
+            startsAt: row.startsAt.toISOString(),
+            endsAt: row.endsAt.toISOString(),
+            allDay: row.allDay,
+          })),
       };
     });
   }
@@ -496,23 +508,13 @@ function calendarWhere(query: AppointmentCalendarQuery): Prisma.AppointmentWhere
     status: { not: 'externally_deleted' },
     OR: [
       {
-        status: { not: 'externally_changed' },
         startsAt: { lt: query.to },
         endsAt: { gt: query.from },
       },
       {
         status: 'externally_changed',
-        OR: [
-          {
-            proposedStartsAt: { not: null, lt: query.to },
-            proposedEndsAt: { not: null, gt: query.from },
-          },
-          {
-            OR: [{ proposedStartsAt: null }, { proposedEndsAt: null }],
-            startsAt: { lt: query.to },
-            endsAt: { gt: query.from },
-          },
-        ],
+        proposedStartsAt: { not: null, lt: query.to },
+        proposedEndsAt: { not: null, gt: query.from },
       },
     ],
   };
@@ -528,25 +530,21 @@ function toCalendarItem(row: AppointmentRow): AppointmentCalendarItem | null {
       startsAt: row.startsAt.toISOString(),
       endsAt: row.endsAt.toISOString(),
       status: 'cancelled',
+      proposedStartsAt: null,
+      proposedEndsAt: null,
     };
   }
-  const occupying = occupyingRange({
-    status: row.status as AppointmentStatus,
-    startsAt: row.startsAt.toISOString(),
-    endsAt: row.endsAt.toISOString(),
-    proposedStartsAt: row.proposedStartsAt?.toISOString() ?? null,
-    proposedEndsAt: row.proposedEndsAt?.toISOString() ?? null,
-  });
-  if (!occupying) return null;
-  if (occupying.startsAt.getTime() >= occupying.endsAt.getTime()) return null;
+  if (row.startsAt.getTime() >= row.endsAt.getTime()) return null;
   return {
     id: row.id,
     patientId: row.patientId,
     patientName: row.patient.name,
     title: row.title,
-    startsAt: occupying.startsAt.toISOString(),
-    endsAt: occupying.endsAt.toISOString(),
+    startsAt: row.startsAt.toISOString(),
+    endsAt: row.endsAt.toISOString(),
     status: row.status as AppointmentStatus,
+    proposedStartsAt: row.proposedStartsAt?.toISOString() ?? null,
+    proposedEndsAt: row.proposedEndsAt?.toISOString() ?? null,
   };
 }
 
@@ -671,4 +669,37 @@ function jsonRecord(value: Prisma.JsonValue): Record<string, string | null> | nu
     }
   }
   return record;
+}
+
+const OWN_UID = /^hp-.+@praxis$/i;
+
+function isOwnExternal(
+  row: { uid: string; title: string; startsAt: Date; endsAt: Date },
+  own: Array<{
+    uid: string;
+    title: string;
+    startsAt: Date;
+    endsAt: Date;
+    proposedStartsAt: Date | null;
+    proposedEndsAt: Date | null;
+  }>,
+  ownUids: Set<string>,
+): boolean {
+  if (OWN_UID.test(row.uid) || ownUids.has(row.uid)) return true;
+  const title = row.title.trim();
+  return own.some((item) => {
+    if (item.title.trim() !== title) return false;
+    if (
+      item.startsAt.getTime() === row.startsAt.getTime() &&
+      item.endsAt.getTime() === row.endsAt.getTime()
+    ) {
+      return true;
+    }
+    return (
+      item.proposedStartsAt !== null &&
+      item.proposedEndsAt !== null &&
+      item.proposedStartsAt.getTime() === row.startsAt.getTime() &&
+      item.proposedEndsAt.getTime() === row.endsAt.getTime()
+    );
+  });
 }

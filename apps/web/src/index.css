@@ -12,6 +12,7 @@
   --color-chart-treatment: #8a5a2a;
   --color-week-event: #efe4d4;
   --color-week-external: #d6e4f0;
+  --color-muted: #4a433c;
 }
 
 body {
@@ -60,7 +61,7 @@ body {
 }
 
 .muted {
-  color: #6f655b;
+  color: var(--color-muted);
 }
 
 .button {
@@ -92,7 +93,7 @@ body {
 
 .table-wrap {
   overflow-x: auto;
-  background: #fff;
+  background: var(--color-card);
   border: 1px solid var(--color-line);
   border-radius: 0.5rem;
 }
@@ -176,20 +177,16 @@ table.data td.pre {
 }
 
 .banner.note {
-  background: #eef4ea;
-  color: #24533a;
+  background: color-mix(in srgb, var(--color-accent) 16%, var(--color-card));
+  color: var(--color-ink);
+  border: 1px solid color-mix(in srgb, var(--color-accent) 28%, var(--color-line));
 }
 
 .banner.debug {
   margin: 0;
   border-radius: 0;
-  background: #f4ead2;
-  color: #6a4b16;
-}
-
-.banner.note {
-  background: #f4ead2;
-  color: #6a4b16;
+  background: color-mix(in srgb, var(--color-accent) 16%, var(--color-card));
+  color: var(--color-ink);
 }
 
 .head-actions {
@@ -213,7 +210,7 @@ table.data td.pre {
   border: 0;
   border-radius: 0.35rem;
   background: transparent;
-  color: #6f655b;
+  color: var(--color-muted);
   cursor: pointer;
 }
 
@@ -270,7 +267,7 @@ td.actions {
   border: 1px solid var(--color-line);
   border-radius: 0.35rem;
   padding: 0.45rem 0.55rem;
-  background: #fff;
+  background: var(--color-card);
   font: inherit;
 }
 
@@ -280,7 +277,7 @@ td.actions {
   padding: 0.15rem;
   border: 1px solid var(--color-line);
   border-radius: 0.35rem;
-  background: #fff;
+  background: var(--color-card);
   cursor: pointer;
 }
 
@@ -350,7 +347,7 @@ input.otp-input {
 }
 
 .panel {
-  background: #fff;
+  background: var(--color-card);
   border: 1px solid var(--color-line);
   border-radius: 0.5rem;
   padding: 1rem 1.1rem 1rem;
@@ -376,7 +373,7 @@ dialog.modal {
   border: 0;
   border-radius: 0.6rem;
   padding: 0 0 0.4rem;
-  background: #fff;
+  background: var(--color-card);
   color: inherit;
   box-shadow: 0 18px 50px rgba(36, 28, 22, 0.25);
 }
@@ -459,7 +456,7 @@ a.row-link:hover,
   border: 1px solid var(--color-line);
   border-radius: 0.35rem;
   padding: 0.45rem 0.55rem;
-  background: #fff;
+  background: var(--color-card);
   font: inherit;
 }
 
@@ -492,7 +489,7 @@ a.row-link:hover,
   border: 1px solid var(--color-line);
   border-radius: 0.35rem;
   padding: 0 0.25rem 0 0.55rem;
-  background: #fff;
+  background: var(--color-card);
 }
 
 .picker-chosen .button {
@@ -514,7 +511,7 @@ a.row-link:hover,
   margin: 0.25rem 0 0;
   padding: 0.25rem;
   list-style: none;
-  background: #fff;
+  background: var(--color-card);
   border: 1px solid var(--color-line);
   border-radius: 0.35rem;
   max-height: 16rem;
@@ -576,7 +573,7 @@ a.row-link:hover,
 }
 
 .markdown {
-  background: #fff;
+  background: var(--color-card);
   border: 1px solid var(--color-line);
   border-radius: 0.5rem;
   padding: 0.4rem 1.1rem 0.9rem;
@@ -705,7 +702,7 @@ a.text-link {
 }
 
 .facts dt {
-  color: #6f655b;
+  color: var(--color-muted);
   font-size: 0.85rem;
 }
 
@@ -728,7 +725,7 @@ a.text-link {
   border: 1px solid var(--color-line);
   border-radius: 0.5rem;
   padding: 0.75rem 0.9rem 0.2rem;
-  background: #fff;
+  background: var(--color-card);
 }
 
 .field-card-head {
@@ -769,7 +766,7 @@ fieldset.choice legend {
 }
 
 .chart {
-  background: #fff;
+  background: var(--color-card);
   border: 1px solid var(--color-line);
   border-radius: 0.5rem;
   padding: 0.9rem 1rem 0.6rem;
@@ -792,7 +789,7 @@ fieldset.choice legend {
   border-collapse: collapse;
   margin-top: 0.45rem;
   font-size: 0.75rem;
-  color: #6f655b;
+  color: var(--color-muted);
 }
 
 .chart-data th,
@@ -810,7 +807,7 @@ fieldset.plain-fields {
 }
 
 .kpi {
-  background: #fff;
+  background: var(--color-card);
   border: 1px solid var(--color-line);
   border-radius: 0.5rem;
   padding: 0.9rem 1rem;
@@ -831,7 +828,7 @@ fieldset.plain-fields {
   list-style: none;
   margin: 0;
   padding: 0;
-  background: #fff;
+  background: var(--color-card);
   border: 1px solid var(--color-line);
   border-radius: 0.5rem;
 }
@@ -854,7 +851,7 @@ fieldset.plain-fields {
   border: 1px solid var(--color-line);
   border-radius: 0.45rem;
   overflow: hidden;
-  background: #fff;
+  background: var(--color-card);
   margin-bottom: 0.8rem;
 }
 
@@ -1133,7 +1130,7 @@ fieldset.plain-fields {
 .portal-footer {
   width: min(40rem, 100%);
   margin: 2rem auto 0;
-  color: #5c564e;
+  color: var(--color-muted);
   font-size: 0.92rem;
   text-align: center;
 }
@@ -1192,7 +1189,7 @@ fieldset.plain-fields {
   padding: 0.35rem 0.8rem;
   border: 1px solid var(--color-line);
   border-radius: 999px;
-  background: #fff;
+  background: var(--color-card);
   color: inherit;
   text-decoration: none;
   font-weight: 600;
@@ -1225,7 +1222,7 @@ fieldset.plain-fields {
   border: 1px solid var(--color-line);
   border-radius: 0.35rem;
   padding: 0.45rem 0.6rem;
-  background: #fff;
+  background: var(--color-card);
 }
 
 .portal-form input[name='code'] {
@@ -1264,7 +1261,7 @@ fieldset.plain-fields {
   flex-direction: column;
   gap: 0.55rem;
   padding: 0.85rem 0.9rem;
-  background: #fff;
+  background: var(--color-card);
   border: 1px solid var(--color-line);
   border-radius: 0.5rem;
 }
@@ -1320,7 +1317,7 @@ fieldset.plain-fields {
   flex-direction: column;
   gap: 0.2rem;
   padding: 0.85rem 0.9rem;
-  background: #fff;
+  background: var(--color-card);
   border: 1px solid var(--color-line);
   border-radius: 0.5rem;
   color: inherit;
@@ -1359,7 +1356,7 @@ fieldset.plain-fields {
 }
 
 tr.diff-changed {
-  background: #fff6df;
+  background: color-mix(in srgb, var(--color-accent) 14%, var(--color-card));
 }
 
 @media (min-width: 720px) {
@@ -1370,7 +1367,7 @@ tr.diff-changed {
 
 .app-version {
   margin: 0.85rem 0 0;
-  color: rgb(28 25 21 / 55%);
+  color: var(--color-muted);
   font-size: 0.75rem;
   text-align: center;
 }
@@ -1422,10 +1419,11 @@ tr.diff-changed {
   width: min(28rem, 100%);
   border: 1px dashed #c8b8a4;
   border-radius: 0.5rem;
-  background: #fff;
+  background: var(--color-card);
   padding: 1rem;
   text-align: center;
   cursor: pointer;
+  position: relative;
 }
 
 .drop-zone[aria-disabled='true'] {
@@ -1474,7 +1472,7 @@ tr.diff-changed {
   align-items: center;
   justify-content: center;
   padding: 0.4rem;
-  color: #6f655b;
+  color: var(--color-muted);
   font-size: 0.72rem;
   line-height: 1.25;
   text-align: center;
@@ -1514,7 +1512,12 @@ tr.diff-changed {
 
 .drop-zone.is-hot {
   border-color: var(--color-accent);
-  background: #fbf6ef;
+  background: color-mix(in srgb, var(--color-accent) 10%, var(--color-card));
+}
+
+.drop-zone-file {
+  font-size: 0.82rem;
+  color: var(--color-ink);
 }
 
 .drop-zone-label {
@@ -1777,7 +1780,7 @@ td.excerpt {
   padding: 0.9rem 1rem;
   border: 1px solid var(--color-line);
   border-radius: 0.5rem;
-  background: #fff;
+  background: var(--color-card);
 }
 
 .field-card-actions {
@@ -1862,7 +1865,7 @@ a.kpi-link {
   border: 1px solid var(--color-line);
   border-radius: 0.35rem;
   padding: 0.45rem 0.55rem;
-  background: #fff;
+  background: var(--color-card);
   font: inherit;
   min-height: 2.45rem;
 }
@@ -1879,7 +1882,7 @@ a.kpi-link {
 
 .week-day-tab {
   border: 1px solid var(--color-line);
-  background: #fff;
+  background: var(--color-card);
   border-radius: 0.35rem;
   padding: 0.35rem 0.55rem;
   font: inherit;
@@ -1896,7 +1899,7 @@ a.kpi-link {
   overflow-x: auto;
   border: 1px solid var(--color-line);
   border-radius: 0.5rem;
-  background: #fff;
+  background: var(--color-card);
 }
 
 .week-grid {
@@ -1921,7 +1924,7 @@ a.kpi-link {
   font-size: 0.8rem;
   font-weight: 650;
   border-bottom: 1px solid var(--color-line);
-  background: #fbf7f2;
+  background: color-mix(in srgb, var(--color-paper) 70%, var(--color-card));
 }
 
 .week-hour {
@@ -1929,8 +1932,8 @@ a.kpi-link {
   padding: 0.1rem 0.25rem 0 0;
   text-align: right;
   font-size: 0.72rem;
-  color: #6f655b;
-  border-bottom: 1px solid #f0e8de;
+  color: var(--color-muted);
+  border-bottom: 1px solid var(--color-line);
 }
 
 .week-body {
@@ -1949,7 +1952,7 @@ a.kpi-link {
 
 .week-slot:hover,
 .week-slot:focus-visible {
-  background: #f4ead2;
+  background: color-mix(in srgb, var(--color-accent) 12%, var(--color-card));
 }
 
 .week-event,
@@ -1980,7 +1983,31 @@ a.kpi-link {
   background: var(--color-week-external);
   color: #1d3a52;
   border-color: #9bb8d0;
+  pointer-events: auto;
+  cursor: default;
+}
+
+.week-event.changed {
+  border-style: dashed;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 45%, transparent);
+}
+
+.week-event.proposed {
+  background: color-mix(in srgb, var(--color-week-event) 55%, transparent);
+  border-style: dashed;
+  opacity: 0.72;
   pointer-events: none;
+}
+
+.week-event.compact {
+  padding: 0.05rem 0.2rem;
+}
+
+.week-event em {
+  display: block;
+  font-style: normal;
+  font-size: 0.64rem;
+  font-weight: 650;
 }
 
 .week-col.closed,
@@ -2070,4 +2097,27 @@ a.kpi-link {
   .week-col.active {
     display: block;
   }
+}
+
+.field-error {
+  color: #8d3b32;
+  font-size: 0.8rem;
+}
+
+.patient-documents {
+  display: grid;
+  gap: 1.4rem;
+}
+
+.patient-section h2,
+.patient-section h3 {
+  margin: 0 0 0.7rem;
+}
+
+.patient-section .form-grid.flat {
+  margin-bottom: 0.7rem;
+}
+
+.page-head .head-actions {
+  align-items: center;
 }

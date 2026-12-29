@@ -49,6 +49,17 @@ export function eventHref(calendarUrl: string, uid: string): string {
   return base.toString();
 }
 
+/** Vergleichsschlüssel für CalDAV-Pfade, unabhängig von Host, Kodierung und Schrägstrich. */
+export function calendarHrefKey(href: string): string {
+  const trimmed = href.trim();
+  try {
+    const url = new URL(trimmed, 'https://calendar.invalid');
+    return decodeURIComponent(url.pathname).replace(/\/+$/, '').toLowerCase();
+  } catch {
+    return trimmed.replace(/\/+$/, '').toLowerCase();
+  }
+}
+
 export class CaldavClient {
   async test(connection: CaldavConnection): Promise<{ displayName: string }> {
     const response = await this.request(connection, connection.calendarUrl, {

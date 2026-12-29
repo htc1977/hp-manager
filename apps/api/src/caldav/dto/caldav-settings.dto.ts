@@ -1,5 +1,6 @@
-import { Transform } from 'class-transformer';
-import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { IsBoolean, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { CALDAV_LOOKBACK_DAYS } from '@hp/shared';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
@@ -28,6 +29,11 @@ export class CaldavSettingsDto {
   @IsString({ message: 'Das Passwort ist ungültig.' })
   @MaxLength(200, { message: 'Das Passwort ist zu lang.' })
   password!: string | null;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsIn([...CALDAV_LOOKBACK_DAYS], { message: 'Der Rückblick-Zeitraum ist ungültig.' })
+  lookbackDays?: number;
 }
 
 export class CaldavJobDto {

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import type { SessionListItem } from '@hp/shared';
+import { canIssueInvoices, type SessionListItem } from '@hp/shared';
 import { Link } from 'react-router';
 import { ApiError, api } from '../api';
+import { useAuth } from '../auth/auth-context';
 import { formatGermanDate } from '../patients/format';
 import { SessionBillingSwitch } from './SessionBillingSwitch';
 import { formatSessionTiming } from './format';
@@ -11,6 +12,9 @@ export function PatientSessions({ patientId }: { patientId: number }) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
+  const [selected, setSelected] = useState<number[]>([]);
+  const { user } = useAuth();
+  const canIssue = user ? canIssueInvoices(user.role) : false;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -35,15 +39,34 @@ export function PatientSessions({ patientId }: { patientId: number }) {
     <section id="sitzungen">
       <div className="page-head">
         <h2>Sitzungen</h2>
-        <Link className="button" to={`/patienten/${patientId}/sitzungen/neu`}>
-          Sitzung anlegen
-        </Link>
+        <div className="form-actions">
+          {canIssue ? (
+            <Link
+              className={selected.length === 0 ? 'button ghost' : 'button'}
+              to={
+                selected.length === 0
+                  ? '/rechnungen/neu'
+                  : `/rechnungen/neu?patientId=${patientId}&sessions=${selected.join(',')}`
+              }
+              aria-disabled={selected.length === 0}
+              onClick={(event) => {
+                if (selected.length === 0) event.preventDefault();
+              }}
+            >
+              Rechnung erstellen
+            </Link>
+          ) : null}
+          <Link className="button" to={`/patienten/${patientId}/sitzungen/neu`}>
+            Sitzung anlegen
+          </Link>
+        </div>
       </div>
       {error ? <p className="banner error">{error}</p> : null}
       <div className="table-wrap">
         <table className="data">
           <thead>
             <tr>
+              {canIssue ? <th>Auswahl</th> : null}
               <th>Datum</th>
               <th>Zeit</th>
               <th>Inhalt</th>
@@ -53,6 +76,24 @@ export function PatientSessions({ patientId }: { patientId: number }) {
           <tbody>
             {(items ?? []).map((session) => (
               <tr key={session.id}>
+                {canIssue ? (
+                  <td>
+                    {session.billingStatus === 'unbilled' ? (
+                      <input
+                        type="checkbox"
+                        checked={selected.includes(session.id)}
+                        aria-label={`Sitzung vom ${formatGermanDate(session.date)} auswählen`}
+                        onChange={(event) =>
+                          setSelected((current) =>
+                            event.target.checked
+                              ? [...current, session.id]
+                              : current.filter((id) => id !== session.id),
+                          )
+                        }
+                      />
+                    ) : null}
+                  </td>
+                ) : null}
                 <td>
                   <Link className="row-link" to={`/patienten/${patientId}/sitzungen/${session.id}`}>
                     {formatGermanDate(session.date)}
@@ -72,7 +113,7 @@ export function PatientSessions({ patientId }: { patientId: number }) {
             ))}
             {!loading && (items?.length ?? 0) === 0 ? (
               <tr>
-                <td colSpan={4} className="muted">
+                <td colSpan={canIssue ? 5 : 4} className="muted">
                   Noch keine Sitzungen.
                 </td>
               </tr>

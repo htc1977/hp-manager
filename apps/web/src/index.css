@@ -7,6 +7,11 @@
   --color-accent: #8a5a2a;
   --color-line: #e4dcd0;
   --color-card: #fffcf8;
+  --color-chart-revenue: #8a5a2a;
+  --color-chart-util: #2f6b4f;
+  --color-chart-treatment: #8a5a2a;
+  --color-week-event: #efe4d4;
+  --color-week-external: #d6e4f0;
 }
 
 body {
@@ -77,7 +82,12 @@ body {
 .button.ghost {
   background: transparent;
   color: var(--color-ink);
-  border: 1px solid #d9cfc2;
+  border: 1px solid var(--color-line);
+}
+
+.button.danger {
+  background: #8d3b32;
+  color: #fff;
 }
 
 .table-wrap {
@@ -254,7 +264,7 @@ td.actions {
   grid-column: span 2;
 }
 
-.form-grid input:not([type='radio']):not([type='checkbox']),
+.form-grid input:not([type='radio']):not([type='checkbox']):not([type='color']),
 .form-grid select,
 .form-grid textarea {
   border: 1px solid var(--color-line);
@@ -262,6 +272,40 @@ td.actions {
   padding: 0.45rem 0.55rem;
   background: #fff;
   font: inherit;
+}
+
+.form-grid input[type='color'] {
+  width: 3.4rem;
+  height: 2.2rem;
+  padding: 0.15rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.35rem;
+  background: #fff;
+  cursor: pointer;
+}
+
+.form-grid label:has(> input[type='checkbox']),
+.form-grid label:has(> input[type='radio']),
+.billing-mode label {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.billing-mode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem 1.2rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.billing-mode legend {
+  width: 100%;
+  padding: 0;
+  font-size: 0.85rem;
+  color: #4e463e;
 }
 
 .form-grid textarea {
@@ -1772,7 +1816,7 @@ td.excerpt {
 .treatment-bar {
   display: block;
   height: 100%;
-  background: #8a5a2a;
+  background: var(--color-chart-treatment);
 }
 
 .treatment-count {
@@ -1927,9 +1971,57 @@ a.kpi-link {
 }
 
 .week-event {
-  background: #efe4d4;
+  background: var(--color-week-event);
   color: #3d2f22;
   border: 1px solid #d9c4a8;
+}
+
+.week-event.external {
+  background: var(--color-week-external);
+  color: #1d3a52;
+  border-color: #9bb8d0;
+  pointer-events: none;
+}
+
+.week-col.closed,
+.week-slot.muted {
+  background: #efeae3;
+}
+
+.week-legend {
+  display: flex;
+  gap: 1rem;
+  margin: 0.4rem 0 0.8rem;
+}
+
+.week-legend span::before {
+  content: '';
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  margin-right: 0.35rem;
+  border-radius: 0.2rem;
+  vertical-align: -0.1rem;
+}
+
+.week-legend .practice::before {
+  background: var(--color-week-event);
+}
+
+.week-legend .external::before {
+  background: var(--color-week-external);
+}
+
+.patient-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 1rem 0;
+}
+
+.patient-tabs button[aria-selected='true'] {
+  background: var(--color-accent);
+  color: #fff;
 }
 
 .week-event strong,

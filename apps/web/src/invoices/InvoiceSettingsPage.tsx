@@ -19,6 +19,9 @@ const EMPTY: InvoiceSettings = {
   numberPattern: DEFAULT_INVOICE_NUMBER_PATTERN,
   numberStart: DEFAULT_INVOICE_NUMBER_START,
   fontId: null,
+  sessionBillingMode: 'flat',
+  defaultSessionPrice: null,
+  defaultHourlyRate: null,
 };
 
 export function InvoiceSettingsPage() {
@@ -125,6 +128,54 @@ export function InvoiceSettingsPage() {
           onChange={(zugferdEnabled) => save({ ...settings, zugferdEnabled })}
         />
       </div>
+      <form
+        className="panel"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const data = new FormData(event.currentTarget);
+          void save({
+            ...settings,
+            sessionBillingMode: data.get('sessionBillingMode') === 'time' ? 'time' : 'flat',
+            defaultSessionPrice: String(data.get('defaultSessionPrice') ?? '').trim() || null,
+            defaultHourlyRate: String(data.get('defaultHourlyRate') ?? '').trim() || null,
+          });
+        }}
+      >
+        <div className="form-grid flat">
+          <label>
+            Standard-Abrechnungsart für Sitzungen
+            <select
+              name="sessionBillingMode"
+              defaultValue={settings.sessionBillingMode}
+              key={`mode-${settings.sessionBillingMode}`}
+            >
+              <option value="flat">Pauschal</option>
+              <option value="time">Nach Zeit</option>
+            </select>
+          </label>
+          <label>
+            Standardpreis je Sitzung (netto)
+            <input
+              name="defaultSessionPrice"
+              defaultValue={settings.defaultSessionPrice ?? ''}
+              key={`flat-${settings.defaultSessionPrice ?? ''}`}
+              inputMode="decimal"
+            />
+          </label>
+          <label>
+            Standard-Stundensatz (netto)
+            <input
+              name="defaultHourlyRate"
+              defaultValue={settings.defaultHourlyRate ?? ''}
+              key={`hour-${settings.defaultHourlyRate ?? ''}`}
+              inputMode="decimal"
+            />
+          </label>
+        </div>
+        <button className="button" type="submit" disabled={!ready || saving}>
+          Abrechnung speichern
+        </button>
+      </form>
       <form className="panel" onSubmit={onNumbering}>
         <div className="form-grid flat">
           <label>

@@ -1,4 +1,9 @@
-import { DEFAULT_APP_TITLE, type PublicBranding } from '@hp/shared';
+import {
+  DEFAULT_APP_TITLE,
+  DEFAULT_BRANDING_COLORS,
+  type BrandingColors,
+  type PublicBranding,
+} from '@hp/shared';
 import {
   createContext,
   useCallback,
@@ -20,6 +25,7 @@ export type Branding = {
   practiceCity: string;
   practiceEmail: string;
   practicePhone: string;
+  colors: BrandingColors;
   refresh: () => void;
 };
 
@@ -30,22 +36,40 @@ export function logoSrc(branding: Pick<Branding, 'logoPresent' | 'logoVersion'>)
   return `/api/branding/logo?v=${encodeURIComponent(branding.logoVersion)}`;
 }
 
+export function applyBrandingColors(colors: BrandingColors) {
+  const root = document.documentElement;
+  root.style.setProperty('--color-paper', colors.paper);
+  root.style.setProperty('--color-card', colors.card);
+  root.style.setProperty('--color-ink', colors.ink);
+  root.style.setProperty('--color-accent', colors.accent);
+  root.style.setProperty('--color-line', colors.line);
+  root.style.setProperty('--color-chart-revenue', colors.chartRevenue);
+  root.style.setProperty('--color-chart-util', colors.chartUtil);
+  root.style.setProperty('--color-chart-treatment', colors.chartTreatment);
+  root.style.setProperty('--color-week-event', colors.weekEvent);
+  root.style.setProperty('--color-week-external', colors.weekExternal);
+}
+
+const EMPTY_BRAND: Omit<Branding, 'refresh'> = {
+  appTitle: DEFAULT_APP_TITLE,
+  logoPresent: false,
+  logoVersion: null,
+  practiceName: '',
+  practiceStreet: '',
+  practicePostalCode: '',
+  practiceCity: '',
+  practiceEmail: '',
+  practicePhone: '',
+  colors: { ...DEFAULT_BRANDING_COLORS },
+};
+
 export function BrandingProvider({ children }: { children: ReactNode }) {
-  const [brand, setBrand] = useState({
-    appTitle: DEFAULT_APP_TITLE,
-    logoPresent: false,
-    logoVersion: null as string | null,
-    practiceName: '',
-    practiceStreet: '',
-    practicePostalCode: '',
-    practiceCity: '',
-    practiceEmail: '',
-    practicePhone: '',
-  });
+  const [brand, setBrand] = useState(EMPTY_BRAND);
 
   const refresh = useCallback(() => {
     api<PublicBranding>('/api/branding')
       .then((row) => {
+        const colors = row.colors ?? { ...DEFAULT_BRANDING_COLORS };
         setBrand({
           appTitle: row.appTitle || DEFAULT_APP_TITLE,
           logoPresent: row.logoPresent,
@@ -56,7 +80,9 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
           practiceCity: row.practiceCity ?? '',
           practiceEmail: row.practiceEmail ?? '',
           practicePhone: row.practicePhone ?? '',
+          colors,
         });
+        applyBrandingColors(colors);
       })
       .catch(() => undefined);
   }, []);
@@ -80,15 +106,7 @@ export function useBranding(): Branding {
   const value = useContext(BrandingContext);
   if (!value) {
     return {
-      appTitle: DEFAULT_APP_TITLE,
-      logoPresent: false,
-      logoVersion: null,
-      practiceName: '',
-      practiceStreet: '',
-      practicePostalCode: '',
-      practiceCity: '',
-      practiceEmail: '',
-      practicePhone: '',
+      ...EMPTY_BRAND,
       refresh: () => undefined,
     };
   }

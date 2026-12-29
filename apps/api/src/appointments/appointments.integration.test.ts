@@ -486,6 +486,31 @@ async function handleCalendar(request: IncomingMessage, response: ServerResponse
     response.end();
     return;
   }
+  if (request.method === 'REPORT') {
+    const body = await readBody(request);
+    const uidMatch = /<c:text-match[^>]*>([^<]*)<\/c:text-match>/i.exec(body)?.[1];
+    const responses = [...objects.entries()]
+      .filter(([, stored]) => !uidMatch || stored.body.includes(`UID:${uidMatch}`))
+      .map(
+        ([href, stored]) => `<d:response>
+    <d:href>${href}</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getetag>${stored.etag}</d:getetag>
+        <c:calendar-data>${escapeXml(stored.body)}</c:calendar-data>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>`,
+      )
+      .join('');
+    response.writeHead(207, { 'Content-Type': 'application/xml; charset=utf-8' });
+    response.end(`<?xml version="1.0" encoding="utf-8"?>
+<d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
+  ${responses}
+</d:multistatus>`);
+    return;
+  }
   if (request.method === 'DELETE') {
     const current = objects.get(path);
     if (!current) {
@@ -506,6 +531,10 @@ async function handleCalendar(request: IncomingMessage, response: ServerResponse
   }
   response.writeHead(405);
   response.end();
+}
+
+function escapeXml(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 function readBody(request: IncomingMessage): Promise<string> {

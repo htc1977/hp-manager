@@ -1,5 +1,11 @@
 import { Inject, Injectable, UnprocessableEntityException } from '@nestjs/common';
-import type { AppConfig, CaldavSettingsView, CaldavSettingsWrite } from '@hp/shared';
+import {
+  CALDAV_LOOKBACK_DAYS,
+  type AppConfig,
+  type CaldavLookbackDays,
+  type CaldavSettingsView,
+  type CaldavSettingsWrite,
+} from '@hp/shared';
 import { Prisma } from '@prisma/client';
 import { APP_CONFIG } from '../config/app-config';
 import { readPassword, resolvePassword, usableSecret } from '../crypto/stored-password';
@@ -39,7 +45,8 @@ export class CaldavAccess {
         this.config.secrets.encryptionKey,
         true,
       );
-      const data = { calendarUrl, username, passwordCipher };
+      const lookbackDays = lookbackOf(input.lookbackDays ?? current?.lookbackDays ?? 30);
+      const data = { calendarUrl, username, passwordCipher, lookbackDays };
       const row = await this.prisma.$transaction(async (tx) => {
         const saved = await tx.caldavSettings.upsert({
           where: { singleton: 1 },
@@ -55,6 +62,7 @@ export class CaldavAccess {
             before: current ? publicSnapshot(current) : Prisma.DbNull,
             after: {
               ...publicSnapshot(saved),
+              lookbackDays: String(saved.lookbackDays),
               passwordChanged: Boolean(input.password?.trim()) || !current,
             },
           },
@@ -63,6 +71,11 @@ export class CaldavAccess {
       });
       return toView(row);
     });
+  }
+
+  async lookbackDays(): Promise<number> {
+    const row = await this.prisma.caldavSettings.findUnique({ where: { singleton: 1 } });
+    return lookbackOf(row?.lookbackDays ?? 30);
   }
 
   async requireConnection(): Promise<CaldavConnection> {
@@ -87,18 +100,48 @@ export class CaldavAccess {
 }
 
 function toView(
-  row: { calendarUrl: string; username: string; passwordCipher: string } | null,
+  row: {
+    calendarUrl: string;
+    username: string;
+    passwordCipher: string;
+    lookbackDays: number;
+    lastImportAt: Date | null;
+  } | null,
 ): CaldavSettingsView {
-  if (!row) return { calendarUrl: '', username: '', passwordSet: false };
+  if (!row) {
+    return {
+      calendarUrl: '',
+      username: '',
+      passwordSet: false,
+      lookbackDays: 30,
+      lastImportAt: null,
+    };
+  }
   return {
     calendarUrl: row.calendarUrl,
     username: row.username,
     passwordSet: row.passwordCipher.trim().length > 0,
+    lookbackDays: lookbackOf(row.lookbackDays),
+    lastImportAt: row.lastImportAt?.toISOString() ?? null,
   };
 }
 
-function publicSnapshot(row: { calendarUrl: string; username: string }): Record<string, string> {
-  return { calendarUrl: row.calendarUrl, username: row.username };
+function publicSnapshot(row: {
+  calendarUrl: string;
+  username: string;
+  lookbackDays?: number;
+}): Record<string, string> {
+  return {
+    calendarUrl: row.calendarUrl,
+    username: row.username,
+    lookbackDays: String(row.lookbackDays ?? 30),
+  };
+}
+
+function lookbackOf(value: number): CaldavLookbackDays {
+  return (CALDAV_LOOKBACK_DAYS as readonly number[]).includes(value)
+    ? (value as CaldavLookbackDays)
+    : 30;
 }
 
 function calendarUrlOf(value: string): string {

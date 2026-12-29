@@ -4,6 +4,10 @@ Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist
 
 ## 0.1.0 – 14. Dezember 2026
 
+- Der CalDAV-Parser liest Windows-Zeitzonen, gequotete Parameter, `VTIMEZONE` und `VALARM` und nennt bei einem unlesbaren Eintrag den Grund. Der Hinweis auf der Kalenderseite nennt „Jetzt synchronisieren“.
+- Sitzungen lassen sich pauschal oder nach Zeit abrechnen. Mehrere Sitzungen eines Patienten stehen als eigene Positionen auf einer Rechnung. „Entfernen“ steht auch bei nur einer Position.
+- Externe Kalendereinträge erscheinen als nur lesbare Blocker. Ein Rückblick-Zeitraum begrenzt Import und Export. Kalenderzeiten sind je Wochentag einstellbar.
+- Erscheinungsbild speichert Farben für Oberfläche, Statistik und Kalender. Die Patienten-Detailseite teilt die Inhalte in Tabs. „Löschung vormerken“ steht rechts. Vorlagen verwenden deutsche Platzhalter.
 - Datenschutz steht unter Administration. Heilpraktiker und Assistenten sehen dort nur diesen Eintrag. Briefpapier nimmt die Abstände je Dokumentart und das Rechnungslayout auf. Der Datenblock der Rechnung hat einen Abstand zum rechten Seitenrand. Die Administration ist nach Praxis, Fachlichem, Zugängen und Technik geordnet. Die Kalenderseite nennt CalDAV und eine Beispieladresse.
 - Unterseiten haben einen Zurück-Pfeil. Die Rechnungserstellung sucht aktive Patienten. Der öffentliche Rechnungsdownload sendet den Code beim Aufruf. Der Änderungsverlauf eines Termins zeigt nur geänderte Felder. Aktionsbuttons stehen rechtsbündig.
 - Offene Bedienfehler und Lücken aus den Issues: Datumsfilter, Rechnungsbeträge mit Komma, SMTP-STARTTLS, Praxisdaten in der Administration, Terminabsage, Zahlungsstatus, Dokumenttitel, Briefpapier, Anamnesestatus, Portal-Einladung, HTML-Mails, getrennte Portal-Sitzung, Portal-Auftritt, Terminkalender in der Übersicht und weitere Oberflächenkorrekturen.

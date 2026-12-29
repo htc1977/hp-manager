@@ -9,8 +9,11 @@ import {
   APPOINTMENT_REMINDER_SCHEDULE_LABEL,
   appointmentDurationError,
   appointmentReminderDaysError,
+  calendarHoursError,
+  DEFAULT_CALENDAR_HOURS,
   type AppointmentReminderRunView,
   type AppointmentSettings,
+  type CalendarDayHours,
   type PrivacySettings,
 } from '@hp/shared';
 import { toast } from 'sonner';
@@ -19,7 +22,10 @@ import { ApiError, api } from '../api';
 const EMPTY: AppointmentSettings = {
   defaultDurationMinutes: APPOINTMENT_DEFAULT_DURATION_MINUTES,
   reminderDays: APPOINTMENT_REMINDER_DAYS_DEFAULT,
+  calendarHours: DEFAULT_CALENDAR_HOURS,
 };
+
+const WEEKDAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
 
 export function AppointmentSettingsPage() {
   const [settings, setSettings] = useState<AppointmentSettings>(EMPTY);
@@ -104,8 +110,21 @@ export function AppointmentSettingsPage() {
       if (duration === settings.defaultDurationMinutes && reminder === settings.reminderDays) {
         return;
       }
-      void save({ defaultDurationMinutes: duration, reminderDays: reminder });
+      void save({
+        defaultDurationMinutes: duration,
+        reminderDays: reminder,
+        calendarHours: settings.calendarHours,
+      });
     }, 250);
+  }
+
+  function saveHours(calendarHours: CalendarDayHours[]) {
+    const problem = calendarHoursError(calendarHours);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    void save({ ...settings, calendarHours });
   }
 
   async function saveCapacity() {
@@ -170,7 +189,8 @@ export function AppointmentSettingsPage() {
         <div>
           <h1>Termine</h1>
           <p className="muted">
-            Beide Werte speichern sofort. Die Standardlänge gilt nur für neue Termine.
+            Standardlänge, Erinnerungszeitraum, Wochenkapazität und Kalenderzeiten speichern sofort.
+            Die Standardlänge gilt nur für neue Termine.
           </p>
         </div>
       </header>
@@ -227,6 +247,68 @@ export function AppointmentSettingsPage() {
               onBlur={() => void saveCapacity()}
             />
           </label>
+        </div>
+      </div>
+      <h2>Kalenderzeiten</h2>
+      <div className="panel">
+        <p className="muted">
+          Beginn und Ende je Wochentag. Geschlossene Tage erscheinen gedämpft.
+        </p>
+        <div className="form-grid flat">
+          {settings.calendarHours.map((day, index) => (
+            <fieldset key={day.weekday} className="span-2">
+              <legend>{WEEKDAYS[index]}</legend>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={day.closed}
+                  disabled={!ready || saving}
+                  onChange={(event) =>
+                    saveHours(
+                      settings.calendarHours.map((item) =>
+                        item.weekday === day.weekday
+                          ? { ...item, closed: event.target.checked }
+                          : item,
+                      ),
+                    )
+                  }
+                />{' '}
+                geschlossen
+              </label>
+              <label>
+                Beginn
+                <input
+                  type="time"
+                  value={day.start}
+                  disabled={!ready || saving || day.closed}
+                  onChange={(event) =>
+                    saveHours(
+                      settings.calendarHours.map((item) =>
+                        item.weekday === day.weekday
+                          ? { ...item, start: event.target.value }
+                          : item,
+                      ),
+                    )
+                  }
+                />
+              </label>
+              <label>
+                Ende
+                <input
+                  type="time"
+                  value={day.end}
+                  disabled={!ready || saving || day.closed}
+                  onChange={(event) =>
+                    saveHours(
+                      settings.calendarHours.map((item) =>
+                        item.weekday === day.weekday ? { ...item, end: event.target.value } : item,
+                      ),
+                    )
+                  }
+                />
+              </label>
+            </fieldset>
+          ))}
         </div>
       </div>
       <h2>Erinnerungen</h2>

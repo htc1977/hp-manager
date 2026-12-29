@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.25 (Stand: 29. Dezember 2026)
+SPEC Version: 0.26 (Stand: 29. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -53,7 +53,7 @@ Nicht im Scope (vorerst):
 | Patientenportal | Login, Termine einsehen, Rechnungen/Dokumente herunterladen |
 | Statistiken | Umsatz, Auslastung, häufige Behandlungen, offene Rechnungen |
 | DSGVO | Einwilligungen, Löschkonzepte, Audit-Logs |
-| Administration | Einstellungen, Firmen/Praxisdaten, Logo, App-Icon, Anwendungsname, Termineinstellungen, Wochenkapazität, Briefpapier einschließlich Rechnungslayout, Nummernkreis, Schriften, Debug-Modus, Vorlagen, Datenschutz |
+| Administration | Einstellungen, Firmen/Praxisdaten, Logo, App-Icon, Anwendungsname, Farben, Termineinstellungen einschließlich Kalenderzeiten, Wochenkapazität, Briefpapier einschließlich Rechnungslayout, Nummernkreis, Schriften, Debug-Modus, Vorlagen, Datenschutz |
 
 ### 2.2 Out of Scope (vorerst)
 
@@ -83,7 +83,7 @@ Optional: Telefon, Anrede, Notizen. Einwilligungen stehen in Abschnitt 3.7.
 
 Die Liste filtert standardmäßig auf aktive Patienten. Die Suche trifft einen Teil des Namens oder der E-Mail, ohne Groß- und Kleinschreibung. Eine Seite enthält 30 Zeilen.
 
-Die Detailseite zeigt die Stammdaten, den Aktiv-Schalter, die Sitzungen und Kennzahlen: offene Rechnungen, letzte Sitzung, nächster Termin. Offene Rechnungen zählen Rechnungen dieses Patienten mit Zahlungsstatus offen. Ohne solche Rechnung ist der Wert 0. Die letzte Sitzung ist das Datum der neuesten Sitzungsnotiz und bleibt leer, solange keine Sitzung existiert. Der nächste Termin ist der früheste Beginn ab jetzt. Bei einem extern geänderten Termin zählt die vorgeschlagene Zeit, sonst der bestätigte Beginn. Extern gelöschte und abgesagte Termine zählen nicht. Die Kennzahl bleibt leer, wenn kein solcher Termin existiert.
+Die Detailseite zeigt Kopfzeile mit Name, Aktiv-Schalter und den Hinweis zur vorgemerkten Löschung. Darunter stehen Tabs in dieser Reihenfolge: Stammdaten und Kennzahlen, Termine, Sitzungen, Anamnesen, Therapiepläne, Rezepte, Dokumente, Einwilligungen und Patientenportal, Änderungen und Aktenzugriff. Der aktive Tab steht in der URL. Der Anker `#sitzungen` öffnet den Tab Sitzungen. Im Tab Dokumente stehen zuerst die vorhandenen Dokumente, darunter die Erstellung aus einer Vorlage und darunter der Upload. Die Kennzahlen sind: offene Rechnungen, letzte Sitzung, nächster Termin. Offene Rechnungen zählen Rechnungen dieses Patienten mit Zahlungsstatus offen. Ohne solche Rechnung ist der Wert 0. Die letzte Sitzung ist das Datum der neuesten Sitzungsnotiz und bleibt leer, solange keine Sitzung existiert. Der nächste Termin ist der früheste Beginn ab jetzt. Bei einem extern geänderten Termin zählt die vorgeschlagene Zeit, sonst der bestätigte Beginn. Extern gelöschte und abgesagte Termine zählen nicht. Die Kennzahl bleibt leer, wenn kein solcher Termin existiert.
 
 Jede Änderung schreibt ein AuditEvent mit dem Anzeigenamen der Sitzung als Akteur und dem Zeitpunkt. Der Verlauf steht auf der Detailseite.
 
@@ -229,7 +229,7 @@ Ein bestätigter Termin lässt sich absagen, getrennt vom Löschen. Der Status w
 
 „Termin anlegen“ auf der Patientenseite öffnet das Formular mit diesem Patienten vorausgewählt. Der Patient bleibt änderbar. Ohne diesen Einstieg bleibt die Auswahl leer.
 
-Beim Anlegen und Ändern zeigt die Oberfläche eine Wochenansicht in Europe/Berlin mit Kalenderwochen-Auswahl und der Schaltfläche „Heute“. Sichtbar sind die belegenden Termine der Woche: bestätigt mit der bestätigten Zeit, extern geändert mit der vorgeschlagenen Zeit. Extern gelöschte Termine erscheinen nicht. Abgesagte Termine erscheinen abgesetzt und zählen nicht als Überschneidung. Auf breiten Bildschirmen stehen Formular und Kalender nebeneinander, auf schmalen zuerst das Formular. Der Kalender bleibt in der Höhe begrenzt und zeigt die üblichen Praxiszeiten. Ein Klick auf eine freie Zeit setzt den Beginn; fehlt ein gültiges Ende oder liegt es nicht nach dem Beginn, gilt die Standardlänge aus den Termineinstellungen. Überlappt der Entwurf einen anderen belegenden Termin, sind die betroffenen Termine hervorgehoben und eine Warnung erscheint. Speichern bleibt nach Bestätigung möglich. Die Anlage und das Ändern bleiben ohne Kalenderansicht möglich, auch wenn die Wochenansicht nicht geladen werden kann. Auf schmalen Displays bleibt die Ansicht bedienbar, mit Tageswahl innerhalb der Woche.
+Beim Anlegen und Ändern zeigt die Oberfläche eine Wochenansicht in Europe/Berlin mit Kalenderwochen-Auswahl und der Schaltfläche „Heute“. Sichtbar sind die belegenden Termine der Woche: bestätigt mit der bestätigten Zeit, extern geändert mit der vorgeschlagenen Zeit. Extern gelöschte Termine erscheinen nicht. Abgesagte Termine erscheinen abgesetzt und zählen nicht als Überschneidung. Externe Kalendereinträge erscheinen als rein optische Blocker und öffnen keine Detailseite. Auf breiten Bildschirmen stehen Formular und Kalender nebeneinander, auf schmalen zuerst das Formular. Der Kalender bleibt in der Höhe begrenzt und zeigt die üblichen Praxiszeiten. Ein Klick auf eine freie Zeit setzt den Beginn; fehlt ein gültiges Ende oder liegt es nicht nach dem Beginn, gilt die Standardlänge aus den Termineinstellungen. Überlappt der Entwurf einen anderen belegenden Termin, sind die betroffenen Termine hervorgehoben und eine Warnung erscheint. Speichern bleibt nach Bestätigung möglich. Die Anlage und das Ändern bleiben ohne Kalenderansicht möglich, auch wenn die Wochenansicht nicht geladen werden kann. Auf schmalen Displays bleibt die Ansicht bedienbar, mit Tageswahl innerhalb der Woche.
 
 Jeder angemeldete Mitarbeiter darf Termine anlegen, ändern und externe Änderungen entscheiden. Anlegen, Ändern, die Entscheidung und der erkannte externe Wechsel schreiben ein AuditEvent. Der Abgleich selbst ist der Akteur „CalDAV-Abgleich“. Der Änderungsverlauf zeigt nur Felder, deren Wert sich geändert hat. Leere Werte gelten dabei als gleich.
 
@@ -241,7 +241,15 @@ Die Administration speichert genau einen Kalender über CalDAV: URL der Kalender
 
 Jeder Termin hat eine stabile UID. Der Abgleich schreibt und liest genau diese UID, dadurch entsteht kein zweiter Termin. Ein bestätigter Termin, der lokal neuer ist als der letzte erfolgreiche Versand, wird per PUT geschrieben. Ist der Kalender nicht eingerichtet, bleibt der Termin lokal und wird nachgereicht.
 
-Ein periodischer Job prüft den Kalender alle 15 Minuten in Europe/Berlin. Der Job ist aus, bis ein Administrator den Schieberegler einschaltet. „Jetzt ausführen“ startet denselben Abgleich auch bei ausgeschaltetem Zeitplan. Jeder Lauf schreibt ein Protokoll mit Erfolg, Warnungen oder Fehler.
+Ein periodischer Job prüft den Kalender alle 15 Minuten in Europe/Berlin. Der Job ist aus, bis ein Administrator den Schieberegler einschaltet. „Jetzt synchronisieren“ startet denselben Abgleich auch bei ausgeschaltetem Zeitplan. Jeder Lauf schreibt ein Protokoll mit Erfolg, Warnungen oder Fehler.
+
+Der iCalendar-Parser liest Windows- und Anzeige-Zeitzonen, gequotete Parameter, `VTIMEZONE`, verschachtelte `VALARM` und `DURATION` mit Vorzeichen oder Wochen. Scheitert das Lesen, nennt die Warnung den konkreten Grund, etwa eine unbekannte Zeitzone. Fehlt der eigene Eintrag unter dem gespeicherten Pfad, sucht der Abgleich ihn über die UID, bevor er eine externe Löschung annimmt.
+
+Unter Administration → Kalender stellt der Administrator ein, wie weit zurückliegende Termine importiert und exportiert werden: nur ab heute, 1 Woche, 2 Wochen, 1 Monat oder 3 Monate. Standard ist 1 Monat. Zukünftige Termine gehen vollständig in beide Richtungen. Vergangene Termine außerhalb dieses Fensters werden nicht neu exportiert und nicht importiert. Bereits exportierte vergangene Termine bleiben im externen Kalender.
+
+Der Abgleich liest den angebundenen Kalender per `REPORT calendar-query` und speichert fremde Einträge lokal. Die Kalenderansicht liest nur diesen Zwischenspeicher. Eigene UIDs der Form `hp-…@praxis` erscheinen nicht doppelt. Ganztägige Termine belegen den Berliner Tag. Wiederholungen `DAILY`, `WEEKLY` und `MONTHLY` werden im Fenster aufgelöst, einschließlich `EXDATE` und `RECURRENCE-ID`. Abgesagte Einträge und Einträge mit `TRANSP:TRANSPARENT` erscheinen nicht als Blocker. Importierte Einträge sind strikt nur lesend: die Praxisverwaltung ändert, löscht oder schreibt sie niemals zurück. Ist der externe Kalender nicht erreichbar, bleibt der letzte Zwischenspeicher und der Fehler steht im Protokoll. Die Seite zeigt den Zeitpunkt des letzten erfolgreichen Imports.
+
+Die angezeigten Kalenderzeiten stellt der Administrator unter Administration → Termine je Wochentag ein: Beginn, Ende oder geschlossen. Standard ist Montag bis Sonntag 7 bis 20 Uhr. Das Ende muss nach dem Beginn liegen. Jeder Mitarbeiter liest die Werte, nur der Administrator ändert sie. Die Wochenansicht reicht vom frühesten Beginn bis zum spätesten Ende der angezeigten Tage; Zeiten außerhalb der Zeiten eines Tages sind in dessen Spalte gedämpft. Die Tagesansicht zeigt die Zeiten des gewählten Tages. Ein geschlossener Tag ist in der Woche ausgegraut; die Tagesansicht nennt den Hinweis. Termine außerhalb der eingestellten Zeiten bleiben sichtbar.
 
 Erkennung, sobald der Termin schon einmal im Kalender stand:
 
@@ -277,9 +285,13 @@ Eine Rechnung gehört zu einem aktiven Patienten mit gültiger E-Mail. Die Patie
 
 **Position**
 
-Eine Position hat Text, Menge, Einheit und Einzelpreis. Der Einzelpreis ist netto, mit zwei Nachkommastellen, nicht negativ. Die Menge ist größer als null und hat höchstens drei Nachkommastellen. Komma und Punkt gelten als Dezimaltrennzeichen. Die Einheit hat höchstens 20 Zeichen. Fehlt sie, gilt „Stück“.
+Eine Position hat Text, Menge, Einheit und Einzelpreis. Der Einzelpreis ist netto, mit zwei Nachkommastellen, nicht negativ. Die Menge ist größer als null und hat höchstens sechs Nachkommastellen. Komma und Punkt gelten als Dezimaltrennzeichen. Die Einheit hat höchstens 20 Zeichen. Fehlt sie, gilt „Stück“. Die PDF gibt die Menge mit deutschem Dezimalkomma aus.
 
-Eine Position kann eine nicht abgerechnete Sitzung desselben Patienten übernehmen. Der vorgeschlagene Text nennt den Sitzungstag, die Dauer und den Inhalt. Die Menge ist die Dauer in Minuten, die Einheit ist „Min.“. Der Preis wird dazu erfasst. Der Text darf vor dem Ausstellen geändert werden, die Menge nicht. Mit der Ausstellung wird die Sitzung abgerechnet. Ist sie schon abgerechnet oder schon einer Rechnung zugeordnet, lehnt die Anwendung die Übernahme ab.
+Eine Position kann eine nicht abgerechnete Sitzung desselben Patienten übernehmen. Mehrere Sitzungen desselben Patienten dürfen auf einer Rechnung stehen; jede Sitzung ist eine eigene Position mit eigener Abrechnungsart. Das Formular zeigt die offenen Sitzungen mit Kontrollkästchen und „Alle auswählen“. „Ausgewählte übernehmen“ legt je gewählter Sitzung eine Position an. Die Sitzungsliste am Patienten und die Übersicht nicht abgerechneter Sitzungen können ausgewählte Sitzungen eines Patienten an die Rechnungserstellung übergeben. Sitzungen verschiedener Patienten lassen sich dort nicht gemeinsam abrechnen.
+
+Beim Übernehmen wählt der Anwender je Position „Pauschal“ oder „Nach Zeit“. Pauschal: Menge 1, Einheit „Sitzung“, Preis je Sitzung. Nach Zeit: Einheit „Std.“, Menge aus der Dauer in Stunden, Preis als Stundensatz. Die Menge bleibt gesperrt. Angezeigt wird die Stundenmenge mit zwei Nachkommastellen. Der Betrag entsteht aus Minuten mal Stundensatz geteilt durch 60 und wird erst dann auf Cent gerundet. Die gespeicherte Menge darf dafür mehr Nachkommastellen haben. Der vorgeschlagene Text lautet „Behandlung am TT.MM.JJJJ (N Min.)“ und darf den Inhalt nennen. Der Text und der Preis bleiben änderbar. Das Formular zeigt den Betrag neben dem Preis. „Entfernen“ steht auch bei nur einer Position. Unter Administration → Rechnung stellt der Administrator die Standard-Abrechnungsart und optional einen Standardpreis je Sitzung sowie einen Standard-Stundensatz ein.
+
+Mit der Ausstellung wird jede übernommene Sitzung abgerechnet. Ist sie schon abgerechnet oder schon einer Rechnung zugeordnet, lehnt die Anwendung die Übernahme ab. Bereits ausgestellte Rechnungen und ihre PDF bleiben unverändert.
 
 **Umsatzsteuer**
 
@@ -412,12 +424,12 @@ Eine Vorlage gehört zu genau einer Art. Die Art wird beim Anlegen festgelegt un
 
 Platzhalter im Text:
 
-- `{{patient.name}}`, `{{patient.salutation}}`, `{{patient.address}}`, `{{patient.birthDate}}`, `{{patient.email}}`, `{{patient.phone}}`
-- `{{practice.name}}`, `{{practice.address}}`
-- `{{date}}` der heutige Tag in Europe/Berlin
+- `{{patient.name}}`, `{{patient.anrede}}`, `{{patient.adresse}}`, `{{patient.geburtsdatum}}`, `{{patient.email}}`, `{{patient.telefon}}`
+- `{{praxis.name}}`, `{{praxis.adresse}}`
+- `{{datum}}` der heutige Tag in Europe/Berlin
 - `{{text}}` der beim Erzeugen eingegebene Zusatztext
 
-`{{patient.address}}` ist Straße und Hausnummer, dann PLZ und Ort. `{{practice.address}}` ist Straße, PLZ und Ort. Das Geburtsdatum und `{{date}}` stehen als TT.MM.JJJJ. Ein leeres Feld wird zur leeren Zeichenkette. Ein unbekannter Platzhalter bleibt stehen. Leerzeichen innerhalb der Klammern sind erlaubt.
+`{{patient.adresse}}` ist Straße und Hausnummer, dann PLZ und Ort. `{{praxis.adresse}}` ist Straße, PLZ und Ort. Das Geburtsdatum und `{{datum}}` stehen als TT.MM.JJJJ. Ein leeres Feld wird zur leeren Zeichenkette. Ein unbekannter Platzhalter bleibt stehen. Leerzeichen innerhalb der Klammern sind erlaubt. Die früheren englischen Namen `{{patient.salutation}}`, `{{patient.address}}`, `{{patient.birthDate}}`, `{{patient.phone}}`, `{{practice.name}}`, `{{practice.address}}` und `{{date}}` werden beim Speichern der Vorlagen auf die deutschen Namen umgeschrieben und beim Erzeugen sowie in der Vorschau weiter aufgelöst. Die Variablen des Rechnungsnummernkreises bleiben unverändert. Bereits erzeugte Dokumente und ihre PDF bleiben unverändert.
 
 Aktiv oder inaktiv. Eine neue Vorlage ist aktiv. Der Schieberegler speichert sofort. Hartes Löschen gibt es nicht. Deaktivieren nimmt die Vorlage aus der Auswahl für neue Dokumente. Bestehende Dokumente bleiben.
 
@@ -452,9 +464,13 @@ Die Übersicht zeigt jedem angemeldeten Mitarbeiter die Kennzahlen und drei Graf
 
 Die Grafiken zeigen den Umsatz je Monat, die Auslastung je Monat und die häufigen Behandlungen des gewählten Jahres. Ein Monat ohne Daten steht bei 0. Die Monatsauslastung rechnet mit den Tagen dieses Monats. Die Grafiken wechseln mit dem Jahr.
 
-### 3.11 Logo, App-Icon und Anwendungsname
+### 3.11 Logo, App-Icon, Anwendungsname und Farben
 
 Die Administration pflegt das Erscheinungsbild. Nur die Rolle Administrator ändert es. Die Oberfläche blendet den Bereich sonst aus, die Schnittstelle antwortet mit 403.
+
+**Farben**
+
+Unter Erscheinungsbild stellt der Administrator die Farben für Hintergrund, Flächen, Text, Buttons und Akzent, Linien, Statistikbalken sowie Praxistermine und externe Kalendertermine ein. Die Standardwerte sind die bisherigen Farben. Praxistermine bleiben `#efe4d4`, externe Kalendertermine sind `#d6e4f0`. Nur gültige Hex-Farben `#RRGGBB` werden gespeichert. Die Oberfläche weist auf schwachen Kontrast von Text auf Hintergrund und von heller Schrift auf der Buttonfarbe hin. Ein Zurücksetzen stellt die Standardfarben wieder her. Die Farben sind ohne Sitzung lesbar, damit Anmeldung und Portal sie verwenden. Speichern schreibt ein AuditEvent. Kalenderfarben gehören zu derselben Farbverwaltung.
 
 **Anwendungsname**
 
@@ -564,6 +580,13 @@ Speichern der Formatgröße, der Abstände, Upload und Entfernen schreiben ein A
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.26 – 29. Dezember 2026
+
+- Sitzungen lassen sich pauschal oder nach Zeit abrechnen. Die Menge einer Zeitposition steht in Stunden, der Betrag entsteht aus Minuten und Stundensatz. Mehrere Sitzungen eines Patienten stehen als eigene Positionen auf einer Rechnung.
+- Der CalDAV-Abgleich liest Windows-Zeitzonen und nennt bei einem unlesbaren Eintrag den Grund. Externe Kalendereinträge erscheinen als nur lesbare Blocker. Ein Rückblick-Zeitraum begrenzt Import und Export vergangener Termine.
+- Kalenderzeiten sind je Wochentag einstellbar. Erscheinungsbild speichert die Oberflächen- und Kalenderfarben.
+- Die Patienten-Detailseite teilt die Inhalte in Tabs. Vorlagen verwenden deutsche Platzhalter; alte englische Namen bleiben auflösbar.
 
 ### 0.25 – 29. Dezember 2026
 

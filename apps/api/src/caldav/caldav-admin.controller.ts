@@ -51,6 +51,7 @@ export class CaldavAdminController {
         calendarUrl: parsed.calendarUrl,
         username: parsed.username,
         password: parsed.password ?? null,
+        lookbackDays: parsed.lookbackDays as CaldavSettingsView['lookbackDays'] | undefined,
       },
       actorFrom(request),
     );

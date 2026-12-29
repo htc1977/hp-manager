@@ -28,7 +28,7 @@ import { ICON_BYTE_LIMIT, appIconManifest } from './app-icon';
 import { BrandingService } from './branding.service';
 import { BrandingUploadFilter } from './branding-upload.filter';
 import { LOGO_BYTE_LIMIT, logoMime } from './branding-logo';
-import { BrandingTitleDto } from './dto/branding.dto';
+import { BrandingColorsWriteDto, BrandingTitleDto } from './dto/branding.dto';
 
 @Controller()
 @UseFilters(BrandingUploadFilter)
@@ -92,6 +92,13 @@ export class BrandingController {
     requireAdministrator(request);
     const parsed = await parseDto(BrandingTitleDto, body);
     return this.branding.saveTitle(parsed.appTitle, actorFrom(request));
+  }
+
+  @Put('admin/branding/colors')
+  async saveColors(@Body() body: unknown, @Req() request: Request): Promise<BrandingSettings> {
+    requireAdministrator(request);
+    const parsed = await parseDto(BrandingColorsWriteDto, body);
+    return this.branding.saveColors(parsed.colors, actorFrom(request));
   }
 
   @Post('admin/branding/logo')

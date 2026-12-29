@@ -22,6 +22,8 @@ export type DraftLine = {
   unitPrice: string;
   vat: boolean;
   sessionNoteId: number | null;
+  billingMode: 'flat' | 'time' | null;
+  durationMinutes: number | null;
 };
 
 export type InvoiceDraft = {
@@ -45,6 +47,8 @@ export function emptyLine(): DraftLine {
     unitPrice: '',
     vat: false,
     sessionNoteId: null,
+    billingMode: null,
+    durationMinutes: null,
   };
 }
 
@@ -52,11 +56,15 @@ export function InvoiceForm({
   practice,
   settings,
   submitLabel,
+  initialPatientId,
+  initialSessionIds,
   onSubmit,
 }: {
   practice: InvoicePractice;
   settings: InvoiceSettings;
   submitLabel: string;
+  initialPatientId?: number | null;
+  initialSessionIds?: number[];
   onSubmit: (draft: InvoiceDraft) => Promise<void>;
 }) {
   const confirm = useConfirm();
@@ -67,11 +75,19 @@ export function InvoiceForm({
   const [title, setTitle] = useState('');
   const [lines, setLines] = useState<DraftLine[]>([emptyLine()]);
   const [sessions, setSessions] = useState<BillableSession[]>([]);
+  const [selected, setSelected] = useState<number[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const vatLocked = settings.smallBusiness || !settings.allowPositionVat;
   const practiceReady = practiceReadyOf(practice);
   const totals = useMemo(() => draftTotals(lines, vatLocked), [lines, vatLocked]);
+
+  useEffect(() => {
+    if (!initialPatientId) return;
+    api<PatientChoice>(`/api/patients/${initialPatientId}`)
+      .then((row) => setPatient({ id: row.id, name: row.name }))
+      .catch(() => undefined);
+  }, [initialPatientId]);
 
   useEffect(() => {
     if (patientId === '') {
@@ -82,32 +98,53 @@ export function InvoiceForm({
     api<BillableSession[]>(`/api/invoices/billable-sessions?patientId=${patientId}`, {
       signal: controller.signal,
     })
-      .then(setSessions)
+      .then((rows) => {
+        setSessions(rows);
+        if (initialSessionIds && initialSessionIds.length > 0) {
+          const wanted = rows.filter((row) => initialSessionIds.includes(row.id));
+          if (wanted.length > 0) {
+            setLines(wanted.map((session) => sessionLine(session, settings)));
+          }
+        }
+      })
       .catch((caught: unknown) => {
         if (caught instanceof DOMException && caught.name === 'AbortError') return;
         setSessions([]);
       });
     return () => controller.abort();
-  }, [patientId]);
+  }, [patientId, initialSessionIds, settings]);
 
   function updateLine(key: string, patch: Partial<DraftLine>) {
     setLines((current) => current.map((line) => (line.key === key ? { ...line, ...patch } : line)));
   }
 
-  function addSession(session: BillableSession) {
-    if (lines.some((line) => line.sessionNoteId === session.id)) return;
-    setLines((current) => [
-      ...current.filter((line) => line.text.trim() !== '' || line.unitPrice.trim() !== ''),
-      {
-        key: nextKey(),
-        text: session.text,
-        quantity: session.quantity,
-        unit: session.unit,
-        unitPrice: '',
-        vat: false,
-        sessionNoteId: session.id,
-      },
-    ]);
+  function addSessions(chosen: BillableSession[]) {
+    setLines((current) => {
+      const taken = new Set(
+        current.flatMap((line) => (line.sessionNoteId === null ? [] : [line.sessionNoteId])),
+      );
+      const next = chosen
+        .filter((session) => !taken.has(session.id))
+        .map((session) => sessionLine(session, settings));
+      const kept = current.filter(
+        (line) => line.text.trim() !== '' || line.unitPrice.trim() !== '',
+      );
+      return [...kept, ...next];
+    });
+    setSelected([]);
+  }
+
+  function changeMode(line: DraftLine, mode: 'flat' | 'time') {
+    if (line.durationMinutes === null) return;
+    const next = sessionDraft(mode, line.durationMinutes);
+    const price =
+      mode === 'time' ? (settings.defaultHourlyRate ?? '') : (settings.defaultSessionPrice ?? '');
+    updateLine(line.key, {
+      billingMode: mode,
+      quantity: mode === 'time' ? displayHours(next.quantity) : next.quantity,
+      unit: next.unit,
+      unitPrice: price,
+    });
   }
 
   async function onFormSubmit(event: FormEvent) {
@@ -132,7 +169,14 @@ export function InvoiceForm({
       await onSubmit({
         patientId,
         title,
-        lines: lines.map((line) => ({ ...line, vat: vatLocked ? false : line.vat })),
+        lines: lines.map((line) => ({
+          ...line,
+          quantity:
+            line.billingMode === 'time' && line.durationMinutes !== null
+              ? hoursQuantity(line.durationMinutes)
+              : line.quantity,
+          vat: vatLocked ? false : line.vat,
+        })),
       });
     } catch (caught: unknown) {
       setError(
@@ -177,6 +221,7 @@ export function InvoiceForm({
             onSelect={(next) => {
               setPatient(next);
               setLines([emptyLine()]);
+              setSelected([]);
             }}
           />
         </div>
@@ -190,19 +235,50 @@ export function InvoiceForm({
           <p className="muted">Nicht abgerechnete Sitzungen dieses Patienten.</p>
           {available.length === 0 ? <p className="muted">Keine Sitzung zur Übernahme.</p> : null}
           {available.length > 0 ? (
-            <div className="form-actions">
-              {available.map((session) => (
+            <>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={selected.length === available.length}
+                  onChange={(event) =>
+                    setSelected(event.target.checked ? available.map((session) => session.id) : [])
+                  }
+                />{' '}
+                Alle auswählen
+              </label>
+              <ul className="session-pick">
+                {available.map((session) => (
+                  <li key={session.id}>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={selected.includes(session.id)}
+                        onChange={(event) =>
+                          setSelected((current) =>
+                            event.target.checked
+                              ? [...current, session.id]
+                              : current.filter((id) => id !== session.id),
+                          )
+                        }
+                      />{' '}
+                      Sitzung vom {formatGermanDate(session.date)} ({session.durationMinutes} Min.)
+                    </label>
+                  </li>
+                ))}
+              </ul>
+              <div className="form-actions">
                 <button
-                  key={session.id}
                   type="button"
                   className="button ghost"
-                  onClick={() => addSession(session)}
+                  disabled={selected.length === 0}
+                  onClick={() =>
+                    addSessions(available.filter((session) => selected.includes(session.id)))
+                  }
                 >
-                  Sitzung vom {formatGermanDate(session.date)} übernehmen ({session.durationMinutes}{' '}
-                  Min.)
+                  Ausgewählte übernehmen
                 </button>
-              ))}
-            </div>
+              </div>
+            </>
           ) : null}
         </div>
       ) : null}
@@ -212,17 +288,18 @@ export function InvoiceForm({
           <article key={line.key} className="field-card">
             <div className="field-card-head">
               <strong>Position {index + 1}</strong>
-              {lines.length > 1 ? (
-                <button
-                  type="button"
-                  className="button ghost"
-                  onClick={() =>
-                    setLines((current) => current.filter((item) => item.key !== line.key))
-                  }
-                >
-                  Entfernen
-                </button>
-              ) : null}
+              <button
+                type="button"
+                className="button ghost"
+                onClick={() =>
+                  setLines((current) => {
+                    const next = current.filter((item) => item.key !== line.key);
+                    return next.length > 0 ? next : [emptyLine()];
+                  })
+                }
+              >
+                Entfernen
+              </button>
             </div>
             <div className="form-grid flat">
               <label className="span-2">
@@ -234,6 +311,29 @@ export function InvoiceForm({
                   rows={3}
                 />
               </label>
+              {line.sessionNoteId !== null ? (
+                <fieldset className="span-2 billing-mode">
+                  <legend>Abrechnungsart</legend>
+                  <label>
+                    <input
+                      type="radio"
+                      name={`mode-${line.key}`}
+                      checked={line.billingMode !== 'time'}
+                      onChange={() => changeMode(line, 'flat')}
+                    />{' '}
+                    Pauschal
+                  </label>
+                  <label>
+                    <input
+                      type="radio"
+                      name={`mode-${line.key}`}
+                      checked={line.billingMode === 'time'}
+                      onChange={() => changeMode(line, 'time')}
+                    />{' '}
+                    Nach Zeit
+                  </label>
+                </fieldset>
+              ) : null}
               <label>
                 Menge
                 <input
@@ -253,7 +353,11 @@ export function InvoiceForm({
                 />
               </label>
               <label>
-                Einzelpreis netto
+                {line.billingMode === 'time'
+                  ? 'Stundensatz (netto)'
+                  : line.billingMode === 'flat'
+                    ? 'Preis je Sitzung (netto)'
+                    : 'Einzelpreis netto'}
                 <input
                   value={line.unitPrice}
                   onChange={(event) => updateLine(line.key, { unitPrice: event.target.value })}
@@ -261,6 +365,7 @@ export function InvoiceForm({
                   required
                 />
               </label>
+              <p className="muted">Betrag {lineAmount(line)}</p>
               <div>
                 <Switch
                   checked={!vatLocked && line.vat}
@@ -324,6 +429,54 @@ export function InvoiceForm({
   );
 }
 
+function sessionLine(session: BillableSession, settings: InvoiceSettings): DraftLine {
+  const mode = settings.sessionBillingMode;
+  const draft = sessionDraft(mode, session.durationMinutes);
+  return {
+    key: nextKey(),
+    text: session.text,
+    quantity: mode === 'time' ? displayHours(draft.quantity) : draft.quantity,
+    unit: draft.unit,
+    unitPrice:
+      mode === 'time' ? (settings.defaultHourlyRate ?? '') : (settings.defaultSessionPrice ?? ''),
+    vat: false,
+    sessionNoteId: session.id,
+    billingMode: mode,
+    durationMinutes: session.durationMinutes,
+  };
+}
+
+function sessionDraft(mode: 'flat' | 'time', durationMinutes: number) {
+  if (mode === 'time') {
+    return { quantity: hoursQuantity(durationMinutes), unit: 'Std.' };
+  }
+  return { quantity: '1', unit: 'Sitzung' };
+}
+
+function hoursQuantity(minutes: number): string {
+  const micro = Math.round((minutes * 1_000_000) / 60);
+  const whole = Math.floor(micro / 1_000_000);
+  const fraction = String(micro % 1_000_000).padStart(6, '0');
+  return `${whole}.${fraction}`.replace(/\.?0+$/, '') || '0';
+}
+
+function displayHours(quantity: string): string {
+  const value = Number(quantity);
+  if (!Number.isFinite(value)) return quantity;
+  return value.toFixed(2);
+}
+
+function lineAmount(line: DraftLine): string {
+  const price = parseDecimal(line.unitPrice);
+  if (price === null) return '—';
+  if (line.billingMode === 'time' && line.durationMinutes !== null) {
+    return formatMoney(((line.durationMinutes * price) / 60).toFixed(2));
+  }
+  const quantity = parseDecimal(line.quantity);
+  if (quantity === null) return '—';
+  return formatMoney((quantity * price).toFixed(2));
+}
+
 function practiceReadyOf(practice: InvoicePractice): boolean {
   const name = practice.name.trim();
   return (
@@ -353,10 +506,12 @@ function draftTotals(lines: DraftLine[], vatLocked: boolean) {
   let exempt = 0;
   let taxable = 0;
   for (const line of lines) {
-    const quantity = parseDecimal(line.quantity);
     const price = parseDecimal(line.unitPrice);
-    if (quantity === null || price === null) continue;
-    const net = quantity * price;
+    if (price === null) continue;
+    const net =
+      line.billingMode === 'time' && line.durationMinutes !== null
+        ? (line.durationMinutes * price) / 60
+        : (parseDecimal(line.quantity) ?? 0) * price;
     if (!vatLocked && line.vat) taxable += net;
     else exempt += net;
   }

@@ -67,6 +67,9 @@ export interface InvoiceSettings {
   numberPattern: string;
   numberStart: number;
   fontId: number | null;
+  sessionBillingMode: 'flat' | 'time';
+  defaultSessionPrice: string | null;
+  defaultHourlyRate: string | null;
 }
 
 export interface InvoiceSettingsView extends InvoiceSettings {
@@ -83,6 +86,8 @@ export interface InvoiceLineRecord {
   vat: boolean;
   lineNet: string;
   sessionNoteId: number | null;
+  billingMode: 'flat' | 'time' | null;
+  durationMinutes: number | null;
 }
 
 export interface InvoiceTotals {
@@ -148,5 +153,5 @@ export interface BillableSession {
   durationMinutes: number;
   text: string;
   quantity: string;
-  unit: 'Min.';
+  unit: string;
 }

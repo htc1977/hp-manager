@@ -2,7 +2,10 @@ import { useEffect, useState, type FormEvent } from 'react';
 import {
   APP_TITLE_MAX,
   DEFAULT_APP_TITLE,
+  DEFAULT_BRANDING_COLORS,
+  contrastRatio,
   type AppIconInfo,
+  type BrandingColors,
   type BrandingSettings,
 } from '@hp/shared';
 import { Trash2 } from 'lucide-react';
@@ -11,7 +14,20 @@ import { ApiError, api } from '../api';
 import { DropZone } from '../components/drop-zone';
 import { IconAction } from '../components/icon-action';
 import { applyAppIcon } from '../layout/app-icon';
-import { logoSrc, useBranding } from '../layout/branding';
+import { applyBrandingColors, logoSrc, useBranding } from '../layout/branding';
+
+const COLOR_FIELDS: Array<{ key: keyof BrandingColors; label: string }> = [
+  { key: 'paper', label: 'Hintergrund' },
+  { key: 'card', label: 'Flächen' },
+  { key: 'ink', label: 'Text' },
+  { key: 'accent', label: 'Buttons und Akzent' },
+  { key: 'line', label: 'Linien' },
+  { key: 'chartRevenue', label: 'Statistik Umsatz' },
+  { key: 'chartUtil', label: 'Statistik Auslastung' },
+  { key: 'chartTreatment', label: 'Statistik Behandlungen' },
+  { key: 'weekEvent', label: 'Praxistermin' },
+  { key: 'weekExternal', label: 'Externer Kalender' },
+];
 
 export function BrandingPage() {
   const branding = useBranding();
@@ -21,6 +37,7 @@ export function BrandingPage() {
   const [iconPresent, setIconPresent] = useState(false);
   const [iconVersion, setIconVersion] = useState<string | null>(null);
   const [iconFromLogo, setIconFromLogo] = useState(false);
+  const [colors, setColors] = useState<BrandingColors>({ ...DEFAULT_BRANDING_COLORS });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -48,8 +65,29 @@ export function BrandingPage() {
     setIconPresent(row.iconPresent);
     setIconVersion(row.iconVersion);
     setIconFromLogo(row.iconFromLogo);
+    setColors(row.colors ?? { ...DEFAULT_BRANDING_COLORS });
     applyAppIcon(iconInfo(row));
+    applyBrandingColors(row.colors ?? { ...DEFAULT_BRANDING_COLORS });
     branding.refresh();
+  }
+
+  async function saveColors(next: BrandingColors) {
+    setSaving(true);
+    setError(null);
+    try {
+      const saved = await api<BrandingSettings>('/api/admin/branding/colors', {
+        method: 'PUT',
+        body: JSON.stringify({ colors: next }),
+      });
+      apply(saved);
+      toast.success('Farben gespeichert.');
+    } catch (caught) {
+      setError(
+        caught instanceof ApiError ? caught.message : 'Die Farben wurden nicht gespeichert.',
+      );
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function onSubmit(event: FormEvent) {
@@ -151,7 +189,7 @@ export function BrandingPage() {
       <header className="page-head">
         <div>
           <h1>Erscheinungsbild</h1>
-          <p className="muted">Anwendungsname, Praxis-Logo und App-Icon.</p>
+          <p className="muted">Anwendungsname, Praxis-Logo, App-Icon und Farben.</p>
         </div>
       </header>
       {error ? <p className="banner error">{error}</p> : null}
@@ -225,6 +263,61 @@ export function BrandingPage() {
           Daraus entstehen die Icons für den Browser-Tab, die Web-App und Mobilgeräte. Das
           hochgeladene Original bleibt gespeichert.
         </p>
+      </div>
+      <div className="logo-settings">
+        <p className="drop-zone-label">Farben</p>
+        <div className="form-grid flat">
+          {COLOR_FIELDS.map((field) => (
+            <label key={field.key}>
+              {field.label}
+              <input
+                type="color"
+                value={colors[field.key]}
+                onChange={(event) =>
+                  setColors((current) => ({ ...current, [field.key]: event.target.value }))
+                }
+              />
+            </label>
+          ))}
+        </div>
+        {contrastRatio(colors.ink, colors.paper) < 4.5 ? (
+          <p className="banner note">Der Kontrast von Text auf Hintergrund ist schwach.</p>
+        ) : null}
+        {contrastRatio('#ffffff', colors.accent) < 3 ? (
+          <p className="banner note">
+            Der Kontrast heller Schrift auf der Buttonfarbe ist schwach.
+          </p>
+        ) : null}
+        <div className="color-preview">
+          <button type="button" className="button" style={{ background: colors.accent }}>
+            Beispielbutton
+          </button>
+          <article className="panel" style={{ background: colors.card, color: colors.ink }}>
+            Beispielkarte
+          </article>
+          <span
+            className="treatment-bar"
+            style={{ width: '8rem', background: colors.chartTreatment }}
+          />
+        </div>
+        <div className="form-actions">
+          <button
+            type="button"
+            className="button ghost"
+            disabled={saving || loading}
+            onClick={() => void saveColors({ ...DEFAULT_BRANDING_COLORS })}
+          >
+            Auf Standard zurücksetzen
+          </button>
+          <button
+            type="button"
+            className="button"
+            disabled={saving || loading}
+            onClick={() => void saveColors(colors)}
+          >
+            Farben speichern
+          </button>
+        </div>
       </div>
     </section>
   );

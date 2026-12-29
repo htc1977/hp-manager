@@ -1,8 +1,11 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   CALDAV_SYNC_JOB,
   CALDAV_SYNC_LABEL,
   CALDAV_SYNC_SCHEDULE_LABEL,
+  addCalendarDays,
+  todayInBerlin,
+  zonedInstant,
   type CaldavJobOverview,
   type CaldavJobView,
   type SyncRunStatus,
@@ -14,7 +17,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CaldavAccess, CaldavNotConfigured } from './caldav-access';
 import { CaldavClient, CaldavConflictError, eventHref, type RemoteObject } from './caldav-client';
 import { Exclusive } from './exclusive';
-import { buildEvent, parseEvent, type ParsedEvent } from './ics';
+import { buildEvent, parseCalendar, parseEventResult, type ParsedEvent } from './ics';
+import { expandOccurrences } from './recurrence';
 import {
   emptySummary,
   failureText,
@@ -27,6 +31,7 @@ import { revisionDiffers, type Revision } from './revision';
 const ACTOR = 'CalDAV-Abgleich';
 const MOVED = 'Der Termin wurde im Kalender verschoben.';
 const DELETED = 'Der Termin wurde im Kalender gelöscht und erzeugt keine Erinnerung.';
+const OWN_UID = /^hp-.+@praxis$/i;
 
 type Stamp = {
   href: string;
@@ -38,6 +43,7 @@ type Stamp = {
 @Injectable()
 export class AppointmentSyncService {
   private readonly lock = new Exclusive();
+  private readonly logger = new Logger(AppointmentSyncService.name);
 
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
@@ -210,15 +216,19 @@ export class AppointmentSyncService {
       }
       throw error;
     }
+    const lookbackDays = await this.access.lookbackDays();
+    const cutoff = lookbackStart(lookbackDays);
     const rows = await this.prisma.appointment.findMany({ orderBy: { id: 'asc' } });
     for (const row of rows) {
       if (row.status === 'externally_deleted' || row.status === 'cancelled') continue;
+      if (row.endsAt.getTime() < cutoff.getTime()) continue;
       try {
         await this.reconcileOne(connection, row, summary);
       } catch (error) {
         summary.warnings.push(`${row.title}: ${failureText(error)}`);
       }
     }
+    await this.importExternal(connection, cutoff, summary);
   }
 
   private async reconcileOne(
@@ -248,19 +258,33 @@ export class AppointmentSyncService {
     }
 
     const href = row.remoteHref ?? eventHref(connection.calendarUrl, row.uid);
-    const remote = await this.client.get(connection, href);
+    let remote = await this.client.get(connection, href);
+    if (!remote) {
+      remote = await this.client.findByUid(connection, row.uid);
+    }
     if (!remote) {
       await this.markDeleted(row);
       summary.external += 1;
       summary.notes.push(note(row.title, 'deleted'));
       return;
     }
-    const parsed = parseEvent(remote.body);
-    if (!parsed || parsed.uid !== row.uid) {
-      summary.warnings.push(`${row.title}: der Kalendereintrag lässt sich nicht lesen.`);
+    const parsed = parseEventResult(remote.body);
+    if (!parsed.ok) {
+      this.logger.warn(`Kalendereintrag unlesbar: ${parsed.reason}`);
+      summary.warnings.push(
+        `${row.title}: der Kalendereintrag lässt sich nicht lesen (${parsed.reason}).`,
+      );
       return;
     }
-    if (!revisionDiffers(localRevision(row), remoteRevision(remote, parsed))) return;
+    if (parsed.event.uid !== row.uid) {
+      this.logger.warn('Kalendereintrag mit abweichender UID');
+      summary.warnings.push(
+        `${row.title}: der Kalendereintrag lässt sich nicht lesen (UID weicht ab).`,
+      );
+      return;
+    }
+    const event = parsed.event;
+    if (!revisionDiffers(localRevision(row), remoteRevision(remote, event))) return;
     const outcome = await this.absorb(row, remote);
     if (outcome !== 'unchanged') {
       summary.external += 1;
@@ -311,10 +335,14 @@ export class AppointmentSyncService {
       await this.markDeleted(row);
       return 'deleted';
     }
-    const parsed = parseEvent(remote.body);
-    if (!parsed || parsed.uid !== row.uid) {
-      throw new Error('Der Kalendereintrag lässt sich nicht lesen.');
+    const parsedResult = parseEventResult(remote.body);
+    if (!parsedResult.ok) {
+      throw new Error(`Der Kalendereintrag lässt sich nicht lesen (${parsedResult.reason}).`);
     }
+    if (parsedResult.event.uid !== row.uid) {
+      throw new Error('Der Kalendereintrag lässt sich nicht lesen (UID weicht ab).');
+    }
+    const parsed = parsedResult.event;
     const proposedStart = row.proposedStartsAt ?? row.startsAt;
     const proposedEnd = row.proposedEndsAt ?? row.endsAt;
     const comparedTo =
@@ -401,6 +429,81 @@ export class AppointmentSyncService {
     });
   }
 
+  private async importExternal(
+    connection: Awaited<ReturnType<CaldavAccess['requireConnection']>>,
+    cutoff: Date,
+    summary: JobSummary,
+  ): Promise<void> {
+    try {
+      const remote = await this.client.query(connection, cutoff);
+      const own = await this.prisma.appointment.findMany({
+        select: { uid: true, remoteHref: true },
+      });
+      const ownUids = new Set(own.map((row) => row.uid));
+      const ownHrefs = new Set(own.flatMap((row) => (row.remoteHref ? [row.remoteHref] : [])));
+      const horizon = new Date(cutoff.getTime() + 18 * 30 * 24 * 60 * 60 * 1000);
+      const keep = new Set<string>();
+      for (const item of remote) {
+        if (ownHrefs.has(item.href)) continue;
+        const parsed = parseCalendar(item.body);
+        if (!parsed.ok) {
+          this.logger.warn(`Import unlesbar: ${parsed.reason}`);
+          continue;
+        }
+        const occurrences = expandOccurrences(parsed.events, cutoff, horizon);
+        for (const occurrence of occurrences) {
+          if (OWN_UID.test(occurrence.uid) || ownUids.has(occurrence.uid)) continue;
+          if (occurrence.status === 'CANCELLED') continue;
+          if (occurrence.transp === 'TRANSPARENT') continue;
+          const recurrenceId = occurrence.recurrenceId;
+          keep.add(`${occurrence.uid}\n${recurrenceId}`);
+          await this.prisma.caldavExternalEvent.upsert({
+            where: { uid_recurrenceId: { uid: occurrence.uid, recurrenceId } },
+            create: {
+              href: item.href.slice(0, 500),
+              uid: occurrence.uid.slice(0, 255),
+              recurrenceId: recurrenceId.slice(0, 40),
+              startsAt: occurrence.startsAt,
+              endsAt: occurrence.endsAt,
+              allDay: occurrence.allDay,
+              title: (occurrence.title || 'Externer Termin').slice(0, 200),
+              transp: occurrence.transp.slice(0, 16),
+              etag: item.etag,
+            },
+            update: {
+              href: item.href.slice(0, 500),
+              startsAt: occurrence.startsAt,
+              endsAt: occurrence.endsAt,
+              allDay: occurrence.allDay,
+              title: (occurrence.title || 'Externer Termin').slice(0, 200),
+              transp: occurrence.transp.slice(0, 16),
+              etag: item.etag,
+            },
+          });
+        }
+      }
+      const stored = await this.prisma.caldavExternalEvent.findMany({
+        select: { id: true, uid: true, recurrenceId: true, endsAt: true },
+      });
+      const stale = stored.filter(
+        (row) =>
+          row.endsAt.getTime() < cutoff.getTime() || !keep.has(`${row.uid}\n${row.recurrenceId}`),
+      );
+      if (stale.length > 0) {
+        await this.prisma.caldavExternalEvent.deleteMany({
+          where: { id: { in: stale.map((row) => row.id) } },
+        });
+      }
+      await this.prisma.caldavSettings.update({
+        where: { singleton: 1 },
+        data: { lastImportAt: new Date() },
+      });
+    } catch (error) {
+      this.logger.warn(`Import fehlgeschlagen: ${failureText(error)}`);
+      summary.warnings.push(`Externe Termine: ${failureText(error)}`);
+    }
+  }
+
   private async finish(id: number, summary: JobSummary): Promise<SyncRun> {
     return this.prisma.syncRun.update({
       where: { id },
@@ -422,6 +525,18 @@ export class AppointmentSyncService {
       create: { job: CALDAV_SYNC_JOB, enabled: false },
     });
   }
+}
+
+function lookbackStart(days: number, now = new Date()): Date {
+  const today = todayInBerlin(now);
+  const start = addCalendarDays(today, -days) ?? today;
+  const [year, month, day] = start.split('-').map(Number);
+  return (
+    zonedInstant(
+      { year: year ?? 1970, month: month ?? 1, day: day ?? 1, hour: 0, minute: 0, second: 0 },
+      'Europe/Berlin',
+    ) ?? new Date(`${start}T00:00:00.000Z`)
+  );
 }
 
 function note(title: string, outcome: 'moved' | 'deleted'): string {

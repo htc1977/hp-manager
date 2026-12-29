@@ -34,7 +34,7 @@ const input = {
 describe('Dokumentvorlagen', () => {
   it('ersetzt Platzhalter und hängt den Zusatztext an', () => {
     const filled = fillTemplate(
-      'Guten Tag {{patient.salutation}} {{patient.name}},\n{{patient.address}}\ngeboren {{patient.birthDate}}\n{{practice.name}}, {{practice.address}}\n{{date}}\n{{unbekannt}}',
+      'Guten Tag {{patient.anrede}} {{patient.name}},\n{{patient.adresse}}\ngeboren {{patient.geburtsdatum}}\n{{praxis.name}}, {{praxis.adresse}}\n{{datum}}\n{{unbekannt}}',
       input,
     );
     assert.match(filled, /Guten Tag Frau Mira Holz/);
@@ -44,7 +44,17 @@ describe('Dokumentvorlagen', () => {
     assert.match(filled, /15\.12\.2026/);
     assert.match(filled, /\{\{unbekannt\}\}/);
     assert.match(filled, /\n\nFencheltee$/);
-    assert.equal(filled.includes('{{patient.phone}}'), false);
+    assert.equal(filled.includes('{{patient.telefon}}'), false);
+  });
+
+  it('löst alte englische Platzhalter weiter auf', () => {
+    const filled = fillTemplate(
+      'Guten Tag {{ patient.salutation }} {{patient.name}}, {{practice.name}} {{date}}',
+      input,
+    );
+    assert.match(filled, /Guten Tag Frau Mira Holz/);
+    assert.match(filled, /Lindenpraxis/);
+    assert.match(filled, /15\.12\.2026/);
   });
 
   it('setzt den Zusatztext an die Stelle von {{text}}', () => {
@@ -53,7 +63,7 @@ describe('Dokumentvorlagen', () => {
   });
 
   it('lässt ein leeres Telefon leer', () => {
-    const filled = fillTemplate('Tel {{patient.phone}}.', { ...input, text: '' });
+    const filled = fillTemplate('Tel {{patient.telefon}}.', { ...input, text: '' });
     assert.equal(filled, 'Tel .');
   });
 

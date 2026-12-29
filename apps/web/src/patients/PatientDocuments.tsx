@@ -139,32 +139,20 @@ export function PatientDocuments({
           Absender.
         </p>
       ) : null}
-      {locked ? (
-        <p className="muted">
-          Solange eine Löschung vorgemerkt ist, kommt kein neues Dokument dazu.
-        </p>
-      ) : (
-        <>
-          <div className="form-grid flat">
-            <label className="span-2">
-              Titel
-              <input
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-                maxLength={200}
-              />
-            </label>
-          </div>
-          <DropZone
-            label="Dokument hochladen"
-            hint="PDF, PNG, JPEG, Text oder Markdown hier ablegen oder auswählen. Höchstens 15 MiB. Ohne Titel gilt der Dateiname."
-            accept={DOCUMENT_ACCEPT}
-            disabled={pending}
-            onFile={(file) => void uploadFile(file)}
-          />
-          <p className="muted">Die Freigabe speichert sofort.</p>
-        </>
-      )}
+      {!items ? <p className="muted">Dokumente werden geladen …</p> : null}
+      <DocumentRows
+        patientId={patientId}
+        items={documents}
+        onReleased={(saved) =>
+          setItems((current) => current?.map((row) => (row.id === saved.id ? saved : row)) ?? null)
+        }
+        onTitled={(saved) =>
+          setItems((current) => current?.map((row) => (row.id === saved.id ? saved : row)) ?? null)
+        }
+        onRemoved={(id) => setItems((current) => current?.filter((row) => row.id !== id) ?? null)}
+        onError={setError}
+      />
+      {items && documents.length === 0 ? <p className="muted">Noch keine Dokumente.</p> : null}
       <h3>Aus Vorlage</h3>
       {locked ? (
         <p className="muted">Solange eine Löschung vorgemerkt ist, entsteht kein neues Dokument.</p>
@@ -219,20 +207,32 @@ export function PatientDocuments({
           </div>
         </form>
       )}
-      {!items ? <p className="muted">Dokumente werden geladen …</p> : null}
-      <DocumentRows
-        patientId={patientId}
-        items={documents}
-        onReleased={(saved) =>
-          setItems((current) => current?.map((row) => (row.id === saved.id ? saved : row)) ?? null)
-        }
-        onTitled={(saved) =>
-          setItems((current) => current?.map((row) => (row.id === saved.id ? saved : row)) ?? null)
-        }
-        onRemoved={(id) => setItems((current) => current?.filter((row) => row.id !== id) ?? null)}
-        onError={setError}
-      />
-      {items && documents.length === 0 ? <p className="muted">Noch keine Dokumente.</p> : null}
+      {locked ? (
+        <p className="muted">
+          Solange eine Löschung vorgemerkt ist, kommt kein neues Dokument dazu.
+        </p>
+      ) : (
+        <>
+          <div className="form-grid flat">
+            <label className="span-2">
+              Titel
+              <input
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                maxLength={200}
+              />
+            </label>
+          </div>
+          <DropZone
+            label="Dokument hochladen"
+            hint="PDF, PNG, JPEG, Text oder Markdown hier ablegen oder auswählen. Höchstens 15 MiB. Ohne Titel gilt der Dateiname."
+            accept={DOCUMENT_ACCEPT}
+            disabled={pending}
+            onFile={(file) => void uploadFile(file)}
+          />
+          <p className="muted">Die Freigabe speichert sofort.</p>
+        </>
+      )}
     </section>
   );
 }

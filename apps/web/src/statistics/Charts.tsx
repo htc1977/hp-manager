@@ -29,7 +29,7 @@ export function MonthChart({
           x2={width}
           y1={padTop + inner}
           y2={padTop + inner}
-          stroke="#e4dcd0"
+          stroke="var(--color-line)"
           strokeWidth="1"
         />
         {values.map((value, index) => {

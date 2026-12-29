@@ -4,9 +4,12 @@ import { embedFacturXXml } from './embed-factur-x';
 import { buildFacturX, FACTURX_EN16931_GUIDELINE } from './factur-x';
 import { renderInvoicePdf } from './invoice-pdf';
 import {
+  displayHours,
   giroCodeText,
+  hoursQuantity,
   normalizeDecimal,
   priceInvoice,
+  sessionLineDraft,
   sessionPositionText,
   type PricedInvoice,
 } from './invoice-rules';
@@ -219,5 +222,73 @@ describe('Rechnungssummen', () => {
     });
     const embedded = await embedFacturXXml(visual, built.xml, 'Rechnung RE-2026-0001');
     assert.match(embedded.toString('latin1'), /factur-x\.xml/);
+  });
+});
+
+describe('Sitzungsabrechnung', () => {
+  it('rechnet 45 Minuten mit 80 Euro je Stunde auf 60 Euro', () => {
+    const draft = sessionLineDraft('time', 45);
+    const priced = priceInvoice(
+      [
+        {
+          text: 'Behandlung am 17.11.2026 (45 Min.)',
+          quantity: draft.quantity,
+          unit: draft.unit,
+          unitPrice: '80.00',
+          vat: false,
+          sessionNoteId: 1,
+          billingMode: 'time',
+          durationMinutes: 45,
+        },
+      ],
+      openVat,
+    ) as PricedInvoice;
+    assert.equal(priced.lines[0]?.lineNet, '60.00');
+    assert.equal(priced.grossAmount, '60.00');
+  });
+
+  it('rundet 50 Minuten mit 80 Euro je Stunde auf 66,67 Euro', () => {
+    const draft = sessionLineDraft('time', 50);
+    assert.equal(hoursQuantity(50), '0.833333');
+    assert.equal(displayHours(draft.quantity), '0.83');
+    const priced = priceInvoice(
+      [
+        {
+          text: 'Behandlung am 17.11.2026 (50 Min.)',
+          quantity: draft.quantity,
+          unit: draft.unit,
+          unitPrice: '80,00',
+          vat: false,
+          sessionNoteId: 2,
+          billingMode: 'time',
+          durationMinutes: 50,
+        },
+      ],
+      openVat,
+    ) as PricedInvoice;
+    assert.equal(priced.lines[0]?.lineNet, '66.67');
+    assert.equal(priced.grossAmount, '66.67');
+  });
+
+  it('rechnet eine Sitzung pauschal mit Menge 1', () => {
+    const draft = sessionLineDraft('flat', 45);
+    const priced = priceInvoice(
+      [
+        {
+          text: 'Behandlung am 17.11.2026 (45 Min.)',
+          quantity: draft.quantity,
+          unit: draft.unit,
+          unitPrice: '95.00',
+          vat: false,
+          sessionNoteId: 3,
+          billingMode: 'flat',
+          durationMinutes: 45,
+        },
+      ],
+      openVat,
+    ) as PricedInvoice;
+    assert.equal(draft.unit, 'Sitzung');
+    assert.equal(priced.lines[0]?.quantity, '1');
+    assert.equal(priced.grossAmount, '95.00');
   });
 });

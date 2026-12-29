@@ -182,7 +182,7 @@ export function InvoiceDetailPage() {
                   <tr key={line.id}>
                     <td className="pre">{line.text}</td>
                     <td>
-                      {formatQuantity(line.quantity)} {line.unit}
+                      {formatQuantity(line.quantity, line.unit)} {line.unit}
                     </td>
                     <td>{formatMoney(line.unitPrice)}</td>
                     <td>{line.vat ? '19 %' : '0 %'}</td>

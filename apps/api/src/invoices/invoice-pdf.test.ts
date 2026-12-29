@@ -48,6 +48,8 @@ const sample: InvoicePdfInput = {
       vat: false,
       lineNet: '80.00',
       sessionNoteId: null,
+      billingMode: null,
+      durationMinutes: null,
     },
   ],
   exemptNet: '80.00',

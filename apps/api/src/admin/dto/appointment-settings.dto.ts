@@ -1,5 +1,14 @@
 import { Type } from 'class-transformer';
-import { IsInt, Max, Min } from 'class-validator';
+import {
+  IsArray,
+  IsBoolean,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+  ValidateNested,
+} from 'class-validator';
 import {
   APPOINTMENT_DURATION_MAX,
   APPOINTMENT_DURATION_MIN,
@@ -27,4 +36,27 @@ export class AppointmentSettingsDto {
     message: 'Der Erinnerungszeitraum liegt zwischen 1 und 30 Tagen.',
   })
   reminderDays!: number;
+
+  @IsOptional()
+  @IsArray({ message: 'Die Kalenderzeiten sind ungültig.' })
+  @ValidateNested({ each: true })
+  @Type(() => CalendarDayHoursDto)
+  calendarHours?: CalendarDayHoursDto[];
+}
+
+export class CalendarDayHoursDto {
+  @Type(() => Number)
+  @IsInt({ message: 'Der Wochentag ist ungültig.' })
+  @Min(1)
+  @Max(7)
+  weekday!: number;
+
+  @IsBoolean({ message: 'Der Schalter geschlossen ist ungültig.' })
+  closed!: boolean;
+
+  @IsString({ message: 'Die Kalenderzeit ist ungültig.' })
+  start!: string;
+
+  @IsString({ message: 'Die Kalenderzeit ist ungültig.' })
+  end!: string;
 }

@@ -56,11 +56,11 @@ export function PatientDeletionPanel({
 
   if (!deletion) {
     return (
-      <p>
-        <button type="button" className="button ghost" onClick={request}>
+      <div className="form-actions">
+        <button type="button" className="button danger" onClick={request}>
           Löschung vormerken
         </button>
-      </p>
+      </div>
     );
   }
 

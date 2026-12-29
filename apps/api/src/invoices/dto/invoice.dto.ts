@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsBoolean,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -75,6 +76,15 @@ export class InvoiceLineDto {
   @IsOptional()
   @IsInt()
   sessionNoteId?: number | null;
+
+  @IsOptional()
+  @IsString()
+  billingMode?: string | null;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  durationMinutes?: number | null;
 }
 
 export class InvoiceCreateDto {
@@ -153,6 +163,18 @@ export class InvoiceSettingsDto {
   @IsInt()
   @Min(1)
   fontId?: number | null;
+
+  @IsOptional()
+  @IsIn(['flat', 'time'])
+  sessionBillingMode?: 'flat' | 'time';
+
+  @IsOptional()
+  @Transform(({ value }) => (value === '' || value === undefined ? null : value))
+  defaultSessionPrice?: string | null;
+
+  @IsOptional()
+  @Transform(({ value }) => (value === '' || value === undefined ? null : value))
+  defaultHourlyRate?: string | null;
 }
 
 export class ReminderDoneDto {

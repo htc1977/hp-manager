@@ -52,6 +52,34 @@ export type AppointmentDecision = (typeof APPOINTMENT_DECISIONS)[number];
 export interface AppointmentSettings {
   defaultDurationMinutes: number;
   reminderDays: number;
+  calendarHours: CalendarDayHours[];
+}
+
+export interface CalendarDayHours {
+  weekday: number;
+  closed: boolean;
+  start: string;
+  end: string;
+}
+
+export const DEFAULT_CALENDAR_HOURS: CalendarDayHours[] = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
+  weekday,
+  closed: false,
+  start: '07:00',
+  end: '20:00',
+}));
+
+export function calendarHoursError(days: CalendarDayHours[]): string | null {
+  if (!Array.isArray(days) || days.length !== 7) return 'Die Kalenderzeiten brauchen sieben Tage.';
+  for (const day of days) {
+    if (day.weekday < 1 || day.weekday > 7) return 'Der Wochentag ist ungültig.';
+    if (day.closed) continue;
+    if (!/^\d{2}:\d{2}$/.test(day.start) || !/^\d{2}:\d{2}$/.test(day.end)) {
+      return 'Die Kalenderzeit ist ungültig.';
+    }
+    if (day.end <= day.start) return 'Das Ende muss nach dem Beginn liegen.';
+  }
+  return null;
 }
 
 export interface AppointmentReminderRunView {
@@ -61,16 +89,22 @@ export interface AppointmentReminderRunView {
 }
 
 /** CalDAV aus der Administration. Das Passwort steht hier nicht. */
+export const CALDAV_LOOKBACK_DAYS = [0, 7, 14, 30, 90] as const;
+export type CaldavLookbackDays = (typeof CALDAV_LOOKBACK_DAYS)[number];
+
 export interface CaldavSettingsView {
   calendarUrl: string;
   username: string;
   passwordSet: boolean;
+  lookbackDays: CaldavLookbackDays;
+  lastImportAt: string | null;
 }
 
 export interface CaldavSettingsWrite {
   calendarUrl: string;
   username: string;
   password: string | null;
+  lookbackDays?: CaldavLookbackDays;
 }
 
 export interface CaldavTestResult {
@@ -185,8 +219,17 @@ export interface AppointmentCalendarItem {
   status: AppointmentStatus;
 }
 
+export interface ExternalCalendarItem {
+  id: number;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  allDay: boolean;
+}
+
 export interface AppointmentCalendarResponse {
   items: AppointmentCalendarItem[];
+  external: ExternalCalendarItem[];
 }
 
 export interface AppointmentTaskItem {

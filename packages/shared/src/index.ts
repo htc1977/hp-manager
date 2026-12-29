@@ -1,5 +1,5 @@
 export const SERVICE_NAME = 'hp';
-export const APP_VERSION = '0.1.0';
+export { APP_VERSION } from './app-version';
 export const DEFAULT_APP_TITLE = 'Praxisverwaltung';
 
 export interface HealthResponse {

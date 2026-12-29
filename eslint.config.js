@@ -14,7 +14,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['docker/**/*.mjs'],
+    files: ['docker/**/*.mjs', 'packages/shared/**/*.mjs'],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',

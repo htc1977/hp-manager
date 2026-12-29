@@ -47,8 +47,10 @@ import {
   giroCodeText,
   practiceError,
   priceInvoice,
+  sessionLineDraft,
   sessionPositionText,
   taxNote,
+  type DraftLine,
   type PricedInvoice,
 } from './invoice-rules';
 import { InvoiceSettingsService } from './invoice-settings.service';
@@ -108,8 +110,8 @@ export class InvoicesService {
             durationMinutes: row.durationMinutes,
             content: row.content,
           }),
-          quantity: String(row.durationMinutes),
-          unit: 'Min.' as const,
+          quantity: '1',
+          unit: 'Sitzung',
         };
       });
     });
@@ -218,14 +220,32 @@ export class InvoicesService {
     if (title.length === 0) {
       throw new UnprocessableEntityException('Der Titel fehlt.');
     }
-    const draft = input.lines.map((line) => ({
+    const draft: DraftLine[] = input.lines.map((line) => ({
       text: line.text,
       quantity: line.quantity,
       unit: line.unit.trim().length === 0 ? 'Stück' : line.unit.trim(),
       unitPrice: line.unitPrice,
       vat: line.vat,
       sessionNoteId: line.sessionNoteId ?? null,
+      billingMode:
+        line.billingMode === 'flat' || line.billingMode === 'time' ? line.billingMode : null,
+      durationMinutes: line.durationMinutes ?? null,
     }));
+    for (const line of draft) {
+      if (line.sessionNoteId === null) continue;
+      const session = await this.prisma.sessionNote.findUnique({
+        where: { id: line.sessionNoteId },
+      });
+      if (!session) {
+        throw new UnprocessableEntityException('Die Sitzung gehört nicht zu diesem Patienten.');
+      }
+      const mode = line.billingMode === 'time' ? 'time' : 'flat';
+      const expected = sessionLineDraft(mode, session.durationMinutes);
+      line.quantity = expected.quantity;
+      line.unit = expected.unit;
+      line.billingMode = mode;
+      line.durationMinutes = session.durationMinutes;
+    }
     const priced = priceInvoice(draft, settings);
     if (typeof priced === 'string') throw new UnprocessableEntityException(priced);
     const debug = await this.mailer.debugEnabled();
@@ -510,12 +530,16 @@ export class InvoicesService {
         if (linked) {
           throw new ConflictException('Diese Sitzung ist bereits einer Rechnung zugeordnet.');
         }
-        if (formatQuantity(line.quantity) !== String(session.durationMinutes)) {
+        const mode = line.billingMode === 'time' ? 'time' : 'flat';
+        const expected = sessionLineDraft(mode, session.durationMinutes);
+        if (formatQuantity(line.quantity) !== expected.quantity || line.unit !== expected.unit) {
           throw new UnprocessableEntityException(
-            'Die Menge entspricht nicht der Dauer der Sitzung.',
+            'Menge und Einheit entsprechen nicht der Abrechnungsart der Sitzung.',
           );
         }
-        line.unit = 'Min.';
+        line.unit = expected.unit;
+        line.billingMode = mode;
+        line.durationMinutes = session.durationMinutes;
       }
       const parties: InvoiceParties = {
         practice: practiceOf(practiceRow),
@@ -622,6 +646,8 @@ export class InvoicesService {
                 vat: line.vat,
                 lineNet: line.lineNet,
                 sessionNoteId: line.sessionNoteId,
+                billingMode: line.billingMode,
+                durationMinutes: line.durationMinutes,
               })),
             },
           },
@@ -846,12 +872,15 @@ export class InvoicesService {
       id: line.id,
       position: line.position,
       text: line.text,
-      quantity: formatQuantity(line.quantity.toFixed(3)),
+      quantity: formatQuantity(line.quantity.toFixed(6)),
       unit: line.unit,
       unitPrice: line.unitPrice.toFixed(2),
       vat: line.vat,
       lineNet: line.lineNet.toFixed(2),
       sessionNoteId: line.sessionNoteId,
+      billingMode:
+        line.billingMode === 'flat' || line.billingMode === 'time' ? line.billingMode : null,
+      durationMinutes: line.durationMinutes,
     }));
     const exemptNet = row.exemptNet.toFixed(2);
     const taxableNet = row.taxableNet.toFixed(2);

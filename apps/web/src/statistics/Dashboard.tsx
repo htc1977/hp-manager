@@ -77,13 +77,13 @@ export function Dashboard() {
             <MonthChart
               title={`Umsatz ${report.year}`}
               values={report.months.map((month) => Number(month.revenue))}
-              color="#8a5a2a"
+              color="var(--color-chart-revenue)"
               format={(value) => formatMoney(value.toFixed(2))}
             />
             <MonthChart
               title={`Auslastung ${report.year}`}
               values={report.months.map((month) => month.utilizationPercent)}
-              color="#2f6b4f"
+              color="var(--color-chart-util)"
               format={formatPercent}
             />
           </div>

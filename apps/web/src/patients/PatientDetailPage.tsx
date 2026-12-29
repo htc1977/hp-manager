@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type KeyboardEvent } from 'react';
 import type { PatientDetail, PatientWrite } from '@hp/shared';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { ApiError, api } from '../api';
 import { BackButton } from '../components/back-button';
 import { PatientAppointments } from '../appointments/PatientAppointments';
@@ -17,13 +17,29 @@ import { PatientConsents } from '../privacy/PatientConsents';
 import { PatientDeletionPanel } from '../privacy/PatientDeletion';
 import { auditLines, formatGermanDate, formatGermanTimestamp } from './format';
 
+const TABS = [
+  { key: 'stammdaten', label: 'Stammdaten und Kennzahlen' },
+  { key: 'termine', label: 'Termine' },
+  { key: 'sitzungen', label: 'Sitzungen' },
+  { key: 'anamnesen', label: 'Anamnesen' },
+  { key: 'therapieplaene', label: 'Therapiepläne' },
+  { key: 'rezepte', label: 'Rezepte' },
+  { key: 'dokumente', label: 'Dokumente' },
+  { key: 'einwilligungen', label: 'Einwilligungen und Patientenportal' },
+  { key: 'aenderungen', label: 'Änderungen und Aktenzugriff' },
+] as const;
+
+type TabKey = (typeof TABS)[number]['key'];
+
 export function PatientDetailPage() {
   const { id } = useParams();
+  const [params, setParams] = useSearchParams();
   const [patient, setPatient] = useState<PatientDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [formKey, setFormKey] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
+  const tab = tabOf(params.get('tab'), window.location.hash);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -42,6 +58,12 @@ export function PatientDetailPage() {
     return () => controller.abort();
   }, [id, reloadKey]);
 
+  useEffect(() => {
+    if (window.location.hash === '#sitzungen' && params.get('tab') !== 'sitzungen') {
+      setParams({ tab: 'sitzungen' }, { replace: true });
+    }
+  }, [params, setParams]);
+
   async function onSubmit(value: PatientWrite) {
     await api(`/api/patients/${id}`, {
       method: 'PATCH',
@@ -50,6 +72,20 @@ export function PatientDetailPage() {
     const fresh = await api<PatientDetail>(`/api/patients/${id}`);
     setPatient(fresh);
     setFormKey((current) => current + 1);
+  }
+
+  function selectTab(next: TabKey) {
+    setParams({ tab: next });
+  }
+
+  function onTabKey(event: KeyboardEvent<HTMLDivElement>) {
+    const index = TABS.findIndex((item) => item.key === tab);
+    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+      event.preventDefault();
+      const delta = event.key === 'ArrowRight' ? 1 : -1;
+      const next = TABS[(index + delta + TABS.length) % TABS.length];
+      if (next) selectTab(next.key);
+    }
   }
 
   return (
@@ -87,60 +123,102 @@ export function PatientDetailPage() {
             onChanged={() => setReloadKey((current) => current + 1)}
             onError={setError}
           />
-          <h2>Stammdaten</h2>
-          <div className="panel">
-            <PatientForm
-              key={formKey}
-              initial={patient}
-              submitLabel="Speichern"
-              readOnly={patient.deletion !== null}
-              onSubmit={onSubmit}
-            />
+          <div
+            className="patient-tabs"
+            role="tablist"
+            aria-label="Patientenakte"
+            onKeyDown={onTabKey}
+          >
+            {TABS.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                role="tab"
+                id={`tab-${item.key}`}
+                aria-selected={tab === item.key}
+                aria-controls={`panel-${item.key}`}
+                className={tab === item.key ? 'button' : 'button ghost'}
+                onClick={() => selectTab(item.key)}
+              >
+                {item.label}
+              </button>
+            ))}
           </div>
-          <PatientConsents patientId={patient.id} locked={patient.deletion !== null} />
-          <h2>Kennzahlen</h2>
-          <div className="kpi-grid">
-            <Indicator
-              title="Offene Rechnungen"
-              value={String(patient.indicators.openInvoices)}
-              empty="0"
-            />
-            <Indicator
-              title="Letzte Sitzung"
-              value={
-                patient.indicators.lastSession
-                  ? formatGermanDate(patient.indicators.lastSession)
-                  : null
-              }
-              empty="keine"
-            />
-            <Indicator
-              title="Nächster Termin"
-              value={
-                patient.indicators.nextAppointment
-                  ? formatBerlinDateTime(patient.indicators.nextAppointment)
-                  : null
-              }
-              empty="keine"
-            />
+          <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
+            {tab === 'stammdaten' ? (
+              <>
+                <h2>Stammdaten</h2>
+                <div className="panel">
+                  <PatientForm
+                    key={formKey}
+                    initial={patient}
+                    submitLabel="Speichern"
+                    readOnly={patient.deletion !== null}
+                    onSubmit={onSubmit}
+                  />
+                </div>
+                <h2>Kennzahlen</h2>
+                <div className="kpi-grid">
+                  <Indicator
+                    title="Offene Rechnungen"
+                    value={String(patient.indicators.openInvoices)}
+                    empty="0"
+                  />
+                  <Indicator
+                    title="Letzte Sitzung"
+                    value={
+                      patient.indicators.lastSession
+                        ? formatGermanDate(patient.indicators.lastSession)
+                        : null
+                    }
+                    empty="keine"
+                  />
+                  <Indicator
+                    title="Nächster Termin"
+                    value={
+                      patient.indicators.nextAppointment
+                        ? formatBerlinDateTime(patient.indicators.nextAppointment)
+                        : null
+                    }
+                    empty="keine"
+                  />
+                </div>
+              </>
+            ) : null}
+            {tab === 'termine' ? <PatientAppointments patientId={patient.id} /> : null}
+            {tab === 'sitzungen' ? <PatientSessions patientId={patient.id} /> : null}
+            {tab === 'anamnesen' ? <PatientAnamneses patientId={patient.id} /> : null}
+            {tab === 'therapieplaene' ? <PatientTherapyPlans patientId={patient.id} /> : null}
+            {tab === 'rezepte' ? <PatientPrescriptions patientId={patient.id} /> : null}
+            {tab === 'dokumente' ? (
+              <PatientDocuments
+                patientId={patient.id}
+                patient={patient}
+                locked={patient.deletion !== null}
+              />
+            ) : null}
+            {tab === 'einwilligungen' ? (
+              <>
+                <PatientConsents patientId={patient.id} locked={patient.deletion !== null} />
+                <PatientPortalAccess patientId={patient.id} />
+              </>
+            ) : null}
+            {tab === 'aenderungen' ? (
+              <>
+                <h2>Änderungen</h2>
+                <PatientAudit events={patient.audit} />
+              </>
+            ) : null}
           </div>
-          <PatientAppointments patientId={patient.id} />
-          <PatientSessions patientId={patient.id} />
-          <PatientAnamneses patientId={patient.id} />
-          <PatientTherapyPlans patientId={patient.id} />
-          <PatientPortalAccess patientId={patient.id} />
-          <PatientPrescriptions patientId={patient.id} />
-          <PatientDocuments
-            patientId={patient.id}
-            patient={patient}
-            locked={patient.deletion !== null}
-          />
-          <h2>Änderungen</h2>
-          <PatientAudit events={patient.audit} />
         </>
       ) : null}
     </section>
   );
+}
+
+function tabOf(value: string | null, hash: string): TabKey {
+  if (hash === '#sitzungen') return 'sitzungen';
+  return TABS.some((item) => item.key === value) ? (value as TabKey) : 'stammdaten';
 }
 
 function PatientAudit({ events }: { events: PatientDetail['audit'] }) {

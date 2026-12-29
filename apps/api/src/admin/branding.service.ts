@@ -1,7 +1,10 @@
 import { Inject, Injectable, UnprocessableEntityException } from '@nestjs/common';
 import {
   DEFAULT_APP_TITLE,
+  DEFAULT_BRANDING_COLORS,
+  brandingColorError,
   type AppConfig,
+  type BrandingColors,
   type BrandingSettings,
   type PublicBranding,
 } from '@hp/shared';
@@ -43,15 +46,17 @@ export class BrandingService {
   }
 
   async publicBranding(): Promise<PublicBranding> {
-    const [title, logo, practice] = await Promise.all([
+    const [title, logo, practice, colors] = await Promise.all([
       this.appTitle(),
       readStoredLogo(this.dir()),
       this.publicPractice(),
+      this.colors(),
     ]);
     return {
       appTitle: title,
       logoPresent: logo !== null,
       logoVersion: logo?.version ?? null,
+      colors,
       ...practice,
     };
   }
@@ -96,6 +101,34 @@ export class BrandingService {
 
   invoiceLogoPng(): Promise<Buffer | null> {
     return logoPng(this.dir());
+  }
+
+  saveColors(colors: BrandingColors, actor: string): Promise<BrandingSettings> {
+    const problem = brandingColorError(colors);
+    if (problem) throw new UnprocessableEntityException(problem);
+    const next = normalizeColors(colors);
+    return withDatabase(async () => {
+      const before = await this.colors();
+      if (sameColors(before, next)) return this.current();
+      await this.prisma.$transaction(async (tx) => {
+        await tx.appSetting.upsert({
+          where: { singleton: 1 },
+          update: colorColumns(next),
+          create: { singleton: 1, ...colorColumns(next) },
+        });
+        await tx.auditEvent.create({
+          data: {
+            actor,
+            at: new Date(),
+            entityType: ENTITY,
+            entityId: '1',
+            before,
+            after: next,
+          },
+        });
+      });
+      return this.current();
+    });
   }
 
   saveTitle(appTitle: string, actor: string): Promise<BrandingSettings> {
@@ -207,10 +240,11 @@ export class BrandingService {
   }
 
   private async current(): Promise<BrandingSettings> {
-    const [title, logo, icon] = await Promise.all([
+    const [title, logo, icon, colors] = await Promise.all([
       this.appTitle(),
       readStoredLogo(this.dir()),
       readIconInfo(this.dir()),
+      this.colors(),
     ]);
     return {
       appTitle: title,
@@ -220,7 +254,29 @@ export class BrandingService {
       iconVersion: icon?.version ?? null,
       iconKind: icon?.kind ?? null,
       iconFromLogo: icon?.fromLogo ?? false,
+      colors,
     };
+  }
+
+  private async colors(): Promise<BrandingColors> {
+    try {
+      const row = await this.prisma.appSetting.findUnique({ where: { singleton: 1 } });
+      if (!row) return { ...DEFAULT_BRANDING_COLORS };
+      return {
+        paper: row.colorPaper,
+        card: row.colorCard,
+        ink: row.colorInk,
+        accent: row.colorAccent,
+        line: row.colorLine,
+        chartRevenue: row.colorChartRevenue,
+        chartUtil: row.colorChartUtil,
+        chartTreatment: row.colorChartTreatment,
+        weekEvent: row.colorWeekEvent,
+        weekExternal: row.colorWeekExternal,
+      };
+    } catch {
+      return { ...DEFAULT_BRANDING_COLORS };
+    }
   }
 
   private async appTitle(): Promise<string> {
@@ -250,4 +306,38 @@ export class BrandingService {
       }),
     ).then(() => undefined);
   }
+}
+
+function normalizeColors(colors: BrandingColors): BrandingColors {
+  return {
+    paper: colors.paper.trim().toLowerCase(),
+    card: colors.card.trim().toLowerCase(),
+    ink: colors.ink.trim().toLowerCase(),
+    accent: colors.accent.trim().toLowerCase(),
+    line: colors.line.trim().toLowerCase(),
+    chartRevenue: colors.chartRevenue.trim().toLowerCase(),
+    chartUtil: colors.chartUtil.trim().toLowerCase(),
+    chartTreatment: colors.chartTreatment.trim().toLowerCase(),
+    weekEvent: colors.weekEvent.trim().toLowerCase(),
+    weekExternal: colors.weekExternal.trim().toLowerCase(),
+  };
+}
+
+function colorColumns(colors: BrandingColors) {
+  return {
+    colorPaper: colors.paper,
+    colorCard: colors.card,
+    colorInk: colors.ink,
+    colorAccent: colors.accent,
+    colorLine: colors.line,
+    colorChartRevenue: colors.chartRevenue,
+    colorChartUtil: colors.chartUtil,
+    colorChartTreatment: colors.chartTreatment,
+    colorWeekEvent: colors.weekEvent,
+    colorWeekExternal: colors.weekExternal,
+  };
+}
+
+function sameColors(left: BrandingColors, right: BrandingColors): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
 }

@@ -4,6 +4,10 @@ export function formatMoney(value: string): string {
   return `${grouped},${fraction} €`;
 }
 
-export function formatQuantity(value: string): string {
+export function formatQuantity(value: string, unit?: string): string {
+  if (unit === 'Std.') {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) return parsed.toFixed(2).replace('.', ',');
+  }
   return value.replace('.', ',');
 }

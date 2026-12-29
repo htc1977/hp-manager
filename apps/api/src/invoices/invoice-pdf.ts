@@ -328,7 +328,7 @@ function drawTable(
     doc.font(input.fonts.regular).fontSize(9);
     doc.text(line.text, columns[0].x, y + pad, { width: columns[0].width });
     const next = doc.y;
-    doc.text(line.quantity, columns[1].x, y + pad, {
+    doc.text(displayQuantity(line), columns[1].x, y + pad, {
       width: columns[1].width,
       align: 'right',
       lineBreak: false,
@@ -500,6 +500,14 @@ function pdfBuffer(
     drawDocument(doc);
     doc.end();
   });
+}
+
+function displayQuantity(line: PricedLine): string {
+  if (line.billingMode === 'time') {
+    const value = Number(line.quantity);
+    if (Number.isFinite(value)) return value.toFixed(2).replace('.', ',');
+  }
+  return line.quantity.replace('.', ',');
 }
 
 export { HELVETICA_FONTS };

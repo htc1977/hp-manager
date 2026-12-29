@@ -15,16 +15,34 @@ export const DOCUMENT_TEMPLATE_BODY_MAX = 20_000;
 
 export const DOCUMENT_TEMPLATE_PLACEHOLDERS = [
   '{{patient.name}}',
-  '{{patient.salutation}}',
-  '{{patient.address}}',
-  '{{patient.birthDate}}',
+  '{{patient.anrede}}',
+  '{{patient.adresse}}',
+  '{{patient.geburtsdatum}}',
   '{{patient.email}}',
-  '{{patient.phone}}',
-  '{{practice.name}}',
-  '{{practice.address}}',
-  '{{date}}',
+  '{{patient.telefon}}',
+  '{{praxis.name}}',
+  '{{praxis.adresse}}',
+  '{{datum}}',
   '{{text}}',
 ] as const;
+
+const PLACEHOLDER_RENAMES: Array<[string, string]> = [
+  ['patient.salutation', 'patient.anrede'],
+  ['patient.address', 'patient.adresse'],
+  ['patient.birthDate', 'patient.geburtsdatum'],
+  ['patient.phone', 'patient.telefon'],
+  ['practice.name', 'praxis.name'],
+  ['practice.address', 'praxis.adresse'],
+  ['date', 'datum'],
+];
+
+/** Schreibt englische Platzhalter auf die deutschen Namen um. Leerzeichen in den Klammern bleiben erlaubt. */
+export function rewriteTemplatePlaceholders(body: string): string {
+  return body.replace(/\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}/g, (match, key: string) => {
+    const renamed = PLACEHOLDER_RENAMES.find(([from]) => from === key)?.[1];
+    return renamed ? `{{${renamed}}}` : match;
+  });
+}
 
 export type DocumentOrigin = 'upload' | 'generated';
 

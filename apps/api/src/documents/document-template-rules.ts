@@ -93,13 +93,27 @@ function placeholderValues(input: TemplateFillInput, extra: string): Record<stri
   const practice = input.practice;
   return {
     'patient.name': patient.name.trim(),
+    'patient.anrede': patient.salutation.trim(),
+    'patient.adresse': joinAddress(
+      [patient.street, patient.houseNumber].filter((part) => part.trim().length > 0).join(' '),
+      [patient.postalCode, patient.city].filter((part) => part.trim().length > 0).join(' '),
+    ),
+    'patient.geburtsdatum': dottedDate(patient.birthDate),
+    'patient.email': patient.email.trim(),
+    'patient.telefon': patient.phone.trim(),
+    'praxis.name': practice.name.trim(),
+    'praxis.adresse': joinAddress(
+      practice.street,
+      [practice.postalCode, practice.city].filter((part) => part.trim().length > 0).join(' '),
+    ),
+    datum: dottedDate(input.today),
+    text: extra,
     'patient.salutation': patient.salutation.trim(),
     'patient.address': joinAddress(
       [patient.street, patient.houseNumber].filter((part) => part.trim().length > 0).join(' '),
       [patient.postalCode, patient.city].filter((part) => part.trim().length > 0).join(' '),
     ),
     'patient.birthDate': dottedDate(patient.birthDate),
-    'patient.email': patient.email.trim(),
     'patient.phone': patient.phone.trim(),
     'practice.name': practice.name.trim(),
     'practice.address': joinAddress(
@@ -107,7 +121,6 @@ function placeholderValues(input: TemplateFillInput, extra: string): Record<stri
       [practice.postalCode, practice.city].filter((part) => part.trim().length > 0).join(' '),
     ),
     date: dottedDate(input.today),
-    text: extra,
   };
 }
 

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import type { SessionListResponse } from '@hp/shared';
+import { canIssueInvoices, type SessionListResponse } from '@hp/shared';
 import { Link } from 'react-router';
 import { ApiError, api } from '../api';
+import { useAuth } from '../auth/auth-context';
 import { isCompleteDate, isOrderedRange } from '../date-filter';
 import { formatGermanDate } from '../patients/format';
 import { PatientFilter, type PatientChoice } from './PatientFilter';
@@ -26,6 +27,9 @@ export function SessionListPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
+  const [selected, setSelected] = useState<number[]>([]);
+  const { user } = useAuth();
+  const canIssue = user ? canIssueInvoices(user.role) : false;
 
   useEffect(() => {
     if (!isCompleteDate(from) || !isCompleteDate(to)) return;
@@ -81,7 +85,22 @@ export function SessionListPage() {
             {loading && !data ? 'Liste wird geladen …' : `${total} Sitzungen`}
           </p>
         </div>
+        {canIssue ? (
+          <Link
+            className={invoiceHref(data?.items ?? [], selected) ? 'button' : 'button ghost'}
+            to={invoiceHref(data?.items ?? [], selected) ?? '/rechnungen/neu'}
+            aria-disabled={invoiceHref(data?.items ?? [], selected) === null}
+            onClick={(event) => {
+              if (!invoiceHref(data?.items ?? [], selected)) event.preventDefault();
+            }}
+          >
+            Rechnung erstellen
+          </Link>
+        ) : null}
       </header>
+      {mixedPatients(data?.items ?? [], selected) ? (
+        <p className="banner note">Bitte nur Sitzungen eines Patienten auswählen.</p>
+      ) : null}
       <div className="toolbar">
         <label className="field">
           Von
@@ -138,6 +157,7 @@ export function SessionListPage() {
         <table className="data">
           <thead>
             <tr>
+              {canIssue ? <th>Auswahl</th> : null}
               <th>Datum</th>
               <th>Patient</th>
               <th>Zeit</th>
@@ -148,6 +168,24 @@ export function SessionListPage() {
           <tbody>
             {(data?.items ?? []).map((session) => (
               <tr key={session.id}>
+                {canIssue ? (
+                  <td>
+                    {session.billingStatus === 'unbilled' ? (
+                      <input
+                        type="checkbox"
+                        checked={selected.includes(session.id)}
+                        aria-label={`Sitzung vom ${formatGermanDate(session.date)} auswählen`}
+                        onChange={(event) =>
+                          setSelected((current) =>
+                            event.target.checked
+                              ? [...current, session.id]
+                              : current.filter((id) => id !== session.id),
+                          )
+                        }
+                      />
+                    ) : null}
+                  </td>
+                ) : null}
                 <td>
                   <Link
                     className="row-link"
@@ -175,7 +213,7 @@ export function SessionListPage() {
             ))}
             {!loading && (data?.items.length ?? 0) === 0 ? (
               <tr>
-                <td colSpan={5} className="muted">
+                <td colSpan={canIssue ? 6 : 5} className="muted">
                   Keine Sitzungen in dieser Auswahl.
                 </td>
               </tr>
@@ -208,4 +246,19 @@ export function SessionListPage() {
       ) : null}
     </section>
   );
+}
+
+function mixedPatients(items: SessionListResponse['items'], selected: number[]): boolean {
+  const patients = new Set(
+    items.filter((item) => selected.includes(item.id)).map((item) => item.patientId),
+  );
+  return patients.size > 1;
+}
+
+function invoiceHref(items: SessionListResponse['items'], selected: number[]): string | null {
+  const chosen = items.filter((item) => selected.includes(item.id));
+  const patients = new Set(chosen.map((item) => item.patientId));
+  if (chosen.length === 0 || patients.size !== 1) return null;
+  const patientId = chosen[0]?.patientId;
+  return `/rechnungen/neu?patientId=${patientId}&sessions=${chosen.map((item) => item.id).join(',')}`;
 }

@@ -12,7 +12,13 @@ import { ApiError, api } from '../api';
 import { SwitchField } from '../components/switch';
 import { formatBerlinDateTime } from '../appointments/format';
 
-const empty: CaldavSettingsView = { calendarUrl: '', username: '', passwordSet: false };
+const empty: CaldavSettingsView = {
+  calendarUrl: '',
+  username: '',
+  passwordSet: false,
+  lookbackDays: 30,
+  lastImportAt: null,
+};
 
 export function CaldavPage() {
   const [settings, setSettings] = useState<CaldavSettingsView>(empty);
@@ -61,6 +67,7 @@ export function CaldavPage() {
           calendarUrl: settings.calendarUrl,
           username: settings.username,
           password: password.length > 0 ? password : null,
+          lookbackDays: settings.lookbackDays,
         }),
       });
       setSettings(saved);
@@ -188,6 +195,25 @@ export function CaldavPage() {
               onChange={(event) => setPassword(event.target.value)}
             />
           </label>
+          <label className="span-2">
+            Rückblick für Import und Export
+            <select
+              name="lookbackDays"
+              value={settings.lookbackDays}
+              onChange={(event) =>
+                setSettings((current) => ({
+                  ...current,
+                  lookbackDays: Number(event.target.value) as CaldavSettingsView['lookbackDays'],
+                }))
+              }
+            >
+              <option value={0}>Nur ab heute</option>
+              <option value={7}>1 Woche</option>
+              <option value={14}>2 Wochen</option>
+              <option value={30}>1 Monat</option>
+              <option value={90}>3 Monate</option>
+            </select>
+          </label>
         </div>
         <div className="form-actions">
           <button
@@ -207,8 +233,12 @@ export function CaldavPage() {
       <div className="panel">
         <p className="muted">
           {job
-            ? `${job.job.scheduleLabel} Europe/Berlin. Ein ausgeschalteter Zeitplan startet nicht. Jetzt ausführen startet ihn trotzdem.`
+            ? `${job.job.scheduleLabel} Europe/Berlin. Ein ausgeschalteter Zeitplan startet nicht. „Jetzt synchronisieren“ startet ihn trotzdem.`
             : 'Zeitplan wird geladen …'}
+        </p>
+        <p className="muted">
+          Letzter erfolgreicher Import:{' '}
+          {settings.lastImportAt ? formatBerlinDateTime(settings.lastImportAt) : 'noch keiner'}
         </p>
         <SwitchField
           checked={job?.job.enabled ?? false}

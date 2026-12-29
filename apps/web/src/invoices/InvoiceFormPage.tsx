@@ -1,12 +1,18 @@
 import { useEffect, useState } from 'react';
 import type { InvoiceDetail, InvoiceSetup } from '@hp/shared';
-import { Link, Navigate, useNavigate } from 'react-router';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { ApiError, api } from '../api';
 import { BackButton } from '../components/back-button';
 import { InvoiceForm, type InvoiceDraft } from './InvoiceForm';
 
 export function InvoiceFormPage() {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const initialPatientId = Number(params.get('patientId') ?? '');
+  const initialSessionIds = (params.get('sessions') ?? '')
+    .split(',')
+    .map((value) => Number(value))
+    .filter((value) => Number.isInteger(value) && value > 0);
   const [setup, setSetup] = useState<InvoiceSetup | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,6 +42,8 @@ export function InvoiceFormPage() {
           unitPrice: line.unitPrice,
           vat: line.vat,
           sessionNoteId: line.sessionNoteId,
+          billingMode: line.billingMode,
+          durationMinutes: line.durationMinutes,
         })),
       }),
     });
@@ -65,6 +73,10 @@ export function InvoiceFormPage() {
             practice={setup.practice}
             settings={setup.settings}
             submitLabel="Ausstellen"
+            initialPatientId={
+              Number.isInteger(initialPatientId) && initialPatientId > 0 ? initialPatientId : null
+            }
+            initialSessionIds={initialSessionIds}
             onSubmit={onSubmit}
           />
         </div>

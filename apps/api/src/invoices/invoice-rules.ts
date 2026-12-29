@@ -4,8 +4,10 @@ export const LINE_TEXT_MAX = 2_000;
 export const LINE_COUNT_MAX = 40;
 export const VAT_PERCENT = 19;
 
-const QUANTITY = /^(\d{1,7})(?:\.(\d{1,3}))?$/;
+const QUANTITY = /^(\d{1,7})(?:\.(\d{1,6}))?$/;
 const MONEY = /^(\d{1,7})(?:\.(\d{1,2}))?$/;
+
+export type BillingMode = 'flat' | 'time';
 
 export type VatMode = {
   smallBusiness: boolean;
@@ -19,6 +21,8 @@ export type DraftLine = {
   unitPrice: string;
   vat: boolean;
   sessionNoteId: number | null;
+  billingMode?: BillingMode | null;
+  durationMinutes?: number | null;
 };
 
 export type PricedLine = {
@@ -29,6 +33,8 @@ export type PricedLine = {
   vat: boolean;
   lineNet: string;
   sessionNoteId: number | null;
+  billingMode: BillingMode | null;
+  durationMinutes: number | null;
 };
 
 export type PricedInvoice = {
@@ -64,17 +70,53 @@ export function plainSessionText(content: string): string {
     .trim();
 }
 
-/** Vorschlag für die übernommene Position. Die Menge bleibt die Dauer. */
+/** Vorschlag für die übernommene Position. Datum und Dauer bleiben in der Beschreibung. */
 export function sessionPositionText(input: {
   date: string;
   durationMinutes: number;
   content: string;
 }): string {
   const plain = plainSessionText(input.content);
-  const head = `Sitzung am ${germanDate(input.date)} (${input.durationMinutes} Min.)`;
+  const head = `Behandlung am ${germanDate(input.date)} (${input.durationMinutes} Min.)`;
   const text = plain.length > 0 ? `${head}. ${plain}` : `${head}.`;
   if (text.length <= LINE_TEXT_MAX) return text;
   return `${text.slice(0, LINE_TEXT_MAX - 1).trimEnd()}…`;
+}
+
+export function hoursQuantity(minutes: number): string {
+  const micro = divRoundHalfAway(BigInt(minutes) * 1_000_000n, 60n);
+  const whole = micro / 1_000_000n;
+  const fraction = (micro % 1_000_000n).toString().padStart(6, '0');
+  return formatQuantity(`${whole}.${fraction}`);
+}
+
+export function displayHours(quantity: string): string {
+  const parsed = parseQuantity(quantity);
+  if (!parsed) return quantity;
+  const hundredths = divRoundHalfAway(parsed.micro, 10_000n);
+  const whole = hundredths / 100n;
+  const fraction = (hundredths % 100n).toString().padStart(2, '0');
+  return formatQuantity(`${whole}.${fraction}`);
+}
+
+export function sessionLineDraft(
+  mode: BillingMode,
+  durationMinutes: number,
+): { quantity: string; unit: string; billingMode: BillingMode; durationMinutes: number } {
+  if (mode === 'time') {
+    return {
+      quantity: hoursQuantity(durationMinutes),
+      unit: 'Std.',
+      billingMode: 'time',
+      durationMinutes,
+    };
+  }
+  return {
+    quantity: '1',
+    unit: 'Sitzung',
+    billingMode: 'flat',
+    durationMinutes,
+  };
 }
 
 export function formatQuantity(value: string): string {
@@ -139,7 +181,16 @@ export function priceInvoice(lines: DraftLine[], mode: VatMode): PricedInvoice |
       }
       seen.add(line.sessionNoteId);
     }
-    const lineNet = divRoundHalfAway(quantity.milli * unitPrice.cents, 1000n);
+    const billingMode =
+      line.billingMode === 'flat' || line.billingMode === 'time' ? line.billingMode : null;
+    const durationMinutes =
+      typeof line.durationMinutes === 'number' && Number.isInteger(line.durationMinutes)
+        ? line.durationMinutes
+        : null;
+    const lineNet =
+      billingMode === 'time' && durationMinutes !== null && durationMinutes > 0
+        ? divRoundHalfAway(BigInt(durationMinutes) * unitPrice.cents, 60n)
+        : divRoundHalfAway(quantity.micro * unitPrice.cents, 1_000_000n);
     priced.push({
       text,
       quantity: formatQuantity(quantity.canonical),
@@ -148,6 +199,8 @@ export function priceInvoice(lines: DraftLine[], mode: VatMode): PricedInvoice |
       vat: line.vat,
       lineNet: formatCents(lineNet),
       sessionNoteId: line.sessionNoteId,
+      billingMode,
+      durationMinutes,
     });
   }
   let exempt = 0n;
@@ -274,14 +327,14 @@ export function normalizeDecimal(value: string): string {
   return compact.replace(',', '.');
 }
 
-function parseQuantity(value: string): { milli: bigint; canonical: string } | null {
+function parseQuantity(value: string): { micro: bigint; canonical: string } | null {
   const match = QUANTITY.exec(normalizeDecimal(value));
   if (!match) return null;
   const whole = match[1] ?? '0';
-  const fraction = (match[2] ?? '').padEnd(3, '0');
-  const milli = BigInt(whole) * 1000n + BigInt(fraction);
-  if (milli <= 0n) return null;
-  return { milli, canonical: `${whole}.${fraction}` };
+  const fraction = (match[2] ?? '').padEnd(6, '0');
+  const micro = BigInt(whole) * 1_000_000n + BigInt(fraction);
+  if (micro <= 0n) return null;
+  return { micro, canonical: `${whole}.${fraction}` };
 }
 
 function parseMoney(value: string): { cents: bigint } | null {

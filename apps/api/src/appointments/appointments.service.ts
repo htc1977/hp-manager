@@ -84,7 +84,24 @@ export class AppointmentsService {
         include: appointmentInclude,
         orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
       });
-      return { items: rows.map(toCalendarItem).filter((item) => item !== null) };
+      const external = await this.prisma.caldavExternalEvent.findMany({
+        where: {
+          transp: { not: 'TRANSPARENT' },
+          startsAt: { lt: query.to },
+          endsAt: { gt: query.from },
+        },
+        orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+      });
+      return {
+        items: rows.map(toCalendarItem).filter((item) => item !== null),
+        external: external.map((row) => ({
+          id: row.id,
+          title: row.title,
+          startsAt: row.startsAt.toISOString(),
+          endsAt: row.endsAt.toISOString(),
+          allDay: row.allDay,
+        })),
+      };
     });
   }
 

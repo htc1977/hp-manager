@@ -104,6 +104,41 @@ export class CaldavClient {
     };
   }
 
+  /** Liest alle Termine ab `from`. Nur lesend. */
+  async query(connection: CaldavConnection, from: Date): Promise<RemoteObject[]> {
+    const body = calendarQuery(from);
+    const response = await this.request(connection, connection.calendarUrl, {
+      method: 'REPORT',
+      headers: {
+        Depth: '1',
+        'Content-Type': 'application/xml; charset=utf-8',
+      },
+      body,
+    });
+    if (response.status === 401 || response.status === 403) {
+      throw new CaldavRequestError('Die Anmeldung am Kalender wurde abgelehnt.');
+    }
+    if (response.status !== 207 && response.status !== 200) {
+      throw new CaldavRequestError('Der Kalender ist nicht erreichbar.');
+    }
+    return calendarObjects(await response.text(), connection.calendarUrl);
+  }
+
+  async findByUid(connection: CaldavConnection, uid: string): Promise<RemoteObject | null> {
+    const body = uidQuery(uid);
+    const response = await this.request(connection, connection.calendarUrl, {
+      method: 'REPORT',
+      headers: {
+        Depth: '1',
+        'Content-Type': 'application/xml; charset=utf-8',
+      },
+      body,
+    });
+    if (response.status !== 207 && response.status !== 200) return null;
+    const found = calendarObjects(await response.text(), connection.calendarUrl);
+    return found[0] ?? null;
+  }
+
   async remove(connection: CaldavConnection, href: string, ifMatch: string | null): Promise<void> {
     const headers: Record<string, string> = {};
     if (ifMatch) headers['If-Match'] = ifMatch;
@@ -164,4 +199,76 @@ function decodeXml(value: string): string {
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&amp;/g, '&');
+}
+
+function calendarQuery(from: Date): string {
+  const stamp = utcStamp(from);
+  return `<?xml version="1.0" encoding="utf-8"?>
+<c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
+  <d:prop>
+    <d:getetag />
+    <c:calendar-data />
+  </d:prop>
+  <c:filter>
+    <c:comp-filter name="VCALENDAR">
+      <c:comp-filter name="VEVENT">
+        <c:time-range start="${stamp}" />
+      </c:comp-filter>
+    </c:comp-filter>
+  </c:filter>
+</c:calendar-query>`;
+}
+
+function uidQuery(uid: string): string {
+  const safe = uid.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  return `<?xml version="1.0" encoding="utf-8"?>
+<c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
+  <d:prop>
+    <d:getetag />
+    <c:calendar-data />
+  </d:prop>
+  <c:filter>
+    <c:comp-filter name="VCALENDAR">
+      <c:comp-filter name="VEVENT">
+        <c:prop-filter name="UID">
+          <c:text-match collation="i;octet">${safe}</c:text-match>
+        </c:prop-filter>
+      </c:comp-filter>
+    </c:comp-filter>
+  </c:filter>
+</c:calendar-query>`;
+}
+
+function utcStamp(value: Date): string {
+  const iso = value.toISOString().replace(/[-:]/g, '');
+  return `${iso.slice(0, 15)}Z`;
+}
+
+function calendarObjects(xml: string, calendarUrl: string): RemoteObject[] {
+  const blocks = xml.split(/<(?:[\w.-]+:)?response[\s>]/i).slice(1);
+  const items: RemoteObject[] = [];
+  for (const block of blocks) {
+    const hrefRaw = /<(?:[\w.-]+:)?href[^>]*>([^<]*)</i.exec(block)?.[1]?.trim() ?? '';
+    const dataRaw =
+      /<(?:[\w.-]+:)?calendar-data[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?calendar-data>/i.exec(
+        block,
+      )?.[1] ?? '';
+    if (!hrefRaw || !dataRaw.trim()) continue;
+    const etag = /<(?:[\w.-]+:)?getetag[^>]*>([^<]*)</i.exec(block)?.[1]?.trim() ?? null;
+    items.push({
+      href: resolveHref(calendarUrl, decodeXml(hrefRaw)),
+      etag: etag ? decodeXml(etag) : null,
+      lastModified: null,
+      body: decodeXml(dataRaw.trim()),
+    });
+  }
+  return items;
+}
+
+function resolveHref(calendarUrl: string, href: string): string {
+  try {
+    return new URL(href, calendarUrl).toString();
+  } catch {
+    return href;
+  }
 }

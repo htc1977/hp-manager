@@ -25,13 +25,31 @@ const DEFAULTS: InvoiceSettings = {
   numberPattern: DEFAULT_INVOICE_NUMBER_PATTERN,
   numberStart: DEFAULT_INVOICE_NUMBER_START,
   fontId: null,
+  sessionBillingMode: 'flat',
+  defaultSessionPrice: null,
+  defaultHourlyRate: null,
 };
 
 export type InvoiceSettingsWrite = Omit<
   InvoiceSettings,
-  'numberPattern' | 'numberStart' | 'fontId'
+  | 'numberPattern'
+  | 'numberStart'
+  | 'fontId'
+  | 'sessionBillingMode'
+  | 'defaultSessionPrice'
+  | 'defaultHourlyRate'
 > &
-  Partial<Pick<InvoiceSettings, 'numberPattern' | 'numberStart' | 'fontId'>>;
+  Partial<
+    Pick<
+      InvoiceSettings,
+      | 'numberPattern'
+      | 'numberStart'
+      | 'fontId'
+      | 'sessionBillingMode'
+      | 'defaultSessionPrice'
+      | 'defaultHourlyRate'
+    >
+  >;
 
 @Injectable()
 export class InvoiceSettingsService {
@@ -56,6 +74,16 @@ export class InvoiceSettingsService {
         numberPattern: input.numberPattern ?? before?.numberPattern ?? DEFAULTS.numberPattern,
         numberStart: input.numberStart ?? before?.numberStart ?? DEFAULTS.numberStart,
         fontId: input.fontId !== undefined ? input.fontId : (before?.fontId ?? null),
+        sessionBillingMode:
+          input.sessionBillingMode ?? before?.sessionBillingMode ?? DEFAULTS.sessionBillingMode,
+        defaultSessionPrice:
+          input.defaultSessionPrice !== undefined
+            ? input.defaultSessionPrice
+            : (before?.defaultSessionPrice ?? null),
+        defaultHourlyRate:
+          input.defaultHourlyRate !== undefined
+            ? input.defaultHourlyRate
+            : (before?.defaultHourlyRate ?? null),
       });
       await this.fonts.requireFont(next.fontId);
       if (before && same(before, next)) return before;
@@ -127,7 +155,26 @@ export function normalize(input: InvoiceSettings): InvoiceSettings {
     numberPattern,
     numberStart: input.numberStart,
     fontId,
+    sessionBillingMode: billingModeOf(input.sessionBillingMode),
+    defaultSessionPrice: optionalMoney(input.defaultSessionPrice, 'Der Standardpreis je Sitzung'),
+    defaultHourlyRate: optionalMoney(input.defaultHourlyRate, 'Der Standard-Stundensatz'),
   };
+}
+
+function billingModeOf(value: string | undefined): 'flat' | 'time' {
+  if (value === undefined || value === 'flat') return 'flat';
+  if (value === 'time') return 'time';
+  throw new UnprocessableEntityException('Die Standard-Abrechnungsart ist ungültig.');
+}
+
+function optionalMoney(value: string | null, label: string): string | null {
+  if (value === null || value.trim().length === 0) return null;
+  const normalized = value.trim().replace(',', '.');
+  if (!/^\d{1,7}(?:\.\d{1,2})?$/.test(normalized)) {
+    throw new UnprocessableEntityException(`${label} ist ungültig.`);
+  }
+  const [whole, fraction = ''] = normalized.split('.');
+  return `${whole}.${fraction.padEnd(2, '0')}`;
 }
 
 function toSettings(row: {
@@ -142,6 +189,9 @@ function toSettings(row: {
   numberPattern: string;
   numberStart: number;
   fontId: number | null;
+  sessionBillingMode: string;
+  defaultSessionPrice: { toFixed(digits: number): string } | null;
+  defaultHourlyRate: { toFixed(digits: number): string } | null;
 }): InvoiceSettings {
   return {
     smallBusiness: row.smallBusiness,
@@ -155,6 +205,9 @@ function toSettings(row: {
     numberPattern: row.numberPattern || DEFAULT_INVOICE_NUMBER_PATTERN,
     numberStart: row.numberStart || DEFAULT_INVOICE_NUMBER_START,
     fontId: row.fontId,
+    sessionBillingMode: row.sessionBillingMode === 'time' ? 'time' : 'flat',
+    defaultSessionPrice: row.defaultSessionPrice?.toFixed(2) ?? null,
+    defaultHourlyRate: row.defaultHourlyRate?.toFixed(2) ?? null,
   };
 }
 
@@ -171,6 +224,9 @@ function dataOf(settings: InvoiceSettings) {
     numberPattern: settings.numberPattern,
     numberStart: settings.numberStart,
     fontId: settings.fontId,
+    sessionBillingMode: settings.sessionBillingMode,
+    defaultSessionPrice: settings.defaultSessionPrice,
+    defaultHourlyRate: settings.defaultHourlyRate,
   };
 }
 
@@ -187,6 +243,9 @@ function flat(settings: InvoiceSettings): Record<string, string | boolean | null
     numberPattern: settings.numberPattern,
     numberStart: String(settings.numberStart),
     fontId: settings.fontId === null ? null : String(settings.fontId),
+    sessionBillingMode: settings.sessionBillingMode,
+    defaultSessionPrice: settings.defaultSessionPrice,
+    defaultHourlyRate: settings.defaultHourlyRate,
   };
 }
 

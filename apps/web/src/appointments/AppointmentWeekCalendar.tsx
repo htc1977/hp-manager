@@ -8,7 +8,12 @@ import {
   rangesOverlap,
   todayInBerlin,
   weekInputValue,
+  DEFAULT_CALENDAR_HOURS,
   type AppointmentCalendarItem,
+  type AppointmentCalendarResponse,
+  type AppointmentSettings,
+  type CalendarDayHours,
+  type ExternalCalendarItem,
   type IsoWeek,
 } from '@hp/shared';
 import { ApiError, api } from '../api';
@@ -44,6 +49,8 @@ export function AppointmentWeekCalendar({
     dayIndexInWeek(weekFromStart(startsAt, today), today),
   );
   const [items, setItems] = useState<AppointmentCalendarItem[]>([]);
+  const [external, setExternal] = useState<ExternalCalendarItem[]>([]);
+  const [calendarHours, setCalendarHours] = useState<CalendarDayHours[]>(DEFAULT_CALENDAR_HOURS);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const monday = mondayOfIsoWeek(week.year, week.week);
@@ -77,17 +84,22 @@ export function AppointmentWeekCalendar({
     const controller = new AbortController();
     setLoading(true);
     setError(null);
-    api<{ items: AppointmentCalendarItem[] }>(
-      `/api/appointments/calendar?from=${monday}&to=${sunday}`,
-      { signal: controller.signal },
-    )
-      .then((result) => {
+    Promise.all([
+      api<AppointmentCalendarResponse>(`/api/appointments/calendar?from=${monday}&to=${sunday}`, {
+        signal: controller.signal,
+      }),
+      api<AppointmentSettings>('/api/appointment-settings', { signal: controller.signal }),
+    ])
+      .then(([result, settings]) => {
         setItems(result.items);
+        setExternal(result.external ?? []);
+        setCalendarHours(settings.calendarHours ?? DEFAULT_CALENDAR_HOURS);
         onItems?.(result.items);
       })
       .catch((caught: unknown) => {
         if (caught instanceof DOMException && caught.name === 'AbortError') return;
         setItems([]);
+        setExternal([]);
         setError(
           caught instanceof ApiError ? caught.message : 'Die Kalenderansicht ist nicht erreichbar.',
         );
@@ -99,7 +111,7 @@ export function AppointmentWeekCalendar({
   }, [monday, sunday, onItems]);
 
   const draft = draftRange(startsAt, endsAt);
-  const hours = visibleHours(items, draft);
+  const hours = visibleHours(items, external, draft, calendarHours, view, days[dayIndex] ?? null);
   const conflicts = draft
     ? items.filter((item) => item.id !== excludeId && overlapsDraft(item, draft))
     : [];
@@ -158,6 +170,13 @@ export function AppointmentWeekCalendar({
         </p>
       ) : null}
       {loading ? <p className="muted">Kalender wird geladen …</p> : null}
+      <p className="week-legend">
+        <span className="practice">Praxistermin</span>
+        <span className="external">Externer Kalender</span>
+      </p>
+      {view === 'day' && closedDay(calendarHours, days[dayIndex] ?? '') ? (
+        <p className="banner note">Dieser Tag ist geschlossen.</p>
+      ) : null}
       <div className="week-days" role="tablist" aria-label="Wochentag">
         {days.map((date, index) => (
           <button
@@ -194,6 +213,14 @@ export function AppointmentWeekCalendar({
                 weekday={WEEKDAYS[index] ?? ''}
                 hours={hours}
                 items={items.filter((item) => item.id !== excludeId && occupiesDay(item, date))}
+                external={external.filter((item) =>
+                  occupiesRange(
+                    { startsAt: new Date(item.startsAt), endsAt: new Date(item.endsAt) },
+                    date,
+                  ),
+                )}
+                hoursOfDay={hoursOfDay(calendarHours, date)}
+                closed={closedDay(calendarHours, date)}
                 draft={draft && occupiesRange(draft, date) ? draft : null}
                 conflictIds={conflictIds}
                 draftLabel={draftLabel}
@@ -214,6 +241,9 @@ function DayColumn({
   weekday,
   hours,
   items,
+  external,
+  hoursOfDay,
+  closed,
   draft,
   conflictIds,
   draftLabel,
@@ -225,6 +255,9 @@ function DayColumn({
   weekday: string;
   hours: { start: number; end: number };
   items: AppointmentCalendarItem[];
+  external: ExternalCalendarItem[];
+  hoursOfDay: { start: number; end: number };
+  closed: boolean;
   draft: { startsAt: Date; endsAt: Date } | null;
   conflictIds: Set<number>;
   draftLabel: string;
@@ -240,12 +273,17 @@ function DayColumn({
       start: new Date(item.startsAt).getTime(),
       end: new Date(item.endsAt).getTime(),
     })),
+    ...external.map((item) => ({
+      key: `ext-${item.id}`,
+      start: new Date(item.startsAt).getTime(),
+      end: new Date(item.endsAt).getTime(),
+    })),
     ...(draft
       ? [{ key: 'draft', start: draft.startsAt.getTime(), end: draft.endsAt.getTime() }]
       : []),
   ]);
   return (
-    <div className={active ? 'week-col active' : 'week-col'}>
+    <div className={`${active ? 'week-col active' : 'week-col'}${closed ? ' closed' : ''}`}>
       <div className="week-head">
         {weekday} {formatShort(date)}
       </div>
@@ -256,13 +294,22 @@ function DayColumn({
             <button
               key={local}
               type="button"
-              className="week-slot"
+              className={slotMuted(minute, hoursOfDay, closed) ? 'week-slot muted' : 'week-slot'}
               style={{ height: SLOT_MINUTES * PX_PER_MINUTE }}
               aria-label={`Beginn ${formatShort(date)} ${formatMinute(minute)}`}
               onClick={() => onPick(local)}
             />
           );
         })}
+        {external.map((item) => (
+          <ExternalBlock
+            key={`ext-${item.id}`}
+            item={item}
+            date={date}
+            hours={hours}
+            place={placed.get(`ext-${item.id}`)}
+          />
+        ))}
         {items.map((item) => (
           <EventBlock
             key={item.id}
@@ -338,6 +385,31 @@ function EventBlock({
       title={`${item.patientName}: ${item.title}`}
     >
       {body}
+    </div>
+  );
+}
+
+function ExternalBlock({
+  item,
+  date,
+  hours,
+  place,
+}: {
+  item: ExternalCalendarItem;
+  date: string;
+  hours: { start: number; end: number };
+  place?: { col: number; cols: number };
+}) {
+  const box = blockBox(new Date(item.startsAt), new Date(item.endsAt), date, hours);
+  if (!box) return null;
+  return (
+    <div
+      className="week-event external"
+      style={{ top: box.top, height: box.height, ...columnStyle(place) }}
+      title={item.title}
+    >
+      <strong>{item.title}</strong>
+      <span>Externer Kalender</span>
     </div>
   );
 }
@@ -468,10 +540,32 @@ function occupiesRange(range: { startsAt: Date; endsAt: Date }, date: string): b
 
 function visibleHours(
   items: AppointmentCalendarItem[],
+  external: ExternalCalendarItem[],
   draft: { startsAt: Date; endsAt: Date } | null,
+  calendarHours: CalendarDayHours[],
+  view: 'week' | 'day',
+  day: string | null,
 ): { start: number; end: number } {
-  let start = DEFAULT_START_HOUR;
-  let end = DEFAULT_END_HOUR;
+  const days =
+    view === 'day' && day
+      ? [hoursOfDay(calendarHours, day)]
+      : calendarHours.map((item) => hoursOf(item));
+  let start = Math.min(...days.map((item) => item.start), DEFAULT_START_HOUR);
+  let end = Math.max(...days.map((item) => item.end), DEFAULT_END_HOUR);
+  if (view === 'day' && day) {
+    const own = hoursOfDay(calendarHours, day);
+    start = own.start;
+    end = own.end;
+  } else {
+    start = Math.min(
+      ...calendarHours.filter((item) => !item.closed).map((item) => hourOf(item.start)),
+      DEFAULT_START_HOUR,
+    );
+    end = Math.max(
+      ...calendarHours.filter((item) => !item.closed).map((item) => hourOf(item.end, true)),
+      DEFAULT_END_HOUR,
+    );
+  }
   const consider = (instant: Date) => {
     const parts = berlinClock(instant);
     if (!parts) return;
@@ -482,6 +576,10 @@ function visibleHours(
     consider(new Date(item.startsAt));
     consider(new Date(new Date(item.endsAt).getTime() - 60_000));
   }
+  for (const item of external) {
+    consider(new Date(item.startsAt));
+    consider(new Date(new Date(item.endsAt).getTime() - 60_000));
+  }
   if (draft) {
     consider(draft.startsAt);
     consider(new Date(draft.endsAt.getTime() - 60_000));
@@ -489,6 +587,46 @@ function visibleHours(
   start = Math.max(0, start);
   end = Math.min(24, Math.max(end, start + 1));
   return { start, end };
+}
+
+function hoursOf(day: CalendarDayHours): { start: number; end: number } {
+  if (day.closed) return { start: DEFAULT_START_HOUR, end: DEFAULT_END_HOUR };
+  return { start: hourOf(day.start), end: hourOf(day.end, true) };
+}
+
+function hoursOfDay(days: CalendarDayHours[], date: string): { start: number; end: number } {
+  const weekday = weekdayOf(date);
+  const found = days.find((item) => item.weekday === weekday);
+  return found ? hoursOf(found) : { start: DEFAULT_START_HOUR, end: DEFAULT_END_HOUR };
+}
+
+function closedDay(days: CalendarDayHours[], date: string): boolean {
+  const weekday = weekdayOf(date);
+  return days.find((item) => item.weekday === weekday)?.closed ?? false;
+}
+
+function weekdayOf(date: string): number {
+  const [year, month, day] = date.split('-').map(Number);
+  const utc = new Date(Date.UTC(year ?? 1970, (month ?? 1) - 1, day ?? 1));
+  const js = utc.getUTCDay();
+  return js === 0 ? 7 : js;
+}
+
+function hourOf(value: string, end = false): number {
+  const [hour, minute] = value.split(':').map(Number);
+  const whole = hour ?? 0;
+  if (end && (minute ?? 0) > 0) return whole + 1;
+  return whole;
+}
+
+function slotMuted(
+  minute: number,
+  hoursOfDay: { start: number; end: number },
+  closed: boolean,
+): boolean {
+  if (closed) return true;
+  const hour = Math.floor(minute / 60);
+  return hour < hoursOfDay.start || hour >= hoursOfDay.end;
 }
 
 function hourLabels(hours: { start: number; end: number }): string[] {

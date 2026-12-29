@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   canAdminister,
+  displayHoursDe,
+  hoursQuantity,
+  timeLineNetCents,
   type BillableSession,
   type InvoicePractice,
   type InvoiceSettings,
@@ -141,7 +144,7 @@ export function InvoiceForm({
       mode === 'time' ? (settings.defaultHourlyRate ?? '') : (settings.defaultSessionPrice ?? '');
     updateLine(line.key, {
       billingMode: mode,
-      quantity: mode === 'time' ? displayHours(next.quantity) : next.quantity,
+      quantity: mode === 'time' ? displayHoursDe(next.quantity) : next.quantity,
       unit: next.unit,
       unitPrice: price,
     });
@@ -435,7 +438,7 @@ function sessionLine(session: BillableSession, settings: InvoiceSettings): Draft
   return {
     key: nextKey(),
     text: session.text,
-    quantity: mode === 'time' ? displayHours(draft.quantity) : draft.quantity,
+    quantity: mode === 'time' ? displayHoursDe(draft.quantity) : draft.quantity,
     unit: draft.unit,
     unitPrice:
       mode === 'time' ? (settings.defaultHourlyRate ?? '') : (settings.defaultSessionPrice ?? ''),
@@ -453,28 +456,25 @@ function sessionDraft(mode: 'flat' | 'time', durationMinutes: number) {
   return { quantity: '1', unit: 'Sitzung' };
 }
 
-function hoursQuantity(minutes: number): string {
-  const micro = Math.round((minutes * 1_000_000) / 60);
-  const whole = Math.floor(micro / 1_000_000);
-  const fraction = String(micro % 1_000_000).padStart(6, '0');
-  return `${whole}.${fraction}`.replace(/\.?0+$/, '') || '0';
-}
-
-function displayHours(quantity: string): string {
-  const value = Number(quantity);
-  if (!Number.isFinite(value)) return quantity;
-  return value.toFixed(2);
-}
-
 function lineAmount(line: DraftLine): string {
   const price = parseDecimal(line.unitPrice);
   if (price === null) return '—';
   if (line.billingMode === 'time' && line.durationMinutes !== null) {
-    return formatMoney(((line.durationMinutes * price) / 60).toFixed(2));
+    return formatMoney(centsText(timeLineNetCents(line.durationMinutes, centsOf(price))));
   }
   const quantity = parseDecimal(line.quantity);
   if (quantity === null) return '—';
   return formatMoney((quantity * price).toFixed(2));
+}
+
+function centsOf(value: number): bigint {
+  return BigInt(Math.round(value * 100));
+}
+
+function centsText(cents: bigint): string {
+  const whole = cents / 100n;
+  const fraction = (cents % 100n).toString().padStart(2, '0');
+  return `${whole}.${fraction}`;
 }
 
 function practiceReadyOf(practice: InvoicePractice): boolean {
@@ -510,7 +510,7 @@ function draftTotals(lines: DraftLine[], vatLocked: boolean) {
     if (price === null) continue;
     const net =
       line.billingMode === 'time' && line.durationMinutes !== null
-        ? (line.durationMinutes * price) / 60
+        ? Number(timeLineNetCents(line.durationMinutes, centsOf(price))) / 100
         : (parseDecimal(line.quantity) ?? 0) * price;
     if (!vatLocked && line.vat) taxable += net;
     else exempt += net;

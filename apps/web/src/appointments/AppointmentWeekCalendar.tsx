@@ -212,7 +212,7 @@ export function AppointmentWeekCalendar({
                 date={date}
                 weekday={WEEKDAYS[index] ?? ''}
                 hours={hours}
-                items={items.filter((item) => item.id !== excludeId && occupiesDay(item, date))}
+                items={items.filter((item) => item.id !== excludeId && occupiesVisible(item, date))}
                 external={external.filter((item) =>
                   occupiesRange(
                     { startsAt: new Date(item.startsAt), endsAt: new Date(item.endsAt) },
@@ -273,6 +273,17 @@ function DayColumn({
       start: new Date(item.startsAt).getTime(),
       end: new Date(item.endsAt).getTime(),
     })),
+    ...items.flatMap((item) =>
+      item.proposedStartsAt && item.proposedEndsAt
+        ? [
+            {
+              key: `prop-${item.id}`,
+              start: new Date(item.proposedStartsAt).getTime(),
+              end: new Date(item.proposedEndsAt).getTime(),
+            },
+          ]
+        : [],
+    ),
     ...external.map((item) => ({
       key: `ext-${item.id}`,
       start: new Date(item.startsAt).getTime(),
@@ -321,6 +332,17 @@ function DayColumn({
             onOpen={onOpen}
           />
         ))}
+        {items.map((item) =>
+          item.status === 'externally_changed' && item.proposedStartsAt && item.proposedEndsAt ? (
+            <ProposedBlock
+              key={`prop-${item.id}`}
+              item={item}
+              date={date}
+              hours={hours}
+              place={placed.get(`prop-${item.id}`)}
+            />
+          ) : null,
+        )}
         {draft ? (
           <DraftBlock
             draft={draft}
@@ -353,16 +375,31 @@ function EventBlock({
 }) {
   const box = blockBox(new Date(item.startsAt), new Date(item.endsAt), date, hours);
   if (!box) return null;
-  const className =
-    item.status === 'cancelled'
-      ? 'week-event cancelled'
-      : conflict
-        ? 'week-event conflict'
-        : 'week-event';
-  const body = (
+  const className = [
+    'week-event',
+    item.status === 'cancelled' ? 'cancelled' : '',
+    item.status === 'externally_changed' ? 'changed' : '',
+    conflict ? 'conflict' : '',
+    box.compact ? 'compact' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const time = formatRange(item.startsAt, item.endsAt);
+  const label = `${item.patientName}: ${item.title}, ${time}${
+    item.status === 'externally_changed' ? ', extern geändert' : ''
+  }${box.hint ? `, ${box.hint}` : ''}`;
+  const body = box.compact ? (
+    <span>
+      {box.hint ? `${box.hint} · ` : ''}
+      {time} {item.patientName}
+      {item.status === 'externally_changed' ? ' · extern geändert' : ''}
+    </span>
+  ) : (
     <>
+      {box.hint ? <em>{box.hint}</em> : null}
       <strong>{item.title}</strong>
       <span>{item.patientName}</span>
+      {item.status === 'externally_changed' ? <span>extern geändert</span> : null}
     </>
   );
   if (onOpen) {
@@ -371,7 +408,7 @@ function EventBlock({
         type="button"
         className={`${className} open`}
         style={{ top: box.top, height: box.height, ...columnStyle(place) }}
-        title={`${item.patientName}: ${item.title}`}
+        title={label}
         onClick={() => onOpen(item.id)}
       >
         {body}
@@ -382,9 +419,37 @@ function EventBlock({
     <div
       className={className}
       style={{ top: box.top, height: box.height, ...columnStyle(place) }}
-      title={`${item.patientName}: ${item.title}`}
+      title={label}
     >
       {body}
+    </div>
+  );
+}
+
+function ProposedBlock({
+  item,
+  date,
+  hours,
+  place,
+}: {
+  item: AppointmentCalendarItem;
+  date: string;
+  hours: { start: number; end: number };
+  place?: { col: number; cols: number };
+}) {
+  if (!item.proposedStartsAt || !item.proposedEndsAt) return null;
+  const box = blockBox(new Date(item.proposedStartsAt), new Date(item.proposedEndsAt), date, hours);
+  if (!box) return null;
+  const time = formatRange(item.proposedStartsAt, item.proposedEndsAt);
+  return (
+    <div
+      className="week-event proposed"
+      style={{ top: box.top, height: box.height, ...columnStyle(place) }}
+      title={`${item.patientName}: vorgeschlagene Zeit ${time}`}
+    >
+      <span>
+        Vorschlag {time} {item.patientName}
+      </span>
     </div>
   );
 }
@@ -402,14 +467,33 @@ function ExternalBlock({
 }) {
   const box = blockBox(new Date(item.startsAt), new Date(item.endsAt), date, hours);
   if (!box) return null;
+  const time = formatRange(item.startsAt, item.endsAt);
   return (
     <div
-      className="week-event external"
+      className={`week-event external${box.compact ? ' compact' : ''}`}
       style={{ top: box.top, height: box.height, ...columnStyle(place) }}
-      title={item.title}
+      title={`${item.title}, ${time}, Externer Kalender (nur lesend)${box.hint ? `, ${box.hint}` : ''}`}
+      onClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+      onMouseDown={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      }}
     >
-      <strong>{item.title}</strong>
-      <span>Externer Kalender</span>
+      {box.compact ? (
+        <span>
+          {box.hint ? `${box.hint} · ` : ''}
+          {time} {item.title}
+        </span>
+      ) : (
+        <>
+          {box.hint ? <em>{box.hint}</em> : null}
+          <strong>{item.title}</strong>
+          <span>Externer Kalender</span>
+        </>
+      )}
     </div>
   );
 }
@@ -518,16 +602,31 @@ function overlapsDraft(
   draft: { startsAt: Date; endsAt: Date },
 ): boolean {
   if (item.status === 'cancelled') return false;
-  return rangesOverlap(
-    draft.startsAt,
-    draft.endsAt,
-    new Date(item.startsAt),
-    new Date(item.endsAt),
-  );
+  if (
+    rangesOverlap(draft.startsAt, draft.endsAt, new Date(item.startsAt), new Date(item.endsAt))
+  ) {
+    return true;
+  }
+  if (item.proposedStartsAt && item.proposedEndsAt) {
+    return rangesOverlap(
+      draft.startsAt,
+      draft.endsAt,
+      new Date(item.proposedStartsAt),
+      new Date(item.proposedEndsAt),
+    );
+  }
+  return false;
 }
 
-function occupiesDay(item: AppointmentCalendarItem, date: string): boolean {
-  return occupiesRange({ startsAt: new Date(item.startsAt), endsAt: new Date(item.endsAt) }, date);
+function occupiesVisible(item: AppointmentCalendarItem, date: string): boolean {
+  if (occupiesRange({ startsAt: new Date(item.startsAt), endsAt: new Date(item.endsAt) }, date)) {
+    return true;
+  }
+  if (!item.proposedStartsAt || !item.proposedEndsAt) return false;
+  return occupiesRange(
+    { startsAt: new Date(item.proposedStartsAt), endsAt: new Date(item.proposedEndsAt) },
+    date,
+  );
 }
 
 function occupiesRange(range: { startsAt: Date; endsAt: Date }, date: string): boolean {
@@ -575,6 +674,10 @@ function visibleHours(
   for (const item of items) {
     consider(new Date(item.startsAt));
     consider(new Date(new Date(item.endsAt).getTime() - 60_000));
+    if (item.proposedStartsAt && item.proposedEndsAt) {
+      consider(new Date(item.proposedStartsAt));
+      consider(new Date(new Date(item.proposedEndsAt).getTime() - 60_000));
+    }
   }
   for (const item of external) {
     consider(new Date(item.startsAt));
@@ -649,7 +752,7 @@ function blockBox(
   endsAt: Date,
   date: string,
   hours: { start: number; end: number },
-): { top: number; height: number } | null {
+): { top: number; height: number; compact: boolean; hint: string | null } | null {
   const dayStart = berlinMidnight(date);
   const next = addCalendarDays(date, 1);
   const dayEnd = next ? berlinMidnight(next) : null;
@@ -661,13 +764,34 @@ function blockBox(
   const endMin = minutesFromMidnight(
     new Date(end === dayEnd.getTime() ? new Date(end - 60_000) : new Date(end)),
   );
-  const topMin = Math.max(startMin, hours.start * 60);
-  const bottomMin = Math.min(Math.max(endMin, startMin + 15), hours.end * 60);
-  if (bottomMin <= topMin) return null;
+  const visibleStart = hours.start * 60;
+  const visibleEnd = hours.end * 60;
+  const clippedStart = startMin < visibleStart;
+  const clippedEnd = endMin > visibleEnd;
+  const topMin = Math.max(startMin, visibleStart);
+  const bottomMin = Math.min(Math.max(endMin, startMin + 15), visibleEnd);
+  if (bottomMin <= topMin && !clippedStart && !clippedEnd) return null;
+  const top = clippedStart && bottomMin <= topMin ? 0 : (Math.max(topMin, visibleStart) - visibleStart) * PX_PER_MINUTE;
+  const rawHeight =
+    bottomMin <= topMin
+      ? 22
+      : Math.max((bottomMin - Math.max(topMin, visibleStart)) * PX_PER_MINUTE, 22);
+  const hints: string[] = [];
+  if (clippedStart) hints.push(`ab ${formatMinute(startMin)}`);
+  if (clippedEnd) hints.push(`bis ${formatMinute(endMin)}`);
   return {
-    top: (topMin - hours.start * 60) * PX_PER_MINUTE,
-    height: Math.max((bottomMin - topMin) * PX_PER_MINUTE, 32),
+    top,
+    height: rawHeight,
+    compact: rawHeight < 40,
+    hint: hints.length > 0 ? hints.join(', ') : null,
   };
+}
+
+function formatRange(startsAt: string, endsAt: string): string {
+  const start = berlinClock(new Date(startsAt));
+  const end = berlinClock(new Date(endsAt));
+  if (!start || !end) return '';
+  return `${formatMinute(start.hour * 60 + start.minute)}–${formatMinute(end.hour * 60 + end.minute)}`;
 }
 
 function minutesFromMidnight(date: Date): number {

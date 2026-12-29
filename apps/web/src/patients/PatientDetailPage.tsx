@@ -101,28 +101,40 @@ export function PatientDetailPage() {
           </div>
         </div>
         {patient ? (
-          <PatientActiveSwitch
-            id={patient.id}
-            name={patient.name}
-            active={patient.active}
-            caption="Aktiv"
-            disabled={patient.deletion !== null}
-            onChanged={() => setReloadKey((current) => current + 1)}
-            onError={setError}
-          />
+          <div className="head-actions">
+            <PatientActiveSwitch
+              id={patient.id}
+              name={patient.name}
+              active={patient.active}
+              caption="Aktiv"
+              disabled={patient.deletion !== null}
+              onChanged={() => setReloadKey((current) => current + 1)}
+              onError={setError}
+            />
+            <PatientDeletionPanel
+              patientId={patient.id}
+              patientName={patient.name}
+              deletion={patient.deletion}
+              onChanged={() => setReloadKey((current) => current + 1)}
+              onError={setError}
+            />
+          </div>
         ) : null}
       </header>
       {error ? <p className="banner error">{error}</p> : null}
       {loading && !patient ? <p>Patient wird geladen …</p> : null}
       {patient ? (
         <>
-          <PatientDeletionPanel
-            patientId={patient.id}
-            patientName={patient.name}
-            deletion={patient.deletion}
-            onChanged={() => setReloadKey((current) => current + 1)}
-            onError={setError}
-          />
+          {patient.deletion ? (
+            <PatientDeletionPanel
+              patientId={patient.id}
+              patientName={patient.name}
+              deletion={patient.deletion}
+              onChanged={() => setReloadKey((current) => current + 1)}
+              onError={setError}
+              noticeOnly
+            />
+          ) : null}
           <div
             className="patient-tabs"
             role="tablist"

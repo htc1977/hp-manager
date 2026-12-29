@@ -1,3 +1,4 @@
+import { displayHours, hoursQuantity, timeLineNetCents } from '@hp/shared';
 import { formatDateOnly, parseDateOnly } from '../patients/patient-rules';
 
 export const LINE_TEXT_MAX = 2_000;
@@ -83,21 +84,7 @@ export function sessionPositionText(input: {
   return `${text.slice(0, LINE_TEXT_MAX - 1).trimEnd()}…`;
 }
 
-export function hoursQuantity(minutes: number): string {
-  const micro = divRoundHalfAway(BigInt(minutes) * 1_000_000n, 60n);
-  const whole = micro / 1_000_000n;
-  const fraction = (micro % 1_000_000n).toString().padStart(6, '0');
-  return formatQuantity(`${whole}.${fraction}`);
-}
-
-export function displayHours(quantity: string): string {
-  const parsed = parseQuantity(quantity);
-  if (!parsed) return quantity;
-  const hundredths = divRoundHalfAway(parsed.micro, 10_000n);
-  const whole = hundredths / 100n;
-  const fraction = (hundredths % 100n).toString().padStart(2, '0');
-  return formatQuantity(`${whole}.${fraction}`);
-}
+export { displayHours, hoursQuantity };
 
 export function sessionLineDraft(
   mode: BillingMode,
@@ -160,7 +147,17 @@ export function priceInvoice(lines: DraftLine[], mode: VatMode): PricedInvoice |
     if (text.length === 0 || text.length > LINE_TEXT_MAX) {
       return `${label}: der Text fehlt oder ist zu lang.`;
     }
-    const quantity = parseQuantity(line.quantity);
+    const billingMode =
+      line.billingMode === 'flat' || line.billingMode === 'time' ? line.billingMode : null;
+    const durationMinutes =
+      typeof line.durationMinutes === 'number' && Number.isInteger(line.durationMinutes)
+        ? line.durationMinutes
+        : null;
+    const quantityText =
+      billingMode === 'time' && durationMinutes !== null && durationMinutes > 0
+        ? hoursQuantity(durationMinutes)
+        : line.quantity;
+    const quantity = parseQuantity(quantityText);
     if (quantity === null) return `${label}: die Menge ist ungültig.`;
     const unit = line.unit.trim();
     if (unit.length === 0 || unit.length > 20)
@@ -181,15 +178,9 @@ export function priceInvoice(lines: DraftLine[], mode: VatMode): PricedInvoice |
       }
       seen.add(line.sessionNoteId);
     }
-    const billingMode =
-      line.billingMode === 'flat' || line.billingMode === 'time' ? line.billingMode : null;
-    const durationMinutes =
-      typeof line.durationMinutes === 'number' && Number.isInteger(line.durationMinutes)
-        ? line.durationMinutes
-        : null;
     const lineNet =
       billingMode === 'time' && durationMinutes !== null && durationMinutes > 0
-        ? divRoundHalfAway(BigInt(durationMinutes) * unitPrice.cents, 60n)
+        ? timeLineNetCents(durationMinutes, unitPrice.cents)
         : divRoundHalfAway(quantity.micro * unitPrice.cents, 1_000_000n);
     priced.push({
       text,

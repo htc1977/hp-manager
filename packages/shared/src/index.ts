@@ -526,6 +526,12 @@ export {
   type ReminderStatus,
 } from './invoice';
 export {
+  displayHours,
+  displayHoursDe,
+  hoursQuantity,
+  timeLineNetCents,
+} from './invoice-time';
+export {
   DEFAULT_INVOICE_NUMBER_PATTERN,
   DEFAULT_INVOICE_NUMBER_START,
   INVOICE_NUMBER_MAX,

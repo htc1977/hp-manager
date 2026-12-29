@@ -257,6 +257,14 @@ function overlappingItems(
     (item) =>
       item.id !== excludeId &&
       item.status !== 'cancelled' &&
-      rangesOverlap(start, end, new Date(item.startsAt), new Date(item.endsAt)),
+      (rangesOverlap(start, end, new Date(item.startsAt), new Date(item.endsAt)) ||
+        (item.proposedStartsAt && item.proposedEndsAt
+          ? rangesOverlap(
+              start,
+              end,
+              new Date(item.proposedStartsAt),
+              new Date(item.proposedEndsAt),
+            )
+          : false)),
   );
 }

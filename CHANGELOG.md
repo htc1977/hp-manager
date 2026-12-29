@@ -4,6 +4,10 @@ Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist
 
 ## 0.1.0 – 14. Dezember 2026
 
+- Die Zeitabrechnung rundet die Stundenmenge auf zwei Nachkommastellen und bildet den Betrag aus Menge und Stundensatz. Formular und PDF zeigen die Menge mit Komma.
+- Der Wochenkalender zeigt einen extern geänderten Termin zur gültigen Zeit, kennzeichnet ihn und blendet den eigenen Eintrag nicht zusätzlich als externen Blocker ein. Ein Klick auf einen externen Termin bleibt ohne Wirkung.
+- Kalenderzeiten unter Administration lassen sich eintippen. Kurze Termine und Termine über den sichtbaren Zeitraum hinaus bleiben im Wochenkalender lesbar.
+- Flächenfarbe, Hinweisflächen und E-Mail-Schaltflächen folgen dem Erscheinungsbild. Datei-Uploads haben einen Auswahlbutton. Der Dokumente-Tab zeigt Ladehinweise erst nach dem Laden. „Löschung vormerken“ steht in der Kopfzeile.
 - Der CalDAV-Parser liest Windows-Zeitzonen, gequotete Parameter, `VTIMEZONE` und `VALARM` und nennt bei einem unlesbaren Eintrag den Grund. Der Hinweis auf der Kalenderseite nennt „Jetzt synchronisieren“.
 - Sitzungen lassen sich pauschal oder nach Zeit abrechnen. Mehrere Sitzungen eines Patienten stehen als eigene Positionen auf einer Rechnung. „Entfernen“ steht auch bei nur einer Position.
 - Externe Kalendereinträge erscheinen als nur lesbare Blocker. Ein Rückblick-Zeitraum begrenzt Import und Export. Kalenderzeiten sind je Wochentag einstellbar.

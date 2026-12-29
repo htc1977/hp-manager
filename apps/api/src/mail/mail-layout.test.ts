@@ -48,5 +48,30 @@ describe('Mail-Vorlage', () => {
     assert.equal(html.split(stack).length - 1, 3);
     assert.equal(html.includes('Georgia'), false);
     assert.equal(html.includes('Times New Roman'), false);
+    assert.match(html, /#8a5a2a/);
+  });
+
+  it('setzt die gespeicherte Akzentfarbe in Schaltfläche und Link', () => {
+    const html = wrapMailHtml(mailButton('https://praxis.test/x', 'Öffnen'), {
+      practice: {
+        name: 'Nordlicht',
+        street: '',
+        postalCode: '',
+        city: '',
+        email: '',
+        phone: '',
+      },
+      logoCid: null,
+      colors: {
+        paper: '#e2f4eb',
+        card: '#f4fff8',
+        ink: '#1c1915',
+        accent: '#33664d',
+        line: '#c5ddd0',
+      },
+    });
+    assert.match(html, /#33664d/);
+    assert.equal(html.includes('#8a5a2a'), false);
+    assert.equal(html.includes('__MAIL_'), false);
   });
 });

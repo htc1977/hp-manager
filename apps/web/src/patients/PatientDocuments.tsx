@@ -24,8 +24,9 @@ export function PatientDocuments({
   locked?: boolean;
 }) {
   const [items, setItems] = useState<PatientDocumentItem[] | null>(null);
-  const [templates, setTemplates] = useState<DocumentTemplateOption[]>([]);
+  const [templates, setTemplates] = useState<DocumentTemplateOption[] | null>(null);
   const [practice, setPractice] = useState<PracticeRecord | null>(null);
+  const [practiceLoaded, setPracticeLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [pending, setPending] = useState(false);
@@ -61,9 +62,11 @@ export function PatientDocuments({
       .then(([rows, loaded]) => {
         setTemplates(rows.filter((row) => row.kind !== 'prescription'));
         setPractice(loaded);
+        setPracticeLoaded(true);
       })
       .catch((caught: unknown) => {
         if (caught instanceof DOMException && caught.name === 'AbortError') return;
+        setTemplates([]);
         setError(
           caught instanceof ApiError ? caught.message : 'Die Vorlagen sind nicht erreichbar.',
         );
@@ -71,11 +74,11 @@ export function PatientDocuments({
     return () => controller.abort();
   }, []);
 
-  const selected = templates.find((item) => String(item.id) === templateId) ?? null;
+  const selected = templates?.find((item) => String(item.id) === templateId) ?? null;
   const documents = (items ?? []).filter((item) => item.kind !== 'prescription');
 
   function chooseTemplate(nextId: string) {
-    const next = templates.find((item) => String(item.id) === nextId);
+    const next = templates?.find((item) => String(item.id) === nextId);
     setTemplateId(nextId);
     setGeneratedTitle((current) => {
       if (!current.trim() || current === appliedName) return next?.name ?? '';
@@ -130,10 +133,11 @@ export function PatientDocuments({
   }
 
   return (
-    <section>
+    <section className="patient-documents">
+      <div className="patient-section">
       <h2>Dokumente</h2>
       {error ? <p className="banner error">{error}</p> : null}
-      {practiceUnkept(practice) ? (
+      {practiceLoaded && practiceUnkept(practice) ? (
         <p className="banner note">
           Die Praxisdaten sind noch nicht gepflegt. Dokumente tragen sonst nur „Praxis“ als
           Absender.
@@ -153,9 +157,13 @@ export function PatientDocuments({
         onError={setError}
       />
       {items && documents.length === 0 ? <p className="muted">Noch keine Dokumente.</p> : null}
+      </div>
+      <div className="patient-section">
       <h3>Aus Vorlage</h3>
       {locked ? (
         <p className="muted">Solange eine Löschung vorgemerkt ist, entsteht kein neues Dokument.</p>
+      ) : templates === null ? (
+        <p className="muted">Vorlagen werden geladen …</p>
       ) : templates.length === 0 ? (
         <p className="muted">Keine aktive Vorlage für Brief, Attest oder Einverständnis.</p>
       ) : (
@@ -207,6 +215,9 @@ export function PatientDocuments({
           </div>
         </form>
       )}
+      </div>
+      <div className="patient-section">
+      <h3>Hochladen</h3>
       {locked ? (
         <p className="muted">
           Solange eine Löschung vorgemerkt ist, kommt kein neues Dokument dazu.
@@ -233,6 +244,7 @@ export function PatientDocuments({
           <p className="muted">Die Freigabe speichert sofort.</p>
         </>
       )}
+      </div>
     </section>
   );
 }

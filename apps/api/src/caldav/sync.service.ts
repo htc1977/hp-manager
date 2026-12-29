@@ -15,7 +15,13 @@ import {
 import { Prisma, type Appointment, type SyncRun } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CaldavAccess, CaldavNotConfigured } from './caldav-access';
-import { CaldavClient, CaldavConflictError, eventHref, type RemoteObject } from './caldav-client';
+import {
+  CaldavClient,
+  CaldavConflictError,
+  calendarHrefKey,
+  eventHref,
+  type RemoteObject,
+} from './caldav-client';
 import { Exclusive } from './exclusive';
 import { buildEvent, parseCalendar, parseEventResult, type ParsedEvent } from './ics';
 import { expandOccurrences } from './recurrence';
@@ -276,7 +282,10 @@ export class AppointmentSyncService {
       );
       return;
     }
-    if (parsed.event.uid !== row.uid) {
+    if (
+      parsed.event.uid !== row.uid &&
+      calendarHrefKey(remote.href) !== calendarHrefKey(href)
+    ) {
       this.logger.warn('Kalendereintrag mit abweichender UID');
       summary.warnings.push(
         `${row.title}: der Kalendereintrag lässt sich nicht lesen (UID weicht ab).`,
@@ -339,7 +348,11 @@ export class AppointmentSyncService {
     if (!parsedResult.ok) {
       throw new Error(`Der Kalendereintrag lässt sich nicht lesen (${parsedResult.reason}).`);
     }
-    if (parsedResult.event.uid !== row.uid) {
+    if (
+      parsedResult.event.uid !== row.uid &&
+      row.remoteHref !== null &&
+      calendarHrefKey(remote.href) !== calendarHrefKey(row.remoteHref)
+    ) {
       throw new Error('Der Kalendereintrag lässt sich nicht lesen (UID weicht ab).');
     }
     const parsed = parsedResult.event;
@@ -356,7 +369,7 @@ export class AppointmentSyncService {
           caldavEtag: remote.etag,
           caldavSequence: parsed.sequence,
           remoteModifiedAt: remote.lastModified ?? parsed.lastModified,
-          remoteHref: row.remoteHref ?? remote.href,
+          remoteHref: remote.href,
           updatedAt: new Date(),
         },
       });
@@ -382,7 +395,7 @@ export class AppointmentSyncService {
           caldavEtag: remote.etag,
           caldavSequence: parsed.sequence,
           remoteModifiedAt: remote.lastModified ?? parsed.lastModified,
-          remoteHref: row.remoteHref ?? remote.href,
+          remoteHref: remote.href,
           needsPush: false,
           updatedAt: now,
         },
@@ -437,14 +450,28 @@ export class AppointmentSyncService {
     try {
       const remote = await this.client.query(connection, cutoff);
       const own = await this.prisma.appointment.findMany({
-        select: { uid: true, remoteHref: true },
+        select: {
+          uid: true,
+          remoteHref: true,
+          title: true,
+          startsAt: true,
+          endsAt: true,
+          proposedStartsAt: true,
+          proposedEndsAt: true,
+        },
       });
       const ownUids = new Set(own.map((row) => row.uid));
-      const ownHrefs = new Set(own.flatMap((row) => (row.remoteHref ? [row.remoteHref] : [])));
+      const ownHrefs = new Set(
+        own.flatMap((row) => {
+          const keys = [calendarHrefKey(eventHref(connection.calendarUrl, row.uid))];
+          if (row.remoteHref) keys.push(calendarHrefKey(row.remoteHref));
+          return keys;
+        }),
+      );
       const horizon = new Date(cutoff.getTime() + 18 * 30 * 24 * 60 * 60 * 1000);
       const keep = new Set<string>();
       for (const item of remote) {
-        if (ownHrefs.has(item.href)) continue;
+        if (ownHrefs.has(calendarHrefKey(item.href))) continue;
         const parsed = parseCalendar(item.body);
         if (!parsed.ok) {
           this.logger.warn(`Import unlesbar: ${parsed.reason}`);
@@ -453,6 +480,7 @@ export class AppointmentSyncService {
         const occurrences = expandOccurrences(parsed.events, cutoff, horizon);
         for (const occurrence of occurrences) {
           if (OWN_UID.test(occurrence.uid) || ownUids.has(occurrence.uid)) continue;
+          if (ownAppointmentMatch(own, occurrence)) continue;
           if (occurrence.status === 'CANCELLED') continue;
           if (occurrence.transp === 'TRANSPARENT') continue;
           const recurrenceId = occurrence.recurrenceId;
@@ -547,6 +575,29 @@ function note(title: string, outcome: 'moved' | 'deleted'): string {
 
 function sameRange(start: Date, end: Date, otherStart: Date, otherEnd: Date): boolean {
   return start.getTime() === otherStart.getTime() && end.getTime() === otherEnd.getTime();
+}
+
+function ownAppointmentMatch(
+  own: Array<{
+    title: string;
+    startsAt: Date;
+    endsAt: Date;
+    proposedStartsAt: Date | null;
+    proposedEndsAt: Date | null;
+  }>,
+  occurrence: { title: string; startsAt: Date; endsAt: Date },
+): boolean {
+  const title = occurrence.title.trim();
+  if (title.length === 0) return false;
+  return own.some((row) => {
+    if (row.title.trim() !== title) return false;
+    if (sameRange(row.startsAt, row.endsAt, occurrence.startsAt, occurrence.endsAt)) return true;
+    return (
+      row.proposedStartsAt !== null &&
+      row.proposedEndsAt !== null &&
+      sameRange(row.proposedStartsAt, row.proposedEndsAt, occurrence.startsAt, occurrence.endsAt)
+    );
+  });
 }
 
 function localRevision(row: Appointment): Revision {

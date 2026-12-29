@@ -217,6 +217,8 @@ export interface AppointmentCalendarItem {
   startsAt: string;
   endsAt: string;
   status: AppointmentStatus;
+  proposedStartsAt: string | null;
+  proposedEndsAt: string | null;
 }
 
 export interface ExternalCalendarItem {

@@ -233,7 +233,7 @@ export function CaldavPage() {
       <div className="panel">
         <p className="muted">
           {job
-            ? `${job.job.scheduleLabel} Europe/Berlin. Ein ausgeschalteter Zeitplan startet nicht. „Jetzt synchronisieren“ startet ihn trotzdem.`
+            ? `Der Abgleich läuft ${job.job.scheduleLabel} (Zeitzone Europe/Berlin). Ein ausgeschalteter Zeitplan startet nicht. „Jetzt synchronisieren“ startet ihn trotzdem.`
             : 'Zeitplan wird geladen …'}
         </p>
         <p className="muted">

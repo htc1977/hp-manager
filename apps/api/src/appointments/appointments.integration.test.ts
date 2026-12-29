@@ -258,6 +258,20 @@ describe('CalDAV-Termine', { concurrency: 1 }, () => {
     const tasks = await openTasks(cookie, created.id);
     assert.equal(tasks.length, 1);
     assert.equal(tasks[0]?.kind, 'moved');
+
+    const week = (await (
+      await fetch(`${base}/api/appointments/calendar?from=2026-12-14&to=2026-12-21`, {
+        headers: { cookie: pair(cookie) },
+      })
+    ).json()) as AppointmentCalendarResponse;
+    const shown = week.items.find((item) => item.id === created.id);
+    assert.equal(shown?.startsAt, '2026-12-20T09:00:00.000Z');
+    assert.equal(shown?.proposedStartsAt, '2026-12-20T10:00:00.000Z');
+    assert.equal(shown?.status, 'externally_changed');
+    assert.equal(
+      week.external.some((item) => item.title === 'Erstgespräch'),
+      false,
+    );
   });
 
   it('übernimmt die Verschiebung und bestätigt den Termin', async () => {

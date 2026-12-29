@@ -1,4 +1,4 @@
-import { useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
+import { useId, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 
 /** Ablagefläche statt eines Datei-Textfelds. Ablegen und Klick wählen die Datei. */
 export function DropZone({
@@ -18,12 +18,15 @@ export function DropZone({
   onFile?: (file: File) => void;
   onFiles?: (files: File[]) => void;
 }) {
+  const inputId = useId();
   const [hot, setHot] = useState(false);
+  const [chosen, setChosen] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
   function take(list: FileList | null) {
     const files = Array.from(list ?? []);
     if (files.length === 0 || disabled) return;
+    setChosen(files.map((file) => file.name).join(', '));
     if (multiple) onFiles?.(files);
     else if (files[0]) onFile?.(files[0]);
   }
@@ -61,9 +64,13 @@ export function DropZone({
     >
       <span className="drop-zone-label">{label}</span>
       <span className="muted">{hint}</span>
-      <span className="button ghost">{multiple ? 'Dateien auswählen' : 'Datei auswählen'}</span>
+      <label className="button ghost" htmlFor={inputId} onClick={(event) => event.stopPropagation()}>
+        {multiple ? 'Dateien auswählen' : 'Datei auswählen'}
+      </label>
+      {chosen ? <span className="drop-zone-file">{chosen}</span> : null}
       <input
         ref={inputRef}
+        id={inputId}
         className="sr-only"
         type="file"
         accept={accept}

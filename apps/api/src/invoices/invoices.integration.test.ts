@@ -178,7 +178,7 @@ describe('Rechnungen', { concurrency: 1 }, () => {
       invoiceBody(patient.id, [
         {
           text: match?.text,
-          quantity: '0.833333',
+          quantity: '0.83',
           unit: 'Std.',
           unitPrice: '80.00',
           vat: false,
@@ -192,8 +192,10 @@ describe('Rechnungen', { concurrency: 1 }, () => {
     assert.equal(created.status, 201, await created.clone().text());
     const invoice = (await created.json()) as InvoiceDetail;
     assert.equal(invoice.lines[0]?.unit, 'Std.');
+    assert.equal(invoice.lines[0]?.quantity, '0.83');
     assert.equal(invoice.lines[0]?.sessionNoteId, session.id);
-    assert.equal(invoice.totals.grossAmount, '66.67');
+    assert.equal(invoice.lines[0]?.lineNet, '66.40');
+    assert.equal(invoice.totals.grossAmount, '66.40');
     const stored = await prisma.sessionNote.findUnique({ where: { id: session.id } });
     assert.equal(stored?.billingStatus, 'billed');
     const again = (await (

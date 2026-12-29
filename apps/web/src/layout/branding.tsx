@@ -48,6 +48,24 @@ export function applyBrandingColors(colors: BrandingColors) {
   root.style.setProperty('--color-chart-treatment', colors.chartTreatment);
   root.style.setProperty('--color-week-event', colors.weekEvent);
   root.style.setProperty('--color-week-external', colors.weekExternal);
+  root.style.setProperty('--color-muted', mixHex(colors.ink, colors.paper, 0.72));
+}
+
+function mixHex(foreground: string, background: string, amount: number): string {
+  const left = hexChannels(foreground);
+  const right = hexChannels(background);
+  return `#${left
+    .map((channel, index) =>
+      Math.round(channel * amount + (right[index] ?? 0) * (1 - amount))
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
+}
+
+function hexChannels(hex: string): number[] {
+  const value = hex.replace('#', '');
+  return [0, 2, 4].map((offset) => Number.parseInt(value.slice(offset, offset + 2), 16));
 }
 
 const EMPTY_BRAND: Omit<Branding, 'refresh'> = {

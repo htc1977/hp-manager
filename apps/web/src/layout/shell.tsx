@@ -357,7 +357,7 @@ function SideNav({
           <button
             type="button"
             className={`mt-3 flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-left text-xs font-semibold uppercase tracking-[0.08em] hover:bg-paper ${
-              adminHere ? 'text-accent' : 'text-ink/60'
+              adminHere ? 'text-accent' : 'text-ink/80'
             }`}
             aria-expanded={adminOpen}
             aria-controls={id}
@@ -374,7 +374,7 @@ function SideNav({
             {groups.map((group) => (
               <div key={group.label} className="flex flex-col gap-1">
                 {collapsed || !adminOnly ? null : (
-                  <p className="mt-2 px-3 text-[0.7rem] font-semibold uppercase tracking-[0.08em] text-ink/50">
+                  <p className="mt-2 px-3 text-[0.7rem] font-semibold uppercase tracking-[0.08em] text-ink/80">
                     {group.label}
                   </p>
                 )}

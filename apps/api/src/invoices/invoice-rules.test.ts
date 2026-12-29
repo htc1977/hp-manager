@@ -247,9 +247,9 @@ describe('Sitzungsabrechnung', () => {
     assert.equal(priced.grossAmount, '60.00');
   });
 
-  it('rundet 50 Minuten mit 80 Euro je Stunde auf 66,67 Euro', () => {
+  it('rundet 50 Minuten mit 80 Euro je Stunde auf 66,40 Euro', () => {
     const draft = sessionLineDraft('time', 50);
-    assert.equal(hoursQuantity(50), '0.833333');
+    assert.equal(hoursQuantity(50), '0.83');
     assert.equal(displayHours(draft.quantity), '0.83');
     const priced = priceInvoice(
       [
@@ -266,8 +266,40 @@ describe('Sitzungsabrechnung', () => {
       ],
       openVat,
     ) as PricedInvoice;
-    assert.equal(priced.lines[0]?.lineNet, '66.67');
-    assert.equal(priced.grossAmount, '66.67');
+    assert.equal(priced.lines[0]?.quantity, '0.83');
+    assert.equal(priced.lines[0]?.lineNet, '66.40');
+    assert.equal(priced.grossAmount, '66.40');
+    assert.equal(Number(priced.lines[0]?.quantity) * 80, 66.4);
+  });
+
+  it('rundet die Stundenmenge und rechnet den Betrag daraus', () => {
+    const cases: Array<[number, string, string]> = [
+      [45, '0.75', '60.00'],
+      [20, '0.33', '26.40'],
+      [10, '0.17', '13.60'],
+    ];
+    for (const [minutes, quantity, net] of cases) {
+      const draft = sessionLineDraft('time', minutes);
+      assert.equal(draft.quantity, quantity);
+      const priced = priceInvoice(
+        [
+          {
+            text: `Behandlung (${minutes} Min.)`,
+            quantity: draft.quantity,
+            unit: draft.unit,
+            unitPrice: '80.00',
+            vat: false,
+            sessionNoteId: minutes,
+            billingMode: 'time',
+            durationMinutes: minutes,
+          },
+        ],
+        openVat,
+      ) as PricedInvoice;
+      assert.equal(priced.lines[0]?.quantity, quantity);
+      assert.equal(priced.lines[0]?.lineNet, net);
+      assert.equal(Number(quantity) * 80, Number(net));
+    }
   });
 
   it('rechnet eine Sitzung pauschal mit Menge 1', () => {

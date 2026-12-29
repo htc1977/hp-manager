@@ -2,6 +2,16 @@
 
 Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist 1.0.0.
 
+## 0.2.0 – 29. Dezember 2026
+
+- Ein Klick auf einen externen Kalendertermin bleibt ohne Wirkung. Ein extern verschobener Termin steht im Wochenkalender zur gültigen Zeit und ist gekennzeichnet. (#99, #100)
+- Flächenfarbe, Hinweisflächen und E-Mail-Schaltflächen folgen dem Erscheinungsbild. Datei-Uploads haben einen Auswahlbutton. (#101, #102, #108)
+- Der Dokumente-Tab zeigt Ladehinweise erst nach dem Laden. „Löschung vormerken“ steht in der Kopfzeile. (#103, #104)
+- Kurze Termine und Termine über den sichtbaren Zeitraum hinaus bleiben im Wochenkalender lesbar. Kalenderzeiten lassen sich eintippen. (#105, #107)
+- Die Zeitabrechnung rundet die Stundenmenge und bildet den Betrag aus Menge und Stundensatz. (#106)
+- Die Wochennavigation steht als „Vorherige Woche“, „Heute“, Wochenauswahl und „Nächste Woche“. (#110)
+- Die Anwendungsversion ist 0.2.0. Die Anzeige unter „Abmelden“ folgt der Root-`package.json`. (#111)
+
 ## 0.1.0 – 14. Dezember 2026
 
 - Die Zeitabrechnung rundet die Stundenmenge auf zwei Nachkommastellen und bildet den Betrag aus Menge und Stundensatz. Formular und PDF zeigen die Menge mit Komma.

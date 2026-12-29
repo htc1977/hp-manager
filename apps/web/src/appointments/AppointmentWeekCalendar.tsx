@@ -136,7 +136,10 @@ export function AppointmentWeekCalendar({
     <section className="week-calendar" aria-label="Wochenkalender">
       <div className="week-toolbar">
         <button type="button" className="button ghost" onClick={() => shiftWeek(-1)}>
-          Vorherige KW
+          Vorherige Woche
+        </button>
+        <button type="button" className="button ghost" onClick={goToday}>
+          Heute
         </button>
         <label className="field">
           Kalenderwoche
@@ -151,10 +154,7 @@ export function AppointmentWeekCalendar({
           />
         </label>
         <button type="button" className="button ghost" onClick={() => shiftWeek(1)}>
-          Nächste KW
-        </button>
-        <button type="button" className="button ghost" onClick={goToday}>
-          Heute
+          Nächste Woche
         </button>
         <p className="muted week-caption">
           KW {week.week}

@@ -8,6 +8,7 @@ import {
 } from '@hp/shared';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ApiError, api } from '../api';
+import { BackButton } from '../components/back-button';
 import { useConfirm } from '../components/confirm-dialog';
 import { AppointmentForm } from './AppointmentForm';
 import { StatusPill } from './AppointmentListPage';
@@ -112,12 +113,15 @@ export function AppointmentDetailPage() {
   return (
     <section className="page">
       <header className="page-head">
-        <div>
-          <p className="crumb">
-            <Link to="/termine">Termine</Link>
-          </p>
-          <h1>{appointment?.title ?? 'Termin'}</h1>
-          {appointment ? <p className="muted">{appointment.patientName}</p> : null}
+        <div className="page-title">
+          <BackButton fallback="/termine" />
+          <div>
+            <p className="crumb">
+              <Link to="/termine">Termine</Link>
+            </p>
+            <h1>{appointment?.title ?? 'Termin'}</h1>
+            {appointment ? <p className="muted">{appointment.patientName}</p> : null}
+          </div>
         </div>
         {appointment ? <StatusPill status={appointment.status} /> : null}
       </header>
@@ -205,7 +209,7 @@ export function AppointmentDetailPage() {
                   </div>
                 </form>
               ) : (
-                <p className="toolbar">
+                <div className="form-actions">
                   <button
                     type="button"
                     className="button ghost"
@@ -213,7 +217,7 @@ export function AppointmentDetailPage() {
                   >
                     Termin absagen
                   </button>
-                </p>
+                </div>
               )}
             </>
           ) : (

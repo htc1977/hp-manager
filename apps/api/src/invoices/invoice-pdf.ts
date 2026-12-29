@@ -4,6 +4,7 @@ import {
   DEFAULT_INVOICE_LAYOUT,
   META_LINE_MM,
   metaColumnOriginMm,
+  metaRightEdgeMm,
   mmToPt,
   pageSizeMm,
   rowPaddingOf,
@@ -237,9 +238,9 @@ function drawHead(doc: PDFKit.PDFDocument, input: DrawInput, layout: InvoiceLayo
   const columns = metaColumnOriginMm({
     labelWidthMm: labelWidth / (72 / 25.4),
     valueWidthMm: valueWidth / (72 / 25.4),
-    contentRightMm: layout.contentRightMm,
+    contentRightMm: metaRightEdgeMm(layout),
   });
-  const labelX = mmToPt(Math.max(layout.metaXMm, columns.labelXMm));
+  const labelX = mmToPt(columns.labelXMm);
   const valueX = mmToPt(columns.valueXMm);
   let metaY = mmToPt(layout.metaYMm);
   for (const [label, value] of meta) {

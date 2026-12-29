@@ -18,7 +18,7 @@ const FIELDS: Array<{ key: Exclude<keyof InvoiceLayout, 'pageSize'>; label: stri
   { key: 'addressYMm', label: 'Adressfeld, oben' },
   { key: 'addressWidthMm', label: 'Adressfeld, Breite' },
   { key: 'addressHeightMm', label: 'Adressfeld, Höhe' },
-  { key: 'metaXMm', label: 'Datenblock, links' },
+  { key: 'metaRightMm', label: 'Datenblock, Abstand rechts' },
   { key: 'metaYMm', label: 'Datenblock, oben' },
   { key: 'contentTopFirstMm', label: 'Inhaltsbeginn, erste Seite' },
   { key: 'contentTopFollowMm', label: 'Inhaltsbeginn, Folgeseiten' },
@@ -34,15 +34,35 @@ const FIELDS: Array<{ key: Exclude<keyof InvoiceLayout, 'pageSize'>; label: stri
 type Draft = Record<Exclude<keyof InvoiceLayout, 'pageSize'>, string>;
 
 export function InvoiceLayoutPage() {
+  return <InvoiceLayoutEditor />;
+}
+
+export function InvoiceLayoutEditor({
+  view: initialView,
+  onSaved,
+}: {
+  view?: InvoiceLayoutView;
+  onSaved?: (view: InvoiceLayoutView) => void;
+} = {}) {
   const [view, setView] = useState<InvoiceLayoutView | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [pageSize, setPageSize] = useState<InvoicePageSize>('a4');
   const [sheet, setSheet] = useState<'first' | 'follow'>('first');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialView);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const embedded = initialView != null;
 
   useEffect(() => {
+    if (initialView) {
+      setView(initialView);
+      setPageSize(initialView.layout.pageSize);
+      setDraft((current) =>
+        current && pageSize === initialView.layout.pageSize ? current : toDraft(initialView.layout),
+      );
+      setLoading(false);
+      return;
+    }
     const controller = new AbortController();
     api<InvoiceLayoutView>('/api/admin/invoice-layout', { signal: controller.signal })
       .then((loaded) => {
@@ -58,7 +78,7 @@ export function InvoiceLayoutPage() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, []);
+  }, [initialView]);
 
   const layout = useMemo(() => (draft ? parseDraft(draft, pageSize) : null), [draft, pageSize]);
   const problem = layout ? layoutError(layout) : 'Ein Maß ist keine Zahl.';
@@ -92,6 +112,7 @@ export function InvoiceLayoutPage() {
         body: JSON.stringify(layout),
       });
       apply(saved);
+      onSaved?.(saved);
       toast.success('Rechnungslayout gespeichert.');
     } catch (caught) {
       setError(
@@ -102,40 +123,33 @@ export function InvoiceLayoutPage() {
     }
   }
 
-  return (
-    <section className="page">
-      <header className="page-head">
-        <div>
-          <h1>Rechnungslayout</h1>
-          <p className="muted">
-            Format und Maße in Millimetern. Briefpapier und Schrift liegen unter Briefpapier. Die
-            nächste Rechnung verwendet den gespeicherten Stand.
-          </p>
-        </div>
-      </header>
+  const body = (
+    <>
       {error ? <p className="banner error">{error}</p> : null}
       {loading ? <p className="muted">Layout wird geladen …</p> : null}
       {!loading && draft && view ? (
         <div className="layout-admin">
           <div>
-            <div className="logo-settings">
-              <label>
-                Formatgröße
-                <select
-                  value={pageSize}
-                  onChange={(event) => {
-                    const next = event.target.value;
-                    if (isInvoicePageSize(next)) changePageSize(next);
-                  }}
-                >
-                  {INVOICE_PAGE_SIZES.map((entry) => (
-                    <option key={entry.key} value={entry.key}>
-                      {entry.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
+            {embedded ? null : (
+              <div className="logo-settings">
+                <label>
+                  Formatgröße
+                  <select
+                    value={pageSize}
+                    onChange={(event) => {
+                      const next = event.target.value;
+                      if (isInvoicePageSize(next)) changePageSize(next);
+                    }}
+                  >
+                    {INVOICE_PAGE_SIZES.map((entry) => (
+                      <option key={entry.key} value={entry.key}>
+                        {entry.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            )}
             <form className="customer-form" onSubmit={onSubmit}>
               <div className="form-grid measures">
                 {FIELDS.map((field) => (
@@ -180,6 +194,22 @@ export function InvoiceLayoutPage() {
           </div>
         </div>
       ) : null}
+    </>
+  );
+
+  if (embedded) return body;
+  return (
+    <section className="page">
+      <header className="page-head">
+        <div>
+          <h1>Rechnungslayout</h1>
+          <p className="muted">
+            Format und Maße in Millimetern. Briefpapier und Schrift liegen unter Briefpapier. Die
+            nächste Rechnung verwendet den gespeicherten Stand.
+          </p>
+        </div>
+      </header>
+      {body}
     </section>
   );
 }

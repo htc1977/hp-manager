@@ -2,6 +2,8 @@ import {
   documentPageSizeMm,
   documentTemplateKindLabel,
   mmToPt,
+  spacingOf,
+  type DocumentSpacing,
   type DocumentTemplateKind,
 } from '@hp/shared';
 import PDFDocument from 'pdfkit';
@@ -34,6 +36,7 @@ export type DocumentPdfInput = {
   pageSize?: { widthMm: number; heightMm: number };
   letterheadFirst?: LetterheadFile | null;
   letterheadFollow?: LetterheadFile | null;
+  spacing?: Partial<DocumentSpacing> | null;
 };
 
 /** PDF mit Briefpapier der Art oder dem gezeichneten Briefbogen aus den Praxisdaten. */
@@ -47,7 +50,7 @@ export async function renderDocumentPdf(
   const follow = input.letterheadFollow ?? first;
   const content = await pdfBuffer((doc) => {
     const fonts = registerPdfFonts(doc, fontFiles);
-    draw(doc, input, fonts, page, first === null);
+    draw(doc, input, fonts, page, first === null, spacingOf(input.spacing, page));
   }, pageSize);
   if (!first && !follow) return content;
   return underlayLetterhead(content, first, follow, pageSize);
@@ -59,14 +62,17 @@ function draw(
   fonts: PdfFonts,
   page: { widthMm: number; heightMm: number },
   generatedLetterhead: boolean,
+  spacing: DocumentSpacing,
 ): void {
-  const margin = Math.max(28, mmToPt(Math.min(18, page.widthMm * 0.08)));
-  const left = margin;
-  const width = doc.page.width - margin - left;
+  const left = mmToPt(spacing.marginLeftMm);
+  const right = mmToPt(spacing.marginRightMm);
+  const width = doc.page.width - left - right;
+  const top = mmToPt(spacing.contentTopFirstMm);
   if (generatedLetterhead) {
-    drawLetterhead(doc, input.practice, left, width, fonts, margin);
+    drawLetterhead(doc, input.practice, left, width, fonts, mmToPt(spacing.marginLeftMm));
+    doc.y = Math.max(doc.y, top);
   } else {
-    doc.y = Math.max(margin, mmToPt(Math.min(48, page.heightMm * 0.18)));
+    doc.y = top;
   }
   const address = [
     input.patient.salutation,
@@ -94,7 +100,7 @@ function draw(
       width,
     });
   doc.moveDown(0.7);
-  drawBody(doc, input.body, left, width, fonts, margin, generatedLetterhead, page);
+  drawBody(doc, input.body, left, width, fonts, spacing, generatedLetterhead, page);
 }
 
 function drawLetterhead(
@@ -128,20 +134,21 @@ function drawBody(
   left: number,
   width: number,
   fonts: PdfFonts,
-  margin: number,
+  spacing: DocumentSpacing,
   generatedLetterhead: boolean,
   page: { widthMm: number; heightMm: number },
 ): void {
   doc.font(fonts.regular).fontSize(page.widthMm < 160 ? 10 : 11);
   const lines = body.replace(/\r\n/g, '\n').split('\n');
+  let pageNumber = 1;
   for (const line of lines) {
     if (line.length === 0) {
-      ensureSpace(doc, 14, margin, generatedLetterhead, page);
+      pageNumber = ensureSpace(doc, 14, spacing, generatedLetterhead, pageNumber);
       doc.moveDown(0.45);
       continue;
     }
     const height = doc.heightOfString(line, { width });
-    ensureSpace(doc, height + 2, margin, generatedLetterhead, page);
+    pageNumber = ensureSpace(doc, height + 2, spacing, generatedLetterhead, pageNumber);
     doc.text(line, left, doc.y, { width });
   }
 }
@@ -149,16 +156,17 @@ function drawBody(
 function ensureSpace(
   doc: PDFKit.PDFDocument,
   needed: number,
-  margin: number,
+  spacing: DocumentSpacing,
   generatedLetterhead: boolean,
-  page: { widthMm: number; heightMm: number },
-): void {
-  const limit = doc.page.height - margin;
-  if (doc.y + needed <= limit) return;
+  pageNumber: number,
+): number {
+  const bottom = mmToPt(pageNumber === 1 ? spacing.bottomGapFirstMm : spacing.bottomGapFollowMm);
+  const limit = doc.page.height - bottom;
+  if (doc.y + needed <= limit) return pageNumber;
   doc.addPage({ size: [doc.page.width, doc.page.height], margin: 0 });
-  doc.y = generatedLetterhead
-    ? margin
-    : Math.max(margin, mmToPt(Math.min(36, page.heightMm * 0.14)));
+  const followTop = mmToPt(spacing.contentTopFollowMm);
+  doc.y = generatedLetterhead ? Math.max(mmToPt(spacing.marginLeftMm), followTop) : followTop;
+  return pageNumber + 1;
 }
 
 /** Liest die gezeichneten Texte. PDFKit legt sie als Hex in den Zeichenfolgen ab. */

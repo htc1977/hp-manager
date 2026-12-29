@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { SessionDetail, SessionWrite } from '@hp/shared';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { ApiError, api } from '../api';
+import { BackButton } from '../components/back-button';
 import { useConfirm } from '../components/confirm-dialog';
 import { formatGermanDate, formatGermanTimestamp } from '../patients/format';
 import { SessionBillingSwitch } from './SessionBillingSwitch';
@@ -68,18 +69,21 @@ export function SessionDetailPage() {
   return (
     <section className="page">
       <header className="page-head">
-        <div>
-          <p className="crumb">
-            <Link to="/patienten">Patienten</Link>
-            {session ? (
-              <>
-                {' / '}
-                <Link to={`/patienten/${session.patientId}`}>{session.patientName}</Link>
-              </>
-            ) : null}
-          </p>
-          <h1>{session ? formatGermanDate(session.date) : 'Sitzung'}</h1>
-          {session ? <p className="muted">{formatSessionTiming(session)}</p> : null}
+        <div className="page-title">
+          <BackButton fallback={session ? `/patienten/${session.patientId}` : '/patienten'} />
+          <div>
+            <p className="crumb">
+              <Link to="/patienten">Patienten</Link>
+              {session ? (
+                <>
+                  {' / '}
+                  <Link to={`/patienten/${session.patientId}`}>{session.patientName}</Link>
+                </>
+              ) : null}
+            </p>
+            <h1>{session ? formatGermanDate(session.date) : 'Sitzung'}</h1>
+            {session ? <p className="muted">{formatSessionTiming(session)}</p> : null}
+          </div>
         </div>
         {session ? (
           <SessionBillingSwitch

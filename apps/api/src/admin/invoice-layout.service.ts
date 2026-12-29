@@ -38,7 +38,7 @@ type LayoutRow = {
   addressYMm: Prisma.Decimal;
   addressWidthMm: Prisma.Decimal;
   addressHeightMm: Prisma.Decimal;
-  metaXMm: Prisma.Decimal;
+  metaRightMm: Prisma.Decimal;
   metaYMm: Prisma.Decimal;
   contentTopFirstMm: Prisma.Decimal;
   contentTopFollowMm: Prisma.Decimal;
@@ -227,7 +227,7 @@ export function layoutFromRow(row: LayoutRow): InvoiceLayout {
     addressYMm: Number(row.addressYMm),
     addressWidthMm: Number(row.addressWidthMm),
     addressHeightMm: Number(row.addressHeightMm),
-    metaXMm: Number(row.metaXMm),
+    metaRightMm: Number(row.metaRightMm),
     metaYMm: Number(row.metaYMm),
     contentTopFirstMm: Number(row.contentTopFirstMm),
     contentTopFollowMm: Number(row.contentTopFollowMm),
@@ -248,7 +248,7 @@ function layoutData(layout: InvoiceLayout) {
     addressYMm: layout.addressYMm.toFixed(2),
     addressWidthMm: layout.addressWidthMm.toFixed(2),
     addressHeightMm: layout.addressHeightMm.toFixed(2),
-    metaXMm: layout.metaXMm.toFixed(2),
+    metaRightMm: layout.metaRightMm.toFixed(2),
     metaYMm: layout.metaYMm.toFixed(2),
     contentTopFirstMm: layout.contentTopFirstMm.toFixed(2),
     contentTopFollowMm: layout.contentTopFollowMm.toFixed(2),

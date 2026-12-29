@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { AppointmentRecord, AppointmentWrite, PatientDetail } from '@hp/shared';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { ApiError, api } from '../api';
+import { BackButton } from '../components/back-button';
 import { AppointmentForm } from './AppointmentForm';
 
 export function AppointmentFormPage() {
@@ -43,19 +44,22 @@ export function AppointmentFormPage() {
   return (
     <section className="page">
       <header className="page-head">
-        <div>
-          <p className="crumb">
-            {patient ? (
-              <>
-                <Link to="/patienten">Patienten</Link>
-                {' / '}
-                <Link to={`/patienten/${patient.id}`}>{patient.name}</Link>
-              </>
-            ) : (
-              <Link to="/termine">Termine</Link>
-            )}
-          </p>
-          <h1>Neuer Termin</h1>
+        <div className="page-title">
+          <BackButton fallback={patient ? `/patienten/${patient.id}` : '/termine'} />
+          <div>
+            <p className="crumb">
+              {patient ? (
+                <>
+                  <Link to="/patienten">Patienten</Link>
+                  {' / '}
+                  <Link to={`/patienten/${patient.id}`}>{patient.name}</Link>
+                </>
+              ) : (
+                <Link to="/termine">Termine</Link>
+              )}
+            </p>
+            <h1>Neuer Termin</h1>
+          </div>
         </div>
       </header>
       {error ? <p className="banner error">{error}</p> : null}

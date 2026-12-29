@@ -196,7 +196,7 @@ export function InvoiceListPage() {
         </div>
       ) : null}
       {data && data.total > data.pageSize ? (
-        <p className="toolbar">
+        <div className="pager">
           <button
             type="button"
             className="button ghost"
@@ -205,9 +205,9 @@ export function InvoiceListPage() {
           >
             Zurück
           </button>
-          <span>
+          <p>
             Seite {page} von {pages}
-          </span>
+          </p>
           <button
             type="button"
             className="button ghost"
@@ -216,7 +216,7 @@ export function InvoiceListPage() {
           >
             Weiter
           </button>
-        </p>
+        </div>
       ) : null}
     </section>
   );

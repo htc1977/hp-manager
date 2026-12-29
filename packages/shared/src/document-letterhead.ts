@@ -17,12 +17,21 @@ export const DOCUMENT_PRESCRIPTION_PAGE_SIZES = ['a5', 'a6', 'custom'] as const;
 export const DOCUMENT_CUSTOM_SIZE_MIN_MM = 50;
 export const DOCUMENT_CUSTOM_SIZE_MAX_MM = 420;
 
+export type DocumentSpacing = {
+  contentTopFirstMm: number;
+  contentTopFollowMm: number;
+  bottomGapFirstMm: number;
+  bottomGapFollowMm: number;
+  marginLeftMm: number;
+  marginRightMm: number;
+};
+
 export type DocumentLetterheadLayout = {
   kind: DocumentTemplateKind;
   pageSize: DocumentPageSize;
   customWidthMm: number | null;
   customHeightMm: number | null;
-};
+} & DocumentSpacing;
 
 export type DocumentLetterheadKindView = DocumentLetterheadLayout & {
   letterheadFirst: LetterheadKind | null;
@@ -51,13 +60,31 @@ export function defaultDocumentPageSize(kind: DocumentTemplateKind): DocumentPag
   return kind === 'prescription' ? 'a5' : 'a4';
 }
 
-export function defaultDocumentLetterhead(kind: DocumentTemplateKind): DocumentLetterheadLayout {
+/** Bisherige feste Abstände der Dokument-PDF, abhängig vom Format. */
+export function defaultDocumentSpacing(page: {
+  widthMm: number;
+  heightMm: number;
+}): DocumentSpacing {
+  const marginMm = roundMm(Math.max(ptToMm(28), Math.min(18, page.widthMm * 0.08)));
   return {
+    contentTopFirstMm: roundMm(Math.max(marginMm, Math.min(48, page.heightMm * 0.18))),
+    contentTopFollowMm: roundMm(Math.max(marginMm, Math.min(36, page.heightMm * 0.14))),
+    bottomGapFirstMm: marginMm,
+    bottomGapFollowMm: marginMm,
+    marginLeftMm: marginMm,
+    marginRightMm: marginMm,
+  };
+}
+
+export function defaultDocumentLetterhead(kind: DocumentTemplateKind): DocumentLetterheadLayout {
+  const pageSize = defaultDocumentPageSize(kind);
+  const layout = {
     kind,
-    pageSize: defaultDocumentPageSize(kind),
+    pageSize,
     customWidthMm: null,
     customHeightMm: null,
   };
+  return { ...layout, ...defaultDocumentSpacing(documentPageSizeMm(layout)) };
 }
 
 export function documentPageSizeMm(layout: {
@@ -81,21 +108,52 @@ export function documentLetterheadError(layout: DocumentLetterheadLayout): strin
   if (!allowedDocumentPageSizes(layout.kind).includes(layout.pageSize)) {
     return 'Die Formatgröße ist für diese Art ungültig.';
   }
-  if (layout.pageSize !== 'custom') return null;
-  const width = layout.customWidthMm;
-  const height = layout.customHeightMm;
-  if (width == null || height == null || !Number.isFinite(width) || !Number.isFinite(height)) {
-    return 'Höhe und Breite der eigenen Größe sind erforderlich.';
+  if (layout.pageSize === 'custom') {
+    const width = layout.customWidthMm;
+    const height = layout.customHeightMm;
+    if (width == null || height == null || !Number.isFinite(width) || !Number.isFinite(height)) {
+      return 'Höhe und Breite der eigenen Größe sind erforderlich.';
+    }
+    const roundedWidth = Math.round(width * 100) / 100;
+    const roundedHeight = Math.round(height * 100) / 100;
+    if (
+      roundedWidth < DOCUMENT_CUSTOM_SIZE_MIN_MM ||
+      roundedWidth > DOCUMENT_CUSTOM_SIZE_MAX_MM ||
+      roundedHeight < DOCUMENT_CUSTOM_SIZE_MIN_MM ||
+      roundedHeight > DOCUMENT_CUSTOM_SIZE_MAX_MM
+    ) {
+      return `Höhe und Breite liegen zwischen ${DOCUMENT_CUSTOM_SIZE_MIN_MM} und ${DOCUMENT_CUSTOM_SIZE_MAX_MM} mm.`;
+    }
   }
-  const roundedWidth = Math.round(width * 100) / 100;
-  const roundedHeight = Math.round(height * 100) / 100;
+  return documentSpacingError(layout);
+}
+
+export function documentSpacingError(layout: DocumentLetterheadLayout): string | null {
+  const page = documentPageSizeMm(layout);
+  if (page.widthMm <= 0 || page.heightMm <= 0) return null;
+  const fields: Array<[string, number, number, number]> = [
+    ['Inhaltsbeginn, erste Seite', layout.contentTopFirstMm, 8, page.heightMm - 20],
+    ['Inhaltsbeginn, Folgeseiten', layout.contentTopFollowMm, 8, page.heightMm - 20],
+    ['Abstand zum Seitenende, erste Seite', layout.bottomGapFirstMm, 8, 80],
+    ['Abstand zum Seitenende, Folgeseiten', layout.bottomGapFollowMm, 8, 80],
+    ['Rand links', layout.marginLeftMm, 8, Math.min(40, page.widthMm / 3)],
+    ['Rand rechts', layout.marginRightMm, 8, Math.min(40, page.widthMm / 3)],
+  ];
+  for (const [label, value, min, max] of fields) {
+    if (!Number.isFinite(value)) return `${label} ist keine Zahl.`;
+    const rounded = roundMm(value);
+    if (rounded < min || rounded > max) {
+      return `${label} liegt außerhalb von ${min} bis ${max} mm.`;
+    }
+  }
+  if (layout.marginLeftMm + layout.marginRightMm > page.widthMm - 40) {
+    return 'Für den Inhalt bleibt zu wenig Platz in der Breite.';
+  }
   if (
-    roundedWidth < DOCUMENT_CUSTOM_SIZE_MIN_MM ||
-    roundedWidth > DOCUMENT_CUSTOM_SIZE_MAX_MM ||
-    roundedHeight < DOCUMENT_CUSTOM_SIZE_MIN_MM ||
-    roundedHeight > DOCUMENT_CUSTOM_SIZE_MAX_MM
+    layout.contentTopFirstMm + layout.bottomGapFirstMm > page.heightMm - 30 ||
+    layout.contentTopFollowMm + layout.bottomGapFollowMm > page.heightMm - 30
   ) {
-    return `Höhe und Breite liegen zwischen ${DOCUMENT_CUSTOM_SIZE_MIN_MM} und ${DOCUMENT_CUSTOM_SIZE_MAX_MM} mm.`;
+    return 'Für den Inhalt bleibt zu wenig Platz auf der Seite.';
   }
   return null;
 }
@@ -103,19 +161,56 @@ export function documentLetterheadError(layout: DocumentLetterheadLayout): strin
 export function roundDocumentLetterhead(
   layout: DocumentLetterheadLayout,
 ): DocumentLetterheadLayout {
-  const round = (value: number) => Math.round(value * 100) / 100;
+  const spacing = {
+    contentTopFirstMm: roundMm(layout.contentTopFirstMm),
+    contentTopFollowMm: roundMm(layout.contentTopFollowMm),
+    bottomGapFirstMm: roundMm(layout.bottomGapFirstMm),
+    bottomGapFollowMm: roundMm(layout.bottomGapFollowMm),
+    marginLeftMm: roundMm(layout.marginLeftMm),
+    marginRightMm: roundMm(layout.marginRightMm),
+  };
   if (layout.pageSize !== 'custom') {
     return {
       kind: layout.kind,
       pageSize: layout.pageSize,
       customWidthMm: null,
       customHeightMm: null,
+      ...spacing,
     };
   }
   return {
     kind: layout.kind,
     pageSize: 'custom',
-    customWidthMm: layout.customWidthMm == null ? null : round(layout.customWidthMm),
-    customHeightMm: layout.customHeightMm == null ? null : round(layout.customHeightMm),
+    customWidthMm: layout.customWidthMm == null ? null : roundMm(layout.customWidthMm),
+    customHeightMm: layout.customHeightMm == null ? null : roundMm(layout.customHeightMm),
+    ...spacing,
   };
+}
+
+export function spacingOf(
+  layout: Partial<DocumentSpacing> | null | undefined,
+  page: { widthMm: number; heightMm: number },
+): DocumentSpacing {
+  const fallback = defaultDocumentSpacing(page);
+  if (!layout) return fallback;
+  return {
+    contentTopFirstMm: finiteOr(layout.contentTopFirstMm, fallback.contentTopFirstMm),
+    contentTopFollowMm: finiteOr(layout.contentTopFollowMm, fallback.contentTopFollowMm),
+    bottomGapFirstMm: finiteOr(layout.bottomGapFirstMm, fallback.bottomGapFirstMm),
+    bottomGapFollowMm: finiteOr(layout.bottomGapFollowMm, fallback.bottomGapFollowMm),
+    marginLeftMm: finiteOr(layout.marginLeftMm, fallback.marginLeftMm),
+    marginRightMm: finiteOr(layout.marginRightMm, fallback.marginRightMm),
+  };
+}
+
+function roundMm(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+function ptToMm(points: number): number {
+  return (points * 25.4) / 72;
+}
+
+function finiteOr(value: number | undefined, fallback: number): number {
+  return value != null && Number.isFinite(value) ? value : fallback;
 }

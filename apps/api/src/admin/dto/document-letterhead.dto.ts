@@ -14,4 +14,34 @@ export class DocumentLetterheadDto {
   @Type(() => Number)
   @IsNumber()
   customHeightMm?: number | null;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  contentTopFirstMm?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  contentTopFollowMm?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  bottomGapFirstMm?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  bottomGapFollowMm?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  marginLeftMm?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  marginRightMm?: number;
 }

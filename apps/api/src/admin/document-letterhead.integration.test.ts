@@ -127,6 +127,8 @@ describe('Briefpapier der Dokumente', { concurrency: 1 }, () => {
     assert.equal(letterKind?.pageSize, 'a4');
     assert.equal(prescriptionKind?.pageSize, 'a5');
     assert.equal(letterKind?.letterheadFirst, null);
+    assert.equal(typeof letterKind?.contentTopFirstMm, 'number');
+    assert.equal(typeof letterKind?.marginLeftMm, 'number');
 
     const plainLetter = await generateLetter(cookie, patient.id, letterTemplate, 'Ohne Papier');
     const plainPdf = await readPdf(cookie, patient.id, plainLetter.id);
@@ -166,6 +168,22 @@ describe('Briefpapier der Dokumente', { concurrency: 1 }, () => {
       pageSize: 'a4',
     });
     assert.equal(formatted.status, 200, await formatted.clone().text());
+
+    const spaced = await send('/api/admin/document-letterheads/letter', cookie, 'PUT', {
+      pageSize: 'a4',
+      contentTopFirstMm: 62,
+      contentTopFollowMm: 40,
+      bottomGapFirstMm: 22,
+      bottomGapFollowMm: 20,
+      marginLeftMm: 18,
+      marginRightMm: 18,
+    });
+    assert.equal(spaced.status, 200, await spaced.clone().text());
+    const spacedLetter = ((await spaced.json()) as DocumentLetterheadView).kinds.find(
+      (entry) => entry.kind === 'letter',
+    );
+    assert.equal(spacedLetter?.contentTopFirstMm, 62);
+    assert.equal(spacedLetter?.marginLeftMm, 18);
 
     const paperLetter = await generateLetter(cookie, patient.id, letterTemplate, 'Mit Papier');
     const paperPdf = await readPdf(cookie, patient.id, paperLetter.id);

@@ -465,11 +465,17 @@ model PracticeFont {
 
 /// Briefpapier einer Dokumentart. Dateien liegen unter /data/document-letterheads.
 model DocumentLetterhead {
-  id             Int      @id @default(autoincrement())
-  kind           String   @unique @db.VarChar(32)
-  pageSize       String   @map("page_size") @db.VarChar(16)
-  customWidthMm  Decimal? @map("custom_width_mm") @db.Decimal(6, 2)
-  customHeightMm Decimal? @map("custom_height_mm") @db.Decimal(6, 2)
+  id                 Int      @id @default(autoincrement())
+  kind               String   @unique @db.VarChar(32)
+  pageSize           String   @map("page_size") @db.VarChar(16)
+  customWidthMm      Decimal? @map("custom_width_mm") @db.Decimal(6, 2)
+  customHeightMm     Decimal? @map("custom_height_mm") @db.Decimal(6, 2)
+  contentTopFirstMm  Decimal? @map("content_top_first_mm") @db.Decimal(6, 2)
+  contentTopFollowMm Decimal? @map("content_top_follow_mm") @db.Decimal(6, 2)
+  bottomGapFirstMm   Decimal? @map("bottom_gap_first_mm") @db.Decimal(6, 2)
+  bottomGapFollowMm  Decimal? @map("bottom_gap_follow_mm") @db.Decimal(6, 2)
+  marginLeftMm       Decimal? @map("margin_left_mm") @db.Decimal(6, 2)
+  marginRightMm      Decimal? @map("margin_right_mm") @db.Decimal(6, 2)
 
   @@map("document_letterhead")
 }
@@ -483,7 +489,7 @@ model InvoiceLayout {
   addressYMm         Decimal @default(53) @map("address_y_mm") @db.Decimal(6, 2)
   addressWidthMm     Decimal @default(85) @map("address_width_mm") @db.Decimal(6, 2)
   addressHeightMm    Decimal @default(40) @map("address_height_mm") @db.Decimal(6, 2)
-  metaXMm            Decimal @default(125) @map("meta_x_mm") @db.Decimal(6, 2)
+  metaRightMm        Decimal @default(10) @map("meta_right_mm") @db.Decimal(6, 2)
   metaYMm            Decimal @default(53) @map("meta_y_mm") @db.Decimal(6, 2)
   contentTopFirstMm  Decimal @default(100) @map("content_top_first_mm") @db.Decimal(6, 2)
   contentTopFollowMm Decimal @default(28) @map("content_top_follow_mm") @db.Decimal(6, 2)

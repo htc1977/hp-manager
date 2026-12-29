@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsIn, IsNumber } from 'class-validator';
+import { IsIn, IsNumber, IsOptional } from 'class-validator';
 
 export class InvoiceLayoutDto {
   @IsIn(['a4', 'a5', 'letter'])
@@ -23,7 +23,13 @@ export class InvoiceLayoutDto {
 
   @Type(() => Number)
   @IsNumber()
-  metaXMm!: number;
+  metaRightMm!: number;
+
+  /** Früheres Feld. Wird angenommen und ignoriert. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  metaXMm?: number;
 
   @Type(() => Number)
   @IsNumber()

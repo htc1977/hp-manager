@@ -98,6 +98,7 @@ describe('Rechnungslayout', () => {
       await fetch(`${base}/api/admin/invoice-layout`, { headers: { cookie: pair(cookie) } })
     ).json()) as InvoiceLayoutView;
     assert.equal(initial.layout.addressYMm, DEFAULT_INVOICE_LAYOUT.addressYMm);
+    assert.equal(initial.layout.metaRightMm, DEFAULT_INVOICE_LAYOUT.metaRightMm);
     assert.equal(initial.letterheadFirst, null);
 
     const invalid = await upload(
@@ -132,9 +133,12 @@ describe('Rechnungslayout', () => {
     const moved = await send('/api/admin/invoice-layout', cookie, 'PUT', {
       ...DEFAULT_INVOICE_LAYOUT,
       addressYMm: 90,
+      metaXMm: 125,
     });
     assert.equal(moved.status, 200, await moved.clone().text());
-    assert.equal(((await moved.json()) as InvoiceLayoutView).layout.addressYMm, 90);
+    const movedLayout = ((await moved.json()) as InvoiceLayoutView).layout;
+    assert.equal(movedLayout.addressYMm, 90);
+    assert.equal(movedLayout.metaRightMm, DEFAULT_INVOICE_LAYOUT.metaRightMm);
 
     const rejected = await send('/api/admin/invoice-layout', cookie, 'PUT', {
       ...DEFAULT_INVOICE_LAYOUT,

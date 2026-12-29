@@ -92,6 +92,23 @@ describe('Dokument-PDF', () => {
     assert.ok(Math.abs(box.height - mmToPt(297)) < 1);
     assert.match(pdfPlainText(pdf), /Lindenpraxis/);
   });
+
+  it('verwendet die gespeicherten Abstände', async () => {
+    const pdf = await renderDocumentPdf({
+      ...sample,
+      spacing: {
+        contentTopFirstMm: 70,
+        contentTopFollowMm: 40,
+        bottomGapFirstMm: 24,
+        bottomGapFollowMm: 20,
+        marginLeftMm: 22,
+        marginRightMm: 18,
+      },
+    });
+    assert.equal(pdf.subarray(0, 5).toString('latin1'), '%PDF-');
+    assert.match(pdfPlainText(pdf), /ALTTEXT-ALPHA/);
+    assert.match(pdfPlainText(pdf), /Mira Holz/);
+  });
 });
 
 const sample = {

@@ -1,6 +1,7 @@
 import type { PatientRecord, PatientWrite } from '@hp/shared';
 import { Link, useNavigate } from 'react-router';
 import { api } from '../api';
+import { BackButton } from '../components/back-button';
 import { PatientForm } from './PatientForm';
 
 export function PatientFormPage() {
@@ -17,11 +18,14 @@ export function PatientFormPage() {
   return (
     <section className="page">
       <header className="page-head">
-        <div>
-          <p className="crumb">
-            <Link to="/patienten">Patienten</Link>
-          </p>
-          <h1>Patient anlegen</h1>
+        <div className="page-title">
+          <BackButton fallback="/patienten" />
+          <div>
+            <p className="crumb">
+              <Link to="/patienten">Patienten</Link>
+            </p>
+            <h1>Patient anlegen</h1>
+          </div>
         </div>
       </header>
       <div className="panel">

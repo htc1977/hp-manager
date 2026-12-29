@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.24 (Stand: 25. Dezember 2026)
+SPEC Version: 0.25 (Stand: 29. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -53,7 +53,7 @@ Nicht im Scope (vorerst):
 | Patientenportal | Login, Termine einsehen, Rechnungen/Dokumente herunterladen |
 | Statistiken | Umsatz, Auslastung, häufige Behandlungen, offene Rechnungen |
 | DSGVO | Einwilligungen, Löschkonzepte, Audit-Logs |
-| Administration | Einstellungen, Firmen/Praxisdaten, Logo, App-Icon, Anwendungsname, Termineinstellungen, Wochenkapazität, Rechnungslayout, Nummernkreis, Schriften, Briefpapier, Debug-Modus, Vorlagen |
+| Administration | Einstellungen, Firmen/Praxisdaten, Logo, App-Icon, Anwendungsname, Termineinstellungen, Wochenkapazität, Briefpapier einschließlich Rechnungslayout, Nummernkreis, Schriften, Debug-Modus, Vorlagen, Datenschutz |
 
 ### 2.2 Out of Scope (vorerst)
 
@@ -87,7 +87,7 @@ Die Detailseite zeigt die Stammdaten, den Aktiv-Schalter, die Sitzungen und Kenn
 
 Jede Änderung schreibt ein AuditEvent mit dem Anzeigenamen der Sitzung als Akteur und dem Zeitpunkt. Der Verlauf steht auf der Detailseite.
 
-Auswahlfelder für neue Termine und neue Rechnungen lesen `GET /api/patients/options` und erhalten nur aktive Patienten.
+Das Auswahlfeld für neue Termine liest `GET /api/patients/options` und erhält nur aktive Patienten. Die Rechnungserstellung sucht aktive Patienten nach einem Teil des Namens oder der E-Mail.
 
 Jeder Patient kann einen Portal-Zugang haben (eigener Login, getrennt von Staff-Accounts). Anamnese, Sitzungsnotizen und der Portal-Zugang sind nicht Teil der Stammdaten.
 
@@ -231,11 +231,11 @@ Ein bestätigter Termin lässt sich absagen, getrennt vom Löschen. Der Status w
 
 Beim Anlegen und Ändern zeigt die Oberfläche eine Wochenansicht in Europe/Berlin mit Kalenderwochen-Auswahl und der Schaltfläche „Heute“. Sichtbar sind die belegenden Termine der Woche: bestätigt mit der bestätigten Zeit, extern geändert mit der vorgeschlagenen Zeit. Extern gelöschte Termine erscheinen nicht. Abgesagte Termine erscheinen abgesetzt und zählen nicht als Überschneidung. Auf breiten Bildschirmen stehen Formular und Kalender nebeneinander, auf schmalen zuerst das Formular. Der Kalender bleibt in der Höhe begrenzt und zeigt die üblichen Praxiszeiten. Ein Klick auf eine freie Zeit setzt den Beginn; fehlt ein gültiges Ende oder liegt es nicht nach dem Beginn, gilt die Standardlänge aus den Termineinstellungen. Überlappt der Entwurf einen anderen belegenden Termin, sind die betroffenen Termine hervorgehoben und eine Warnung erscheint. Speichern bleibt nach Bestätigung möglich. Die Anlage und das Ändern bleiben ohne Kalenderansicht möglich, auch wenn die Wochenansicht nicht geladen werden kann. Auf schmalen Displays bleibt die Ansicht bedienbar, mit Tageswahl innerhalb der Woche.
 
-Jeder angemeldete Mitarbeiter darf Termine anlegen, ändern und externe Änderungen entscheiden. Anlegen, Ändern, die Entscheidung und der erkannte externe Wechsel schreiben ein AuditEvent. Der Abgleich selbst ist der Akteur „CalDAV-Abgleich“.
+Jeder angemeldete Mitarbeiter darf Termine anlegen, ändern und externe Änderungen entscheiden. Anlegen, Ändern, die Entscheidung und der erkannte externe Wechsel schreiben ein AuditEvent. Der Abgleich selbst ist der Akteur „CalDAV-Abgleich“. Der Änderungsverlauf zeigt nur Felder, deren Wert sich geändert hat. Leere Werte gelten dabei als gleich.
 
 **CalDAV-Zugang**
 
-Die Administration speichert genau einen Kalender: URL der Kalendersammlung, Benutzer und Passwort. Das Passwort wird mit dem Schlüssel aus der Konfiguration verschlüsselt. Die Oberfläche und die Leseschnittstelle zeigen es nicht, nur ob eines gespeichert ist. Ein leeres Passwort beim Speichern lässt das bisherige unverändert. Ein Verbindungstest prüft die Sammlung und gibt keinen Geheimtext zurück.
+Die Administration speichert genau einen Kalender über CalDAV: URL der Kalendersammlung, Benutzer und Passwort. Die Seite heißt „Kalender (CalDAV)“ und nennt ein Beispiel einer Kalenderadresse. Das Passwort wird mit dem Schlüssel aus der Konfiguration verschlüsselt. Die Oberfläche und die Leseschnittstelle zeigen es nicht, nur ob eines gespeichert ist. Ein leeres Passwort beim Speichern lässt das bisherige unverändert. Ein Verbindungstest prüft die Sammlung und gibt keinen Geheimtext zurück.
 
 **Synchronisation**
 
@@ -273,7 +273,7 @@ Die Praxis ist die Ausstellerin. Name, Straße, PLZ und Ort stehen auf der Rechn
 
 **Rechnung**
 
-Eine Rechnung gehört zu einem aktiven Patienten mit gültiger E-Mail. Sie hat einen Titel und mindestens eine, höchstens 40 Positionen. Das Ausstellungsdatum ist der heutige Tag in Europe/Berlin. Die Nummer folgt dem Nummernkreis aus der Administration. Das Muster darf die Variablen `{nummer}`, `{jahr}`, `{monat}` und `{tag}` enthalten. `{nummer}` ist die laufende Zahl, standardmäßig vierstellig; `{nummer:n}` setzt die Stellenzahl. Die Voreinstellung ist `RE-{jahr}-{nummer}` und ergibt weiter `RE-2026-0001`. Enthält das Muster `{jahr}`, beginnt die laufende Zahl in jedem Kalenderjahr neu, sonst läuft sie fort. Die Startnummer gilt für die erste Rechnung dieses Kreises, Standard 1. Wird die Startnummer später höher gesetzt als die zuletzt vergebene Zahl, beginnt die nächste Rechnung bei der Startnummer. Eine bereits vergebene Nummer wird nicht erneut verwendet. Das Muster ergibt 1 bis 40 Zeichen aus Buchstaben, Ziffern, Punkt, Unterstrich und Bindestrich. Eine Lücke nach einem fehlgeschlagenen Versand ist zulässig. Das Zahlungsziel kommt aus der Administration, Standard 14 Tage, zulässig 0 bis 365. Das Rechnungsformular zeigt die gespeicherten Praxisdaten nur lesend. Menge und Einzelpreis nehmen Komma oder Punkt als Dezimaltrennzeichen. Vor dem Ausstellen zeigt die Oberfläche Zeilensummen, Netto, MwSt. und Gesamtbetrag und fragt Patient, E-Mail und Betrag nach.
+Eine Rechnung gehört zu einem aktiven Patienten mit gültiger E-Mail. Die Patientenauswahl sucht aktive Patienten nach einem Teil des Namens oder der E-Mail. Sie hat einen Titel und mindestens eine, höchstens 40 Positionen. Das Ausstellungsdatum ist der heutige Tag in Europe/Berlin. Die Nummer folgt dem Nummernkreis aus der Administration. Das Muster darf die Variablen `{nummer}`, `{jahr}`, `{monat}` und `{tag}` enthalten. `{nummer}` ist die laufende Zahl, standardmäßig vierstellig; `{nummer:n}` setzt die Stellenzahl. Die Voreinstellung ist `RE-{jahr}-{nummer}` und ergibt weiter `RE-2026-0001`. Enthält das Muster `{jahr}`, beginnt die laufende Zahl in jedem Kalenderjahr neu, sonst läuft sie fort. Die Startnummer gilt für die erste Rechnung dieses Kreises, Standard 1. Wird die Startnummer später höher gesetzt als die zuletzt vergebene Zahl, beginnt die nächste Rechnung bei der Startnummer. Eine bereits vergebene Nummer wird nicht erneut verwendet. Das Muster ergibt 1 bis 40 Zeichen aus Buchstaben, Ziffern, Punkt, Unterstrich und Bindestrich. Eine Lücke nach einem fehlgeschlagenen Versand ist zulässig. Das Zahlungsziel kommt aus der Administration, Standard 14 Tage, zulässig 0 bis 365. Das Rechnungsformular zeigt die gespeicherten Praxisdaten nur lesend. Menge und Einzelpreis nehmen Komma oder Punkt als Dezimaltrennzeichen. Vor dem Ausstellen zeigt die Oberfläche Zeilensummen, Netto, MwSt. und Gesamtbetrag und fragt Patient, E-Mail und Betrag nach.
 
 **Position**
 
@@ -295,7 +295,7 @@ Das YAML hat Version 1 und enthält Aussteller, Patient, Positionen, Steuersätz
 
 **Download**
 
-Der Link ist öffentlich, ohne Mitarbeiter-Anmeldung, und gilt für genau diese Rechnung. Der Aufruf sendet einen sechsstelligen Code an die Rechnungs-E-Mail. Der Code gilt 15 Minuten. Ein neuer Code in der ersten Minute ersetzt den laufenden nicht. Fünf Fehlversuche sperren ihn. Danach ist die PDF herunterladbar, für 30 Minuten in diesem Browser. Im Versand-Debugmodus liegt auch die Code-Mail unter `/_debug/` und geht nicht an die Patientenadresse.
+Der Link ist öffentlich, ohne Mitarbeiter-Anmeldung, und gilt für genau diese Rechnung. Der Aufruf sendet einen sechsstelligen Code an die Rechnungs-E-Mail, ohne weiteren Schritt. Die Seite nennt die maskierte Adresse und die Gültigkeit und nimmt den Code entgegen. Der Code gilt 15 Minuten. Ein neuer Code in der ersten Minute ersetzt den laufenden nicht; die Seite weist dann darauf hin, dass bereits ein Code gesendet wurde. „Neuen Code anfordern“ steht erst nach dieser Sperrzeit zur Verfügung. Fünf Fehlversuche sperren ihn. Danach ist die PDF herunterladbar, für 30 Minuten in diesem Browser. Im Versand-Debugmodus liegt auch die Code-Mail unter `/_debug/` und geht nicht an die Patientenadresse.
 
 **Zahlung**
 
@@ -364,13 +364,13 @@ Ein Dokument gehört zu genau einem Patienten. Pflicht sind ein Titel von 1 bis 
 
 ### 3.6 Rollen
 
-Drei Rollen. Dieselbe Regel gilt in der Oberfläche und in der Schnittstelle. Fehlt das Recht, antwortet die Schnittstelle mit 403. Die Oberfläche blendet die Aktion aus. Eine Administration-Adresse ohne das Recht führt auf die Übersicht.
+Drei Rollen. Dieselbe Regel gilt in der Oberfläche und in der Schnittstelle. Fehlt das Recht, antwortet die Schnittstelle mit 403. Die Oberfläche blendet die Aktion aus. Eine Administration-Adresse ohne das Recht führt auf die Übersicht. Die Seite Datenschutz unter Administration bleibt für jeden angemeldeten Mitarbeiter erreichbar; die bisherigen Rechte der Seite gelten weiter.
 
 **Administrator** darf alles. Dazu gehören die fachliche Arbeit, die Rechnungsausstellung, die Benutzerverwaltung, die Administration, die Löschvormerkung, der Löschlauf und die Datenschutz-Einstellungen.
 
-**Heilpraktiker** hat die vollen fachlichen Rechte: Patienten, Sitzungen, Termine, Anamnesen, Therapiepläne, Dokumente, Rezepte, Rechnungen einschließlich Ausstellung und Zahlungserinnerung, Einwilligungen einschließlich Löschen, das Audit der Akte, die Statistiken, die Löschvormerkung und den Löschlauf. Keine Administration: keine Benutzer, keine Vorlagen, kein SMTP, kein Kalenderzugang, keine Rechnungseinstellungen, kein Rechnungslayout, kein Briefpapier, kein Versand-Debugmodus, keine Aufbewahrungsfrist und keine Wochenkapazität.
+**Heilpraktiker** hat die vollen fachlichen Rechte: Patienten, Sitzungen, Termine, Anamnesen, Therapiepläne, Dokumente, Rezepte, Rechnungen einschließlich Ausstellung und Zahlungserinnerung, Einwilligungen einschließlich Löschen, das Audit der Akte, die Statistiken, die Löschvormerkung und den Löschlauf. Er öffnet unter Administration nur Datenschutz. Keine weitere Administration: keine Benutzer, keine Vorlagen, kein SMTP, kein Kalenderzugang, keine Rechnungseinstellungen, kein Briefpapier, kein Versand-Debugmodus, keine Aufbewahrungsfrist und keine Wochenkapazität.
 
-**Assistent** arbeitet an Patienten, Sitzungen, Terminen, Anamnesen, Therapieplänen, Dokumenten und Rezepten. Er sieht Rechnungen, Einwilligungen, das Audit und die Statistiken. Er stellt keine Rechnung aus und setzt keine Zahlungserinnerung. Er löscht keine Einwilligung. Er verwaltet keine Benutzer, öffnet keine Administration, merkt keine Löschung vor und startet keinen Löschlauf.
+**Assistent** arbeitet an Patienten, Sitzungen, Terminen, Anamnesen, Therapieplänen, Dokumenten und Rezepten. Er sieht Rechnungen, Einwilligungen, das Audit und die Statistiken. Er stellt keine Rechnung aus und setzt keine Zahlungserinnerung. Er löscht keine Einwilligung. Er verwaltet keine Benutzer, öffnet unter Administration nur Datenschutz zum Lesen von Protokoll und Auftragsverarbeitung, merkt keine Löschung vor und startet keinen Löschlauf.
 
 Jeder Mitarbeiter, unabhängig von der Rolle, verwaltet OTP für das eigene Konto im Profil.
 
@@ -392,7 +392,7 @@ Solange die Löschung vorgemerkt ist, bleiben die Daten lesbar. Stammdaten und d
 
 Der Löschlauf entfernt jeden vorgemerkten Patienten, dessen Fristende am heutigen Tag in Europe/Berlin oder davor liegt. Administrator und Heilpraktiker starten ihn. Der Assistent wird abgelehnt. Entfernt werden Stammdaten, Sitzungen, Termine, Anamnesen, Therapiepläne, Dokumente samt Dateien, das Portal-Konto, Einwilligungen, Rechnungen samt PDF und YAML und die AuditEvents dieser Daten. Das Löschprotokoll bleibt: die frühere Patienten-Id, der Zeitpunkt der Vormerkung, das Fristende, der Zeitpunkt der Löschung, der Akteur des Laufs, wer vorgemerkt hat, und die Anzahlen der entfernten Bereiche. Name, Anschrift und E-Mail stehen nicht im Protokoll. Liegt das Fristende nach heute, bleibt der Patient. Ein zweiter Lauf legt für denselben Patienten kein weiteres Protokoll an.
 
-Die Protokolle sieht jeder angemeldete Mitarbeiter unter Datenschutz.
+Die Protokolle sieht jeder angemeldete Mitarbeiter unter Administration, Datenschutz. Die bisherige Adresse `/datenschutz` leitet dorthin weiter.
 
 **Auftragsverarbeitung**
 
@@ -472,7 +472,7 @@ Uploads erfolgen über Drop-Flächen. Eine ungültige Datei wird mit einer verst
 
 ### 3.12 Rechnungslayout
 
-Die Administration pflegt das Rechnungslayout der Praxis. Nur die Rolle Administrator ändert es. Die Oberfläche blendet den Bereich sonst aus, die Schnittstelle antwortet mit 403. Maße folgen dem Muster aus OIM, gelten aber für die eine Praxis. Das Briefpapier der Rechnung und die Schriften liegen auf der Seite Briefpapier.
+Die Administration pflegt das Rechnungslayout der Praxis auf der Seite Briefpapier, Art Rechnung. Nur die Rolle Administrator ändert es. Die Oberfläche blendet den Bereich sonst aus, die Schnittstelle antwortet mit 403. Maße folgen dem Muster aus OIM, gelten aber für die eine Praxis. Das Briefpapier der Rechnung und die Schriften liegen auf derselben Seite. Die bisherige Adresse `/administration/rechnungslayout` leitet auf Briefpapier, Art Rechnung, weiter.
 
 **Formatgröße**
 
@@ -484,7 +484,7 @@ Je Seite gibt es ein Briefpapier: erste Seite und Folgeseiten. Die Datei ist PDF
 
 **Maße**
 
-Die Maße stehen in Millimetern auf dem gewählten Format und liegen in der Datenbank. Einstellbar sind das Adressfeld (links, oben, Breite, Höhe), der Datenblock (links, oben), der Beginn des Inhalts auf der ersten Seite und auf Folgeseiten, der Abstand zum Seitenende, die Seitenzahl (links, oben), die Kantenlänge des GiroCodes, die rechte Kante und der Innenabstand der Tabellenzeilen. Die Voreinstellung auf DIN A4 entspricht dem bisherigen OIM-Aufbau: Adressfeld 24/53/85/40, Datenblock 125/53, Inhalt ab 100 bzw. 28, Seitenende 22 bzw. 18, Seitenzahl 155/14, GiroCode 32, rechte Kante 200, Zeilenabstand 1,2. Für DIN A5 und Letter gelten angepasste Voreinstellungen. Ein Maß außerhalb der zulässigen Spanne oder über den Seitenrand wird abgelehnt.
+Die Maße stehen in Millimetern auf dem gewählten Format und liegen in der Datenbank. Einstellbar sind das Adressfeld (links, oben, Breite, Höhe), der Datenblock (Abstand rechts, oben), der Beginn des Inhalts auf der ersten Seite und auf Folgeseiten, der Abstand zum Seitenende, die Seitenzahl (links, oben), die Kantenlänge des GiroCodes, die rechte Kante und der Innenabstand der Tabellenzeilen. Der Datenblock bleibt rechtsbündig: die Werte enden am Abstand zum rechten Seitenrand, die Beschriftungen stehen links daneben. Der Abstand gilt unabhängig von der rechten Kante der Tabelle und des GiroCodes. Die Voreinstellung auf DIN A4 entspricht dem bisherigen Aufbau: Adressfeld 24/53/85/40, Datenblock Abstand rechts 10 und oben 53, Inhalt ab 100 bzw. 28, Seitenende 22 bzw. 18, Seitenzahl 155/14, GiroCode 32, rechte Kante 200, Zeilenabstand 1,2. Für DIN A5 und Letter gelten angepasste Voreinstellungen. Ein Maß außerhalb der zulässigen Spanne oder über den Seitenrand wird abgelehnt. Ein negativer Abstand oder ein Datenblock, der in das Adressfeld oder über den linken Rand läuft, wird abgelehnt. Gespeicherte Werte des früheren Feldes „Datenblock, links“ bestimmen das Aussehen nicht und werden bei der Übernahme durch Seitenbreite minus rechter Kante ersetzt. Bereits ausgestellte Rechnungs-PDFs bleiben unverändert.
 
 **Schriften**
 
@@ -517,7 +517,7 @@ Aktivieren, Wechsel und Abschalten schreiben ein AuditEvent ohne Geheimnis und o
 
 ### 3.14 Briefpapier
 
-Die Administration hinterlegt unter Briefpapier je Art Rechnung, Brief, Attest, Einverständnis und Rezept ein eigenes Briefpapier und die Schriftfamilie. Nur die Rolle Administrator ändert es. Die Oberfläche blendet den Bereich sonst aus, die Schnittstelle antwortet mit 403. „Für alle Dokumentarten übernehmen“ kopiert das Briefpapier der gewählten Art auf die übrigen Arten. Das Briefpapier der Rechnung bleibt in den Dateien von Abschnitt 3.12.
+Die Administration hinterlegt unter Briefpapier je Art Rechnung, Brief, Attest, Einverständnis und Rezept ein eigenes Briefpapier, die Abstände und die Schriftfamilie. Für die Art Rechnung liegen dort auch die Maße aus Abschnitt 3.12. Nur die Rolle Administrator ändert es. Die Oberfläche blendet den Bereich sonst aus, die Schnittstelle antwortet mit 403. „Für alle Dokumentarten übernehmen“ kopiert das Briefpapier der gewählten Art auf die übrigen Arten. Das Briefpapier der Rechnung bleibt in den Dateien von Abschnitt 3.12.
 
 **Formatgröße**
 
@@ -529,11 +529,15 @@ Je Art gibt es ein Briefpapier der ersten Seite und optional eines der Folgeseit
 
 Liegt ein Briefpapier, liegt es unter dem Inhalt. Fehlt es, zeichnet die Anwendung den Briefbogen aus den Praxisdaten. Die Folgeseite nutzt ihr eigenes Briefpapier, sonst das der ersten Seite, sonst denselben gezeichneten Bogen.
 
+**Abstände**
+
+Je Art Brief, Attest, Einverständnis und Rezept stellt die Administration den Inhaltsbeginn der ersten Seite und der Folgeseiten, den Abstand zum Seitenende der ersten Seite und der Folgeseiten sowie den linken und den rechten Rand in Millimetern ein. Bis zur ersten Änderung gelten die bisherigen festen Werte des jeweiligen Formats. Ein Maß außerhalb der Seite oder ein zu kleiner Inhaltsbereich wird abgelehnt. Die Seite zeigt eine Vorschau mit dem hinterlegten Briefpapier. Die nächste erzeugte PDF dieser Art verwendet die gespeicherten Abstände. Bereits erzeugte PDFs bleiben unverändert.
+
 **Schriften**
 
 Briefe, Atteste, Einverständniserklärungen und Rezepte verwenden die Schriftfamilie aus Abschnitt 3.12. Fehlt ein Schnitt, bleibt der Text im vorhandenen Schnitt derselben Familie. Ohne Auswahl gilt die bisherige Standardschrift.
 
-Speichern der Formatgröße, Upload und Entfernen schreiben ein AuditEvent.
+Speichern der Formatgröße, der Abstände, Upload und Entfernen schreiben ein AuditEvent.
 
 ---
 
@@ -560,6 +564,13 @@ Speichern der Formatgröße, Upload und Entfernen schreiben ein AuditEvent.
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.25 – 29. Dezember 2026
+
+- Datenschutz steht unter Administration. Jeder Mitarbeiter erreicht die Seite; Heilpraktiker behalten den Löschlauf, die Aufbewahrungsfrist bleibt beim Administrator. `/datenschutz` leitet weiter.
+- Briefpapier nimmt die Abstände je Dokumentart und das Rechnungslayout auf. Der Datenblock der Rechnung hat einen Abstand zum rechten Seitenrand. `/administration/rechnungslayout` leitet weiter.
+- Der öffentliche Rechnungsdownload sendet den Code beim Aufruf. Ein neuer Code bleibt in der ersten Minute gesperrt.
+- Die Rechnungserstellung sucht aktive Patienten statt der vollständigen Auswahlliste.
 
 ### 0.24 – 25. Dezember 2026
 

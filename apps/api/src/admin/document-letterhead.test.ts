@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { defaultDocumentLetterhead, documentLetterheadError, documentPageSizeMm } from '@hp/shared';
+import {
+  defaultDocumentLetterhead,
+  defaultDocumentSpacing,
+  documentLetterheadError,
+  documentPageSizeMm,
+} from '@hp/shared';
 
 describe('Briefpapier', () => {
   it('nimmt die Voreinstellung an und lehnt eine fremde Größe ab', () => {
@@ -8,18 +13,20 @@ describe('Briefpapier', () => {
     assert.equal(documentLetterheadError(defaultDocumentLetterhead('prescription')), null);
     assert.equal(documentPageSizeMm(defaultDocumentLetterhead('letter')).widthMm, 210);
     assert.equal(documentPageSizeMm(defaultDocumentLetterhead('prescription')).widthMm, 148);
+    const letter = defaultDocumentLetterhead('letter');
+    const spacing = defaultDocumentSpacing({ widthMm: 210, heightMm: 297 });
+    assert.equal(letter.contentTopFirstMm, spacing.contentTopFirstMm);
+    assert.equal(letter.marginLeftMm, spacing.marginLeftMm);
     assert.match(
       documentLetterheadError({
-        kind: 'letter',
+        ...letter,
         pageSize: 'a6',
-        customWidthMm: null,
-        customHeightMm: null,
       }) ?? '',
       /Formatgröße/,
     );
     assert.match(
       documentLetterheadError({
-        kind: 'prescription',
+        ...defaultDocumentLetterhead('prescription'),
         pageSize: 'custom',
         customWidthMm: 20,
         customHeightMm: 80,
@@ -28,12 +35,20 @@ describe('Briefpapier', () => {
     );
     assert.equal(
       documentLetterheadError({
-        kind: 'prescription',
+        ...defaultDocumentLetterhead('prescription'),
         pageSize: 'custom',
         customWidthMm: 120,
         customHeightMm: 80,
+        ...defaultDocumentSpacing({ widthMm: 120, heightMm: 80 }),
       }),
       null,
+    );
+    assert.match(
+      documentLetterheadError({
+        ...letter,
+        contentTopFirstMm: 280,
+      }) ?? '',
+      /Inhaltsbeginn|Platz/,
     );
   });
 });

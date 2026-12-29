@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { AnamnesisDetail } from '@hp/shared';
 import { Link, Navigate, useParams } from 'react-router';
 import { ApiError, api } from '../api';
+import { BackButton } from '../components/back-button';
 import { formatGermanDate, formatGermanTimestamp } from '../patients/format';
 import { AnamnesisAnswersView } from './AnamnesisAnswers';
 import { AnamnesisForm } from './AnamnesisForm';
@@ -51,18 +52,21 @@ export function AnamnesisDetailPage() {
   return (
     <section className="page">
       <header className="page-head">
-        <div>
-          <p className="crumb">
-            <Link to="/patienten">Patienten</Link>
-            {anamnesis ? (
-              <>
-                {' / '}
-                <Link to={`/patienten/${anamnesis.patientId}`}>{anamnesis.patientName}</Link>
-              </>
-            ) : null}
-          </p>
-          <h1>{anamnesis?.templateName ?? 'Anamnese'}</h1>
-          {anamnesis ? <p className="muted">{formatGermanDate(anamnesis.date)}</p> : null}
+        <div className="page-title">
+          <BackButton fallback={anamnesis ? `/patienten/${anamnesis.patientId}` : '/patienten'} />
+          <div>
+            <p className="crumb">
+              <Link to="/patienten">Patienten</Link>
+              {anamnesis ? (
+                <>
+                  {' / '}
+                  <Link to={`/patienten/${anamnesis.patientId}`}>{anamnesis.patientName}</Link>
+                </>
+              ) : null}
+            </p>
+            <h1>{anamnesis?.templateName ?? 'Anamnese'}</h1>
+            {anamnesis ? <p className="muted">{formatGermanDate(anamnesis.date)}</p> : null}
+          </div>
         </div>
       </header>
       {error ? <p className="banner error">{error}</p> : null}

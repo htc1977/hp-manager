@@ -131,9 +131,11 @@ export function CaldavPage() {
     <section className="page">
       <header className="page-head">
         <div>
-          <h1>Kalender</h1>
+          <h1>Kalender (CalDAV)</h1>
           <p className="muted">
-            Das Passwort wird verschlüsselt gespeichert und nicht wieder angezeigt.
+            Hier wird ein externer Kalender über das CalDAV-Protokoll angebunden. Bestätigte
+            Praxistermine werden dorthin übertragen. Das Passwort wird verschlüsselt gespeichert und
+            nicht wieder angezeigt.
             {settings.passwordSet ? ' Ein leeres Feld lässt es unverändert.' : ''}
           </p>
         </div>
@@ -143,17 +145,25 @@ export function CaldavPage() {
       <form className="panel" onSubmit={onSubmit}>
         <div className="form-grid flat">
           <label className="span-2">
-            Kalenderadresse
+            CalDAV-Kalenderadresse
             <input
               name="calendarUrl"
               type="url"
               required
               autoComplete="off"
+              placeholder="https://cloud.beispiel.de/remote.php/dav/calendars/<benutzer>/<kalender>/"
               value={settings.calendarUrl}
               onChange={(event) =>
                 setSettings((current) => ({ ...current, calendarUrl: event.target.value }))
               }
             />
+            <span className="muted">
+              Beispiel:
+              https://cloud.beispiel.de/remote.php/dav/calendars/&lt;benutzer&gt;/&lt;kalender&gt;/
+              (Nextcloud). Bei anderen Diensten (z. B. Synology, Apple iCloud) steht die Adresse in
+              den Einstellungen des jeweiligen Kalenders. Bitte die Adresse des einzelnen Kalenders
+              eintragen, nicht die der Weboberfläche.
+            </span>
           </label>
           <label className="span-2">
             Benutzer

@@ -63,7 +63,7 @@ export function auditLines(event: AppointmentAuditChange): string[] {
   if (!event.before && event.after) return ['Termin angelegt'];
   const present = new Set([...Object.keys(event.before ?? {}), ...Object.keys(event.after ?? {})]);
   const lines = fieldOrder
-    .filter((key) => present.has(key))
+    .filter((key) => present.has(key) && !sameAuditValue(event.before?.[key], event.after?.[key]))
     .map(
       (key) =>
         `${fieldLabels[key]}: ${show(key, event.before?.[key])} → ${show(key, event.after?.[key])}`,
@@ -79,6 +79,17 @@ function formatBerlinTime(iso: string): string {
     hour: '2-digit',
     minute: '2-digit',
   }).format(date);
+}
+
+function sameAuditValue(
+  left: string | null | undefined,
+  right: string | null | undefined,
+): boolean {
+  return emptyAuditValue(left) && emptyAuditValue(right) ? true : left === right;
+}
+
+function emptyAuditValue(value: string | null | undefined): boolean {
+  return value === undefined || value === null || value === '';
 }
 
 function show(key: string, value: string | null | undefined): string {

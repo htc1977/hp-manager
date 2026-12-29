@@ -1,25 +1,19 @@
 import { useEffect, useState } from 'react';
-import type { InvoiceDetail, InvoiceSetup, PatientOption } from '@hp/shared';
+import type { InvoiceDetail, InvoiceSetup } from '@hp/shared';
 import { Link, Navigate, useNavigate } from 'react-router';
 import { ApiError, api } from '../api';
+import { BackButton } from '../components/back-button';
 import { InvoiceForm, type InvoiceDraft } from './InvoiceForm';
 
 export function InvoiceFormPage() {
   const navigate = useNavigate();
   const [setup, setSetup] = useState<InvoiceSetup | null>(null);
-  const [patients, setPatients] = useState<PatientOption[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
-    Promise.all([
-      api<InvoiceSetup>('/api/invoices/setup', { signal: controller.signal }),
-      api<PatientOption[]>('/api/patients/options', { signal: controller.signal }),
-    ])
-      .then(([loaded, options]) => {
-        setSetup(loaded);
-        setPatients(options);
-      })
+    api<InvoiceSetup>('/api/invoices/setup', { signal: controller.signal })
+      .then(setSetup)
       .catch((caught: unknown) => {
         if (caught instanceof DOMException && caught.name === 'AbortError') return;
         setError(
@@ -53,11 +47,14 @@ export function InvoiceFormPage() {
   return (
     <section className="page">
       <header className="page-head">
-        <div>
-          <p className="crumb">
-            <Link to="/rechnungen">Rechnungen</Link>
-          </p>
-          <h1>Rechnung erstellen</h1>
+        <div className="page-title">
+          <BackButton fallback="/rechnungen" />
+          <div>
+            <p className="crumb">
+              <Link to="/rechnungen">Rechnungen</Link>
+            </p>
+            <h1>Rechnung erstellen</h1>
+          </div>
         </div>
       </header>
       {error ? <p className="banner error">{error}</p> : null}
@@ -67,7 +64,6 @@ export function InvoiceFormPage() {
           <InvoiceForm
             practice={setup.practice}
             settings={setup.settings}
-            patients={patients}
             submitLabel="Ausstellen"
             onSubmit={onSubmit}
           />

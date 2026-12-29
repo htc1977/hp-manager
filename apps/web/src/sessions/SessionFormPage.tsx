@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { SessionRecord, SessionWrite } from '@hp/shared';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError, api } from '../api';
+import { BackButton } from '../components/back-button';
 import { SessionForm } from './SessionForm';
 
 export function SessionFormPage() {
@@ -32,17 +33,20 @@ export function SessionFormPage() {
   return (
     <section className="page">
       <header className="page-head">
-        <div>
-          <p className="crumb">
-            <Link to="/patienten">Patienten</Link>
-            {patient ? (
-              <>
-                {' / '}
-                <Link to={`/patienten/${patient.id}`}>{patient.name}</Link>
-              </>
-            ) : null}
-          </p>
-          <h1>Sitzung anlegen</h1>
+        <div className="page-title">
+          <BackButton fallback={id ? `/patienten/${id}` : '/patienten'} />
+          <div>
+            <p className="crumb">
+              <Link to="/patienten">Patienten</Link>
+              {patient ? (
+                <>
+                  {' / '}
+                  <Link to={`/patienten/${patient.id}`}>{patient.name}</Link>
+                </>
+              ) : null}
+            </p>
+            <h1>Sitzung anlegen</h1>
+          </div>
         </div>
       </header>
       {error ? <p className="banner error">{error}</p> : null}

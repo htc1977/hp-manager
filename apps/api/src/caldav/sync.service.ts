@@ -282,10 +282,7 @@ export class AppointmentSyncService {
       );
       return;
     }
-    if (
-      parsed.event.uid !== row.uid &&
-      calendarHrefKey(remote.href) !== calendarHrefKey(href)
-    ) {
+    if (parsed.event.uid !== row.uid && calendarHrefKey(remote.href) !== calendarHrefKey(href)) {
       this.logger.warn('Kalendereintrag mit abweichender UID');
       summary.warnings.push(
         `${row.title}: der Kalendereintrag lässt sich nicht lesen (UID weicht ab).`,

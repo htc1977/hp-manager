@@ -135,115 +135,121 @@ export function PatientDocuments({
   return (
     <section className="patient-documents">
       <div className="patient-section">
-      <h2>Dokumente</h2>
-      {error ? <p className="banner error">{error}</p> : null}
-      {practiceLoaded && practiceUnkept(practice) ? (
-        <p className="banner note">
-          Die Praxisdaten sind noch nicht gepflegt. Dokumente tragen sonst nur „Praxis“ als
-          Absender.
-        </p>
-      ) : null}
-      {!items ? <p className="muted">Dokumente werden geladen …</p> : null}
-      <DocumentRows
-        patientId={patientId}
-        items={documents}
-        onReleased={(saved) =>
-          setItems((current) => current?.map((row) => (row.id === saved.id ? saved : row)) ?? null)
-        }
-        onTitled={(saved) =>
-          setItems((current) => current?.map((row) => (row.id === saved.id ? saved : row)) ?? null)
-        }
-        onRemoved={(id) => setItems((current) => current?.filter((row) => row.id !== id) ?? null)}
-        onError={setError}
-      />
-      {items && documents.length === 0 ? <p className="muted">Noch keine Dokumente.</p> : null}
+        <h2>Dokumente</h2>
+        {error ? <p className="banner error">{error}</p> : null}
+        {practiceLoaded && practiceUnkept(practice) ? (
+          <p className="banner note">
+            Die Praxisdaten sind noch nicht gepflegt. Dokumente tragen sonst nur „Praxis“ als
+            Absender.
+          </p>
+        ) : null}
+        {!items ? <p className="muted">Dokumente werden geladen …</p> : null}
+        <DocumentRows
+          patientId={patientId}
+          items={documents}
+          onReleased={(saved) =>
+            setItems(
+              (current) => current?.map((row) => (row.id === saved.id ? saved : row)) ?? null,
+            )
+          }
+          onTitled={(saved) =>
+            setItems(
+              (current) => current?.map((row) => (row.id === saved.id ? saved : row)) ?? null,
+            )
+          }
+          onRemoved={(id) => setItems((current) => current?.filter((row) => row.id !== id) ?? null)}
+          onError={setError}
+        />
+        {items && documents.length === 0 ? <p className="muted">Noch keine Dokumente.</p> : null}
       </div>
       <div className="patient-section">
-      <h3>Aus Vorlage</h3>
-      {locked ? (
-        <p className="muted">Solange eine Löschung vorgemerkt ist, entsteht kein neues Dokument.</p>
-      ) : templates === null ? (
-        <p className="muted">Vorlagen werden geladen …</p>
-      ) : templates.length === 0 ? (
-        <p className="muted">Keine aktive Vorlage für Brief, Attest oder Einverständnis.</p>
-      ) : (
-        <form className="form-grid flat" onSubmit={onGenerate}>
-          <label className="span-2">
-            Vorlage
-            <select
-              value={templateId}
-              onChange={(event) => chooseTemplate(event.target.value)}
-              required
-            >
-              <option value="">Bitte wählen</option>
-              {templates.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="span-2">
-            Titel
-            <input
-              value={generatedTitle}
-              onChange={(event) => setGeneratedTitle(event.target.value)}
-              required
-              maxLength={200}
-            />
-          </label>
-          <label className="span-2">
-            Zusatztext
-            <textarea value={extra} onChange={(event) => setExtra(event.target.value)} />
-          </label>
-          {selected && templateUsesExtraText(selected.body) ? (
-            <p className="muted span-2">Der Zusatztext ersetzt {'{{text}}'} in der Vorlage.</p>
-          ) : (
-            <p className="muted span-2">
-              Ohne {'{{text}}'} in der Vorlage wird der Zusatztext angehängt.
-            </p>
-          )}
-          {selected && practice ? (
-            <pre className="protocol span-2">
-              {previewTemplate(selected.body, patient, practice, extra)}
-            </pre>
-          ) : null}
-          <div className="span-2 form-actions">
-            <button className="button" type="submit" disabled={pending}>
-              {pending ? 'Wird erzeugt …' : 'Dokument erzeugen'}
-            </button>
-          </div>
-        </form>
-      )}
-      </div>
-      <div className="patient-section">
-      <h3>Hochladen</h3>
-      {locked ? (
-        <p className="muted">
-          Solange eine Löschung vorgemerkt ist, kommt kein neues Dokument dazu.
-        </p>
-      ) : (
-        <>
-          <div className="form-grid flat">
+        <h3>Aus Vorlage</h3>
+        {locked ? (
+          <p className="muted">
+            Solange eine Löschung vorgemerkt ist, entsteht kein neues Dokument.
+          </p>
+        ) : templates === null ? (
+          <p className="muted">Vorlagen werden geladen …</p>
+        ) : templates.length === 0 ? (
+          <p className="muted">Keine aktive Vorlage für Brief, Attest oder Einverständnis.</p>
+        ) : (
+          <form className="form-grid flat" onSubmit={onGenerate}>
+            <label className="span-2">
+              Vorlage
+              <select
+                value={templateId}
+                onChange={(event) => chooseTemplate(event.target.value)}
+                required
+              >
+                <option value="">Bitte wählen</option>
+                {templates.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            </label>
             <label className="span-2">
               Titel
               <input
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
+                value={generatedTitle}
+                onChange={(event) => setGeneratedTitle(event.target.value)}
+                required
                 maxLength={200}
               />
             </label>
-          </div>
-          <DropZone
-            label="Dokument hochladen"
-            hint="PDF, PNG, JPEG, Text oder Markdown hier ablegen oder auswählen. Höchstens 15 MiB. Ohne Titel gilt der Dateiname."
-            accept={DOCUMENT_ACCEPT}
-            disabled={pending}
-            onFile={(file) => void uploadFile(file)}
-          />
-          <p className="muted">Die Freigabe speichert sofort.</p>
-        </>
-      )}
+            <label className="span-2">
+              Zusatztext
+              <textarea value={extra} onChange={(event) => setExtra(event.target.value)} />
+            </label>
+            {selected && templateUsesExtraText(selected.body) ? (
+              <p className="muted span-2">Der Zusatztext ersetzt {'{{text}}'} in der Vorlage.</p>
+            ) : (
+              <p className="muted span-2">
+                Ohne {'{{text}}'} in der Vorlage wird der Zusatztext angehängt.
+              </p>
+            )}
+            {selected && practice ? (
+              <pre className="protocol span-2">
+                {previewTemplate(selected.body, patient, practice, extra)}
+              </pre>
+            ) : null}
+            <div className="span-2 form-actions">
+              <button className="button" type="submit" disabled={pending}>
+                {pending ? 'Wird erzeugt …' : 'Dokument erzeugen'}
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+      <div className="patient-section">
+        <h3>Hochladen</h3>
+        {locked ? (
+          <p className="muted">
+            Solange eine Löschung vorgemerkt ist, kommt kein neues Dokument dazu.
+          </p>
+        ) : (
+          <>
+            <div className="form-grid flat">
+              <label className="span-2">
+                Titel
+                <input
+                  value={title}
+                  onChange={(event) => setTitle(event.target.value)}
+                  maxLength={200}
+                />
+              </label>
+            </div>
+            <DropZone
+              label="Dokument hochladen"
+              hint="PDF, PNG, JPEG, Text oder Markdown hier ablegen oder auswählen. Höchstens 15 MiB. Ohne Titel gilt der Dateiname."
+              accept={DOCUMENT_ACCEPT}
+              disabled={pending}
+              onFile={(file) => void uploadFile(file)}
+            />
+            <p className="muted">Die Freigabe speichert sofort.</p>
+          </>
+        )}
       </div>
     </section>
   );

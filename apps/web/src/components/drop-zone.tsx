@@ -64,7 +64,11 @@ export function DropZone({
     >
       <span className="drop-zone-label">{label}</span>
       <span className="muted">{hint}</span>
-      <label className="button ghost" htmlFor={inputId} onClick={(event) => event.stopPropagation()}>
+      <label
+        className="button ghost"
+        htmlFor={inputId}
+        onClick={(event) => event.stopPropagation()}
+      >
         {multiple ? 'Dateien auswählen' : 'Datei auswählen'}
       </label>
       {chosen ? <span className="drop-zone-file">{chosen}</span> : null}

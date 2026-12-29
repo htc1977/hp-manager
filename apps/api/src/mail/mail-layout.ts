@@ -1,8 +1,4 @@
-import {
-  DEFAULT_BRANDING_COLORS,
-  contrastRatio,
-  type BrandingColors,
-} from '@hp/shared';
+import { DEFAULT_BRANDING_COLORS, contrastRatio, type BrandingColors } from '@hp/shared';
 
 export const MAIL_LOGO_CID = 'praxis-logo';
 
@@ -117,10 +113,7 @@ export function mailColors(colors?: MailColors | null): Required<MailColors> & {
   };
 }
 
-function applyMailColors(
-  html: string,
-  colors: ReturnType<typeof mailColors>,
-): string {
+function applyMailColors(html: string, colors: ReturnType<typeof mailColors>): string {
   return html
     .replaceAll(TOKEN.ink, colors.ink)
     .replaceAll(TOKEN.accent, colors.accent)

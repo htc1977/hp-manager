@@ -602,9 +602,7 @@ function overlapsDraft(
   draft: { startsAt: Date; endsAt: Date },
 ): boolean {
   if (item.status === 'cancelled') return false;
-  if (
-    rangesOverlap(draft.startsAt, draft.endsAt, new Date(item.startsAt), new Date(item.endsAt))
-  ) {
+  if (rangesOverlap(draft.startsAt, draft.endsAt, new Date(item.startsAt), new Date(item.endsAt))) {
     return true;
   }
   if (item.proposedStartsAt && item.proposedEndsAt) {
@@ -771,7 +769,10 @@ function blockBox(
   const topMin = Math.max(startMin, visibleStart);
   const bottomMin = Math.min(Math.max(endMin, startMin + 15), visibleEnd);
   if (bottomMin <= topMin && !clippedStart && !clippedEnd) return null;
-  const top = clippedStart && bottomMin <= topMin ? 0 : (Math.max(topMin, visibleStart) - visibleStart) * PX_PER_MINUTE;
+  const top =
+    clippedStart && bottomMin <= topMin
+      ? 0
+      : (Math.max(topMin, visibleStart) - visibleStart) * PX_PER_MINUTE;
   const rawHeight =
     bottomMin <= topMin
       ? 22

@@ -380,6 +380,7 @@ export class DocumentsService {
         pageSize: documentPageSizeMm(layout),
         letterheadFirst: paper.first,
         letterheadFollow: paper.follow,
+        spacing: layout,
       },
       await this.fonts.selectedFiles(),
     );

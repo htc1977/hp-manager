@@ -9,6 +9,7 @@ import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ApiError, api } from '../api';
 import { useAuth } from '../auth/auth-context';
+import { BackButton } from '../components/back-button';
 import { useConfirm } from '../components/confirm-dialog';
 import { formatGermanDate } from '../patients/format';
 import { formatMoney, formatQuantity } from './format';
@@ -111,12 +112,15 @@ export function InvoiceDetailPage() {
   return (
     <section className="page">
       <header className="page-head">
-        <div>
-          <p className="crumb">
-            <Link to="/rechnungen">Rechnungen</Link>
-          </p>
-          <h1>{invoice ? invoice.number : 'Rechnung'}</h1>
-          {invoice ? <p className="muted">{invoice.title}</p> : null}
+        <div className="page-title">
+          <BackButton fallback="/rechnungen" />
+          <div>
+            <p className="crumb">
+              <Link to="/rechnungen">Rechnungen</Link>
+            </p>
+            <h1>{invoice ? invoice.number : 'Rechnung'}</h1>
+            {invoice ? <p className="muted">{invoice.title}</p> : null}
+          </div>
         </div>
         {invoice ? (
           <a className="button" href={`/api/invoices/${invoice.id}/pdf`}>
@@ -216,7 +220,7 @@ export function InvoiceDetailPage() {
           <p className="invoice-link">
             Download für den Patienten: <a href={downloadUrl}>{downloadUrl}</a>
           </p>
-          <p className="toolbar">
+          <div className="form-actions">
             <button type="button" className="button ghost" onClick={() => void copyLink()}>
               Link kopieren
             </button>
@@ -230,9 +234,9 @@ export function InvoiceDetailPage() {
                 Rechnung erneut senden
               </button>
             ) : null}
-          </p>
+          </div>
           {canIssue ? (
-            <p className="toolbar">
+            <div className="form-actions">
               {invoice.paymentStatus === 'open' ? (
                 <button
                   type="button"
@@ -262,7 +266,7 @@ export function InvoiceDetailPage() {
                   Zahlungserinnerung senden
                 </button>
               ) : null}
-            </p>
+            </div>
           ) : null}
         </>
       ) : null}

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useParams } from 'react-router';
 import { ApiError, api } from '../api';
 import { formatMoney } from './format';
@@ -11,6 +11,8 @@ type SessionView = {
   grossAmount?: string;
 };
 
+const COOLDOWN_MS = 60_000;
+
 export function InvoiceDownloadPage() {
   const { token } = useParams();
   const [session, setSession] = useState<SessionView | null>(null);
@@ -18,11 +20,18 @@ export function InvoiceDownloadPage() {
   const [error, setError] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [pending, setPending] = useState(false);
+  const [cooldownUntil, setCooldownUntil] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
+  const requested = useRef(false);
+  const [autoRequested, setAutoRequested] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
     api<SessionView>(`/api/download/${token}/session`, { signal: controller.signal })
-      .then(setSession)
+      .then((loaded) => {
+        setSession(loaded);
+        if (!loaded.ready) void requestCode(true);
+      })
       .catch((caught: unknown) => {
         if (caught instanceof DOMException && caught.name === 'AbortError') return;
         setSession({ ready: false });
@@ -31,12 +40,24 @@ export function InvoiceDownloadPage() {
     return () => controller.abort();
   }, [token]);
 
-  async function requestCode() {
+  useEffect(() => {
+    if (cooldownUntil <= Date.now()) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldownUntil]);
+
+  async function requestCode(automatic: boolean) {
+    if (automatic) {
+      if (requested.current) return;
+      requested.current = true;
+      setAutoRequested(true);
+    }
     setPending(true);
     setError(null);
     try {
       const result = await api<CodeResult>(`/api/download/${token}/code`, { method: 'POST' });
       setMessage(result.message);
+      setCooldownUntil(Date.now() + COOLDOWN_MS);
     } catch (caught: unknown) {
       setError(caught instanceof ApiError ? caught.message : 'Der Code wurde nicht gesendet.');
     } finally {
@@ -62,6 +83,9 @@ export function InvoiceDownloadPage() {
     }
   }
 
+  const waitSeconds = Math.max(0, Math.ceil((cooldownUntil - now) / 1000));
+  const canRequestAgain = waitSeconds === 0 && !pending;
+
   return (
     <main className="flex min-h-screen items-center justify-center bg-paper px-4 py-10">
       <section className="w-full max-w-md rounded-lg border border-line bg-card p-8 shadow-sm">
@@ -81,12 +105,9 @@ export function InvoiceDownloadPage() {
             </a>
           </>
         ) : null}
-        {session && !session.ready ? (
+        {session && !session.ready && (autoRequested || !error) ? (
           <>
-            <p>Wir senden einen Code an die E-Mail-Adresse der Rechnung.</p>
-            <button type="button" className="button" disabled={pending} onClick={requestCode}>
-              Code anfordern
-            </button>
+            {message ? null : <p>Wir senden einen Code an die E-Mail-Adresse der Rechnung.</p>}
             <form onSubmit={onVerify} className="form-grid flat">
               <label>
                 Code
@@ -102,6 +123,19 @@ export function InvoiceDownloadPage() {
                 Code prüfen
               </button>
             </form>
+            <p className="download-resend">
+              <button
+                type="button"
+                className="text-link"
+                disabled={!canRequestAgain}
+                onClick={() => void requestCode(false)}
+              >
+                Neuen Code anfordern
+              </button>
+              {waitSeconds > 0 ? (
+                <span className="muted"> Erneut möglich in {waitSeconds} Sekunden.</span>
+              ) : null}
+            </p>
           </>
         ) : null}
       </section>

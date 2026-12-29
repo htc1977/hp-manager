@@ -6,6 +6,7 @@ import type {
 } from '@hp/shared';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError, api } from '../api';
+import { BackButton } from '../components/back-button';
 import { formatGermanTimestamp } from '../patients/format';
 import { TemplateActiveSwitch } from './TemplateActiveSwitch';
 import { TemplateForm } from './TemplateForm';
@@ -58,11 +59,14 @@ export function TemplateFormPage() {
   return (
     <section className="page">
       <header className="page-head">
-        <div>
-          <p className="crumb">
-            <Link to="/administration/anamnese-vorlagen">Anamnese-Vorlagen</Link>
-          </p>
-          <h1>{isNew ? 'Vorlage anlegen' : (template?.name ?? 'Vorlage')}</h1>
+        <div className="page-title">
+          <BackButton fallback="/administration/anamnese-vorlagen" />
+          <div>
+            <p className="crumb">
+              <Link to="/administration/anamnese-vorlagen">Anamnese-Vorlagen</Link>
+            </p>
+            <h1>{isNew ? 'Vorlage anlegen' : (template?.name ?? 'Vorlage')}</h1>
+          </div>
         </div>
         {template ? (
           <TemplateActiveSwitch

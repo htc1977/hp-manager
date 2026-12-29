@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   CONTENT_LEFT_MM,
   META_LINE_MM,
+  metaRightEdgeMm,
   pageSizeMm,
   type InvoiceLayout,
   type InvoiceLayoutView,
@@ -132,6 +133,8 @@ function Head({
     ['Datum', '24.12.2026'],
     ['Fällig', '07.01.2027'],
   ];
+  const metaRight = metaRightEdgeMm(layout);
+  const metaLeft = Math.max(8, layout.addressXMm);
   return (
     <>
       <div
@@ -151,9 +154,9 @@ function Head({
       <dl
         className="sheet-meta"
         style={{
-          left: x(layout.metaXMm, size.widthMm),
+          left: x(metaLeft, size.widthMm),
           top: y(layout.metaYMm, size.heightMm),
-          width: x(Math.max(36, layout.contentRightMm - layout.metaXMm), size.widthMm),
+          width: x(Math.max(36, metaRight - metaLeft), size.widthMm),
         }}
       >
         {meta.map(([label, value]) => (

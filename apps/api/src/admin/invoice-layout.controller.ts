@@ -43,7 +43,27 @@ export class InvoiceLayoutController {
   async save(@Body() body: unknown, @Req() request: Request): Promise<InvoiceLayoutView> {
     requireAdministrator(request);
     const parsed = await parseDto(InvoiceLayoutDto, body);
-    return this.layouts.save(parsed, actorFrom(request));
+    return this.layouts.save(
+      {
+        pageSize: parsed.pageSize,
+        addressXMm: parsed.addressXMm,
+        addressYMm: parsed.addressYMm,
+        addressWidthMm: parsed.addressWidthMm,
+        addressHeightMm: parsed.addressHeightMm,
+        metaRightMm: parsed.metaRightMm,
+        metaYMm: parsed.metaYMm,
+        contentTopFirstMm: parsed.contentTopFirstMm,
+        contentTopFollowMm: parsed.contentTopFollowMm,
+        bottomGapFirstMm: parsed.bottomGapFirstMm,
+        bottomGapFollowMm: parsed.bottomGapFollowMm,
+        pageNumberXMm: parsed.pageNumberXMm,
+        pageNumberYMm: parsed.pageNumberYMm,
+        qrSizeMm: parsed.qrSizeMm,
+        contentRightMm: parsed.contentRightMm,
+        rowPaddingMm: parsed.rowPaddingMm,
+      },
+      actorFrom(request),
+    );
   }
 
   @Post('admin/invoice-layout/fonts')

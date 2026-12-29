@@ -4,7 +4,6 @@ import {
   type BillableSession,
   type InvoicePractice,
   type InvoiceSettings,
-  type PatientOption,
 } from '@hp/shared';
 import { Link } from 'react-router';
 import { ApiError, api } from '../api';
@@ -12,6 +11,7 @@ import { useAuth } from '../auth/auth-context';
 import { useConfirm } from '../components/confirm-dialog';
 import { Switch } from '../components/switch';
 import { formatGermanDate } from '../patients/format';
+import { PatientFilter, type PatientChoice } from '../sessions/PatientFilter';
 import { formatMoney } from './format';
 
 export type DraftLine = {
@@ -51,20 +51,19 @@ export function emptyLine(): DraftLine {
 export function InvoiceForm({
   practice,
   settings,
-  patients,
   submitLabel,
   onSubmit,
 }: {
   practice: InvoicePractice;
   settings: InvoiceSettings;
-  patients: PatientOption[];
   submitLabel: string;
   onSubmit: (draft: InvoiceDraft) => Promise<void>;
 }) {
   const confirm = useConfirm();
   const { user } = useAuth();
   const admin = user ? canAdminister(user.role) : false;
-  const [patientId, setPatientId] = useState<number | ''>('');
+  const [patient, setPatient] = useState<PatientChoice | null>(null);
+  const patientId = patient?.id ?? '';
   const [title, setTitle] = useState('');
   const [lines, setLines] = useState<DraftLine[]>([emptyLine()]);
   const [sessions, setSessions] = useState<BillableSession[]>([]);
@@ -171,25 +170,16 @@ export function InvoiceForm({
       )}
       <h2>Rechnung</h2>
       <div className="form-grid flat">
-        <label className="span-2">
-          Patient
-          <select
-            value={patientId}
-            onChange={(event) => {
-              const value = event.target.value;
-              setPatientId(value === '' ? '' : Number(value));
+        <div className="span-2">
+          <PatientFilter
+            selected={patient}
+            activeOnly
+            onSelect={(next) => {
+              setPatient(next);
               setLines([emptyLine()]);
             }}
-            required
-          >
-            <option value="">Bitte wählen</option>
-            {patients.map((patient) => (
-              <option key={patient.id} value={patient.id}>
-                {patient.name}
-              </option>
-            ))}
-          </select>
-        </label>
+          />
+        </div>
         <label className="span-2">
           Titel
           <input value={title} onChange={(event) => setTitle(event.target.value)} required />
@@ -199,17 +189,21 @@ export function InvoiceForm({
         <div className="field-stack">
           <p className="muted">Nicht abgerechnete Sitzungen dieses Patienten.</p>
           {available.length === 0 ? <p className="muted">Keine Sitzung zur Übernahme.</p> : null}
-          {available.map((session) => (
-            <button
-              key={session.id}
-              type="button"
-              className="button ghost"
-              onClick={() => addSession(session)}
-            >
-              Sitzung vom {formatGermanDate(session.date)} übernehmen ({session.durationMinutes}{' '}
-              Min.)
-            </button>
-          ))}
+          {available.length > 0 ? (
+            <div className="form-actions">
+              {available.map((session) => (
+                <button
+                  key={session.id}
+                  type="button"
+                  className="button ghost"
+                  onClick={() => addSession(session)}
+                >
+                  Sitzung vom {formatGermanDate(session.date)} übernehmen ({session.durationMinutes}{' '}
+                  Min.)
+                </button>
+              ))}
+            </div>
+          ) : null}
         </div>
       ) : null}
       <h2>Positionen</h2>
@@ -288,7 +282,7 @@ export function InvoiceForm({
           </article>
         ))}
       </div>
-      <p>
+      <div className="form-actions">
         <button
           type="button"
           className="button ghost"
@@ -296,7 +290,7 @@ export function InvoiceForm({
         >
           Position hinzufügen
         </button>
-      </p>
+      </div>
       <dl className="invoice-totals">
         {totals.exempt !== '0.00' ? (
           <div>

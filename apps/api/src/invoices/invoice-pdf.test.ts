@@ -93,6 +93,20 @@ describe('Rechnungs-PDF', () => {
     assert.match(pdfPlainText(marked), /Mara Feld/);
   });
 
+  it('verschiebt den Datenblock mit dem Abstand rechts', async () => {
+    const near = await renderInvoicePdf({
+      ...sample,
+      layout: { ...DEFAULT_INVOICE_LAYOUT, metaRightMm: 10 },
+    });
+    const far = await renderInvoicePdf({
+      ...sample,
+      layout: { ...DEFAULT_INVOICE_LAYOUT, metaRightMm: 28 },
+    });
+    assert.match(pdfPlainText(near), /RE-2026-0001/);
+    assert.match(pdfPlainText(far), /RE-2026-0001/);
+    assert.equal(near.equals(far), false);
+  });
+
   it('setzt DIN A5 als Seitenmaß', async () => {
     const pdf = await renderInvoicePdf({ ...sample, layout: defaultLayoutFor('a5') });
     const box = mediaBox(pdf);
@@ -183,14 +197,14 @@ function smallestA4TableLayout(): InvoiceLayout {
   const base = defaultLayoutFor('a4');
   const page = pageSizeMm('a4');
   const minRight = 150;
-  const minMeta = 80;
-  for (const metaXMm of [base.metaXMm, minMeta]) {
+  const minMetaRight = 0;
+  for (const metaRightMm of [base.metaRightMm, minMetaRight]) {
     for (
       let right = minRight;
       right <= page.widthMm;
       right = Math.round((right + 0.01) * 100) / 100
     ) {
-      const layout = { ...base, metaXMm, contentRightMm: right };
+      const layout = { ...base, metaRightMm, contentRightMm: right };
       if (layoutError(layout) === null) return layout;
     }
   }

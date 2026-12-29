@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { PatientDocumentItem } from '@hp/shared';
 import { Link, useParams } from 'react-router';
 import { ApiError, api } from '../api';
+import { BackButton } from '../components/back-button';
 import { DocumentViewer } from '../documents/DocumentViewer';
 import { downloadPortalFile } from '../portal/download';
 
@@ -34,11 +35,14 @@ export function DocumentViewPage() {
   return (
     <section className="page">
       <header className="page-head">
-        <div>
-          <p className="crumb">
-            <Link to={`/patienten/${id}`}>Patient</Link>
-          </p>
-          <h1>{item?.title ?? 'Dokument'}</h1>
+        <div className="page-title">
+          <BackButton fallback={`/patienten/${id}`} />
+          <div>
+            <p className="crumb">
+              <Link to={`/patienten/${id}`}>Patient</Link>
+            </p>
+            <h1>{item?.title ?? 'Dokument'}</h1>
+          </div>
         </div>
         {item ? (
           <button

@@ -70,6 +70,12 @@ export class DocumentLetterheadController {
         pageSize: parsed.pageSize,
         customWidthMm: parsed.customWidthMm ?? null,
         customHeightMm: parsed.customHeightMm ?? null,
+        contentTopFirstMm: parsed.contentTopFirstMm,
+        contentTopFollowMm: parsed.contentTopFollowMm,
+        bottomGapFirstMm: parsed.bottomGapFirstMm,
+        bottomGapFollowMm: parsed.bottomGapFollowMm,
+        marginLeftMm: parsed.marginLeftMm,
+        marginRightMm: parsed.marginRightMm,
       },
       actorFrom(request),
     );

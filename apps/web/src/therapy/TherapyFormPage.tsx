@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { PatientDetail, TherapyPlanRecord, TherapyPlanWrite } from '@hp/shared';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError, api } from '../api';
+import { BackButton } from '../components/back-button';
 import { TherapyForm } from './TherapyForm';
 
 export function TherapyFormPage() {
@@ -32,17 +33,20 @@ export function TherapyFormPage() {
   return (
     <section className="page">
       <header className="page-head">
-        <div>
-          <p className="crumb">
-            <Link to="/patienten">Patienten</Link>
-            {patient ? (
-              <>
-                {' / '}
-                <Link to={`/patienten/${patient.id}`}>{patient.name}</Link>
-              </>
-            ) : null}
-          </p>
-          <h1>Therapieplan anlegen</h1>
+        <div className="page-title">
+          <BackButton fallback={id ? `/patienten/${id}` : '/patienten'} />
+          <div>
+            <p className="crumb">
+              <Link to="/patienten">Patienten</Link>
+              {patient ? (
+                <>
+                  {' / '}
+                  <Link to={`/patienten/${patient.id}`}>{patient.name}</Link>
+                </>
+              ) : null}
+            </p>
+            <h1>Therapieplan anlegen</h1>
+          </div>
         </div>
       </header>
       {error ? <p className="banner error">{error}</p> : null}

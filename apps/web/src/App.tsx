@@ -6,7 +6,6 @@ import { useAuth } from './auth/auth-context';
 import { AppointmentSettingsPage } from './administration/AppointmentSettingsPage';
 import { BrandingPage } from './administration/BrandingPage';
 import { DocumentLetterheadPage } from './administration/DocumentLetterheadPage';
-import { InvoiceLayoutPage } from './administration/InvoiceLayoutPage';
 import { CaldavPage } from './administration/CaldavPage';
 import { applyAppIcon } from './layout/app-icon';
 import { MailDebugPage } from './administration/MailDebugPage';
@@ -97,7 +96,15 @@ export function App() {
           <Route path="/termine/neu" element={<AppointmentFormPage />} />
           <Route path="/termine/:id" element={<AppointmentDetailPage />} />
           <Route path="/aufgaben" element={<TaskListPage />} />
-          <Route path="/datenschutz" element={<PrivacyPage />} />
+          <Route
+            path="/datenschutz"
+            element={<Navigate to="/administration/datenschutz" replace />}
+          />
+          <Route path="/administration/datenschutz" element={<PrivacyPage />} />
+          <Route
+            path="/administration/rechnungslayout"
+            element={<Navigate to="/administration/briefpapier?art=rechnung" replace />}
+          />
           <Route path="/rechnungen" element={<InvoiceListPage />} />
           <Route path="/rechnungen/neu" element={<InvoiceFormPage />} />
           <Route path="/rechnungen/:id" element={<InvoiceDetailPage />} />
@@ -121,7 +128,6 @@ export function App() {
             <Route path="/administration/kalender" element={<CaldavPage />} />
             <Route path="/administration/termine" element={<AppointmentSettingsPage />} />
             <Route path="/administration/rechnung" element={<InvoiceSettingsPage />} />
-            <Route path="/administration/rechnungslayout" element={<InvoiceLayoutPage />} />
             <Route path="/administration/briefpapier" element={<DocumentLetterheadPage />} />
             <Route path="/administration/versand-debug" element={<MailDebugPage />} />
           </Route>

@@ -50,22 +50,49 @@ const links = [
   { to: '/aufgaben', label: 'Aufgaben', icon: ListTodo },
   { to: '/sitzungen', label: 'Sitzungen', icon: NotebookPen },
   { to: '/rechnungen', label: 'Rechnungen', icon: Receipt },
-  { to: '/datenschutz', label: 'Datenschutz', icon: Scale },
 ];
 
-const adminLinks = [
-  { to: '/administration/erscheinungsbild', label: 'Erscheinungsbild', icon: SlidersHorizontal },
-  { to: '/administration/benutzer', label: 'Benutzer', icon: Shield },
-  { to: '/administration/vorlagen', label: 'Vorlagen', icon: FileText },
-  { to: '/administration/anamnese-vorlagen', label: 'Anamnese-Vorlagen', icon: ClipboardList },
-  { to: '/administration/kalender', label: 'Kalender', icon: CalendarClock },
-  { to: '/administration/termine', label: 'Termine', icon: Calendar },
-  { to: '/administration/praxis', label: 'Praxisdaten', icon: Building2 },
-  { to: '/administration/smtp', label: 'SMTP-Versand', icon: Mail },
-  { to: '/administration/rechnung', label: 'Rechnung', icon: Receipt },
-  { to: '/administration/rechnungslayout', label: 'Rechnungslayout', icon: FileText },
-  { to: '/administration/briefpapier', label: 'Briefpapier', icon: FileText },
-  { to: '/administration/versand-debug', label: 'Versand-Debugmodus', icon: Bug },
+const privacyLink = {
+  to: '/administration/datenschutz',
+  label: 'Datenschutz',
+  icon: Scale,
+};
+
+const adminGroups = [
+  {
+    label: 'Praxis und Gestaltung',
+    links: [
+      {
+        to: '/administration/erscheinungsbild',
+        label: 'Erscheinungsbild',
+        icon: SlidersHorizontal,
+      },
+      { to: '/administration/praxis', label: 'Praxisdaten', icon: Building2 },
+      { to: '/administration/briefpapier', label: 'Briefpapier', icon: FileText },
+    ],
+  },
+  {
+    label: 'Fachliche Vorlagen und Einstellungen',
+    links: [
+      { to: '/administration/vorlagen', label: 'Vorlagen', icon: FileText },
+      { to: '/administration/anamnese-vorlagen', label: 'Anamnese-Vorlagen', icon: ClipboardList },
+      { to: '/administration/rechnung', label: 'Rechnung', icon: Receipt },
+      { to: '/administration/termine', label: 'Termine', icon: Calendar },
+      privacyLink,
+    ],
+  },
+  {
+    label: 'Zugänge',
+    links: [{ to: '/administration/benutzer', label: 'Benutzer', icon: Shield }],
+  },
+  {
+    label: 'Technik',
+    links: [
+      { to: '/administration/smtp', label: 'SMTP-Versand', icon: Mail },
+      { to: '/administration/kalender', label: 'Kalender (CalDAV)', icon: CalendarClock },
+      { to: '/administration/versand-debug', label: 'Versand-Debugmodus', icon: Bug },
+    ],
+  },
 ];
 
 function readFlag(key: string): boolean {
@@ -154,7 +181,8 @@ export function Shell() {
         <SideNav
           collapsed={collapsed}
           adminOpen={adminOpen || collapsed}
-          showAdmin={isAdmin}
+          showAdmin
+          adminOnly={isAdmin}
           onToggleAdmin={toggleAdmin}
         />
         <Account
@@ -199,7 +227,8 @@ export function Shell() {
             id="admin-nav-menu"
             collapsed={false}
             adminOpen={adminOpen}
-            showAdmin={isAdmin}
+            showAdmin
+            adminOnly={isAdmin}
             onToggleAdmin={toggleAdmin}
             onNavigate={() => setMenuOpen(false)}
           />
@@ -299,6 +328,7 @@ function SideNav({
   collapsed,
   adminOpen,
   showAdmin,
+  adminOnly,
   onToggleAdmin,
   onNavigate,
 }: {
@@ -306,10 +336,14 @@ function SideNav({
   collapsed: boolean;
   adminOpen: boolean;
   showAdmin: boolean;
+  adminOnly: boolean;
   onToggleAdmin: () => void;
   onNavigate?: () => void;
 }) {
   const adminHere = useLocation().pathname.startsWith('/administration');
+  const groups = adminOnly
+    ? adminGroups
+    : [{ label: 'Fachliche Vorlagen und Einstellungen', links: [privacyLink] }];
   return (
     <nav
       className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-4"
@@ -337,8 +371,22 @@ function SideNav({
             {collapsed ? null : 'Administration'}
           </button>
           <div id={id} className={adminOpen ? 'flex flex-col gap-1' : 'hidden'}>
-            {adminLinks.map((link) => (
-              <NavItem key={link.to} link={link} collapsed={collapsed} onNavigate={onNavigate} />
+            {groups.map((group) => (
+              <div key={group.label} className="flex flex-col gap-1">
+                {collapsed || !adminOnly ? null : (
+                  <p className="mt-2 px-3 text-[0.7rem] font-semibold uppercase tracking-[0.08em] text-ink/50">
+                    {group.label}
+                  </p>
+                )}
+                {group.links.map((link) => (
+                  <NavItem
+                    key={link.to}
+                    link={link}
+                    collapsed={collapsed}
+                    onNavigate={onNavigate}
+                  />
+                ))}
+              </div>
             ))}
           </div>
         </>

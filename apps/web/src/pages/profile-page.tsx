@@ -147,11 +147,11 @@ export function ProfilePage() {
             }}
           />
         ) : (
-          <p>
+          <div className="form-actions">
             <button type="button" className="button" onClick={() => setChangingPassword(true)}>
               Passwort ändern
             </button>
-          </p>
+          </div>
         )}
       </div>
 

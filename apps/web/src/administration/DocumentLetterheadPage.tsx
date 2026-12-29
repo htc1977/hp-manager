@@ -1,18 +1,22 @@
 import { Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import {
   DOCUMENT_PAGE_SIZES,
   DOCUMENT_TEMPLATE_KINDS,
   INVOICE_PAGE_SIZES,
   allowedDocumentPageSizes,
+  defaultLayoutFor,
   documentLetterheadError,
   documentPageSizeLabel,
   fontFamilyOptions,
   fontStyleLabel,
   isInvoicePageSize,
+  layoutError,
   type DocumentLetterheadKindView,
   type DocumentLetterheadView,
   type DocumentPageSize,
+  type DocumentSpacing,
   type DocumentTemplateKind,
   type InvoiceLayoutView,
   type InvoicePageSize,
@@ -21,15 +25,27 @@ import { toast } from 'sonner';
 import { ApiError, api } from '../api';
 import { DropZone } from '../components/drop-zone';
 import { IconAction } from '../components/icon-action';
+import { DocumentLetterheadPreview } from './DocumentLetterheadPreview';
+import { InvoiceLayoutEditor } from './InvoiceLayoutPage';
 
 type KindTab = DocumentTemplateKind | 'invoice';
 
 export function DocumentLetterheadPage() {
+  const [params] = useSearchParams();
   const [view, setView] = useState<DocumentLetterheadView | null>(null);
   const [invoice, setInvoice] = useState<InvoiceLayoutView | null>(null);
-  const [kind, setKind] = useState<KindTab>('invoice');
+  const requested = params.get('art');
+  const [kind, setKind] = useState<KindTab>(
+    requested === 'letter' ||
+      requested === 'certificate' ||
+      requested === 'consent' ||
+      requested === 'prescription'
+      ? requested
+      : 'invoice',
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<'first' | 'follow'>('first');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -60,6 +76,7 @@ export function DocumentLetterheadPage() {
     next: DocumentPageSize,
     customWidthMm: number | null,
     customHeightMm: number | null,
+    spacing?: DocumentSpacing,
   ) {
     if (!current || kind === 'invoice') return;
     const layout = {
@@ -67,6 +84,12 @@ export function DocumentLetterheadPage() {
       pageSize: next,
       customWidthMm: next === 'custom' ? customWidthMm : null,
       customHeightMm: next === 'custom' ? customHeightMm : null,
+      contentTopFirstMm: spacing?.contentTopFirstMm ?? current.contentTopFirstMm,
+      contentTopFollowMm: spacing?.contentTopFollowMm ?? current.contentTopFollowMm,
+      bottomGapFirstMm: spacing?.bottomGapFirstMm ?? current.bottomGapFirstMm,
+      bottomGapFollowMm: spacing?.bottomGapFollowMm ?? current.bottomGapFollowMm,
+      marginLeftMm: spacing?.marginLeftMm ?? current.marginLeftMm,
+      marginRightMm: spacing?.marginRightMm ?? current.marginRightMm,
     };
     const problem = documentLetterheadError(layout);
     if (problem) {
@@ -81,6 +104,12 @@ export function DocumentLetterheadPage() {
           pageSize: layout.pageSize,
           customWidthMm: layout.customWidthMm,
           customHeightMm: layout.customHeightMm,
+          contentTopFirstMm: layout.contentTopFirstMm,
+          contentTopFollowMm: layout.contentTopFollowMm,
+          bottomGapFirstMm: layout.bottomGapFirstMm,
+          bottomGapFollowMm: layout.bottomGapFollowMm,
+          marginLeftMm: layout.marginLeftMm,
+          marginRightMm: layout.marginRightMm,
         }),
       });
       setView(saved);
@@ -98,9 +127,10 @@ export function DocumentLetterheadPage() {
     if (!invoice) return;
     setError(null);
     try {
+      const candidate = { ...invoice.layout, pageSize: next };
       const saved = await api<InvoiceLayoutView>('/api/admin/invoice-layout', {
         method: 'PUT',
-        body: JSON.stringify({ ...invoice.layout, pageSize: next }),
+        body: JSON.stringify(layoutError(candidate) ? defaultLayoutFor(next) : candidate),
       });
       setInvoice(saved);
       toast.success('Formatgröße gespeichert.');
@@ -328,11 +358,29 @@ export function DocumentLetterheadPage() {
             onFile={(file) => void upload('follow', file)}
             onRemove={() => void remove('follow')}
           />
-          <p className="toolbar">
+          <div className="form-actions">
             <button type="button" className="button ghost" onClick={() => void copyAll()}>
               Für alle Dokumentarten übernehmen
             </button>
-          </p>
+          </div>
+          {kind === 'invoice' && invoice ? (
+            <InvoiceLayoutEditor view={invoice} onSaved={setInvoice} />
+          ) : current ? (
+            <DocumentSpacingEditor
+              current={current}
+              practice={invoice.practice}
+              sheet={sheet}
+              onSheet={setSheet}
+              onSave={(spacing) =>
+                void saveFormat(
+                  current.pageSize,
+                  current.customWidthMm,
+                  current.customHeightMm,
+                  spacing,
+                )
+              }
+            />
+          ) : null}
           <div className="logo-settings">
             <p className="drop-zone-label">Schriften</p>
             <p className="muted">
@@ -509,6 +557,112 @@ function LetterheadSlot({
       />
     </div>
   );
+}
+
+const SPACING_FIELDS: Array<{ key: keyof DocumentSpacing; label: string }> = [
+  { key: 'contentTopFirstMm', label: 'Inhaltsbeginn, erste Seite' },
+  { key: 'contentTopFollowMm', label: 'Inhaltsbeginn, Folgeseiten' },
+  { key: 'bottomGapFirstMm', label: 'Abstand zum Seitenende, erste Seite' },
+  { key: 'bottomGapFollowMm', label: 'Abstand zum Seitenende, Folgeseiten' },
+  { key: 'marginLeftMm', label: 'Rand links' },
+  { key: 'marginRightMm', label: 'Rand rechts' },
+];
+
+function DocumentSpacingEditor({
+  current,
+  practice,
+  sheet,
+  onSheet,
+  onSave,
+}: {
+  current: DocumentLetterheadKindView;
+  practice: InvoiceLayoutView['practice'];
+  sheet: 'first' | 'follow';
+  onSheet: (sheet: 'first' | 'follow') => void;
+  onSave: (spacing: DocumentSpacing) => void;
+}) {
+  const [draft, setDraft] = useState(() => spacingDraft(current));
+  useEffect(() => {
+    setDraft(spacingDraft(current));
+  }, [current]);
+  const spacing = parseSpacing(draft);
+  return (
+    <div className="layout-admin">
+      <form
+        className="customer-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (spacing) onSave(spacing);
+        }}
+      >
+        <p className="drop-zone-label">Abstände</p>
+        <div className="form-grid measures">
+          {SPACING_FIELDS.map((field) => (
+            <label key={field.key}>
+              {field.label}
+              <input
+                inputMode="decimal"
+                value={draft[field.key]}
+                onChange={(event) => setDraft({ ...draft, [field.key]: event.target.value })}
+              />
+            </label>
+          ))}
+        </div>
+        <div className="form-actions">
+          <button type="submit" className="button" disabled={!spacing}>
+            Abstände speichern
+          </button>
+        </div>
+      </form>
+      <div>
+        <div className="segmented" role="group" aria-label="Seite">
+          <button
+            type="button"
+            aria-pressed={sheet === 'first'}
+            className={sheet === 'first' ? 'is-selected' : undefined}
+            onClick={() => onSheet('first')}
+          >
+            Erste Seite
+          </button>
+          <button
+            type="button"
+            aria-pressed={sheet === 'follow'}
+            className={sheet === 'follow' ? 'is-selected' : undefined}
+            onClick={() => onSheet('follow')}
+          >
+            Folgeseite
+          </button>
+        </div>
+        <DocumentLetterheadPreview
+          current={current}
+          spacing={spacing ?? current}
+          practice={practice}
+          sheet={sheet}
+        />
+      </div>
+    </div>
+  );
+}
+
+function spacingDraft(current: DocumentLetterheadKindView): Record<keyof DocumentSpacing, string> {
+  return {
+    contentTopFirstMm: formatMm(current.contentTopFirstMm),
+    contentTopFollowMm: formatMm(current.contentTopFollowMm),
+    bottomGapFirstMm: formatMm(current.bottomGapFirstMm),
+    bottomGapFollowMm: formatMm(current.bottomGapFollowMm),
+    marginLeftMm: formatMm(current.marginLeftMm),
+    marginRightMm: formatMm(current.marginRightMm),
+  };
+}
+
+function parseSpacing(draft: Record<keyof DocumentSpacing, string>): DocumentSpacing | null {
+  const spacing = {} as DocumentSpacing;
+  for (const field of SPACING_FIELDS) {
+    const parsed = Number(draft[field.key].trim().replace(',', '.'));
+    if (!Number.isFinite(parsed)) return null;
+    spacing[field.key] = parsed;
+  }
+  return spacing;
 }
 
 function formatMm(value: number | null): string {

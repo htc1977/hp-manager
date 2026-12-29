@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { PatientDetail, PatientWrite } from '@hp/shared';
 import { Link, useParams } from 'react-router';
 import { ApiError, api } from '../api';
+import { BackButton } from '../components/back-button';
 import { PatientAppointments } from '../appointments/PatientAppointments';
 import { formatBerlinDateTime } from '../appointments/format';
 import { PatientDocuments } from './PatientDocuments';
@@ -54,11 +55,14 @@ export function PatientDetailPage() {
   return (
     <section className="page">
       <header className="page-head">
-        <div>
-          <p className="crumb">
-            <Link to="/patienten">Patienten</Link>
-          </p>
-          <h1>{patient?.name ?? 'Patient'}</h1>
+        <div className="page-title">
+          <BackButton fallback="/patienten" />
+          <div>
+            <p className="crumb">
+              <Link to="/patienten">Patienten</Link>
+            </p>
+            <h1>{patient?.name ?? 'Patient'}</h1>
+          </div>
         </div>
         {patient ? (
           <PatientActiveSwitch

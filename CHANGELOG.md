@@ -4,6 +4,8 @@ Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist
 
 ## 0.1.0 – 14. Dezember 2026
 
+- Datenschutz steht unter Administration. Heilpraktiker und Assistenten sehen dort nur diesen Eintrag. Briefpapier nimmt die Abstände je Dokumentart und das Rechnungslayout auf. Der Datenblock der Rechnung hat einen Abstand zum rechten Seitenrand. Die Administration ist nach Praxis, Fachlichem, Zugängen und Technik geordnet. Die Kalenderseite nennt CalDAV und eine Beispieladresse.
+- Unterseiten haben einen Zurück-Pfeil. Die Rechnungserstellung sucht aktive Patienten. Der öffentliche Rechnungsdownload sendet den Code beim Aufruf. Der Änderungsverlauf eines Termins zeigt nur geänderte Felder. Aktionsbuttons stehen rechtsbündig.
 - Offene Bedienfehler und Lücken aus den Issues: Datumsfilter, Rechnungsbeträge mit Komma, SMTP-STARTTLS, Praxisdaten in der Administration, Terminabsage, Zahlungsstatus, Dokumenttitel, Briefpapier, Anamnesestatus, Portal-Einladung, HTML-Mails, getrennte Portal-Sitzung, Portal-Auftritt, Terminkalender in der Übersicht und weitere Oberflächenkorrekturen.
 - Termineinstellungen unter Administration: Standardlänge neuer Termine und Erinnerungszeitraum in Tagen, beide mit Sofortspeicherung. Neue Termine schlagen das Ende aus der Standardlänge vor. Ein Job versendet Terminerinnerungen zum eingestellten Kalendertag.
 - Briefpapier unter Administration für Briefe, Atteste, Einverständnisse und Rezepte: PDF oder SVG, Formatgröße und optional eigene Vorlage für Folgeseiten. Die nächste erzeugte PDF verwendet den gespeicherten Stand.

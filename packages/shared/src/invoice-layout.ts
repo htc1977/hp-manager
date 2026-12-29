@@ -46,6 +46,14 @@ export const META_LINE_MM = 3.6;
  */
 export const META_COLUMN_GAP_MM = 12;
 
+/** Rechte Kante des Datenblocks: Seitenbreite minus Abstand rechts. */
+export function metaRightEdgeMm(layout: {
+  pageSize: InvoicePageSize | string;
+  metaRightMm: number;
+}): number {
+  return pageSizeMm(layout.pageSize).widthMm - layout.metaRightMm;
+}
+
 /** Linke Kante der Beschriftungsspalte. Die Werte enden auf `contentRightMm`. */
 export function metaColumnOriginMm(input: {
   labelWidthMm: number;
@@ -79,7 +87,7 @@ export const DEFAULT_INVOICE_LAYOUT: InvoiceLayout = {
   addressYMm: 53,
   addressWidthMm: 85,
   addressHeightMm: 40,
-  metaXMm: 125,
+  metaRightMm: 10,
   metaYMm: 53,
   contentTopFirstMm: 100,
   contentTopFollowMm: 28,
@@ -98,7 +106,7 @@ const DEFAULT_A5_LAYOUT: InvoiceLayout = {
   addressYMm: 38,
   addressWidthMm: 68,
   addressHeightMm: 32,
-  metaXMm: 86,
+  metaRightMm: 8,
   metaYMm: 38,
   contentTopFirstMm: 76,
   contentTopFollowMm: 22,
@@ -117,7 +125,7 @@ const DEFAULT_LETTER_LAYOUT: InvoiceLayout = {
   addressYMm: 50,
   addressWidthMm: 85,
   addressHeightMm: 38,
-  metaXMm: 128,
+  metaRightMm: 10.9,
   metaYMm: 50,
   contentTopFirstMm: 96,
   contentTopFollowMm: 26,
@@ -142,7 +150,8 @@ export type InvoiceLayout = {
   addressYMm: number;
   addressWidthMm: number;
   addressHeightMm: number;
-  metaXMm: number;
+  /** Abstand vom rechten Seitenrand bis zur rechten Kante des Datenblocks. */
+  metaRightMm: number;
   metaYMm: number;
   contentTopFirstMm: number;
   contentTopFollowMm: number;
@@ -151,7 +160,7 @@ export type InvoiceLayout = {
   pageNumberXMm: number;
   pageNumberYMm: number;
   qrSizeMm: number;
-  /** Rechte Kante von Datenblock, Tabelle und GiroCode. */
+  /** Rechte Kante von Tabelle und GiroCode. */
   contentRightMm: number;
   /** Innenabstand einer Tabellenzeile, auf allen vier Seiten gleich. */
   rowPaddingMm: number;
@@ -199,7 +208,7 @@ export function layoutError(layout: InvoiceLayout): string | null {
     ['Adressfeld, oben', layout.addressYMm, 0, sy(220)],
     ['Adressfeld, Breite', layout.addressWidthMm, 30, Math.min(120, width - 8)],
     ['Adressfeld, Höhe', layout.addressHeightMm, 15, 80],
-    ['Datenblock, links', layout.metaXMm, Math.min(80, sx(80)), Math.min(sx(190), width - 8)],
+    ['Datenblock, Abstand rechts', layout.metaRightMm, 0, Math.max(0, width - 44)],
     ['Datenblock, oben', layout.metaYMm, 0, sy(220)],
     ['Inhaltsbeginn, erste Seite', layout.contentTopFirstMm, 40, sy(220)],
     ['Inhaltsbeginn, Folgeseiten', layout.contentTopFollowMm, 10, Math.min(160, sy(160))],
@@ -227,8 +236,12 @@ export function layoutError(layout: InvoiceLayout): string | null {
   if (layout.addressXMm + layout.addressWidthMm > width) {
     return 'Das Adressfeld ragt über die Seite hinaus.';
   }
-  if (layout.contentRightMm <= layout.metaXMm + 36) {
+  const metaRightEdge = width - layout.metaRightMm;
+  if (metaRightEdge < 44) {
     return 'Der Datenblock braucht Platz bis zur rechten Kante.';
+  }
+  if (metaRightEdge <= layout.addressXMm + layout.addressWidthMm) {
+    return 'Der Datenblock läuft in das Adressfeld.';
   }
   const giroRoom = layout.pageSize === 'a5' ? 70 : 120;
   if (layout.contentRightMm - layout.qrSizeMm < giroRoom) {
@@ -245,7 +258,7 @@ export function roundLayout(layout: InvoiceLayout): InvoiceLayout {
     addressYMm: round(layout.addressYMm),
     addressWidthMm: round(layout.addressWidthMm),
     addressHeightMm: round(layout.addressHeightMm),
-    metaXMm: round(layout.metaXMm),
+    metaRightMm: round(layout.metaRightMm),
     metaYMm: round(layout.metaYMm),
     contentTopFirstMm: round(layout.contentTopFirstMm),
     contentTopFollowMm: round(layout.contentTopFollowMm),

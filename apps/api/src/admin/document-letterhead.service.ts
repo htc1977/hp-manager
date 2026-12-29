@@ -7,14 +7,18 @@ import {
 import {
   DOCUMENT_TEMPLATE_KIND_KEYS,
   defaultDocumentLetterhead,
+  defaultDocumentSpacing,
   documentLetterheadError,
+  documentPageSizeMm,
   isDocumentPageSize,
   isDocumentTemplateKind,
   roundDocumentLetterhead,
+  spacingOf,
   type AppConfig,
   type DocumentLetterheadKindView,
   type DocumentLetterheadLayout,
   type DocumentLetterheadView,
+  type DocumentSpacing,
   type DocumentTemplateKind,
   type LetterheadKind,
 } from '@hp/shared';
@@ -63,14 +67,53 @@ export class DocumentLetterheadService {
 
   save(
     kind: DocumentTemplateKind,
-    input: Omit<DocumentLetterheadLayout, 'kind'>,
+    input: Omit<DocumentLetterheadLayout, 'kind' | keyof DocumentSpacing> &
+      Partial<DocumentSpacing>,
     actor: string,
   ): Promise<DocumentLetterheadView> {
-    const layout = roundDocumentLetterhead({ ...input, kind });
-    const problem = documentLetterheadError(layout);
-    if (problem) throw new UnprocessableEntityException(problem);
     return withDatabase(async () => {
       const before = layoutFromRow(await this.ensureRow(kind));
+      const page = documentPageSizeMm({
+        pageSize: input.pageSize,
+        customWidthMm: input.customWidthMm,
+        customHeightMm: input.customHeightMm,
+      });
+      const spacingProvided =
+        input.contentTopFirstMm != null ||
+        input.contentTopFollowMm != null ||
+        input.bottomGapFirstMm != null ||
+        input.bottomGapFollowMm != null ||
+        input.marginLeftMm != null ||
+        input.marginRightMm != null;
+      const pageChanged =
+        input.pageSize !== before.pageSize ||
+        (input.customWidthMm ?? null) !== before.customWidthMm ||
+        (input.customHeightMm ?? null) !== before.customHeightMm;
+      const previousDefault = defaultDocumentSpacing(documentPageSizeMm(before));
+      const stillDefault =
+        before.contentTopFirstMm === previousDefault.contentTopFirstMm &&
+        before.contentTopFollowMm === previousDefault.contentTopFollowMm &&
+        before.bottomGapFirstMm === previousDefault.bottomGapFirstMm &&
+        before.bottomGapFollowMm === previousDefault.bottomGapFollowMm &&
+        before.marginLeftMm === previousDefault.marginLeftMm &&
+        before.marginRightMm === previousDefault.marginRightMm;
+      const spacing =
+        !spacingProvided && pageChanged && stillDefault
+          ? defaultDocumentSpacing(page)
+          : spacingOf(
+              {
+                contentTopFirstMm: input.contentTopFirstMm ?? before.contentTopFirstMm,
+                contentTopFollowMm: input.contentTopFollowMm ?? before.contentTopFollowMm,
+                bottomGapFirstMm: input.bottomGapFirstMm ?? before.bottomGapFirstMm,
+                bottomGapFollowMm: input.bottomGapFollowMm ?? before.bottomGapFollowMm,
+                marginLeftMm: input.marginLeftMm ?? before.marginLeftMm,
+                marginRightMm: input.marginRightMm ?? before.marginRightMm,
+              },
+              page,
+            );
+      const layout = roundDocumentLetterhead({ ...input, ...spacing, kind });
+      const problem = documentLetterheadError(layout);
+      if (problem) throw new UnprocessableEntityException(problem);
       if (sameLayout(before, layout)) return this.current();
       await this.prisma.$transaction(async (tx) => {
         await tx.documentLetterhead.update({
@@ -250,15 +293,35 @@ function layoutFromRow(row: {
   pageSize: string;
   customWidthMm: Prisma.Decimal | null;
   customHeightMm: Prisma.Decimal | null;
+  contentTopFirstMm: Prisma.Decimal | null;
+  contentTopFollowMm: Prisma.Decimal | null;
+  bottomGapFirstMm: Prisma.Decimal | null;
+  bottomGapFollowMm: Prisma.Decimal | null;
+  marginLeftMm: Prisma.Decimal | null;
+  marginRightMm: Prisma.Decimal | null;
 }): DocumentLetterheadLayout {
   const kind = isDocumentTemplateKind(row.kind) ? row.kind : 'letter';
   const fallback = defaultDocumentLetterhead(kind);
   const pageSize = isDocumentPageSize(row.pageSize) ? row.pageSize : fallback.pageSize;
+  const customWidthMm = row.customWidthMm == null ? null : Number(row.customWidthMm);
+  const customHeightMm = row.customHeightMm == null ? null : Number(row.customHeightMm);
+  const page = documentPageSizeMm({ pageSize, customWidthMm, customHeightMm });
   return {
     kind,
     pageSize,
-    customWidthMm: row.customWidthMm == null ? null : Number(row.customWidthMm),
-    customHeightMm: row.customHeightMm == null ? null : Number(row.customHeightMm),
+    customWidthMm,
+    customHeightMm,
+    ...spacingOf(
+      {
+        contentTopFirstMm: decimalOrUndefined(row.contentTopFirstMm),
+        contentTopFollowMm: decimalOrUndefined(row.contentTopFollowMm),
+        bottomGapFirstMm: decimalOrUndefined(row.bottomGapFirstMm),
+        bottomGapFollowMm: decimalOrUndefined(row.bottomGapFollowMm),
+        marginLeftMm: decimalOrUndefined(row.marginLeftMm),
+        marginRightMm: decimalOrUndefined(row.marginRightMm),
+      },
+      page,
+    ),
   };
 }
 
@@ -267,7 +330,17 @@ function layoutData(layout: DocumentLetterheadLayout) {
     pageSize: layout.pageSize,
     customWidthMm: layout.customWidthMm == null ? null : layout.customWidthMm.toFixed(2),
     customHeightMm: layout.customHeightMm == null ? null : layout.customHeightMm.toFixed(2),
+    contentTopFirstMm: layout.contentTopFirstMm.toFixed(2),
+    contentTopFollowMm: layout.contentTopFollowMm.toFixed(2),
+    bottomGapFirstMm: layout.bottomGapFirstMm.toFixed(2),
+    bottomGapFollowMm: layout.bottomGapFollowMm.toFixed(2),
+    marginLeftMm: layout.marginLeftMm.toFixed(2),
+    marginRightMm: layout.marginRightMm.toFixed(2),
   };
+}
+
+function decimalOrUndefined(value: Prisma.Decimal | null): number | undefined {
+  return value == null ? undefined : Number(value);
 }
 
 function layoutJson(layout: DocumentLetterheadLayout): Prisma.InputJsonObject {
@@ -278,6 +351,12 @@ function sameLayout(left: DocumentLetterheadLayout, right: DocumentLetterheadLay
   return (
     left.pageSize === right.pageSize &&
     left.customWidthMm === right.customWidthMm &&
-    left.customHeightMm === right.customHeightMm
+    left.customHeightMm === right.customHeightMm &&
+    left.contentTopFirstMm === right.contentTopFirstMm &&
+    left.contentTopFollowMm === right.contentTopFollowMm &&
+    left.bottomGapFirstMm === right.bottomGapFirstMm &&
+    left.bottomGapFollowMm === right.bottomGapFollowMm &&
+    left.marginLeftMm === right.marginLeftMm &&
+    left.marginRightMm === right.marginRightMm
   );
 }

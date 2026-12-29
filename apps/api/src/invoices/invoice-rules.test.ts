@@ -269,7 +269,7 @@ describe('Sitzungsabrechnung', () => {
     assert.equal(priced.lines[0]?.quantity, '0.83');
     assert.equal(priced.lines[0]?.lineNet, '66.40');
     assert.equal(priced.grossAmount, '66.40');
-    assert.equal(Number(priced.lines[0]?.quantity) * 80, 66.4);
+    assert.equal(priced.lines[0]?.lineNet, (0.83 * 80).toFixed(2));
   });
 
   it('rundet die Stundenmenge und rechnet den Betrag daraus', () => {
@@ -298,7 +298,7 @@ describe('Sitzungsabrechnung', () => {
       ) as PricedInvoice;
       assert.equal(priced.lines[0]?.quantity, quantity);
       assert.equal(priced.lines[0]?.lineNet, net);
-      assert.equal(Number(quantity) * 80, Number(net));
+      assert.equal((Number(quantity) * 80).toFixed(2), net);
     }
   });
 

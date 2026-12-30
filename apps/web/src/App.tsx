@@ -1,8 +1,9 @@
 import { canAdminister, type AppIconInfo } from '@hp/shared';
 import { useEffect } from 'react';
-import { Navigate, Outlet, Route, Routes } from 'react-router';
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
 import { api } from './api';
 import { useAuth } from './auth/auth-context';
+import { loginPath } from './auth/return-path';
 import { AppointmentSettingsPage } from './administration/AppointmentSettingsPage';
 import { BrandingPage } from './administration/BrandingPage';
 import { DocumentLetterheadPage } from './administration/DocumentLetterheadPage';
@@ -147,7 +148,8 @@ function StaffShell() {
 }
 
 function RequireAuth() {
-  const { status, user } = useAuth();
+  const { status, user, signedOut } = useAuth();
+  const location = useLocation();
   if (status === 'loading') {
     return (
       <main className="flex min-h-screen items-center justify-center bg-paper px-4">
@@ -156,7 +158,7 @@ function RequireAuth() {
     );
   }
   if (!user) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to={signedOut ? '/login' : loginPath(location)} replace />;
   }
   return <Outlet />;
 }

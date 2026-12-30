@@ -15,6 +15,8 @@ import {
   type ReactNode,
 } from 'react';
 import { api } from '../api';
+import { readCachedColors, writeCachedColors } from './branding-cache';
+import { deriveContrastColors } from './contrast';
 
 export type Branding = {
   appTitle: string;
@@ -55,24 +57,33 @@ export function applyBrandingColors(colors: BrandingColors) {
   root.style.setProperty('--color-on-input', readableTextColor(colors.input, colors.ink));
   root.style.setProperty('--color-secondary', colors.secondary);
   root.style.setProperty('--color-on-secondary', readableTextColor(colors.secondary, colors.ink));
-  root.style.setProperty('--color-muted', mixHex(colors.ink, colors.paper, 0.72));
+  const derived = deriveContrastColors(colors);
+  root.style.setProperty('--color-text', derived.text);
+  root.style.setProperty('--color-muted', derived.muted);
+  root.style.setProperty('--color-placeholder', derived.placeholder);
+  root.style.setProperty('--color-input-line', derived.inputLine);
+  root.style.setProperty('--color-accent-text', derived.accentText);
+  root.style.setProperty('--color-danger-text', derived.dangerText);
+  root.style.setProperty('--color-switch-off', derived.switchOff);
+  root.style.setProperty('--color-switch-off-knob', derived.switchOffKnob);
+  root.style.setProperty('--color-switch-on', derived.switchOn);
+  root.style.setProperty('--color-switch-on-knob', derived.switchOnKnob);
+  root.style.setProperty('--color-check', derived.check);
+  root.style.setProperty('--color-disabled', derived.disabled);
+  root.style.setProperty('--color-on-disabled', derived.onDisabled);
 }
 
-function mixHex(foreground: string, background: string, amount: number): string {
-  const left = hexChannels(foreground);
-  const right = hexChannels(background);
-  return `#${left
-    .map((channel, index) =>
-      Math.round(channel * amount + (right[index] ?? 0) * (1 - amount))
-        .toString(16)
-        .padStart(2, '0'),
-    )
-    .join('')}`;
+const storage = () => window.localStorage;
+
+/** Wendet gespeicherte Farben an und merkt sie für den nächsten Start. */
+export function applySavedBrandingColors(colors: BrandingColors) {
+  applyBrandingColors(colors);
+  writeCachedColors(storage, colors);
 }
 
-function hexChannels(hex: string): number[] {
-  const value = hex.replace('#', '');
-  return [0, 2, 4].map((offset) => Number.parseInt(value.slice(offset, offset + 2), 16));
+/** Vor dem ersten Rendern aufrufen, damit keine Standardfarbe aufblitzt. */
+export function applyCachedBrandingColors() {
+  applyBrandingColors(readCachedColors(storage) ?? DEFAULT_BRANDING_COLORS);
 }
 
 const EMPTY_BRAND: Omit<Branding, 'refresh'> = {
@@ -89,7 +100,10 @@ const EMPTY_BRAND: Omit<Branding, 'refresh'> = {
 };
 
 export function BrandingProvider({ children }: { children: ReactNode }) {
-  const [brand, setBrand] = useState(EMPTY_BRAND);
+  const [brand, setBrand] = useState(() => ({
+    ...EMPTY_BRAND,
+    colors: readCachedColors(storage) ?? EMPTY_BRAND.colors,
+  }));
 
   const refresh = useCallback(() => {
     api<PublicBranding>('/api/branding')
@@ -107,7 +121,7 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
           practicePhone: row.practicePhone ?? '',
           colors,
         });
-        applyBrandingColors(colors);
+        applySavedBrandingColors(colors);
       })
       .catch(() => undefined);
   }, []);

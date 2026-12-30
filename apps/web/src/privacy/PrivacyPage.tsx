@@ -197,198 +197,209 @@ export function PrivacyPage() {
       </header>
       {error ? <p className="banner error">{error}</p> : null}
       {notice ? <p className="banner note">{notice}</p> : null}
-      {admin && settings ? (
-        <form className="panel" onSubmit={saveSettings}>
-          <div className="form-grid flat sized">
-            <label className="field-short">
-              Aufbewahrung in Tagen
-              <input
-                name="retentionDays"
-                type="number"
-                min={1}
-                max={36500}
-                required
-                value={settings.retentionDays}
-                onChange={(event) =>
-                  setSettings({ ...settings, retentionDays: Number(event.target.value) })
-                }
-              />
-            </label>
-          </div>
-          <div className="form-actions">
-            <button type="submit" className="button" disabled={saving}>
-              Speichern
-            </button>
-          </div>
-        </form>
-      ) : null}
-      {canErase ? (
-        <div className="purge-panel">
-          <h2>Löschlauf</h2>
-          <p className="muted">
-            {dueCount === 0
-              ? 'Derzeit ist kein vorgemerkter Patient fällig.'
-              : dueCount === 1
-                ? '1 vorgemerkter Patient ist fällig.'
-                : `${dueCount} vorgemerkte Patienten sind fällig.`}
-          </p>
-          <button
-            type="button"
-            className="button danger"
-            disabled={dueCount === 0}
-            onClick={() => void purge()}
-          >
-            Löschlauf starten
-          </button>
-        </div>
-      ) : null}
-      <h2>Löschprotokoll</h2>
-      {protocols.length === 0 ? (
-        <p className="muted">Noch keine endgültige Löschung.</p>
-      ) : (
-        <div className="table-wrap">
-          <table className="data">
-            <thead>
-              <tr>
-                <th>Gelöscht</th>
-                <th>Patienten-Id</th>
-                <th>Fristende</th>
-                <th>Lauf</th>
-                <th>Vorgemerkt von</th>
-                <th>Umfang</th>
-              </tr>
-            </thead>
-            <tbody>
-              {protocols.map((row) => (
-                <tr key={row.id}>
-                  <td>{formatGermanTimestamp(row.purgedAt)}</td>
-                  <td>{row.patientId}</td>
-                  <td>{formatGermanDate(row.purgeAfter)}</td>
-                  <td>{row.actor}</td>
-                  <td>{row.requestedBy}</td>
-                  <td>{scopeOf(row)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <h2>Auftragsverarbeitung</h2>
-      {admin ? (
-        <form className="panel" onSubmit={saveProcessor}>
-          <div className="form-grid flat sized">
-            <label className="field-long">
-              Name
-              <input
-                name="name"
-                required
-                maxLength={200}
-                value={draft.name}
-                onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-              />
-            </label>
-            <label className="field-long">
-              Zweck
-              <input
-                name="purpose"
-                required
-                maxLength={500}
-                value={draft.purpose}
-                onChange={(event) => setDraft({ ...draft, purpose: event.target.value })}
-              />
-            </label>
-            <label className="field-medium">
-              Vertragsdatum
-              <input
-                name="contractedOn"
-                type="date"
-                required
-                value={draft.contractedOn}
-                onChange={(event) => setDraft({ ...draft, contractedOn: event.target.value })}
-              />
-            </label>
-            <label className="field-full">
-              Notiz
-              <textarea
-                name="notes"
-                maxLength={2000}
-                value={draft.notes}
-                onChange={(event) => setDraft({ ...draft, notes: event.target.value })}
-              />
-            </label>
-          </div>
-          <div className="form-actions">
-            {editId !== null ? (
+      <div className="sections">
+        {admin && settings ? (
+          <form className="panel stack" onSubmit={saveSettings}>
+            <h2>Aufbewahrungsfrist</h2>
+            <div className="form-grid flat sized">
+              <label className="field-short">
+                Aufbewahrung in Tagen
+                <input
+                  name="retentionDays"
+                  type="number"
+                  min={1}
+                  max={36500}
+                  required
+                  value={settings.retentionDays}
+                  onChange={(event) =>
+                    setSettings({ ...settings, retentionDays: Number(event.target.value) })
+                  }
+                />
+              </label>
+            </div>
+            <div className="form-actions">
+              <button type="submit" className="button" disabled={saving}>
+                Speichern
+              </button>
+            </div>
+          </form>
+        ) : null}
+        {canErase ? (
+          <section className="panel stack">
+            <h2>Löschlauf</h2>
+            <p className="muted">
+              {dueCount === 0
+                ? 'Derzeit ist kein vorgemerkter Patient fällig.'
+                : dueCount === 1
+                  ? '1 vorgemerkter Patient ist fällig.'
+                  : `${dueCount} vorgemerkte Patienten sind fällig.`}
+            </p>
+            <div className="form-actions">
               <button
                 type="button"
-                className="button ghost"
-                onClick={() => {
-                  setEditId(null);
-                  setDraft(emptyProcessor);
-                }}
+                className="button danger"
+                disabled={dueCount === 0}
+                onClick={() => void purge()}
               >
-                Abbrechen
+                Löschlauf starten
               </button>
-            ) : null}
-            <button type="submit" className="button" disabled={saving}>
-              {editId === null ? 'Verarbeiter anlegen' : 'Speichern'}
-            </button>
-          </div>
-        </form>
-      ) : null}
-      {processors.length === 0 ? (
-        <p className="muted">Noch kein Verarbeiter.</p>
-      ) : (
-        <div className="table-wrap">
-          <table className="data">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Zweck</th>
-                <th>Vertrag</th>
-                <th>Notiz</th>
-                {admin ? <th /> : null}
-              </tr>
-            </thead>
-            <tbody>
-              {processors.map((row) => (
-                <tr key={row.id}>
-                  <td>{row.name}</td>
-                  <td>{row.purpose}</td>
-                  <td>{formatGermanDate(row.contractedOn)}</td>
-                  <td>{row.notes}</td>
-                  {admin ? (
-                    <td className="actions">
-                      <button
-                        type="button"
-                        className="button ghost"
-                        onClick={() => {
-                          setEditId(row.id);
-                          setDraft({
-                            name: row.name,
-                            purpose: row.purpose,
-                            contractedOn: row.contractedOn,
-                            notes: row.notes,
-                          });
-                        }}
-                      >
-                        Ändern
-                      </button>
-                      <button
-                        type="button"
-                        className="button danger"
-                        onClick={() => removeProcessor(row)}
-                      >
-                        Entfernen
-                      </button>
-                    </td>
-                  ) : null}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+            </div>
+          </section>
+        ) : null}
+        <section className="panel stack">
+          <h2>Löschprotokoll</h2>
+          {protocols.length === 0 ? (
+            <p className="muted">Noch keine endgültige Löschung.</p>
+          ) : (
+            <div className="table-wrap">
+              <table className="data">
+                <thead>
+                  <tr>
+                    <th>Gelöscht</th>
+                    <th>Patienten-Id</th>
+                    <th>Fristende</th>
+                    <th>Lauf</th>
+                    <th>Vorgemerkt von</th>
+                    <th>Umfang</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {protocols.map((row) => (
+                    <tr key={row.id}>
+                      <td>{formatGermanTimestamp(row.purgedAt)}</td>
+                      <td>{row.patientId}</td>
+                      <td>{formatGermanDate(row.purgeAfter)}</td>
+                      <td>{row.actor}</td>
+                      <td>{row.requestedBy}</td>
+                      <td>{scopeOf(row)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+        <section className="panel stack">
+          <h2>Auftragsverarbeitung</h2>
+          {admin ? (
+            <form className="stack" onSubmit={saveProcessor}>
+              <div className="form-grid flat sized">
+                <label className="field-long">
+                  Name
+                  <input
+                    name="name"
+                    required
+                    maxLength={200}
+                    value={draft.name}
+                    onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+                  />
+                </label>
+                <label className="field-long">
+                  Zweck
+                  <input
+                    name="purpose"
+                    required
+                    maxLength={500}
+                    value={draft.purpose}
+                    onChange={(event) => setDraft({ ...draft, purpose: event.target.value })}
+                  />
+                </label>
+                <label className="field-medium">
+                  Vertragsdatum
+                  <input
+                    name="contractedOn"
+                    type="date"
+                    required
+                    value={draft.contractedOn}
+                    onChange={(event) => setDraft({ ...draft, contractedOn: event.target.value })}
+                  />
+                </label>
+                <label className="field-full">
+                  Notiz
+                  <textarea
+                    name="notes"
+                    maxLength={2000}
+                    value={draft.notes}
+                    onChange={(event) => setDraft({ ...draft, notes: event.target.value })}
+                  />
+                </label>
+              </div>
+              <div className="form-actions">
+                {editId !== null ? (
+                  <button
+                    type="button"
+                    className="button ghost"
+                    onClick={() => {
+                      setEditId(null);
+                      setDraft(emptyProcessor);
+                    }}
+                  >
+                    Abbrechen
+                  </button>
+                ) : null}
+                <button type="submit" className="button" disabled={saving}>
+                  {editId === null ? 'Verarbeiter anlegen' : 'Speichern'}
+                </button>
+              </div>
+            </form>
+          ) : null}
+          {processors.length === 0 ? (
+            <p className="muted">Noch kein Verarbeiter.</p>
+          ) : (
+            <div className="table-wrap">
+              <table className="data">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Zweck</th>
+                    <th>Vertrag</th>
+                    <th>Notiz</th>
+                    {admin ? <th className="actions">Aktionen</th> : null}
+                  </tr>
+                </thead>
+                <tbody>
+                  {processors.map((row) => (
+                    <tr key={row.id}>
+                      <td>{row.name}</td>
+                      <td>{row.purpose}</td>
+                      <td>{formatGermanDate(row.contractedOn)}</td>
+                      <td>{row.notes}</td>
+                      {admin ? (
+                        <td className="actions">
+                          <div className="row-actions">
+                            <button
+                              type="button"
+                              className="button ghost"
+                              onClick={() => {
+                                setEditId(row.id);
+                                setDraft({
+                                  name: row.name,
+                                  purpose: row.purpose,
+                                  contractedOn: row.contractedOn,
+                                  notes: row.notes,
+                                });
+                              }}
+                            >
+                              Ändern
+                            </button>
+                            <button
+                              type="button"
+                              className="button danger-ghost"
+                              onClick={() => removeProcessor(row)}
+                            >
+                              Entfernen
+                            </button>
+                          </div>
+                        </td>
+                      ) : null}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </div>
     </section>
   );
 }

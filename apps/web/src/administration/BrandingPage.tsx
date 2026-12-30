@@ -16,7 +16,7 @@ import { useSavedBaseline } from '../components/unsaved-changes';
 import { DropZone } from '../components/drop-zone';
 import { IconAction } from '../components/icon-action';
 import { applyAppIcon } from '../layout/app-icon';
-import { applyBrandingColors, logoSrc, useBranding } from '../layout/branding';
+import { applySavedBrandingColors, logoSrc, useBranding } from '../layout/branding';
 
 const COLOR_FIELDS: Array<{ key: keyof BrandingColors; label: string }> = [
   { key: 'paper', label: 'Hintergrund' },
@@ -74,7 +74,7 @@ export function BrandingPage() {
     setColors(row.colors ?? { ...DEFAULT_BRANDING_COLORS });
     markSaved({ appTitle: row.appTitle, colors: row.colors ?? { ...DEFAULT_BRANDING_COLORS } });
     applyAppIcon(iconInfo(row));
-    applyBrandingColors(row.colors ?? { ...DEFAULT_BRANDING_COLORS });
+    applySavedBrandingColors(row.colors ?? { ...DEFAULT_BRANDING_COLORS });
     branding.refresh();
   }
 
@@ -201,157 +201,160 @@ export function BrandingPage() {
       </header>
       {error ? <p className="banner error">{error}</p> : null}
       {loading ? <p className="muted">Einstellungen werden geladen …</p> : null}
-      <form className="panel" onSubmit={onSubmit}>
-        <div className="form-grid flat sized">
-          <label className="field-long">
-            Anwendungsname
-            <input
-              value={appTitle}
-              maxLength={APP_TITLE_MAX}
-              required
-              onChange={(event) => setAppTitle(event.target.value)}
-            />
-          </label>
-        </div>
-        <div className="form-actions">
-          <button type="submit" className="button" disabled={saving || loading}>
-            {saving ? 'Speichert …' : 'Speichern'}
-          </button>
-        </div>
-      </form>
-      <div className="logo-settings">
-        <p className="drop-zone-label">Praxis-Logo</p>
-        {mark ? (
-          <div className="logo-current">
-            <img src={mark} alt="" />
-            <IconAction danger label="Logo entfernen" onClick={() => void removeLogo()}>
-              <Trash2 aria-hidden className="size-4" />
-            </IconAction>
-          </div>
-        ) : (
-          <p className="muted">Ohne eigenes Logo gilt die Textmarke in Sidebar und Anmeldung.</p>
-        )}
-        <DropZone
-          label="Logo hochladen"
-          hint="SVG, PNG oder WebP hier ablegen oder auswählen. Höchstens 1 MB."
-          accept=".svg,.png,.webp,image/svg+xml,image/png,image/webp"
-          onFile={(file) => void uploadLogo(file)}
-        />
-        <p className="field-help">
-          Das Logo erscheint in der Sidebar, auf der Login-Seite und auf Rechnungen. Fehlt ein
-          eigenes Icon, entstehen die App-Icons aus diesem Logo.
-        </p>
-      </div>
-      <div className="logo-settings">
-        <p className="drop-zone-label">App-Icon</p>
-        {iconPresent && iconVersion ? (
-          <div className="logo-current">
-            <img
-              className="app-icon-preview"
-              src={`/api/branding/icon-file/icon-192.png?v=${encodeURIComponent(iconVersion)}`}
-              alt=""
-            />
-            {iconFromLogo ? null : (
-              <IconAction danger label="Icon entfernen" onClick={() => void removeIcon()}>
-                <Trash2 aria-hidden className="size-4" />
-              </IconAction>
-            )}
-          </div>
-        ) : (
-          <p className="muted">Im Browser-Tab gilt das mitgelieferte Zeichen.</p>
-        )}
-        <DropZone
-          label="Icon hochladen"
-          hint="Quadratisches SVG, PNG, JPEG oder WebP hier ablegen oder auswählen. Höchstens 1 MB."
-          accept=".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp"
-          onFile={(file) => void uploadIcon(file)}
-        />
-        <p className="field-help">
-          Daraus entstehen die Icons für den Browser-Tab, die Web-App und Mobilgeräte. Das
-          hochgeladene Original bleibt gespeichert.
-        </p>
-      </div>
-      <div className="logo-settings">
-        <p className="drop-zone-label">Farben</p>
-        <div className="form-grid flat sized">
-          {COLOR_FIELDS.map((field) => (
-            <label key={field.key} className="field-short">
-              {field.label}
+      <div className="sections">
+        <form className="panel stack" onSubmit={onSubmit}>
+          <h2>Anwendungsname</h2>
+          <div className="form-grid flat sized">
+            <label className="field-long">
+              Anwendungsname
               <input
-                type="color"
-                value={colors[field.key]}
-                onChange={(event) =>
-                  setColors((current) => ({ ...current, [field.key]: event.target.value }))
-                }
+                value={appTitle}
+                maxLength={APP_TITLE_MAX}
+                required
+                onChange={(event) => setAppTitle(event.target.value)}
               />
             </label>
-          ))}
-        </div>
-        {contrastRatio(colors.ink, colors.paper) < 4.5 ? (
-          <p className="banner note">Der Kontrast von Text auf Hintergrund ist schwach.</p>
-        ) : null}
-        {contrastRatio('#ffffff', colors.accent) < 3 ? (
-          <p className="banner note">
-            Der Kontrast heller Schrift auf der Buttonfarbe ist schwach.
-          </p>
-        ) : null}
-        <div className="color-preview">
-          <button type="button" className="button" style={{ background: colors.accent }}>
-            Beispielbutton
-          </button>
-          <button
-            type="button"
-            className="button ghost"
-            style={{
-              background: colors.secondary,
-              color: readableTextColor(colors.secondary, colors.ink),
-            }}
-          >
-            Sekundär
-          </button>
-          <button
-            type="button"
-            className="button danger"
-            style={{ background: colors.danger, color: readableTextColor(colors.danger) }}
-          >
-            Löschen
-          </button>
-          <article className="panel" style={{ background: colors.card, color: colors.ink }}>
-            Beispielkarte
-            <input
-              className="color-preview-input"
-              aria-label="Beispielfeld"
-              readOnly
-              value="Eingabefeld"
-              style={{
-                background: colors.input,
-                color: readableTextColor(colors.input, colors.ink),
-              }}
-            />
-          </article>
-          <span
-            className="treatment-bar"
-            style={{ width: '8rem', background: colors.chartTreatment }}
+          </div>
+          <div className="form-actions">
+            <button type="submit" className="button" disabled={saving || loading}>
+              {saving ? 'Speichert …' : 'Speichern'}
+            </button>
+          </div>
+        </form>
+        <section className="panel stack">
+          <h2>Praxis-Logo</h2>
+          {mark ? (
+            <div className="logo-current">
+              <img src={mark} alt="" />
+              <IconAction danger label="Logo entfernen" onClick={() => void removeLogo()}>
+                <Trash2 aria-hidden className="size-4" />
+              </IconAction>
+            </div>
+          ) : (
+            <p className="muted">Ohne eigenes Logo gilt die Textmarke in Sidebar und Anmeldung.</p>
+          )}
+          <DropZone
+            label="Logo hochladen"
+            hint="SVG, PNG oder WebP hier ablegen oder auswählen. Höchstens 1 MB."
+            accept=".svg,.png,.webp,image/svg+xml,image/png,image/webp"
+            onFile={(file) => void uploadLogo(file)}
           />
-        </div>
-        <div className="form-actions">
-          <button
-            type="button"
-            className="button ghost"
-            disabled={saving || loading}
-            onClick={() => void saveColors({ ...DEFAULT_BRANDING_COLORS })}
-          >
-            Auf Standard zurücksetzen
-          </button>
-          <button
-            type="button"
-            className="button"
-            disabled={saving || loading}
-            onClick={() => void saveColors(colors)}
-          >
-            Farben speichern
-          </button>
-        </div>
+          <p className="field-help">
+            Das Logo erscheint in der Sidebar, auf der Login-Seite und auf Rechnungen. Fehlt ein
+            eigenes Icon, entstehen die App-Icons aus diesem Logo.
+          </p>
+        </section>
+        <section className="panel stack">
+          <h2>App-Icon</h2>
+          {iconPresent && iconVersion ? (
+            <div className="logo-current">
+              <img
+                className="app-icon-preview"
+                src={`/api/branding/icon-file/icon-192.png?v=${encodeURIComponent(iconVersion)}`}
+                alt=""
+              />
+              {iconFromLogo ? null : (
+                <IconAction danger label="Icon entfernen" onClick={() => void removeIcon()}>
+                  <Trash2 aria-hidden className="size-4" />
+                </IconAction>
+              )}
+            </div>
+          ) : (
+            <p className="muted">Im Browser-Tab gilt das mitgelieferte Zeichen.</p>
+          )}
+          <DropZone
+            label="Icon hochladen"
+            hint="Quadratisches SVG, PNG, JPEG oder WebP hier ablegen oder auswählen. Höchstens 1 MB."
+            accept=".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp"
+            onFile={(file) => void uploadIcon(file)}
+          />
+          <p className="field-help">
+            Daraus entstehen die Icons für den Browser-Tab, die Web-App und Mobilgeräte. Das
+            hochgeladene Original bleibt gespeichert.
+          </p>
+        </section>
+        <section className="panel stack">
+          <h2>Farben</h2>
+          <div className="form-grid flat color-grid">
+            {COLOR_FIELDS.map((field) => (
+              <label key={field.key}>
+                {field.label}
+                <input
+                  type="color"
+                  value={colors[field.key]}
+                  onChange={(event) =>
+                    setColors((current) => ({ ...current, [field.key]: event.target.value }))
+                  }
+                />
+              </label>
+            ))}
+          </div>
+          {contrastRatio(colors.ink, colors.paper) < 4.5 ? (
+            <p className="banner note">Der Kontrast von Text auf Hintergrund ist schwach.</p>
+          ) : null}
+          {contrastRatio('#ffffff', colors.accent) < 3 ? (
+            <p className="banner note">
+              Der Kontrast heller Schrift auf der Buttonfarbe ist schwach.
+            </p>
+          ) : null}
+          <div className="color-preview">
+            <button type="button" className="button" style={{ background: colors.accent }}>
+              Beispielbutton
+            </button>
+            <button
+              type="button"
+              className="button ghost"
+              style={{
+                background: colors.secondary,
+                color: readableTextColor(colors.secondary, colors.ink),
+              }}
+            >
+              Sekundär
+            </button>
+            <button
+              type="button"
+              className="button danger"
+              style={{ background: colors.danger, color: readableTextColor(colors.danger) }}
+            >
+              Löschen
+            </button>
+            <article className="panel" style={{ background: colors.card, color: colors.ink }}>
+              Beispielkarte
+              <input
+                className="color-preview-input"
+                aria-label="Beispielfeld"
+                readOnly
+                value="Eingabefeld"
+                style={{
+                  background: colors.input,
+                  color: readableTextColor(colors.input, colors.ink),
+                }}
+              />
+            </article>
+            <span
+              className="treatment-bar"
+              style={{ width: '8rem', background: colors.chartTreatment }}
+            />
+          </div>
+          <div className="form-actions">
+            <button
+              type="button"
+              className="button ghost"
+              disabled={saving || loading}
+              onClick={() => void saveColors({ ...DEFAULT_BRANDING_COLORS })}
+            >
+              Auf Standard zurücksetzen
+            </button>
+            <button
+              type="button"
+              className="button"
+              disabled={saving || loading}
+              onClick={() => void saveColors(colors)}
+            >
+              Farben speichern
+            </button>
+          </div>
+        </section>
       </div>
     </section>
   );

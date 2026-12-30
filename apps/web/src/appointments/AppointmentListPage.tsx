@@ -77,15 +77,15 @@ export function AppointmentListPage() {
       <header className="page-head">
         <div>
           <h1>Termine</h1>
-          <p className="muted">
-            {loading && !data
-              ? 'Liste wird geladen …'
-              : error && !data
-                ? 'Keine Liste für diesen Zeitraum.'
+          {error && !data ? null : (
+            <p className="muted">
+              {loading && !data
+                ? 'Liste wird geladen …'
                 : from || to
                   ? `${total} ${total === 1 ? 'Termin' : 'Termine'} im gewählten Zeitraum`
                   : `${total} ${total === 1 ? 'Termin' : 'Termine'} ab heute`}
-          </p>
+            </p>
+          )}
         </div>
         <Link className="button" to="/termine/neu">
           Termin anlegen
@@ -170,42 +170,44 @@ export function AppointmentListPage() {
               </select>
             </label>
           </div>
-          <div className="table-wrap">
-            <table className="data">
-              <thead>
-                <tr>
-                  <th>Zeit</th>
-                  <th>Patient</th>
-                  <th>Titel</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(data?.items ?? []).map((item) => (
-                  <tr key={item.id}>
-                    <td>
-                      <Link className="row-link" to={`/termine/${item.id}`}>
-                        {formatAppointmentRange(item.startsAt, item.endsAt)}
-                      </Link>
-                    </td>
-                    <td>{item.patientName}</td>
-                    <td>{item.title}</td>
-                    <td>
-                      <StatusPill status={item.status} />
-                      {item.openTask ? <span className="muted"> · Aufgabe</span> : null}
-                    </td>
-                  </tr>
-                ))}
-                {!loading && (data?.items.length ?? 0) === 0 ? (
+          {error && !data ? null : (
+            <div className="table-wrap">
+              <table className="data">
+                <thead>
                   <tr>
-                    <td colSpan={4} className="muted">
-                      Keine Termine.
-                    </td>
+                    <th>Zeit</th>
+                    <th>Patient</th>
+                    <th>Titel</th>
+                    <th>Status</th>
                   </tr>
-                ) : null}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {(data?.items ?? []).map((item) => (
+                    <tr key={item.id}>
+                      <td>
+                        <Link className="row-link" to={`/termine/${item.id}`}>
+                          {formatAppointmentRange(item.startsAt, item.endsAt)}
+                        </Link>
+                      </td>
+                      <td>{item.patientName}</td>
+                      <td>{item.title}</td>
+                      <td>
+                        <StatusPill status={item.status} />
+                        {item.openTask ? <span className="muted"> · Aufgabe</span> : null}
+                      </td>
+                    </tr>
+                  ))}
+                  {!loading && !error && data?.items.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="muted">
+                        Keine Termine.
+                      </td>
+                    </tr>
+                  ) : null}
+                </tbody>
+              </table>
+            </div>
+          )}
           {total > pageSize ? (
             <div className="pager">
               <button

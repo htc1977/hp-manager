@@ -4,13 +4,25 @@ import {
   type StaffLoginResult,
   type StaffOtpMethod,
 } from '@hp/shared';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useState,
+  type ReactNode,
+} from 'react';
+import { onSessionExpired } from '../api';
 
 type Status = 'loading' | 'anonymous' | 'authenticated';
 
 type AuthContextValue = {
   status: Status;
   user: AuthUser | null;
+  /** Die Anmeldung ist während der Arbeit abgelaufen. */
+  expired: boolean;
+  /** Der Benutzer hat sich selbst abgemeldet. */
+  signedOut: boolean;
   login: (username: string, password: string) => Promise<StaffOtpMethod | null>;
   confirmOtp: (code: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -21,6 +33,25 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading');
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [expired, setExpired] = useState(false);
+  const [signedOut, setSignedOut] = useState(false);
+
+  // Vor den Ladeeffekten der Seiten, damit auch deren erste Antwort ankommt.
+  useLayoutEffect(() => {
+    if (status !== 'authenticated') return;
+    return onSessionExpired(() => {
+      setUser(null);
+      setExpired(true);
+      setStatus('anonymous');
+    });
+  }, [status]);
+
+  function signedIn(next: AuthUser) {
+    setUser(next);
+    setExpired(false);
+    setSignedOut(false);
+    setStatus('authenticated');
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -58,8 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (isStaffOtpChallenge(result)) {
       return result.method;
     }
-    setUser(result);
-    setStatus('authenticated');
+    signedIn(result);
     return null;
   };
 
@@ -73,8 +103,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!response.ok) {
       throw new Error('Anmeldung fehlgeschlagen.');
     }
-    setUser((await response.json()) as AuthUser);
-    setStatus('authenticated');
+    signedIn((await response.json()) as AuthUser);
   };
 
   const logout = async () => {
@@ -82,12 +111,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
     } finally {
       setUser(null);
+      setExpired(false);
+      setSignedOut(true);
       setStatus('anonymous');
     }
   };
 
   return (
-    <AuthContext.Provider value={{ status, user, login, confirmOtp, logout }}>
+    <AuthContext.Provider value={{ status, user, expired, signedOut, login, confirmOtp, logout }}>
       {children}
     </AuthContext.Provider>
   );

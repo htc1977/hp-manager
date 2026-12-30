@@ -134,9 +134,12 @@ export function PatientDocuments({
   }
 
   return (
-    <section className="patient-documents">
-      <div className="patient-section">
+    <section className="sections">
+      <div className="panel stack">
         <h2>Dokumente</h2>
+        {documents.length > 0 ? (
+          <p className="muted">Die Freigabe für das Portal speichert sofort.</p>
+        ) : null}
         {error ? <p className="banner error">{error}</p> : null}
         {practiceLoaded && practiceUnkept(practice) ? (
           <p className="banner note">
@@ -163,8 +166,8 @@ export function PatientDocuments({
         />
         {items && documents.length === 0 ? <p className="muted">Noch keine Dokumente.</p> : null}
       </div>
-      <div className="patient-section">
-        <h3>Aus Vorlage</h3>
+      <div className="panel stack">
+        <h2>Aus Vorlage</h2>
         {locked ? (
           <p className="muted">
             Solange eine Löschung vorgemerkt ist, entsteht kein neues Dokument.
@@ -231,8 +234,8 @@ export function PatientDocuments({
           </form>
         )}
       </div>
-      <div className="patient-section">
-        <h3>Hochladen</h3>
+      <div className="panel stack">
+        <h2>Hochladen</h2>
         {locked ? (
           <p className="muted">
             Solange eine Löschung vorgemerkt ist, kommt kein neues Dokument dazu.
@@ -256,7 +259,6 @@ export function PatientDocuments({
               disabled={pending}
               onFile={(file) => void uploadFile(file)}
             />
-            <p className="field-help">Die Freigabe speichert sofort.</p>
           </>
         )}
       </div>

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { PATIENT_GENDERS, type PatientWrite } from '@hp/shared';
 import { ApiError } from '../api';
+import { useFormGuard } from '../components/unsaved-changes';
 
 const emptyPatient: PatientWrite = {
   name: '',
@@ -43,6 +44,7 @@ export function PatientForm({
   const [value, setValue] = useState<PatientWrite>(() => toWrite(initial));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const guard = useFormGuard(value, setValue);
 
   function setField(field: keyof PatientWrite, next: string) {
     setValue((current) => ({ ...current, [field]: next }));
@@ -54,6 +56,7 @@ export function PatientForm({
     setError(null);
     try {
       await onSubmit(toWrite(value));
+      guard.markSaved();
     } catch (caught: unknown) {
       setError(
         caught instanceof ApiError

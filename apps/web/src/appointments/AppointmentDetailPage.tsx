@@ -8,6 +8,7 @@ import {
 } from '@hp/shared';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ApiError, api } from '../api';
+import { toast } from 'sonner';
 import { BackButton } from '../components/back-button';
 import { useConfirm } from '../components/confirm-dialog';
 import { AppointmentForm } from './AppointmentForm';
@@ -83,6 +84,7 @@ export function AppointmentDetailPage() {
       method: 'PATCH',
       body: JSON.stringify(value),
     });
+    toast.success('Termin gespeichert.');
     setNotice(saved.syncWarning);
     setReloadKey((valueKey) => valueKey + 1);
   }
@@ -172,7 +174,7 @@ export function AppointmentDetailPage() {
                 />
               </div>
               {cancelling ? (
-                <form className="panel cancel-panel" onSubmit={(event) => void onCancel(event)}>
+                <form className="panel" onSubmit={(event) => void onCancel(event)}>
                   <h2>Termin absagen</h2>
                   <div className="form-grid flat sized">
                     <label className="field-medium">

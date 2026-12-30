@@ -176,7 +176,7 @@ export function PatientAnamneses({ patientId }: { patientId: number }) {
                 <td>{item.excerpt || '—'}</td>
               </tr>
             ))}
-            {!loading && (items?.length ?? 0) === 0 ? (
+            {!loading && !error && items?.length === 0 ? (
               <tr>
                 <td colSpan={4} className="muted">
                   Noch keine Anamnese.

@@ -28,7 +28,7 @@ export function PasswordForm({ onSaved, onCancel }: { onSaved: () => void; onCan
   }
 
   return (
-    <form className="record-form" onSubmit={onSubmit}>
+    <form className="stack" onSubmit={onSubmit}>
       {error ? <p className="banner error">{error}</p> : null}
       <div className="form-grid flat">
         <label className="span-2">

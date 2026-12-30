@@ -76,7 +76,7 @@ export function PatientConsents({ patientId, locked }: { patientId: number; lock
   }
 
   return (
-    <section>
+    <section className="panel stack">
       <h2>Einwilligungen</h2>
       {error ? <p className="banner error">{error}</p> : null}
       {locked ? (
@@ -84,7 +84,7 @@ export function PatientConsents({ patientId, locked }: { patientId: number; lock
           Solange eine Löschung vorgemerkt ist, kommt keine neue Einwilligung dazu.
         </p>
       ) : (
-        <form className="panel" onSubmit={onSubmit}>
+        <form className="stack" onSubmit={onSubmit}>
           <div className="form-grid flat">
             <label>
               Betreff
@@ -130,12 +130,12 @@ export function PatientConsents({ patientId, locked }: { patientId: number; lock
       )}
       {rows === null ? (
         error ? null : (
-          <p className="muted consent-table">Einwilligungen werden geladen …</p>
+          <p className="muted">Einwilligungen werden geladen …</p>
         )
       ) : rows.length === 0 ? (
-        <p className="muted consent-table">Noch keine Einwilligung.</p>
+        <p className="muted">Noch keine Einwilligung.</p>
       ) : (
-        <div className="table-wrap consent-table">
+        <div className="table-wrap">
           <table className="data">
             <thead>
               <tr>
@@ -144,7 +144,7 @@ export function PatientConsents({ patientId, locked }: { patientId: number; lock
                 <th>Entscheidung</th>
                 <th>Zeitpunkt</th>
                 <th>Akteur</th>
-                {canDelete && !locked ? <th> </th> : null}
+                {canDelete && !locked ? <th className="actions">Aktionen</th> : null}
               </tr>
             </thead>
             <tbody>
@@ -159,7 +159,7 @@ export function PatientConsents({ patientId, locked }: { patientId: number; lock
                     <td className="actions">
                       <button
                         type="button"
-                        className="button danger"
+                        className="button danger-ghost"
                         onClick={() => void remove(row)}
                       >
                         Löschen

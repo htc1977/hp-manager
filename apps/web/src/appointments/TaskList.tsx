@@ -59,7 +59,9 @@ export function TaskList({ limit }: { limit?: number }) {
     <div>
       {error ? <p className="banner error">{error}</p> : null}
       {loading && !data ? <p>Aufgaben werden geladen …</p> : null}
-      {!loading && items.length === 0 ? <p className="muted">Keine offenen Aufgaben.</p> : null}
+      {!loading && !error && data && items.length === 0 ? (
+        <p className="muted">Keine offenen Aufgaben.</p>
+      ) : null}
       {items.length > 0 ? (
         <div className="table-wrap">
           <table className="data">
@@ -67,7 +69,7 @@ export function TaskList({ limit }: { limit?: number }) {
               <tr>
                 <th>Aufgabe</th>
                 <th>Termin</th>
-                <th></th>
+                <th className="actions">Aktionen</th>
               </tr>
             </thead>
             <tbody>

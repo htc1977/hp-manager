@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { TherapyPlanDetail, TherapyPlanWrite } from '@hp/shared';
 import { Link, Navigate, useParams } from 'react-router';
 import { ApiError, api } from '../api';
+import { toast } from 'sonner';
 import { BackButton } from '../components/back-button';
 import { formatGermanDate, formatGermanTimestamp } from '../patients/format';
 import { SessionMarkdown } from '../sessions/SessionMarkdown';
@@ -40,6 +41,7 @@ export function TherapyDetailPage() {
       method: 'PATCH',
       body: JSON.stringify(value),
     });
+    toast.success('Therapieplan gespeichert.');
     setEditing(false);
     setReloadKey((current) => current + 1);
   }

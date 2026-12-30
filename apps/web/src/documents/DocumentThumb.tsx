@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { documentCanPreview } from '@hp/shared';
+import { sessionFetch } from '../api';
 
 const THUMB_WIDTH = 88;
 
@@ -34,7 +35,7 @@ function ImageThumb({ fileUrl, title }: { fileUrl: string; title: string }) {
   useEffect(() => {
     const controller = new AbortController();
     let created: string | null = null;
-    fetch(fileUrl, { credentials: 'include', signal: controller.signal })
+    sessionFetch(fileUrl, { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) return;
         created = URL.createObjectURL(await response.blob());
@@ -101,7 +102,7 @@ function TextThumb({ fileUrl, markdown }: { fileUrl: string; markdown: boolean }
   const [excerpt, setExcerpt] = useState<string | null>(null);
   useEffect(() => {
     const controller = new AbortController();
-    fetch(fileUrl, { credentials: 'include', signal: controller.signal })
+    sessionFetch(fileUrl, { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) return;
         const text = (await response.text()).replace(/\s+/g, ' ').trim();
@@ -125,7 +126,7 @@ async function renderPdfThumb(
   const pdfjs = await import('pdfjs-dist');
   const worker = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
-  const response = await fetch(fileUrl, { credentials: 'include', signal });
+  const response = await sessionFetch(fileUrl, { signal });
   if (!response.ok) throw new Error('pdf');
   const data = new Uint8Array(await response.arrayBuffer());
   const loading = pdfjs.getDocument({ data });

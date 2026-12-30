@@ -93,9 +93,11 @@ export function UserAdminPage() {
       <header className="page-head">
         <div>
           <h1>Benutzer</h1>
-          <p className="muted">
-            {loading && !users ? 'Liste wird geladen …' : `${users?.length ?? 0} Benutzer`}
-          </p>
+          {error && !users ? null : (
+            <p className="muted">
+              {loading && !users ? 'Liste wird geladen …' : `${users?.length ?? 0} Benutzer`}
+            </p>
+          )}
         </div>
         <button type="button" className="button" onClick={openCreate}>
           Benutzer anlegen
@@ -110,7 +112,7 @@ export function UserAdminPage() {
               <th>Anzeigename</th>
               <th>E-Mail</th>
               <th>Rolle</th>
-              <th></th>
+              <th className="actions">Aktionen</th>
             </tr>
           </thead>
           <tbody>
@@ -121,17 +123,18 @@ export function UserAdminPage() {
                 <td>{user.email ?? '—'}</td>
                 <td>{user.role.label}</td>
                 <td className="actions">
-                  <IconAction label="Ändern" onClick={() => openEdit(user)}>
-                    <Pencil aria-hidden className="size-4" />
-                  </IconAction>
-                  <IconAction
-                    danger
-                    label="Löschen"
-                    disabled={user.id === sessionUser?.id}
-                    onClick={() => remove(user)}
-                  >
-                    <Trash2 aria-hidden className="size-4" />
-                  </IconAction>
+                  <div className="row-actions">
+                    <IconAction label="Ändern" onClick={() => openEdit(user)}>
+                      <Pencil aria-hidden className="size-4" />
+                    </IconAction>
+                    {user.id === sessionUser?.id ? (
+                      <span className="row-actions-spacer" aria-hidden />
+                    ) : (
+                      <IconAction danger label="Löschen" onClick={() => remove(user)}>
+                        <Trash2 aria-hidden className="size-4" />
+                      </IconAction>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}

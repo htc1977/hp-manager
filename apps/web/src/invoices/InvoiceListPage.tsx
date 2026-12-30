@@ -58,6 +58,7 @@ export function InvoiceListPage() {
       .then(setData)
       .catch((caught: unknown) => {
         if (caught instanceof DOMException && caught.name === 'AbortError') return;
+        setData(null);
         setError(
           caught instanceof ApiError ? caught.message : 'Die Rechnungen sind nicht erreichbar.',
         );
@@ -155,7 +156,7 @@ export function InvoiceListPage() {
       </div>
       {error ? <p className="banner error">{error}</p> : null}
       {!data && !error ? <p>Rechnungen werden geladen …</p> : null}
-      {data && data.items.length === 0 ? (
+      {!error && data && data.items.length === 0 ? (
         <p className="muted">Keine Rechnungen in dieser Auswahl.</p>
       ) : null}
       {data && data.items.length > 0 ? (

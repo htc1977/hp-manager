@@ -81,9 +81,11 @@ export function SessionListPage() {
       <header className="page-head">
         <div>
           <h1>{titles[billing]}</h1>
-          <p className="muted">
-            {loading && !data ? 'Liste wird geladen …' : `${total} Sitzungen`}
-          </p>
+          {error && !data ? null : (
+            <p className="muted">
+              {loading && !data ? 'Liste wird geladen …' : `${total} Sitzungen`}
+            </p>
+          )}
         </div>
         {canIssue ? (
           <Link
@@ -153,74 +155,76 @@ export function SessionListPage() {
         </label>
       </div>
       {error ? <p className="banner error">{error}</p> : null}
-      <div className="table-wrap">
-        <table className="data">
-          <thead>
-            <tr>
-              {canIssue ? <th>Auswahl</th> : null}
-              <th>Datum</th>
-              <th>Patient</th>
-              <th>Zeit</th>
-              <th>Inhalt</th>
-              <th>Abrechnung</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(data?.items ?? []).map((session) => (
-              <tr key={session.id}>
-                {canIssue ? (
-                  <td>
-                    {session.billingStatus === 'unbilled' ? (
-                      <input
-                        type="checkbox"
-                        checked={selected.includes(session.id)}
-                        aria-label={`Sitzung vom ${formatGermanDate(session.date)} auswählen`}
-                        onChange={(event) =>
-                          setSelected((current) =>
-                            event.target.checked
-                              ? [...current, session.id]
-                              : current.filter((id) => id !== session.id),
-                          )
-                        }
-                      />
-                    ) : null}
-                  </td>
-                ) : null}
-                <td>
-                  <Link
-                    className="row-link"
-                    to={`/patienten/${session.patientId}/sitzungen/${session.id}`}
-                  >
-                    {formatGermanDate(session.date)}
-                  </Link>
-                </td>
-                <td>
-                  <Link className="row-link" to={`/patienten/${session.patientId}`}>
-                    {session.patientName}
-                  </Link>
-                </td>
-                <td className="nowrap">{formatSessionTiming(session)}</td>
-                <td className="excerpt excerpt-lines">{session.excerpt}</td>
-                <td>
-                  <SessionBillingSwitch
-                    id={session.id}
-                    billed={session.billingStatus === 'billed'}
-                    onChanged={() => setReloadKey((value) => value + 1)}
-                    onError={setError}
-                  />
-                </td>
-              </tr>
-            ))}
-            {!loading && (data?.items.length ?? 0) === 0 ? (
+      {error && !data ? null : (
+        <div className="table-wrap">
+          <table className="data">
+            <thead>
               <tr>
-                <td colSpan={canIssue ? 6 : 5} className="muted">
-                  Keine Sitzungen in dieser Auswahl.
-                </td>
+                {canIssue ? <th>Auswahl</th> : null}
+                <th>Datum</th>
+                <th>Patient</th>
+                <th>Zeit</th>
+                <th>Inhalt</th>
+                <th>Abrechnung</th>
               </tr>
-            ) : null}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {(data?.items ?? []).map((session) => (
+                <tr key={session.id}>
+                  {canIssue ? (
+                    <td>
+                      {session.billingStatus === 'unbilled' ? (
+                        <input
+                          type="checkbox"
+                          checked={selected.includes(session.id)}
+                          aria-label={`Sitzung vom ${formatGermanDate(session.date)} auswählen`}
+                          onChange={(event) =>
+                            setSelected((current) =>
+                              event.target.checked
+                                ? [...current, session.id]
+                                : current.filter((id) => id !== session.id),
+                            )
+                          }
+                        />
+                      ) : null}
+                    </td>
+                  ) : null}
+                  <td>
+                    <Link
+                      className="row-link"
+                      to={`/patienten/${session.patientId}/sitzungen/${session.id}`}
+                    >
+                      {formatGermanDate(session.date)}
+                    </Link>
+                  </td>
+                  <td>
+                    <Link className="row-link" to={`/patienten/${session.patientId}`}>
+                      {session.patientName}
+                    </Link>
+                  </td>
+                  <td className="nowrap">{formatSessionTiming(session)}</td>
+                  <td className="excerpt excerpt-lines">{session.excerpt}</td>
+                  <td>
+                    <SessionBillingSwitch
+                      id={session.id}
+                      billed={session.billingStatus === 'billed'}
+                      onChanged={() => setReloadKey((value) => value + 1)}
+                      onError={setError}
+                    />
+                  </td>
+                </tr>
+              ))}
+              {!loading && !error && data?.items.length === 0 ? (
+                <tr>
+                  <td colSpan={canIssue ? 6 : 5} className="muted">
+                    Keine Sitzungen in dieser Auswahl.
+                  </td>
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
+      )}
       {total > pageSize ? (
         <div className="pager">
           <button

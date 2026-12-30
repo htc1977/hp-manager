@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { SessionDetail, SessionWrite } from '@hp/shared';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { ApiError, api } from '../api';
+import { toast } from 'sonner';
 import { BackButton } from '../components/back-button';
 import { useConfirm } from '../components/confirm-dialog';
 import { formatGermanDate, formatGermanTimestamp } from '../patients/format';
@@ -42,6 +43,7 @@ export function SessionDetailPage() {
       method: 'PATCH',
       body: JSON.stringify(value),
     });
+    toast.success('Sitzung gespeichert.');
     setEditing(false);
     setReloadKey((current) => current + 1);
   }
@@ -111,7 +113,7 @@ export function SessionDetailPage() {
         <>
           <SessionMarkdown content={session.content} keepBreaks />
           <div className="form-actions">
-            <button type="button" className="button danger" onClick={() => void onDelete()}>
+            <button type="button" className="button danger-ghost" onClick={() => void onDelete()}>
               Löschen
             </button>
             <button type="button" className="button" onClick={() => setEditing(true)}>

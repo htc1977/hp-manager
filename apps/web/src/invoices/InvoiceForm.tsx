@@ -10,6 +10,7 @@ import {
 } from '@hp/shared';
 import { Link } from 'react-router';
 import { ApiError, api } from '../api';
+import { useFormGuard } from '../components/unsaved-changes';
 import { useAuth } from '../auth/auth-context';
 import { useConfirm } from '../components/confirm-dialog';
 import { Switch } from '../components/switch';
@@ -79,7 +80,7 @@ export function InvoiceForm({
   const [patient, setPatient] = useState<PatientChoice | null>(null);
   const patientId = patient?.id ?? '';
   const [title, setTitle] = useState('');
-  const [lines, setLines] = useState<DraftLine[]>([emptyLine()]);
+  const [lines, setLines] = useState<DraftLine[]>(() => [emptyLine()]);
   const [sessions, setSessions] = useState<BillableSession[]>([]);
   const [selected, setSelected] = useState<number[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -87,11 +88,25 @@ export function InvoiceForm({
   const vatLocked = settings.smallBusiness || !settings.allowPositionVat;
   const practiceReady = practiceReadyOf(practice);
   const totals = useMemo(() => draftTotals(lines, vatLocked), [lines, vatLocked]);
+  const guard = useFormGuard(
+    { patient, title, lines: lines.map((line) => ({ ...line, key: '' })) },
+    (saved) => {
+      setPatient(saved.patient);
+      setTitle(saved.title);
+      setLines(saved.lines.map((line) => ({ ...line, key: nextKey() })));
+      setSelected([]);
+    },
+  );
+  const { adoptDefaults } = guard;
 
   useEffect(() => {
     if (!initialPatientId) return;
     api<PatientChoice>(`/api/patients/${initialPatientId}`)
-      .then((row) => setPatient({ id: row.id, name: row.name }))
+      .then((row) => {
+        const choice = { id: row.id, name: row.name };
+        setPatient(choice);
+        adoptDefaults({ patient: choice });
+      })
       .catch(() => undefined);
   }, [initialPatientId]);
 
@@ -109,7 +124,9 @@ export function InvoiceForm({
         if (initialSessionIds && initialSessionIds.length > 0) {
           const wanted = rows.filter((row) => initialSessionIds.includes(row.id));
           if (wanted.length > 0) {
-            setLines(wanted.map((session) => sessionLine(session, settings)));
+            const preset = wanted.map((session) => sessionLine(session, settings));
+            setLines(preset);
+            adoptDefaults({ lines: preset.map((line) => ({ ...line, key: '' })) });
           }
         }
       })
@@ -186,6 +203,7 @@ export function InvoiceForm({
     setError(null);
     try {
       await onSubmit(draftOf(patientId));
+      guard.markSaved();
     } catch (caught: unknown) {
       setError(
         caught instanceof ApiError ? caught.message : 'Die Rechnung wurde nicht ausgestellt.',
@@ -298,7 +316,7 @@ export function InvoiceForm({
               <strong>Position {index + 1}</strong>
               <button
                 type="button"
-                className="button danger"
+                className="button danger-ghost"
                 onClick={() =>
                   setLines((current) => {
                     const next = current.filter((item) => item.key !== line.key);

@@ -40,7 +40,7 @@ export function PatientAppointments({ patientId }: { patientId: number }) {
       </div>
       {error ? <p className="banner error">{error}</p> : null}
       {loading && !data ? <p>Termine werden geladen …</p> : null}
-      {!loading && (data?.items.length ?? 0) === 0 ? (
+      {!loading && !error && data?.items.length === 0 ? (
         <p className="muted">Keine kommenden Termine.</p>
       ) : null}
       {(data?.items.length ?? 0) > 0 ? (

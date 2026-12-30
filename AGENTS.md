@@ -10,7 +10,7 @@ Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migr
 
 ## Maßgebliche Quelle
 
-- [SPEC.md](SPEC.md) ist die fachliche Quelle. Der aktuelle Stand ist **Spec 0.32**.
+- [SPEC.md](SPEC.md) ist die fachliche Quelle. Der aktuelle Stand ist **Spec 0.33**.
 - Weicht Code von der Spec ab, gilt die Spec. Eine bewusste Änderung wird zuerst in der Spec beschrieben, im Changelog eingetragen und mit einer höheren Spec-Version versehen.
 - Spec-Version und Anwendungsversion sind unabhängig. Die Anwendung folgt Semantic Versioning. Die erste produktive Version ist **1.0.0**. Jede veröffentlichte Anwendungsversion bekommt einen Eintrag in `CHANGELOG.md`.
 
@@ -49,6 +49,17 @@ Ausführlich in der Spec. Diese Grenzen nicht still verschieben:
 - Patientenportal ist getrennt von Staff-Accounts und voll responsive.
 - Debug-Modus für Rechnungen, Mails und Patientenlogins ist zwingend vorhanden.
 - DSGVO-Features (Einwilligungen, Audit-Logs, Löschkonzept) sind Teil des Kerns.
+
+## Gestaltungsregeln
+
+Grundlage ist `apps/web/src/index.css`. Keine Einzelfixes je Seite und keine Inline-Abstände.
+
+- Abstände kommen aus `--space-1` bis `--space-8`. Abschnitte stehen in `.sections` (`--section-gap`), Inhalte darin in `.stack` (`--stack-gap`).
+- Jeder inhaltliche Abschnitt ist ein `.panel` mit `<h2>` und gleichmäßigem `--panel-pad`.
+- Eingaben, Auswahlfelder und Buttons teilen `--control-height` (38 px).
+- Buttons: `.button` primär, `.button.ghost` sekundär, `.button.danger-ghost` für Löschen und Entfernen neben anderen Aktionen, `.button.danger` nur für Bestätigungen und abgesetzte Gefahrenbereiche. Speichern steht rechts in `.form-actions`. Zeilenaktionen stehen in `.row-actions` unter der Spalte „Aktionen“.
+- Farben kommen aus dem Erscheinungsbild. Kontrastfarben leitet `apps/web/src/layout/contrast.ts` ab: mindestens 4,5:1 für Text, 3:1 für Bedienelemente.
+- Formulare mit „Speichern“ nutzen `useFormGuard` oder `useUnsavedChanges`. Vor dem Weiterleiten nach dem Speichern `useReleaseUnsaved` aufrufen.
 
 ## Arbeitsweise
 

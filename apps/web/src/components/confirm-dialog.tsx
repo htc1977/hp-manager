@@ -75,6 +75,12 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
           className="modal modal-confirm"
           aria-labelledby="confirm-title"
           aria-describedby="confirm-description"
+          onKeyDown={(event) => {
+            // Ohne natives Schließen bleibt ein Dialog darunter bei wiederholtem Escape offen.
+            if (event.key !== 'Escape') return;
+            event.preventDefault();
+            settle(false);
+          }}
           onCancel={(event) => {
             event.preventDefault();
             settle(false);

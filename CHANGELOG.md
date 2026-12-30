@@ -2,6 +2,14 @@
 
 Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist 1.0.0.
 
+## 0.3.0 – 30. Dezember 2026
+
+- Eingaben und Auswahlfelder in der Administration und der Dokumenttitel werden mit „Speichern“ übernommen. Schalter speichern weiter sofort. Vor dem Verlassen mit ungespeicherten Änderungen kommt eine Rückfrage. (#127)
+- Formulare nutzen gemeinsame Feldbreiten und ordnen Felder je nach Platz neben- oder untereinander an. (#125)
+- Erscheinungsbild bietet Farben für Löschaktionen, Eingabefelder und sekundäre Buttons. Löschaktionen sehen einheitlich aus. (#126)
+- Dependabot schlägt monatlich Updates für Abhängigkeiten und GitHub Actions vor. (#131)
+- Die Anwendung steht unter der Lizenz AGPL-3.0. (#136)
+
 ## 0.2.1 – 30. Dezember 2026
 
 - Vorbelegte Preise im Rechnungsformular stehen mit Komma. (#116)

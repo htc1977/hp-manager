@@ -2,6 +2,7 @@ import { useEffect, useState, type KeyboardEvent } from 'react';
 import type { PatientDetail, PatientWrite } from '@hp/shared';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { ApiError, api } from '../api';
+import { toast } from 'sonner';
 import { BackButton } from '../components/back-button';
 import { PatientAppointments } from '../appointments/PatientAppointments';
 import { formatBerlinDateTime } from '../appointments/format';
@@ -69,12 +70,14 @@ export function PatientDetailPage() {
       method: 'PATCH',
       body: JSON.stringify(value),
     });
+    toast.success('Patientendaten gespeichert.');
     const fresh = await api<PatientDetail>(`/api/patients/${id}`);
     setPatient(fresh);
     setFormKey((current) => current + 1);
   }
 
   function selectTab(next: TabKey) {
+    if (next === tab) return;
     setParams({ tab: next });
   }
 
@@ -162,7 +165,7 @@ export function PatientDetailPage() {
                 <h2>Stammdaten</h2>
                 <div className="panel">
                   <PatientForm
-                    key={formKey}
+                    key={`${patient.id}-${formKey}`}
                     initial={patient}
                     submitLabel="Speichern"
                     readOnly={patient.deletion !== null}

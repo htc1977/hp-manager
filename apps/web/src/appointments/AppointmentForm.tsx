@@ -10,6 +10,7 @@ import {
   type PatientOption,
 } from '@hp/shared';
 import { ApiError, api } from '../api';
+import { useFormGuard } from '../components/unsaved-changes';
 import { useConfirm } from '../components/confirm-dialog';
 import { AppointmentWeekCalendar } from './AppointmentWeekCalendar';
 
@@ -43,6 +44,15 @@ export function AppointmentForm({
   const [weekItems, setWeekItems] = useState<AppointmentCalendarItem[]>([]);
   const [defaultDuration, setDefaultDuration] = useState(APPOINTMENT_DEFAULT_DURATION_MINUTES);
   const loadedDuration = useRef(APPOINTMENT_DEFAULT_DURATION_MINUTES);
+  const guard = useFormGuard({ patientId, title, startsAt, endsAt, location, notes }, (saved) => {
+    setPatientId(saved.patientId);
+    setTitle(saved.title);
+    setStartsAt(saved.startsAt);
+    setEndsAt(saved.endsAt);
+    setLocation(saved.location);
+    setNotes(saved.notes);
+  });
+  const { adoptDefaults } = guard;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -70,7 +80,10 @@ export function AppointmentForm({
         : null;
     if (endsAt && currentMinutes !== previous) return;
     const nextEnd = addBerlinMinutes(startsAt, defaultDuration);
-    if (nextEnd) setEndsAt(nextEnd);
+    if (!nextEnd) return;
+    setEndsAt(nextEnd);
+    // Das automatisch ergänzte Ende einer Vorgabe ist keine Eingabe.
+    if (startsAt === initial?.startsAt && !initial?.endsAt) adoptDefaults({ endsAt: nextEnd });
   }, [creating, defaultDuration, endsAt, startsAt]);
 
   const selectedId = patientId ? Number(patientId) : initial?.patientId;
@@ -127,6 +140,7 @@ export function AppointmentForm({
         if (!accepted) return;
       }
       await onSubmit(value);
+      guard.markSaved();
     } catch (caught: unknown) {
       setError(
         caught instanceof ApiError ? caught.message : 'Der Termin konnte nicht gespeichert werden.',

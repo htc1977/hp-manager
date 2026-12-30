@@ -2,12 +2,15 @@ import { useEffect, useState } from 'react';
 import type { PatientDetail, TherapyPlanRecord, TherapyPlanWrite } from '@hp/shared';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError, api } from '../api';
+import { toast } from 'sonner';
+import { useReleaseUnsaved } from '../components/unsaved-changes';
 import { BackButton } from '../components/back-button';
 import { TherapyForm } from './TherapyForm';
 
 export function TherapyFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const release = useReleaseUnsaved();
   const [patient, setPatient] = useState<{ id: number; name: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,6 +30,8 @@ export function TherapyFormPage() {
       method: 'POST',
       body: JSON.stringify(value),
     });
+    release();
+    toast.success('Therapieplan angelegt.');
     navigate(`/patienten/${id}/therapieplaene/${created.id}`, { replace: true });
   }
 

@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { useBeforeUnload, useBlocker, type BlockerFunction } from 'react-router';
 import { useConfirm, type ConfirmOptions } from './confirm-dialog';
+import { UnsavedGuard, hasChanged, snapshot, withDefaults } from './unsaved-guard';
 
 const DISCARD: ConfirmOptions = {
   title: 'Ungespeicherte Änderungen verwerfen?',
@@ -19,7 +20,7 @@ const DISCARD: ConfirmOptions = {
 };
 
 type Guard = {
-  mark: (id: string, dirty: boolean) => void;
+  state: UnsavedGuard;
   confirmLeave: () => Promise<boolean>;
 };
 
@@ -28,23 +29,19 @@ const GuardContext = createContext<Guard | null>(null);
 /** Fragt vor dem Verlassen einer Seite nach, solange ein Abschnitt ungespeicherte Änderungen meldet. */
 export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
   const confirm = useConfirm();
-  const dirty = useRef(new Set<string>());
   const asking = useRef(false);
-  const [guard] = useState<Guard>(() => ({
-    mark: (id, value) => {
-      if (value) dirty.current.add(id);
-      else dirty.current.delete(id);
-    },
-    confirmLeave: async () => (dirty.current.size === 0 ? true : confirm(DISCARD)),
-  }));
+  const [state] = useState(() => new UnsavedGuard());
+  const confirmLeave = useCallback(async () => {
+    if (!state.hasChanges) return true;
+    if (!(await confirm(DISCARD))) return false;
+    state.discard();
+    return true;
+  }, [confirm, state]);
+  const [guard] = useState<Guard>(() => ({ state, confirmLeave }));
 
   const shouldBlock = useCallback<BlockerFunction>(
-    ({ currentLocation, nextLocation }) =>
-      dirty.current.size > 0 &&
-      nextLocation.pathname !== '/login' &&
-      (currentLocation.pathname !== nextLocation.pathname ||
-        currentLocation.search !== nextLocation.search),
-    [],
+    ({ currentLocation, nextLocation }) => state.shouldBlock(currentLocation, nextLocation),
+    [state],
   );
   const blocker = useBlocker(shouldBlock);
 
@@ -53,15 +50,20 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
     asking.current = true;
     void confirm(DISCARD).then((accepted) => {
       asking.current = false;
-      if (accepted) blocker.proceed();
-      else blocker.reset();
+      if (accepted) {
+        state.discard();
+        blocker.proceed();
+      } else blocker.reset();
     });
-  }, [blocker, confirm]);
+  }, [blocker, confirm, state]);
 
   useBeforeUnload(
-    useCallback((event: BeforeUnloadEvent) => {
-      if (dirty.current.size > 0) event.preventDefault();
-    }, []),
+    useCallback(
+      (event: BeforeUnloadEvent) => {
+        if (state.hasChanges) event.preventDefault();
+      },
+      [state],
+    ),
   );
 
   return <GuardContext.Provider value={guard}>{children}</GuardContext.Provider>;
@@ -73,21 +75,48 @@ function useGuard(): Guard {
   return guard;
 }
 
-/** Meldet, ob ein Abschnitt ungespeicherte Änderungen hat. */
-export function useUnsavedChanges(dirty: boolean) {
-  const guard = useGuard();
+/** Meldet, ob ein Abschnitt ungespeicherte Änderungen hat. `discard` setzt sie beim Verwerfen zurück. */
+export function useUnsavedChanges(dirty: boolean, discard?: () => void) {
+  const { state } = useGuard();
   const id = useId();
+  const latest = useRef(discard);
   useEffect(() => {
-    guard.mark(id, dirty);
-    return () => guard.mark(id, false);
-  }, [guard, id, dirty]);
+    latest.current = discard;
+  });
+  useEffect(() => {
+    state.mark(id, dirty, () => latest.current?.());
+    return () => state.mark(id, false);
+  }, [state, id, dirty]);
 }
 
 /** Vergleicht einen Entwurf mit dem zuletzt geladenen oder gespeicherten Stand. */
 export function useSavedBaseline<T>(current: T): (saved: T) => void {
-  const [baseline, setBaseline] = useState(() => JSON.stringify(current));
-  useUnsavedChanges(JSON.stringify(current) !== baseline);
-  return (saved) => setBaseline(JSON.stringify(saved));
+  const [baseline, setBaseline] = useState(() => snapshot(current));
+  useUnsavedChanges(hasChanged(current, baseline));
+  return (saved) => setBaseline(snapshot(saved));
+}
+
+/** Schutz für ein Kernformular. `reset` stellt beim Verwerfen den Ausgangsstand wieder her. */
+export function useFormGuard<T extends object>(current: T, reset: (saved: T) => void) {
+  const [baseline, setBaseline] = useState(() => snapshot(current));
+  const dirty = hasChanged(current, baseline);
+  useUnsavedChanges(dirty, () => reset(JSON.parse(baseline) as T));
+  const confirmLeave = useConfirmLeave();
+
+  return {
+    markSaved: (saved: T = current) => setBaseline(snapshot(saved)),
+    adoptDefaults: (defaults: Partial<T>) =>
+      setBaseline((saved) => withDefaults<T>(saved, defaults)),
+    cancel: async (leave: () => void) => {
+      if (await confirmLeave()) leave();
+    },
+  };
+}
+
+/** Gibt die Navigation frei, bevor eine Seite nach dem Speichern weiterleitet. */
+export function useReleaseUnsaved(): () => void {
+  const { state } = useGuard();
+  return useCallback(() => state.release(), [state]);
 }
 
 /** Rückfrage vor einem Wechsel innerhalb der Seite, etwa zwischen Tabs. */

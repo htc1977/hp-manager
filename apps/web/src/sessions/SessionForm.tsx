@@ -6,6 +6,7 @@ import {
   type SessionWrite,
 } from '@hp/shared';
 import { ApiError } from '../api';
+import { useFormGuard } from '../components/unsaved-changes';
 import { MarkdownEditor } from '../editor/MarkdownEditor';
 
 type TimingMode = 'duration' | 'clock';
@@ -25,8 +26,23 @@ export function SessionForm({
   const [mode, setMode] = useState<TimingMode>(timed ? 'clock' : 'duration');
   const [startsAt, setStartsAt] = useState(initial?.startsAt ?? '');
   const [endsAt, setEndsAt] = useState(initial?.endsAt ?? '');
+  const [date, setDate] = useState(() => initial?.date ?? todayInBerlin());
+  const [duration, setDuration] = useState(
+    initial?.durationMinutes ? String(initial.durationMinutes) : '',
+  );
+  const [content, setContent] = useState(initial?.content ?? '');
+  const [editorKey, setEditorKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const guard = useFormGuard({ mode, date, duration, startsAt, endsAt, content }, (saved) => {
+    setMode(saved.mode);
+    setDate(saved.date);
+    setDuration(saved.duration);
+    setStartsAt(saved.startsAt);
+    setEndsAt(saved.endsAt);
+    setContent(saved.content);
+    setEditorKey((key) => key + 1);
+  });
 
   async function onFormSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -43,6 +59,7 @@ export function SessionForm({
     };
     try {
       await onSubmit(value);
+      guard.markSaved();
     } catch (caught: unknown) {
       setError(
         caught instanceof ApiError
@@ -62,7 +79,12 @@ export function SessionForm({
       <div className="form-grid flat sized">
         <label className="field-medium">
           Datum
-          <input name="date" type="date" defaultValue={initial?.date ?? todayInBerlin()} />
+          <input
+            name="date"
+            type="date"
+            value={date}
+            onChange={(event) => setDate(event.target.value)}
+          />
         </label>
         <fieldset className="field-full timing">
           <legend>Zeit</legend>
@@ -97,7 +119,8 @@ export function SessionForm({
               min={1}
               max={SESSION_DURATION_MAX}
               step={1}
-              defaultValue={initial?.durationMinutes ? String(initial.durationMinutes) : ''}
+              value={duration}
+              onChange={(event) => setDuration(event.target.value)}
             />
           </label>
         </div>
@@ -107,7 +130,7 @@ export function SessionForm({
             <input
               name="startsAt"
               type="time"
-              defaultValue={initial?.startsAt ?? ''}
+              value={startsAt}
               onChange={(event) => setStartsAt(event.target.value)}
             />
           </label>
@@ -116,13 +139,15 @@ export function SessionForm({
             <input
               name="endsAt"
               type="time"
-              defaultValue={initial?.endsAt ?? ''}
+              value={endsAt}
               onChange={(event) => setEndsAt(event.target.value)}
             />
           </label>
         </div>
         {hinted !== null ? <p className="field-help field-full">Dauer: {hinted} Minuten.</p> : null}
         <MarkdownEditor
+          key={editorKey}
+          onChange={setContent}
           area="sitzungen"
           className="field-full"
           initial={initial?.content}
@@ -131,7 +156,12 @@ export function SessionForm({
       </div>
       <div className="form-actions">
         {onCancel ? (
-          <button type="button" className="button ghost" onClick={onCancel} disabled={saving}>
+          <button
+            type="button"
+            className="button ghost"
+            onClick={() => void guard.cancel(onCancel)}
+            disabled={saving}
+          >
             Abbrechen
           </button>
         ) : null}

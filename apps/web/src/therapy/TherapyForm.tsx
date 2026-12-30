@@ -6,6 +6,7 @@ import {
   type TherapyPlanWrite,
 } from '@hp/shared';
 import { ApiError } from '../api';
+import { useFormGuard } from '../components/unsaved-changes';
 import { MarkdownEditor } from '../editor/MarkdownEditor';
 
 export function TherapyForm({
@@ -19,8 +20,18 @@ export function TherapyForm({
   onSubmit: (value: TherapyPlanWrite) => Promise<void>;
   onCancel?: () => void;
 }) {
+  const [title, setTitle] = useState(initial?.title ?? '');
+  const [date, setDate] = useState(() => initial?.date ?? todayInBerlin());
+  const [content, setContent] = useState(initial?.content ?? '');
+  const [editorKey, setEditorKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const guard = useFormGuard({ title, date, content }, (saved) => {
+    setTitle(saved.title);
+    setDate(saved.date);
+    setContent(saved.content);
+    setEditorKey((key) => key + 1);
+  });
 
   async function onFormSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -34,6 +45,7 @@ export function TherapyForm({
     };
     try {
       await onSubmit(value);
+      guard.markSaved();
     } catch (caught: unknown) {
       setError(
         caught instanceof ApiError
@@ -51,13 +63,25 @@ export function TherapyForm({
       <div className="form-grid flat">
         <label className="span-2">
           Titel
-          <input name="title" maxLength={THERAPY_TITLE_MAX} defaultValue={initial?.title ?? ''} />
+          <input
+            name="title"
+            maxLength={THERAPY_TITLE_MAX}
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+          />
         </label>
         <label>
           Datum
-          <input name="date" type="date" defaultValue={initial?.date ?? todayInBerlin()} />
+          <input
+            name="date"
+            type="date"
+            value={date}
+            onChange={(event) => setDate(event.target.value)}
+          />
         </label>
         <MarkdownEditor
+          key={editorKey}
+          onChange={setContent}
           area="therapieplaene"
           className="span-2"
           initial={initial?.content}
@@ -66,7 +90,12 @@ export function TherapyForm({
       </div>
       <div className="form-actions">
         {onCancel ? (
-          <button type="button" className="button ghost" onClick={onCancel} disabled={saving}>
+          <button
+            type="button"
+            className="button ghost"
+            onClick={() => void guard.cancel(onCancel)}
+            disabled={saving}
+          >
             Abbrechen
           </button>
         ) : null}

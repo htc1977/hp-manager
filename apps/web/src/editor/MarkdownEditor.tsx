@@ -15,11 +15,13 @@ export function MarkdownEditor({
   initial = '',
   maxLength,
   className,
+  onChange,
 }: {
   area: EditorArea;
   initial?: string;
   maxLength: number;
   className: string;
+  onChange?: (content: string) => void;
 }) {
   const [formats, setFormats] = useState<EditorFormat[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -36,7 +38,14 @@ export function MarkdownEditor({
     return () => controller.abort();
   }, [area]);
 
-  const fallback = <MarkdownFallback initial={initial} maxLength={maxLength} hint={LOAD_ERROR} />;
+  const fallback = (
+    <MarkdownFallback
+      initial={initial}
+      maxLength={maxLength}
+      hint={LOAD_ERROR}
+      onChange={onChange}
+    />
+  );
   const loading = (
     <>
       <input type="hidden" name="content" value={initial} />
@@ -54,7 +63,12 @@ export function MarkdownEditor({
       ) : (
         <EditorBoundary fallback={fallback}>
           <Suspense fallback={loading}>
-            <RichMarkdownEditor initial={initial} formats={formats} maxLength={maxLength} />
+            <RichMarkdownEditor
+              initial={initial}
+              formats={formats}
+              maxLength={maxLength}
+              onChange={onChange}
+            />
           </Suspense>
         </EditorBoundary>
       )}

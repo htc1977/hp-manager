@@ -2,11 +2,14 @@ import { useEffect, useState } from 'react';
 import type { InvoiceDetail, InvoiceSetup } from '@hp/shared';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { ApiError, api } from '../api';
+import { toast } from 'sonner';
+import { useReleaseUnsaved } from '../components/unsaved-changes';
 import { BackButton } from '../components/back-button';
 import { InvoiceForm, type InvoiceDraft } from './InvoiceForm';
 
 export function InvoiceFormPage() {
   const navigate = useNavigate();
+  const release = useReleaseUnsaved();
   const [params] = useSearchParams();
   const initialPatientId = Number(params.get('patientId') ?? '');
   const initialSessionIds = (params.get('sessions') ?? '')
@@ -34,6 +37,8 @@ export function InvoiceFormPage() {
       method: 'POST',
       body: JSON.stringify(invoiceBody(draft)),
     });
+    release();
+    toast.success(`Rechnung ${created.number} ausgestellt.`);
     navigate(`/rechnungen/${created.id}`, { replace: true });
   }
 

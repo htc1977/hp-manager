@@ -71,10 +71,12 @@ export default function RichMarkdownEditor({
   initial,
   formats,
   maxLength,
+  onChange,
 }: {
   initial: string;
   formats: readonly EditorFormat[];
   maxLength: number;
+  onChange?: (content: string) => void;
 }) {
   const [failed, setFailed] = useState(() => !editorSupports(initial));
   const [content, setContent] = useState(initial);
@@ -91,6 +93,7 @@ export default function RichMarkdownEditor({
     return (
       <MarkdownFallback
         initial={content}
+        onChange={onChange}
         maxLength={maxLength}
         hint="Dieser Inhalt enthält Formatierung, die der Editor nicht darstellen kann. Er lässt sich hier als Markdown bearbeiten."
       />
@@ -116,7 +119,9 @@ export default function RichMarkdownEditor({
           onError={() => setFailed(true)}
           onChange={(markdown, initialNormalize) => {
             state.current = changeContent(state.current, markdown, initialNormalize);
-            setContent(contentToSave(state.current));
+            const next = contentToSave(state.current);
+            setContent(next);
+            onChange?.(next);
           }}
         />
         {/* Eine Textarea statt eines versteckten Inputs, damit Zeilenumbrüche erhalten bleiben. */}

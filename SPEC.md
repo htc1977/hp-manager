@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.43 (Stand: 30. Dezember 2026)
+SPEC Version: 0.44 (Stand: 30. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -670,6 +670,8 @@ Links stehen die Maße in einklappbaren Gruppen je Baustein: Adressfeld (bzw. Pa
 
 Ein gemeinsamer Button „Speichern“ übernimmt Format und Maße und ist nur bei Änderungen aktiv. Vor dem Verlassen und vor dem Wechsel der Art mit ungespeicherten Änderungen fragt die Anwendung nach. Der Upload wirkt sofort, Löschen sofort nach der Bestätigung. Passen die Maße nach einem Formatwechsel nicht mehr oder galten bei Brief, Attest, Einverständnis und Rezept noch die Voreinstellungen, setzt die Oberfläche die Voreinstellungen des neuen Formats ein.
 
+„Maße auf Standard zurücksetzen“ gibt es je Art einschließlich Rechnung. Vorher nennt ein Bestätigungsdialog jedes betroffene Maß mit bisherigem und neuem Wert. Nach der Bestätigung stehen im Formular die Voreinstellungen der Art für das gewählte Format, einschließlich Inhaltsbeginn der Folgeseiten, Abständen zum Seitenende und Seitenzahl. Übernehmen Folgeseiten das Briefpapier der ersten Seite, gilt die dafür vorgesehene Voreinstellung (siehe „Folgeseiten ohne eigenes Briefpapier“). Briefpapier, Formatgröße und die Auswahl der aktiven Bausteine bleiben unverändert. Gespeichert wird erst mit „Speichern“. Entsprechen alle angezeigten Maße bereits den Voreinstellungen, ist die Aktion gesperrt. Ohne diese Aktion bleiben gespeicherte Maße unverändert. Bereits erzeugte PDFs bleiben immer unverändert.
+
 **Formatgröße**
 
 Brief, Attest und Einverständnis haben DIN A4, DIN A5 oder Letter. Die Voreinstellung ist DIN A4. Das Rezept hat DIN A5, DIN A6 oder eine eigene Größe aus Höhe und Breite in Millimetern. Die Voreinstellung des Rezepts ist DIN A5. Die eigene Größe liegt zwischen 50 und 420 mm je Kante. Eine ungültige Größe wird abgelehnt. Die nächste erzeugte PDF dieser Art verwendet die gespeicherte Formatgröße. Bereits erzeugte PDFs bleiben unverändert.
@@ -719,7 +721,7 @@ Je Art Brief, Attest, Einverständnis und Rezept sind diese Bausteine einstellba
 
 Das Folgende gilt für alle Arten einschließlich Rechnung. Nutzen Folgeseiten das Briefpapier der ersten Seite, erklärt ein Hinweis an der Folgeseite, dass deren Kopfbereich auch dort steht. Er empfiehlt ein eigenes Briefpapier für Folgeseiten oder einen Inhaltsbeginn unter dem Kopfbereich.
 
-Solange für eine Art noch keine Maße gespeichert sind und Folgeseiten das Briefpapier der ersten Seite nutzen, liegt der voreingestellte Inhaltsbeginn der Folgeseiten mindestens beim Inhaltsbeginn der ersten Seite. Mit eigenem Folgeseiten-Briefpapier oder ohne Briefpapier gilt die bisherige Voreinstellung. Gespeicherte Maße bleiben unverändert; alle vor dieser Fassung angelegten Maße gelten als gespeichert. Beginnt der Inhalt der Folgeseiten bei übernommenem Briefpapier mindestens 10 mm über dem der ersten Seite, erscheint ein Hinweis.
+Solange für eine Art noch keine Maße gespeichert sind und Folgeseiten das Briefpapier der ersten Seite nutzen, liegt der voreingestellte Inhaltsbeginn der Folgeseiten mindestens beim Inhaltsbeginn der ersten Seite. Mit eigenem Folgeseiten-Briefpapier oder ohne Briefpapier gilt die bisherige Voreinstellung. Gespeicherte Maße bleiben unverändert; alle vor dieser Fassung angelegten Maße gelten als gespeichert. Beginnt der Inhalt der Folgeseiten bei übernommenem Briefpapier oberhalb eines festen Schwellwerts, erscheint ein Hinweis. Der Schwellwert ist der voreingestellte obere Abstand der Kopfbausteine (Adressfeld bzw. Patientenblock und Datum, bei Rechnungen Adressfeld und Datenblock) des gewählten Formats: 53 mm auf DIN A4, 38 mm auf DIN A5, 50 mm auf Letter und 33 mm auf DIN A6. Auf eigenen Größen gilt der an das Format angepasste voreingestellte Wert. Sobald der Inhalt den Schwellwert erreicht, entfällt der Hinweis. Der eingestellte Inhaltsbeginn der ersten Seite und die eingestellte Lage der Bausteine spielen keine Rolle. Grafiken des hochgeladenen Briefpapiers werden nicht erkannt.
 
 Die voreingestellte Seitenzahl liegt in einem eigenen Streifen unter dem Inhalt. Der Abstand zum Seitenende ist dafür vergrößert, sodass darunter der bisherige Rand für den Fußbereich frei bleibt. Auf eigenen Formaten unter 100 mm Höhe oder bei zu wenig Platz entfällt der zusätzliche Streifen. Am Feld „Seitenzahl: Abstand oben“ steht, wo die Seitenzahl über oder unter dem Inhalt liegen kann und dass eine Überdeckung von Grafiken oder Text des Briefpapiers nicht geprüft wird. Bei Rechnungen wird auch eine Überdeckung des Inhalts weiterhin nicht abgelehnt. Bereits erzeugte PDFs bleiben unverändert.
 
@@ -739,11 +741,11 @@ Speichern der Formatgröße, der Abstände und Bausteine, Upload und Löschen sc
 
 Eingabefelder, Auswahlfelder und das Wochentags-Raster der Kalenderzeiten einschließlich „geschlossen“ speichern mit einem „Speichern“ je Abschnitt. Das gilt auch für Formatgröße und Maße unter Briefpapier (gemeinsam), für die Schriftfamilie unter Schriften und für den Titel eines gespeicherten Dokuments. Eigenständige Schalter wie Aktiv, Portal-Freigabe, Zeitplan, Versand-Debugmodus und die Schalter unter Administration → Rechnungseinstellungen speichern sofort.
 
-Liegen auf einer Einstellungsseite der Administration, in einer E-Mail-Vorlage, in einer Dokumentvorlage, beim Erzeugen eines Dokuments oder Rezepts, in einem Dokumenttitel oder in einem Formular zum Anlegen oder Ändern von Patienten, Sitzungen, Terminen und Therapieplänen oder zum Ausstellen einer Rechnung ungespeicherte Änderungen, fragt die Anwendung vor dem Verlassen der Seite, vor „Zurück“, vor dem Abbrechen und vor dem Wechsel des Tabs nach. Erst die Bestätigung verwirft die Änderungen. Vorbelegte Werte gelten nicht als Änderung.
+Liegen auf einer Einstellungsseite der Administration, in einer E-Mail-Vorlage, in einer Dokumentvorlage, beim Erzeugen eines Dokuments oder Rezepts, in einem Dokumenttitel, auch vor dem Hochladen, in einer Anamnese-Vorlage, beim Erfassen einer Einwilligung, beim Ändern des Passworts im Profil oder in einem Formular zum Anlegen oder Ändern von Patienten, Sitzungen, Terminen, Therapieplänen, Anamnesen in der Praxis und Benutzern oder zum Ausstellen einer Rechnung ungespeicherte Änderungen, fragt die Anwendung vor dem Verlassen der Seite, vor dem Neuladen, vor „Zurück“, vor dem Abbrechen und vor dem Wechsel des Tabs nach. Der Benutzerdialog fragt ebenso vor dem Schließen über ×, Escape, „Abbrechen“ und einen Klick neben den Dialog. Erst die Bestätigung verwirft die Änderungen, „Hier bleiben“ erhält sie. „Abbrechen“ betrifft nur das eigene Formular. Vorbelegte Werte gelten nicht als Änderung. Der Aktiv-Schalter einer Anamnese-Vorlage lässt ungespeicherte Eingaben im Formular stehen.
 
-„Speichern“ steht unten rechts und ist nur bei Änderungen aktiv. Nach erfolgreichem Speichern oder Anlegen in diesen Formularen, nach dem Erzeugen eines Dokuments oder Rezepts und nach dem Ausstellen einer Rechnung erscheint ohne Rückfrage eine kurze Bestätigung.
+„Speichern“ steht unten rechts und ist nur bei Änderungen aktiv. Nach erfolgreichem Speichern oder Anlegen in diesen Formularen, nach dem Erzeugen eines Dokuments oder Rezepts, nach dem Hochladen eines Dokuments und nach dem Ausstellen einer Rechnung erscheint ohne Rückfrage eine kurze Bestätigung.
 
-Der Anamnese-Bogen bleibt unverändert: Im Portal wird jede Änderung sofort gespeichert, das Formular in der Praxis verhält sich wie in Abschnitt 3.2.
+Im Portal wird jede Änderung eines Anamnese-Bogens sofort gespeichert (Abschnitt 3.2). Dort gibt es keine Rückfrage.
 
 ### 3.16 Navigation und Darstellung
 
@@ -753,7 +755,7 @@ Eine unbekannte Adresse in der Mitarbeiterverwaltung zeigt „Seite nicht gefund
 
 Drop-Flächen haben einen eigenen Button für die Dateiauswahl. Fehlermeldungen an Uhrzeitfeldern werden Hilfstechniken gemeldet und sind mit dem Feld verknüpft.
 
-Ab 1024 Pixel Breite steht die Sidebar mit 260 Pixel Breite links. Darunter ist sie eingeklappt und öffnet sich über einen Menü-Button. Bei 768 Pixel und darunter erscheinen die Listen der Patienten, Sitzungen, Rechnungen, Termine und Kalenderkonflikte als Karten; Filter und Aktionen bleiben erreichbar. Auf schmalen Ansichten rücken Steuerleiste und Legende des Kalenders enger zusammen, die Reihenfolge der Wochennavigation bleibt. Auf sehr breiten Bildschirmen ist der Hauptinhalt auf 1360 Pixel begrenzt und steht mittig.
+Ab 1024 Pixel Breite steht die Sidebar mit 260 Pixel Breite links. Darunter ist sie eingeklappt und öffnet sich über einen Menü-Button. Nach dem Schließen des Menüs, etwa mit Escape oder „Schließen“, liegt der Fokus wieder auf diesem Button. Nach der Auswahl eines Menüpunkts liegt er im Hauptinhalt der neuen Seite. Bei 768 Pixel und darunter erscheinen die Listen der Patienten, Sitzungen, Rechnungen, Termine und Kalenderkonflikte als Karten; Filter und Aktionen bleiben erreichbar. Ebenso erscheinen dort die Positionen einer Rechnung als Karten, die Text, Menge, Einzelpreis, USt. und Netto jeweils mit Beschriftung zeigen. Die Rechnungs-PDF bleibt davon unberührt. Auf schmalen Ansichten rücken Steuerleiste und Legende des Kalenders enger zusammen, die Reihenfolge der Wochennavigation bleibt. Auf sehr breiten Bildschirmen ist der Hauptinhalt auf 1360 Pixel begrenzt und steht mittig.
 
 **Seitenaufbau**
 
@@ -800,6 +802,12 @@ Jeder Bestätigungsdialog hat eine Frage als Titel, nennt das betroffene Objekt 
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.44 – 30. Dezember 2026
+
+- Der Schutz vor ungespeicherten Änderungen gilt auch für Anamnese-Vorlagen, Anamnesen in der Praxis, Einwilligungen, den Titel vor dem Hochladen, den Benutzerdialog und das Ändern des Passworts. Das sofortige Speichern der Anamnese im Portal bleibt unverändert.
+- Rechnungspositionen erscheinen bis 768 Pixel als Karten. Nach dem Schließen des Menüs liegt der Fokus auf dem Menü-Button, nach einer Auswahl im Inhalt.
+- Unter Briefpapier lassen sich die Maße je Art nach einer Bestätigung auf die Voreinstellungen zurücksetzen. Der Hinweis zum Inhaltsbeginn der Folgeseiten richtet sich nach einem festen Schwellwert je Format.
 
 ### 0.43 – 30. Dezember 2026
 

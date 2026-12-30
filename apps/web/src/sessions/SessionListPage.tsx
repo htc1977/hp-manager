@@ -156,8 +156,8 @@ export function SessionListPage() {
       </div>
       {error ? <p className="banner error">{error}</p> : null}
       {error && !data ? null : (
-        <div className="table-wrap">
-          <table className="data">
+        <div className="table-wrap cards">
+          <table className="data cards">
             <thead>
               <tr>
                 {canIssue ? <th>Auswahl</th> : null}
@@ -172,7 +172,7 @@ export function SessionListPage() {
               {(data?.items ?? []).map((session) => (
                 <tr key={session.id}>
                   {canIssue ? (
-                    <td>
+                    <td className="card-select" data-label="Auswahl">
                       {session.billingStatus === 'unbilled' ? (
                         <input
                           type="checkbox"
@@ -189,7 +189,7 @@ export function SessionListPage() {
                       ) : null}
                     </td>
                   ) : null}
-                  <td>
+                  <td className="card-title">
                     <Link
                       className="row-link"
                       to={`/patienten/${session.patientId}/sitzungen/${session.id}`}
@@ -197,14 +197,16 @@ export function SessionListPage() {
                       {formatGermanDate(session.date)}
                     </Link>
                   </td>
-                  <td>
+                  <td data-label="Patient">
                     <Link className="row-link" to={`/patienten/${session.patientId}`}>
                       {session.patientName}
                     </Link>
                   </td>
-                  <td className="nowrap">{formatSessionTiming(session)}</td>
+                  <td className="nowrap" data-label="Zeit">
+                    {formatSessionTiming(session)}
+                  </td>
                   <td className="excerpt excerpt-lines">{session.excerpt}</td>
-                  <td>
+                  <td data-label="Abrechnung">
                     <SessionBillingSwitch
                       id={session.id}
                       billed={session.billingStatus === 'billed'}

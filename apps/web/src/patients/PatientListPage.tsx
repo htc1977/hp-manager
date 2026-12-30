@@ -99,8 +99,8 @@ export function PatientListPage() {
       </div>
       {error ? <p className="banner error">{error}</p> : null}
       {error && !data ? null : (
-        <div className="table-wrap">
-          <table className="data">
+        <div className="table-wrap cards">
+          <table className="data cards">
             <thead>
               <tr>
                 <th>Name</th>
@@ -113,7 +113,7 @@ export function PatientListPage() {
             <tbody>
               {(data?.items ?? []).map((patient) => (
                 <tr key={patient.id}>
-                  <td>
+                  <td className="card-title">
                     <Link className="row-link" to={`/patienten/${patient.id}`}>
                       {patient.name}
                     </Link>
@@ -121,10 +121,10 @@ export function PatientListPage() {
                       <span className="muted"> · Löschung vorgemerkt</span>
                     ) : null}
                   </td>
-                  <td>{patient.email}</td>
-                  <td>{patient.city}</td>
-                  <td>{formatGermanDate(patient.birthDate)}</td>
-                  <td>
+                  <td data-label="E-Mail">{patient.email}</td>
+                  <td data-label="Ort">{patient.city}</td>
+                  <td data-label="Geburtsdatum">{formatGermanDate(patient.birthDate)}</td>
+                  <td data-label="Aktiv">
                     <PatientActiveSwitch
                       id={patient.id}
                       name={patient.name}

@@ -192,8 +192,8 @@ export function InvoiceListPage() {
               {summary.note ? <span className="muted"> ({summary.note})</span> : null}
             </span>
           </p>
-          <div className="table-wrap">
-            <table className="data dense">
+          <div className="table-wrap cards">
+            <table className="data dense cards">
               <thead>
                 <tr>
                   <th className="nowrap">Nummer</th>
@@ -213,26 +213,36 @@ export function InvoiceListPage() {
                   const reminded = reminderBadge(item);
                   return (
                     <tr key={item.id} className={overdue ? 'is-overdue' : undefined}>
-                      <td className={item.number.length > 16 ? 'wrap-long' : 'nowrap'}>
+                      <td
+                        className={
+                          item.number.length > 16 ? 'card-title wrap-long' : 'card-title nowrap'
+                        }
+                      >
                         <Link to={`/rechnungen/${item.id}`}>{item.number}</Link>
                       </td>
-                      <td className="nowrap">{formatGermanDate(item.issuedOn)}</td>
-                      <td className="nowrap">
+                      <td className="nowrap" data-label="Datum">
+                        {formatGermanDate(item.issuedOn)}
+                      </td>
+                      <td className="nowrap" data-label="Fällig">
                         {item.cancellationStatus === 'cancellation'
                           ? '—'
                           : formatGermanDate(item.dueOn)}
                       </td>
-                      <td className="truncate" title={item.patientName}>
+                      <td className="truncate" data-label="Patient" title={item.patientName}>
                         <Link to={`/patienten/${item.patientId}`}>{item.patientName}</Link>
                       </td>
-                      <td className="truncate" title={item.title}>
+                      <td className="truncate" data-label="Titel" title={item.title}>
                         {item.title}
                       </td>
-                      <td className="num">{formatMoney(item.grossAmount)}</td>
-                      <td>
+                      <td className="num" data-label="Betrag">
+                        {formatMoney(item.grossAmount)}
+                      </td>
+                      <td data-label="Zahlung">
                         <InvoiceBadge badge={listPaymentBadge(item)} />
                       </td>
-                      <td>{reminded ? <InvoiceBadge badge={reminded} /> : '—'}</td>
+                      <td data-label="Erinnerung">
+                        {reminded ? <InvoiceBadge badge={reminded} /> : '—'}
+                      </td>
                     </tr>
                   );
                 })}

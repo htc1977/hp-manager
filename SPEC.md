@@ -83,7 +83,7 @@ Optional: Telefon, Anrede, Notizen. Einwilligungen stehen in Abschnitt 3.7.
 
 Die Liste filtert standardmäßig auf aktive Patienten. Die Suche trifft einen Teil des Namens oder der E-Mail, ohne Groß- und Kleinschreibung. Eine Seite enthält 30 Zeilen.
 
-Die Detailseite zeigt Kopfzeile mit Name, Aktiv-Schalter und den Hinweis zur vorgemerkten Löschung. Darunter stehen Tabs in dieser Reihenfolge: Stammdaten und Kennzahlen, Termine, Sitzungen, Anamnesen, Therapiepläne, Rezepte, Dokumente, Einwilligungen und Patientenportal, Änderungen und Aktenzugriff. Der aktive Tab steht in der URL. Der Anker `#sitzungen` öffnet den Tab Sitzungen. Unterseiten eines Patienten zeigen in der Pfadnavigation seinen Namen und führen zurück in den passenden Tab: Sitzungen, Anamnesen, Therapiepläne, Dokumente, bei Rezepten Rezepte und beim Anlegen eines Termins aus der Akte Termine. Im Tab Dokumente stehen zuerst die vorhandenen Dokumente, darunter die Erstellung aus einer Vorlage und darunter der Upload. Die Kennzahlen sind: offene Rechnungen, letzte Sitzung, nächster Termin. Offene Rechnungen zählen Rechnungen dieses Patienten mit Zahlungsstatus offen. Ohne solche Rechnung ist der Wert 0. Die letzte Sitzung ist das Datum der neuesten Sitzungsnotiz und bleibt leer, solange keine Sitzung existiert. Der nächste Termin ist der früheste Beginn ab jetzt. Bei einem extern geänderten Termin zählt die vorgeschlagene Zeit, sonst der bestätigte Beginn. Extern gelöschte und abgesagte Termine zählen nicht. Die Kennzahl bleibt leer, wenn kein solcher Termin existiert.
+Die Detailseite zeigt Kopfzeile mit Name, Aktiv-Schalter und den Hinweis zur vorgemerkten Löschung. Darunter stehen Tabs in dieser Reihenfolge: Stammdaten und Kennzahlen, Termine, Sitzungen, Anamnesen, Therapiepläne, Rezepte, Dokumente, Einwilligungen und Patientenportal, Änderungen und Aktenzugriff. Die Tabs stehen in einer einzigen, bei Platzmangel waagerecht verschiebbaren Leiste; der aktive Tab ist immer sichtbar. Der aktive Tab steht in der URL. Der Anker `#sitzungen` öffnet den Tab Sitzungen. Unterseiten eines Patienten zeigen in der Pfadnavigation seinen Namen und führen zurück in den passenden Tab: Sitzungen, Anamnesen, Therapiepläne, Dokumente, bei Rezepten Rezepte und beim Anlegen eines Termins aus der Akte Termine. Im Tab Dokumente stehen zuerst die vorhandenen Dokumente, darunter die Erstellung aus einer Vorlage und darunter der Upload. Die Kennzahlen sind: offene Rechnungen, letzte Sitzung, nächster Termin. Offene Rechnungen zählen Rechnungen dieses Patienten mit Zahlungsstatus offen. Ohne solche Rechnung ist der Wert 0. Die letzte Sitzung ist das Datum der neuesten Sitzungsnotiz und bleibt leer, solange keine Sitzung existiert. Der nächste Termin ist der früheste Beginn ab jetzt. Bei einem extern geänderten Termin zählt die vorgeschlagene Zeit, sonst der bestätigte Beginn. Extern gelöschte und abgesagte Termine zählen nicht. Die Kennzahl bleibt leer, wenn kein solcher Termin existiert.
 
 Jede Änderung schreibt ein AuditEvent mit dem Anzeigenamen der Sitzung als Akteur und dem Zeitpunkt. Der Verlauf steht auf der Detailseite.
 
@@ -533,7 +533,7 @@ Der Name hat 1 bis 80 Zeichen. Der Seed-Name ist „Praxisverwaltung“. Er ersc
 
 **Praxis-Logo**
 
-Das Logo liegt unter `/data/branding/` als SVG, PNG oder WebP, höchstens 1 MB. Ein SVG darf kein Skript enthalten. Die Datei ersetzt das bisherige Logo. Das Original bleibt erhalten. Es erscheint in der Sidebar, auf der Login-Seite, im Patientenportal, in den Mails und auf dem Briefbogen der Rechnung. Für Mails entsteht eine PNG-Fassung, eingebettet ohne externes Nachladen. In der Sidebar steht es zentriert und proportional skaliert, bis etwa 150 bis 200 Pixel hoch, ohne die Navigation zu verdrängen. Auf der Login-Seite steht es zentriert und proportional, bis etwa 200 bis 300 Pixel hoch. Ein breites Logo nutzt die verfügbare Breite und bleibt dabei unverzerrt. Auf schmalen Ansichten bleibt es erkennbar, die Navigation bleibt bedienbar. Fehlt das Logo, bleibt die bisherige Textmarke in ihrer bisherigen Größe. Entfernen stellt diesen Stand wieder her. Die Anzeigegröße ändert die App-Icons nicht. Name und Logo sind ohne Sitzung lesbar, damit die Login-Seite sie zeigt. Der Upload und das Entfernen schreiben ein AuditEvent.
+Das Logo liegt unter `/data/branding/` als SVG, PNG oder WebP, höchstens 1 MB. Ein SVG darf kein Skript enthalten. Die Datei ersetzt das bisherige Logo. Das Original bleibt erhalten. Es erscheint in der Sidebar, auf der Login-Seite, im Patientenportal, in den Mails und auf dem Briefbogen der Rechnung. Für Mails entsteht eine PNG-Fassung, eingebettet ohne externes Nachladen. In der Sidebar steht es zentriert und proportional skaliert, im kompakten Kopfbereich bis etwa 100 Pixel hoch, ohne die Navigation zu verdrängen. Auf der Login-Seite steht es zentriert und proportional, bis etwa 200 bis 300 Pixel hoch. Ein breites Logo nutzt die verfügbare Breite und bleibt dabei unverzerrt. Auf schmalen Ansichten bleibt es erkennbar, die Navigation bleibt bedienbar. Fehlt das Logo, bleibt die bisherige Textmarke in ihrer bisherigen Größe. Entfernen stellt diesen Stand wieder her. Die Anzeigegröße ändert die App-Icons nicht. Name und Logo sind ohne Sitzung lesbar, damit die Login-Seite sie zeigt. Der Upload und das Entfernen schreiben ein AuditEvent.
 
 **App-Icon**
 
@@ -677,6 +677,8 @@ Eine unbekannte Adresse in der Mitarbeiterverwaltung zeigt „Seite nicht gefund
 
 Drop-Flächen haben einen eigenen Button für die Dateiauswahl. Fehlermeldungen an Uhrzeitfeldern werden Hilfstechniken gemeldet und sind mit dem Feld verknüpft.
 
+Ab 1024 Pixel Breite steht die Sidebar mit 260 Pixel Breite links. Darunter ist sie eingeklappt und öffnet sich über einen Menü-Button. Bei 768 Pixel und darunter erscheinen die Listen der Patienten, Sitzungen und Rechnungen als Karten; Filter und Aktionen bleiben erreichbar. Auf schmalen Ansichten rücken Steuerleiste und Legende des Kalenders enger zusammen, die Reihenfolge der Wochennavigation bleibt.
+
 ---
 
 ## 4. Technischer Stack (übernommen aus OIM)
@@ -707,6 +709,7 @@ Drop-Flächen haben einen eigenen Button für die Dateiauswahl. Fehlermeldungen 
 
 - Jede Seite hat einen eigenen Browser-Titel ohne Patientennamen. Die Pfadnavigation unterhalb eines Patienten nennt seinen Namen und führt in den passenden Tab.
 - Die Navigation hat einen Sprunglink zum Inhalt, klappt Administration passend zur geöffneten Seite auf und heißt dort „Termineinstellungen“ und „Rechnungseinstellungen“. Unbekannte Adressen zeigen „Seite nicht gefunden“.
+- Die Sidebar ist schmaler und wird unter 1024 Pixel zum Menü. Patienten-Tabs stehen einzeilig. Listen erscheinen bis 768 Pixel als Karten, die Kalenderleiste wird kompakter.
 
 ### 0.36 – 30. Dezember 2026
 

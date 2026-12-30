@@ -79,3 +79,6 @@ export type AdminNavChoice = { pathname: string; open: boolean } | null;
 export function adminNavOpen(pathname: string, choice: AdminNavChoice): boolean {
   return choice?.pathname === pathname ? choice.open : isAdminPath(pathname);
 }
+
+/** Unterhalb von 1024 px wird die Sidebar zum einklappbaren Menü. */
+export const DRAWER_QUERY = '(width < 1024px)';

@@ -1,4 +1,9 @@
-import { sessionBillingLabel, type SessionAuditChange, type SessionAuditValue } from '@hp/shared';
+import {
+  sessionBillingLabel,
+  type SessionAuditChange,
+  type SessionAuditValue,
+  type SessionDetail,
+} from '@hp/shared';
 import { formatGermanDate } from '../patients/format';
 
 const fieldOrder = [
@@ -36,20 +41,50 @@ export function formatSessionTiming(session: {
   return '—';
 }
 
-export function sessionAuditLines(event: SessionAuditChange): string[] {
-  if (!event.before && event.after) return ['Sitzung angelegt'];
-  if (event.before && !event.after) return ['Sitzung gelöscht'];
+export const SELECTION_HINT = 'Zuerst eine oder mehrere Sitzungen eines Patienten auswählen';
+
+export function newInvoicePath(patientId: number, sessionIds: readonly number[]): string {
+  return `/rechnungen/neu?patientId=${patientId}&sessions=${sessionIds.join(',')}`;
+}
+
+/** Weg zur Rechnungserstellung aus einer offenen Sitzung. */
+export function sessionInvoicePath(
+  session: Pick<SessionDetail, 'id' | 'patientId' | 'billingStatus' | 'invoice'>,
+  canIssue: boolean,
+): string | null {
+  if (!canIssue || session.billingStatus !== 'unbilled' || session.invoice) return null;
+  return newInvoicePath(session.patientId, [session.id]);
+}
+
+export type SessionAuditLine = {
+  text: string;
+  /** Folgt auf `text`, danach `suffix`. */
+  invoice?: { number: string; id: number | null };
+  suffix?: string;
+};
+
+export function sessionAuditLines(event: SessionAuditChange): SessionAuditLine[] {
+  if (!event.before && event.after) return [{ text: 'Sitzung angelegt' }];
+  if (event.before && !event.after) return [{ text: 'Sitzung gelöscht' }];
   const present = new Set([...Object.keys(event.before ?? {}), ...Object.keys(event.after ?? {})]);
   const lines = fieldOrder
     .filter((key) => present.has(key))
-    .map((key) => {
-      if (key === 'content') return 'Inhalt geändert';
+    .map((key): SessionAuditLine => {
+      if (key === 'content') return { text: 'Inhalt geändert' };
       if (key === 'invoiceNumber') {
-        return `Rechnung ${showField(key, event.before?.[key])} storniert`;
+        const issued = event.after?.[key];
+        const number = showField(key, issued ?? event.before?.[key]);
+        return {
+          text: issued ? 'Abgerechnet mit Rechnung ' : 'Rechnung ',
+          invoice: { number, id: event.invoiceId ?? null },
+          suffix: issued ? '' : ' storniert',
+        };
       }
-      return `${fieldLabels[key]}: ${showField(key, event.before?.[key])} → ${showField(key, event.after?.[key])}`;
+      return {
+        text: `${fieldLabels[key]}: ${showField(key, event.before?.[key])} → ${showField(key, event.after?.[key])}`,
+      };
     });
-  return lines.length > 0 ? lines : ['Änderung'];
+  return lines.length > 0 ? lines : [{ text: 'Änderung' }];
 }
 
 function showField(key: string, value: SessionAuditValue | undefined): string {

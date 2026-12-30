@@ -281,6 +281,37 @@ describe('Patienten', { concurrency: 1 }, () => {
     assert.equal(options.filter((item) => item.name.startsWith(marker)).length, 31);
   });
 
+  it('sortiert über den gesamten Bestand', async () => {
+    const cookie = await adminCookie();
+    for (let index = 1; index <= 31; index += 1) {
+      const number = String(index).padStart(2, '0');
+      const response = await send(
+        '/api/patients',
+        cookie,
+        'POST',
+        patientBody({
+          name: `Sortierfall ${number}`,
+          email: `sortier-${number}@praxis.test`,
+          city: index === 31 ? 'Aachen' : 'Ulm',
+          birthDate: `1980-01-${number}`,
+        }),
+      );
+      assert.equal(response.status, 201);
+    }
+    const get = (query: string) =>
+      fetch(`${base}/api/patients?q=Sortierfall&${query}`, { headers: { cookie: pair(cookie) } });
+    const first = async (query: string) =>
+      ((await (await get(query)).json()) as PatientListResponse).items[0]?.name;
+    assert.equal(await first('sort=name&dir=desc'), 'Sortierfall 31');
+    assert.equal(await first('sort=name&dir=desc&page=2'), 'Sortierfall 01');
+    assert.equal(await first('sort=birthDate&dir=desc'), 'Sortierfall 31');
+    assert.equal(await first('sort=email&dir=desc'), 'Sortierfall 31');
+    assert.equal(await first('sort=city&dir=asc'), 'Sortierfall 31');
+    assert.equal(await first('sort=city&dir=desc'), 'Sortierfall 01');
+    assert.equal((await get('sort=notes')).status, 400);
+    assert.equal((await get('sort=name&dir=up')).status, 400);
+  });
+
   it('lässt hartes Löschen nicht zu', async () => {
     const cookie = await adminCookie();
     const created = (await (

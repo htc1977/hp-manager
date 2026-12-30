@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
   CANCELLATION_STATUSES,
+  INVOICE_SORT,
+  type InvoiceSortKey,
   PAYMENT_STATUSES,
   REMINDER_STATUSES,
   canIssueInvoices,
@@ -10,10 +12,13 @@ import {
   type InvoiceStatusFilter,
   type ReminderStatus,
 } from '@hp/shared';
-import { Link, useSearchParams } from 'react-router';
+import { Link } from 'react-router';
 import { ApiError, api } from '../api';
 import { useAuth } from '../auth/auth-context';
-import { isCompleteDate, isOrderedRange } from '../date-filter';
+import { CardSort, LinkRow, ListLoading, Pager, SortHeader } from '../components/list-controls';
+import { fallbackPage, readChoice, withSort, type SortOption } from '../components/list-state';
+import { useDateParam, useListParams, useParamInput } from '../components/use-list-params';
+import { isOrderedRange } from '../date-filter';
 import { formatGermanDate } from '../patients/format';
 import { formatMoney } from './format';
 import { InvoiceBadge } from './InvoiceBadge';
@@ -25,42 +30,57 @@ import {
   reminderBadge,
 } from './invoice-status';
 
+const DEFAULTS = { payment: 'all', reminder: 'all' };
+const REMINDERS: readonly (ReminderStatus | 'all')[] = [
+  'all',
+  ...REMINDER_STATUSES.map((item) => item.key),
+];
+const BY_NUMBER: SortOption<InvoiceSortKey> = { key: 'number', label: 'Nummer', first: 'desc' };
+const BY_DATE: SortOption<InvoiceSortKey> = { key: 'date', label: 'Datum', first: 'desc' };
+const BY_AMOUNT: SortOption<InvoiceSortKey> = { key: 'amount', label: 'Betrag', first: 'desc' };
+
 export function InvoiceListPage() {
   const { user } = useAuth();
-  const [params, setParams] = useSearchParams();
+  const { params, update, page, setPage, sort, setSort } = useListParams(INVOICE_SORT, DEFAULTS);
   const patientId = params.get('patientId') ?? '';
-  const [q, setQ] = useState(params.get('q') ?? '');
+  const q = params.get('q') ?? '';
+  const search = useParamInput(q, (next) => update({ q: next }));
   const requested = params.get('payment');
-  const [payment, setPayment] = useState<InvoiceStatusFilter | 'all'>(
-    isInvoiceStatusFilter(requested) ? requested : 'all',
-  );
-  const [reminder, setReminder] = useState<ReminderStatus | 'all'>('all');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
-  const [page, setPage] = useState(1);
+  const payment: InvoiceStatusFilter | 'all' = isInvoiceStatusFilter(requested) ? requested : 'all';
+  const reminder = readChoice(params, 'reminder', REMINDERS, 'all');
+  const fromField = useDateParam(params, 'from', update);
+  const toField = useDateParam(params, 'to', update);
+  const from = fromField.value;
+  const to = toField.value;
   const [data, setData] = useState<InvoiceListResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const canIssue = user ? canIssueInvoices(user.role) : false;
   const today = todayInBerlin();
 
+  const query = withSort(new URLSearchParams({ page: String(page) }), sort);
+  if (patientId) query.set('patientId', patientId);
+  if (q.trim()) query.set('q', q.trim());
+  if (payment !== 'all') query.set('payment', payment);
+  if (reminder !== 'all') query.set('reminder', reminder);
+  if (from) query.set('from', from);
+  if (to) query.set('to', to);
+  const path = `/api/invoices?${query}`;
+  const ordered = isOrderedRange(from, to);
+
   useEffect(() => {
-    if (!isCompleteDate(from) || !isCompleteDate(to)) return;
-    if (!isOrderedRange(from, to)) {
+    if (!ordered) {
       setData(null);
       setError('Der Zeitraum ist ungültig.');
       return;
     }
     const controller = new AbortController();
     setError(null);
-    const query = new URLSearchParams({ page: String(page) });
-    if (patientId) query.set('patientId', patientId);
-    if (q.trim()) query.set('q', q.trim());
-    if (payment !== 'all') query.set('payment', payment);
-    if (reminder !== 'all') query.set('reminder', reminder);
-    if (from) query.set('from', from);
-    if (to) query.set('to', to);
-    api<InvoiceListResponse>(`/api/invoices?${query}`, { signal: controller.signal })
-      .then(setData)
+    api<InvoiceListResponse>(path, { signal: controller.signal })
+      .then((result) => {
+        const last = fallbackPage(result);
+        if (last !== null) setPage(last);
+        else setData(result);
+      })
       .catch((caught: unknown) => {
         if (caught instanceof DOMException && caught.name === 'AbortError') return;
         setData(null);
@@ -69,20 +89,16 @@ export function InvoiceListPage() {
         );
       });
     return () => controller.abort();
-  }, [page, patientId, q, payment, reminder, from, to]);
+  }, [path, ordered]);
 
-  const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
-  const filtered = hasActiveFilters({ patientId, q, payment, reminder, from, to });
+  const filtered = hasActiveFilters({ patientId, q: search.input, payment, reminder, from, to });
   const summary = data ? listSummary(data) : null;
 
   function resetFilters() {
-    setQ('');
-    setPayment('all');
-    setReminder('all');
-    setFrom('');
-    setTo('');
-    setPage(1);
-    setParams(new URLSearchParams(), { replace: true });
+    search.reset();
+    fromField.reset();
+    toField.reset();
+    update({ patientId: '', q: '', payment: '', reminder: '', from: '', to: '' });
   }
 
   return (
@@ -104,27 +120,13 @@ export function InvoiceListPage() {
           <input
             type="search"
             placeholder="Nummer oder Patient"
-            value={q}
-            onChange={(event) => {
-              setQ(event.target.value);
-              setPage(1);
-            }}
+            value={search.input}
+            onChange={(event) => search.change(event.target.value)}
           />
         </label>
         <label className="field">
           Zahlung
-          <select
-            value={payment}
-            onChange={(event) => {
-              const next = event.target.value as InvoiceStatusFilter | 'all';
-              setPayment(next);
-              setPage(1);
-              const copy = new URLSearchParams(params);
-              if (next === 'all') copy.delete('payment');
-              else copy.set('payment', next);
-              setParams(copy, { replace: true });
-            }}
-          >
+          <select value={payment} onChange={(event) => update({ payment: event.target.value })}>
             <option value="all">Alle</option>
             {[...PAYMENT_STATUSES, ...CANCELLATION_STATUSES].map((item) => (
               <option key={item.key} value={item.key}>
@@ -135,13 +137,7 @@ export function InvoiceListPage() {
         </label>
         <label className="field">
           Erinnerung
-          <select
-            value={reminder}
-            onChange={(event) => {
-              setReminder(event.target.value as ReminderStatus | 'all');
-              setPage(1);
-            }}
-          >
+          <select value={reminder} onChange={(event) => update({ reminder: event.target.value })}>
             <option value="all">Alle</option>
             {REMINDER_STATUSES.map((item) => (
               <option key={item.key} value={item.key}>
@@ -154,24 +150,19 @@ export function InvoiceListPage() {
           Von
           <input
             type="date"
-            value={from}
-            onChange={(event) => {
-              setFrom(event.target.value);
-              setPage(1);
-            }}
+            value={fromField.input}
+            onChange={(event) => fromField.change(event.target.value)}
           />
         </label>
         <label className="field">
           Bis
           <input
             type="date"
-            value={to}
-            onChange={(event) => {
-              setTo(event.target.value);
-              setPage(1);
-            }}
+            value={toField.input}
+            onChange={(event) => toField.change(event.target.value)}
           />
         </label>
+        <CardSort options={[BY_DATE, BY_NUMBER, BY_AMOUNT]} sort={sort} onSort={setSort} />
         {filtered ? (
           <button type="button" className="button ghost" onClick={resetFilters}>
             Filter zurücksetzen
@@ -179,7 +170,7 @@ export function InvoiceListPage() {
         ) : null}
       </div>
       {error ? <p className="banner error">{error}</p> : null}
-      {!data && !error ? <p>Rechnungen werden geladen …</p> : null}
+      {!data && !error ? <ListLoading>Rechnungen werden geladen …</ListLoading> : null}
       {!error && data && data.items.length === 0 ? (
         <p className="muted">Keine Rechnungen in dieser Auswahl.</p>
       ) : null}
@@ -193,15 +184,15 @@ export function InvoiceListPage() {
             </span>
           </p>
           <div className="table-wrap cards">
-            <table className="data dense cards">
+            <table className="data dense cards list">
               <thead>
                 <tr>
-                  <th className="nowrap">Nummer</th>
-                  <th className="nowrap">Datum</th>
+                  <SortHeader className="nowrap" option={BY_NUMBER} sort={sort} onSort={setSort} />
+                  <SortHeader className="nowrap" option={BY_DATE} sort={sort} onSort={setSort} />
                   <th className="nowrap">Fällig</th>
                   <th>Patient</th>
                   <th>Titel</th>
-                  <th className="num">Betrag</th>
+                  <SortHeader className="num" option={BY_AMOUNT} sort={sort} onSort={setSort} />
                   <th>Zahlung</th>
                   <th>Erinnerung</th>
                 </tr>
@@ -212,13 +203,19 @@ export function InvoiceListPage() {
                     !item.cancellationStatus && item.paymentStatus === 'open' && item.dueOn < today;
                   const reminded = reminderBadge(item);
                   return (
-                    <tr key={item.id} className={overdue ? 'is-overdue' : undefined}>
+                    <LinkRow
+                      key={item.id}
+                      to={`/rechnungen/${item.id}`}
+                      className={overdue ? 'is-overdue' : undefined}
+                    >
                       <td
                         className={
                           item.number.length > 16 ? 'card-title wrap-long' : 'card-title nowrap'
                         }
                       >
-                        <Link to={`/rechnungen/${item.id}`}>{item.number}</Link>
+                        <Link className="row-link" to={`/rechnungen/${item.id}`}>
+                          {item.number}
+                        </Link>
                       </td>
                       <td className="nowrap" data-label="Datum">
                         {formatGermanDate(item.issuedOn)}
@@ -229,7 +226,9 @@ export function InvoiceListPage() {
                           : formatGermanDate(item.dueOn)}
                       </td>
                       <td className="truncate" data-label="Patient" title={item.patientName}>
-                        <Link to={`/patienten/${item.patientId}`}>{item.patientName}</Link>
+                        <Link className="row-link" to={`/patienten/${item.patientId}`}>
+                          {item.patientName}
+                        </Link>
                       </td>
                       <td className="truncate" data-label="Titel" title={item.title}>
                         {item.title}
@@ -243,7 +242,7 @@ export function InvoiceListPage() {
                       <td data-label="Erinnerung">
                         {reminded ? <InvoiceBadge badge={reminded} /> : '—'}
                       </td>
-                    </tr>
+                    </LinkRow>
                   );
                 })}
               </tbody>
@@ -251,28 +250,8 @@ export function InvoiceListPage() {
           </div>
         </div>
       ) : null}
-      {data && data.total > data.pageSize ? (
-        <div className="pager">
-          <button
-            type="button"
-            className="button ghost"
-            disabled={page <= 1}
-            onClick={() => setPage((current) => current - 1)}
-          >
-            Zurück
-          </button>
-          <p>
-            Seite {page} von {pages}
-          </p>
-          <button
-            type="button"
-            className="button ghost"
-            disabled={page >= pages}
-            onClick={() => setPage((current) => current + 1)}
-          >
-            Weiter
-          </button>
-        </div>
+      {data ? (
+        <Pager page={page} total={data.total} pageSize={data.pageSize} onPage={setPage} />
       ) : null}
     </section>
   );

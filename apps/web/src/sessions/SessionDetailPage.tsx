@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import type { SessionDetail, SessionWrite } from '@hp/shared';
+import { canIssueInvoices, type SessionDetail, type SessionWrite } from '@hp/shared';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { ApiError, api } from '../api';
 import { toast } from 'sonner';
+import { useAuth } from '../auth/auth-context';
 import { BackButton } from '../components/back-button';
 import { patientTabPath } from '../patients/tabs';
 import { useConfirm } from '../components/confirm-dialog';
@@ -10,12 +11,13 @@ import { formatGermanDate, formatGermanTimestamp } from '../patients/format';
 import { SessionBillingSwitch } from './SessionBillingSwitch';
 import { SessionForm } from './SessionForm';
 import { SessionMarkdown } from './SessionMarkdown';
-import { formatSessionTiming, sessionAuditLines } from './format';
+import { formatSessionTiming, sessionAuditLines, sessionInvoicePath } from './format';
 
 export function SessionDetailPage() {
   const { id, sessionId } = useParams();
   const navigate = useNavigate();
   const confirm = useConfirm();
+  const { user } = useAuth();
   const [session, setSession] = useState<SessionDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -70,6 +72,10 @@ export function SessionDetailPage() {
     return <Navigate to={`/patienten/${session.patientId}/sitzungen/${session.id}`} replace />;
   }
 
+  const invoicePath = session
+    ? sessionInvoicePath(session, user ? canIssueInvoices(user.role) : false)
+    : null;
+
   return (
     <section className="page">
       <header className="page-head">
@@ -91,6 +97,12 @@ export function SessionDetailPage() {
             </p>
             <h1>{session ? formatGermanDate(session.date) : 'Sitzung'}</h1>
             {session ? <p className="muted">{formatSessionTiming(session)}</p> : null}
+            {session?.invoice ? (
+              <p className="crumb">
+                Rechnung{' '}
+                <Link to={`/rechnungen/${session.invoice.id}`}>{session.invoice.number}</Link>
+              </p>
+            ) : null}
           </div>
         </div>
         {session ? (
@@ -121,6 +133,11 @@ export function SessionDetailPage() {
             <button type="button" className="button danger-ghost" onClick={() => void onDelete()}>
               Löschen
             </button>
+            {invoicePath ? (
+              <Link className="button ghost" to={invoicePath}>
+                Rechnung erstellen
+              </Link>
+            ) : null}
             <button type="button" className="button" onClick={() => setEditing(true)}>
               Bearbeiten
             </button>
@@ -137,7 +154,17 @@ export function SessionDetailPage() {
                     <span className="muted"> · {formatGermanTimestamp(event.at)}</span>
                   </p>
                   {sessionAuditLines(event).map((line, index) => (
-                    <p key={`${event.id}-${index}`}>{line}</p>
+                    <p key={`${event.id}-${index}`}>
+                      {line.text}
+                      {line.invoice ? (
+                        line.invoice.id === null ? (
+                          line.invoice.number
+                        ) : (
+                          <Link to={`/rechnungen/${line.invoice.id}`}>{line.invoice.number}</Link>
+                        )
+                      ) : null}
+                      {line.suffix}
+                    </p>
                   ))}
                 </li>
               ))}

@@ -2,6 +2,7 @@ export const SERVICE_NAME = 'hp';
 import type { EditorConfig } from './editor';
 
 export { APP_VERSION } from './app-version';
+export * from './list-sort';
 export {
   DEFAULT_EDITOR_FORMATS,
   DEFAULT_INVOICE_EDITOR_FORMATS,
@@ -451,10 +452,19 @@ export interface SessionListItem {
   endsAt: string | null;
   excerpt: string;
   billingStatus: SessionBillingStatus;
+  /** Rechnung, der die Sitzung zugeordnet ist. */
+  invoice: SessionInvoiceLink | null;
+}
+
+export interface SessionInvoiceLink {
+  id: number;
+  number: string;
 }
 
 export interface SessionListResponse {
   items: SessionListItem[];
+  /** Name des gefilterten Patienten, auch ohne Treffer. */
+  patientName?: string;
   total: number;
   page: number;
   pageSize: number;
@@ -468,9 +478,12 @@ export interface SessionAuditChange {
   at: string;
   before: Record<string, SessionAuditValue> | null;
   after: Record<string, SessionAuditValue> | null;
+  /** Rechnung, deren Nummer dieser Eintrag nennt. */
+  invoiceId?: number;
 }
 
 export interface SessionDetail extends SessionRecord {
+  invoice: SessionInvoiceLink | null;
   audit: SessionAuditChange[];
 }
 

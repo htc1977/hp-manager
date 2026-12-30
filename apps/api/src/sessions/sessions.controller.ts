@@ -14,8 +14,10 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
+import { SESSION_SORT } from '@hp/shared';
 import type { Request } from 'express';
 import { actorFrom } from '../audit/actor';
+import { listSort } from '../http/list-sort';
 import { parseDto } from '../http/parse-dto';
 import { SessionBillingDto } from './dto/session-billing.dto';
 import { SessionWriteDto } from './dto/session-write.dto';
@@ -41,6 +43,8 @@ export class SessionsController {
     @Query('patientId') patientId?: string,
     @Query('billing') billing?: string,
     @Query('page') page?: string,
+    @Query('sort') sort?: string,
+    @Query('dir') dir?: string,
   ) {
     const filter = {
       from: blankToNull(from),
@@ -55,6 +59,7 @@ export class SessionsController {
       patientId: optionalPatientId(patientId),
       billing: filter.billing as 'unbilled' | 'billed' | 'all',
       page: pageNumber(page),
+      sort: listSort(SESSION_SORT, sort, dir),
     });
   }
 

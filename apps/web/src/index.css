@@ -3758,3 +3758,161 @@ fieldset.choice[aria-invalid='true'] {
   border: 1px solid var(--color-danger-text);
   border-radius: 0.35rem;
 }
+
+/* Listen der Patienten, Sitzungen und Rechnungen. */
+table.data.list a.row-link,
+.audit a {
+  color: var(--color-accent-text);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+table.data.list a.row-link:hover,
+.audit a:hover {
+  text-decoration-thickness: 2px;
+}
+
+table.data.list tr.is-overdue a.row-link {
+  color: inherit;
+}
+
+tr.link-row {
+  cursor: pointer;
+}
+
+tr.link-row > td.row-control {
+  cursor: default;
+}
+
+@media (hover: hover) {
+  tr.link-row:hover > td {
+    background: color-mix(in srgb, var(--color-accent) 8%, var(--color-card));
+  }
+
+  tr.link-row.is-overdue:hover > td {
+    background: color-mix(in srgb, #8d3b32 8%, #f8ece8);
+  }
+}
+
+.sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sort-button svg {
+  flex: none;
+  opacity: 0.55;
+}
+
+.sort-button:hover,
+.sort-button.is-active {
+  color: var(--color-accent-text);
+}
+
+.sort-button:is(:hover, .is-active) svg {
+  opacity: 1;
+}
+
+.sort-button:focus-visible {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: 2px;
+}
+
+.toolbar label.field.card-sort {
+  display: none;
+}
+
+.list-loading {
+  padding: var(--space-4) 0;
+}
+
+.hinted-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2) var(--space-3);
+  max-width: 100%;
+}
+
+.hinted-action > .field-help {
+  flex: 0 1 15rem;
+  margin: 0;
+  text-align: right;
+}
+
+.billing-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.billing-cell .switch-field {
+  white-space: nowrap;
+}
+
+.clamp-2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+@media (min-width: 769px) {
+  table.session-list td {
+    padding-block: var(--space-2);
+  }
+
+  table.session-list :is(th, td) {
+    white-space: nowrap;
+  }
+
+  table.session-list td.session-patient {
+    width: 20%;
+    min-width: 10rem;
+    white-space: normal;
+  }
+
+  table.session-list td.excerpt {
+    width: 60%;
+    min-width: 14rem;
+    max-width: 0;
+    white-space: pre-line;
+  }
+}
+
+@media (max-width: 768px) {
+  .toolbar label.field.card-sort {
+    display: flex;
+    flex: 1 1 12rem;
+  }
+
+  table.data.cards thead .sort-button {
+    visibility: hidden;
+  }
+
+  table.data.cards.list tbody tr.link-row:hover > td {
+    background: transparent;
+  }
+
+  .page-head > .hinted-action {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+  }
+
+  .hinted-action > .field-help {
+    flex-basis: auto;
+    text-align: left;
+  }
+}

@@ -17,6 +17,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import {
+  INVOICE_SORT,
   canIssueInvoices,
   isInvoiceStatusFilter,
   type AppConfig,
@@ -27,6 +28,7 @@ import type { Request } from 'express';
 import { actorFrom } from '../audit/actor';
 import { resetPageBase } from '../auth/user-rules';
 import { APP_CONFIG } from '../config/app-config';
+import { listSort } from '../http/list-sort';
 import { parseDto } from '../http/parse-dto';
 import { requireAdministrator } from '../users/access';
 import {
@@ -71,6 +73,8 @@ export class InvoicesController {
     @Query('from') from?: string,
     @Query('to') to?: string,
     @Query('page') page?: string,
+    @Query('sort') sort?: string,
+    @Query('dir') dir?: string,
   ) {
     return this.invoices.list({
       patientId: optionalPatientId(patientId),
@@ -80,6 +84,7 @@ export class InvoicesController {
       from: optionalDate(from),
       to: optionalDate(to),
       page: pageNumber(page),
+      sort: listSort(INVOICE_SORT, sort, dir),
     });
   }
 

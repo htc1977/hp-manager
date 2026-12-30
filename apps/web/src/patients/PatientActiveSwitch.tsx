@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { PatientRecord } from '@hp/shared';
 import { ApiError, api } from '../api';
 import { useConfirm } from '../components/confirm-dialog';
+import { offerUndo } from '../components/list-controls';
 import { Switch } from '../components/switch';
 
 export function PatientActiveSwitch({
@@ -12,6 +13,7 @@ export function PatientActiveSwitch({
   onError,
   caption,
   disabled = false,
+  undoable = false,
 }: {
   id: number;
   name: string;
@@ -20,6 +22,8 @@ export function PatientActiveSwitch({
   onError: (message: string) => void;
   caption?: string;
   disabled?: boolean;
+  /** In Listen: ohne Rückfrage, dafür mit „Rückgängig“. */
+  undoable?: boolean;
 }) {
   const confirm = useConfirm();
   const [checked, setChecked] = useState(active);
@@ -29,8 +33,15 @@ export function PatientActiveSwitch({
     setChecked(active);
   }, [active]);
 
+  function save(next: boolean) {
+    return api<PatientRecord>(`/api/patients/${id}/active`, {
+      method: 'PATCH',
+      body: JSON.stringify({ active: next }),
+    });
+  }
+
   async function onChange(next: boolean) {
-    if (!next) {
+    if (!next && !undoable) {
       const accepted = await confirm({
         title: 'Patient deaktivieren?',
         description: `${name} erscheint danach nicht mehr in der Liste der aktiven Patienten.`,
@@ -42,12 +53,20 @@ export function PatientActiveSwitch({
     setChecked(next);
     setSaving(true);
     try {
-      const saved = await api<PatientRecord>(`/api/patients/${id}/active`, {
-        method: 'PATCH',
-        body: JSON.stringify({ active: next }),
-      });
+      const saved = await save(next);
       setChecked(saved.active);
       onChanged(saved.active);
+      if (undoable) {
+        offerUndo(
+          `patient-${id}`,
+          `${name} ${saved.active ? 'aktiviert' : 'deaktiviert'}.`,
+          async () => {
+            const restored = await save(previous);
+            setChecked(restored.active);
+            onChanged(restored.active);
+          },
+        );
+      }
     } catch (caught: unknown) {
       setChecked(previous);
       onError(

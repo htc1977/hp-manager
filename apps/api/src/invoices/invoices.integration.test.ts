@@ -13,6 +13,8 @@ import type {
   PatientDetail,
   PatientRecord,
   RoleItem,
+  SessionDetail,
+  SessionListItem,
   SessionRecord,
 } from '@hp/shared';
 import { PrismaClient } from '@prisma/client';
@@ -590,7 +592,17 @@ describe('Stornierung', { concurrency: 1 }, () => {
       line({ unit: 'Sitzung', sessionNoteId: session.id, billingMode: 'flat' }),
     ]);
     const original = await issue(cookie, body);
+    const link = { id: original.id, number: original.number };
+    const billed = await read<SessionDetail>(`/api/sessions/${session.id}`, cookie);
+    assert.deepEqual(billed.invoice, link);
+    assert.equal(billed.audit[0]?.after?.invoiceNumber, original.number);
+    assert.equal(billed.audit[0]?.invoiceId, original.id);
+    const own = await read<SessionListItem[]>(`/api/patients/${patient.id}/sessions`, cookie);
+    assert.deepEqual(own[0]?.invoice, link);
     const storno = await cancel(cookie, original.id);
+    const freed = await read<SessionDetail>(`/api/sessions/${session.id}`, cookie);
+    assert.equal(freed.invoice, null);
+    assert.equal(freed.audit[0]?.invoiceId, original.id);
     const stored = await prisma.sessionNote.findUniqueOrThrow({ where: { id: session.id } });
     assert.equal(stored.billingStatus, 'unbilled');
     const marked = await read<InvoiceDetail>(`/api/invoices/${original.id}`, cookie);
@@ -1070,6 +1082,32 @@ describe('Summe und Versandstatus', { concurrency: 1 }, () => {
     assert.equal((await list('&reminder=done&payment=open')).total, 0);
     const stored = await read<InvoiceDetail>(`/api/invoices/${paid.id}`, cookie);
     assert.equal(stored.reminderStatus, 'open');
+  });
+
+  it('sortiert nach Nummer, Datum und Betrag', async () => {
+    const cookie = await adminCookie();
+    const patient = await createPatient(cookie, 'Ole Ordnung', 'ole.ordnung@praxis.test');
+    const make = (unitPrice: string) =>
+      issue(cookie, { ...invoiceBody(patient.id, [line({ unitPrice })]), send: false });
+    const a = await make('90.00');
+    const b = await make('100.00');
+    const c = await make('20.00');
+    const set = (id: number, number: string, day: string) =>
+      prisma.invoice.update({ where: { id }, data: { number, issuedOn: new Date(day) } });
+    await set(a.id, 'S-10', '2026-01-03');
+    await set(b.id, 'S-9', '2026-01-01');
+    await set(c.id, 'S-11', '2026-01-02');
+    const ids = async (query: string) =>
+      (
+        await read<InvoiceListResponse>(`/api/invoices?patientId=${patient.id}&${query}`, cookie)
+      ).items.map((item) => item.id);
+    assert.deepEqual(await ids(''), [a.id, c.id, b.id]);
+    assert.deepEqual(await ids('sort=date&dir=asc'), [b.id, c.id, a.id]);
+    assert.deepEqual(await ids('sort=number&dir=asc'), [b.id, a.id, c.id]);
+    assert.deepEqual(await ids('sort=number&dir=desc'), [c.id, a.id, b.id]);
+    assert.deepEqual(await ids('sort=amount&dir=asc'), [c.id, a.id, b.id]);
+    assert.deepEqual(await ids('sort=amount&dir=desc'), [b.id, a.id, c.id]);
+    assert.equal((await send('/api/invoices?sort=title', cookie, 'GET')).status, 400);
   });
 
   it('nennt den letzten Versand aus dem Verlauf', async () => {

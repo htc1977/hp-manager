@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { SessionRecord } from '@hp/shared';
 import { ApiError, api } from '../api';
+import { offerUndo } from '../components/list-controls';
 import { Switch } from '../components/switch';
 
 export function SessionBillingSwitch({
@@ -8,11 +9,14 @@ export function SessionBillingSwitch({
   billed,
   onChanged,
   onError,
+  undoLabel,
 }: {
   id: number;
   billed: boolean;
   onChanged: (billed: boolean) => void;
   onError: (message: string) => void;
+  /** Bezeichnung der Sitzung. Mit ihr bietet ein Hinweis „Rückgängig“ an. */
+  undoLabel?: string;
 }) {
   const [checked, setChecked] = useState(billed);
   const [saving, setSaving] = useState(false);
@@ -21,18 +25,33 @@ export function SessionBillingSwitch({
     setChecked(billed);
   }, [billed]);
 
+  function save(next: boolean) {
+    return api<SessionRecord>(`/api/sessions/${id}/billing`, {
+      method: 'PATCH',
+      body: JSON.stringify({ billingStatus: next ? 'billed' : 'unbilled' }),
+    });
+  }
+
   async function onChange(next: boolean) {
     const previous = checked;
     setChecked(next);
     setSaving(true);
     try {
-      const saved = await api<SessionRecord>(`/api/sessions/${id}/billing`, {
-        method: 'PATCH',
-        body: JSON.stringify({ billingStatus: next ? 'billed' : 'unbilled' }),
-      });
+      const saved = await save(next);
       const isBilled = saved.billingStatus === 'billed';
       setChecked(isBilled);
       onChanged(isBilled);
+      if (undoLabel) {
+        offerUndo(
+          `session-${id}`,
+          `${undoLabel} als ${isBilled ? 'abgerechnet' : 'nicht abgerechnet'} markiert.`,
+          async () => {
+            const restored = (await save(previous)).billingStatus === 'billed';
+            setChecked(restored);
+            onChanged(restored);
+          },
+        );
+      }
     } catch (caught: unknown) {
       setChecked(previous);
       onError(

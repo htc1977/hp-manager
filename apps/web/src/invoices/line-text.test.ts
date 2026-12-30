@@ -173,8 +173,9 @@ describe('Positionen der Rechnung', () => {
     assert.match(html, /data-label="Netto">100,00/);
   });
 
-  it('hebt Mindestbreite und feste Spaltenbreiten in der Kartenansicht auf', () => {
+  it('begrenzt Mindestbreite und feste Spaltenbreiten auf die Tabellenansicht', () => {
     const css = readFileSync(new URL('../index.css', import.meta.url), 'utf8');
+    assert.match(css, /@media \(width > 768px\) \{\s*\.invoice-lines \.num \{/);
     const cards = css.slice(css.indexOf('.table-wrap.cards {'));
     assert.match(
       cards,

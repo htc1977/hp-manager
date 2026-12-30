@@ -5,28 +5,40 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
+  DOCUMENT_BLOCK_KEYS,
+  DOCUMENT_SPACING_KEYS,
   DOCUMENT_TEMPLATE_KIND_KEYS,
+  convertLegacyDocumentLayout,
+  defaultDocumentLayout,
   defaultDocumentLetterhead,
-  defaultDocumentSpacing,
+  documentLayoutOf,
   documentLetterheadError,
   documentPageSizeMm,
+  fitDocumentBlocks,
   isDocumentPageSize,
+  isDocumentRecipientBlock,
   isDocumentTemplateKind,
+  pickBlocks,
+  pickSpacing,
+  pickSwitches,
   roundDocumentLetterhead,
+  sanitizeHiddenBlocks,
   spacingOf,
   type AppConfig,
+  type DocumentLayout,
   type DocumentLetterheadKindView,
   type DocumentLetterheadLayout,
   type DocumentLetterheadView,
-  type DocumentSpacing,
   type DocumentTemplateKind,
   type LetterheadKind,
+  type LetterheadPageChoice,
 } from '@hp/shared';
-import { Prisma } from '@prisma/client';
+import { Prisma, type DocumentLetterhead } from '@prisma/client';
 import { APP_CONFIG } from '../config/app-config';
 import { withDatabase } from '../prisma/database';
 import { PrismaService } from '../prisma/prisma.service';
 import {
+  classifyLetterhead,
   documentLetterheadDir,
   documentLetterheadSlot,
   letterheadDir,
@@ -34,7 +46,9 @@ import {
   readLetterhead,
   readLetterheadFile,
   removeLetterhead,
+  prepareLetterheadUpload,
   saveLetterhead,
+  saveLetterheadUploads,
   type LetterheadFile,
 } from './letterhead-store';
 
@@ -73,51 +87,48 @@ export class DocumentLetterheadService {
 
   save(
     kind: DocumentTemplateKind,
-    input: Omit<DocumentLetterheadLayout, 'kind' | keyof DocumentSpacing> &
-      Partial<DocumentSpacing>,
+    input: Omit<DocumentLetterheadLayout, 'kind' | keyof DocumentLayout> & Partial<DocumentLayout>,
     actor: string,
   ): Promise<DocumentLetterheadView> {
     return withDatabase(async () => {
       const before = layoutFromRow(await this.ensureRow(kind));
-      const page = documentPageSizeMm({
+      const format = {
+        kind,
         pageSize: input.pageSize,
-        customWidthMm: input.customWidthMm,
-        customHeightMm: input.customHeightMm,
-      });
-      const spacingProvided =
-        input.contentTopFirstMm != null ||
-        input.contentTopFollowMm != null ||
-        input.bottomGapFirstMm != null ||
-        input.bottomGapFollowMm != null ||
-        input.marginLeftMm != null ||
-        input.marginRightMm != null;
+        customWidthMm: input.customWidthMm ?? null,
+        customHeightMm: input.customHeightMm ?? null,
+      };
+      const page = documentPageSizeMm(format);
+      const spacingProvided = DOCUMENT_SPACING_KEYS.some((key) => input[key] != null);
+      const blocksProvided = (Object.keys(pickBlocks(before)) as Array<keyof DocumentLayout>).some(
+        (key) => input[key] != null,
+      );
       const pageChanged =
-        input.pageSize !== before.pageSize ||
-        (input.customWidthMm ?? null) !== before.customWidthMm ||
-        (input.customHeightMm ?? null) !== before.customHeightMm;
-      const previousDefault = defaultDocumentSpacing(documentPageSizeMm(before));
-      const stillDefault =
-        before.contentTopFirstMm === previousDefault.contentTopFirstMm &&
-        before.contentTopFollowMm === previousDefault.contentTopFollowMm &&
-        before.bottomGapFirstMm === previousDefault.bottomGapFirstMm &&
-        before.bottomGapFollowMm === previousDefault.bottomGapFollowMm &&
-        before.marginLeftMm === previousDefault.marginLeftMm &&
-        before.marginRightMm === previousDefault.marginRightMm;
-      const spacing =
-        !spacingProvided && pageChanged && stillDefault
-          ? defaultDocumentSpacing(page)
-          : spacingOf(
-              {
-                contentTopFirstMm: input.contentTopFirstMm ?? before.contentTopFirstMm,
-                contentTopFollowMm: input.contentTopFollowMm ?? before.contentTopFollowMm,
-                bottomGapFirstMm: input.bottomGapFirstMm ?? before.bottomGapFirstMm,
-                bottomGapFollowMm: input.bottomGapFollowMm ?? before.bottomGapFollowMm,
-                marginLeftMm: input.marginLeftMm ?? before.marginLeftMm,
-                marginRightMm: input.marginRightMm ?? before.marginRightMm,
-              },
-              page,
-            );
-      const layout = roundDocumentLetterhead({ ...input, ...spacing, kind });
+        format.pageSize !== before.pageSize ||
+        format.customWidthMm !== before.customWidthMm ||
+        format.customHeightMm !== before.customHeightMm;
+      const previousDefault = defaultDocumentLayout(kind, documentPageSizeMm(before));
+      const stillDefault = sameLayout(before, { ...before, ...previousDefault });
+      let merged: DocumentLayout = { ...pickSpacing(before), ...pickBlocks(before) };
+      if (!spacingProvided && !blocksProvided && pageChanged && stillDefault) {
+        merged = defaultDocumentLayout(kind, page);
+      } else {
+        for (const key of Object.keys(merged) as Array<keyof DocumentLayout>) {
+          const value = input[key];
+          if (value != null) Object.assign(merged, { [key]: value });
+        }
+        if (
+          pageChanged &&
+          !blocksProvided &&
+          documentLetterheadError({ ...format, ...merged }) !== null
+        ) {
+          merged = fitDocumentBlocks(pickSpacing(merged), pickSwitches(merged), page);
+        }
+      }
+      const layout = roundDocumentLetterhead({
+        ...format,
+        ...sanitizeHiddenBlocks(merged, page),
+      });
       const problem = documentLetterheadError(layout);
       if (problem) throw new UnprocessableEntityException(problem);
       if (sameLayout(before, layout)) return this.current();
@@ -146,7 +157,46 @@ export class DocumentLetterheadService {
     page: 'first' | 'follow',
     bytes: Buffer,
     actor: string,
+    choice: LetterheadPageChoice = 'first',
   ): Promise<DocumentLetterheadView> {
+    const dir = this.dir();
+    const first = documentLetterheadSlot(kind, 'first');
+    const follow = documentLetterheadSlot(kind, 'follow');
+    const entries = await prepareLetterheadUpload(
+      bytes,
+      { selected: documentLetterheadSlot(kind, page), first, follow },
+      choice,
+    ).catch((error: unknown) => {
+      const message =
+        error instanceof Error ? error.message : 'Nur SVG oder PDF, höchstens 8 MB, ohne Skript.';
+      throw new UnprocessableEntityException(message);
+    });
+    const events: Prisma.AuditEventCreateManyInput[] = [];
+    for (const entry of entries) {
+      const previous = await readLetterheadFile(dir, entry.slot);
+      const slot = entry.slot === first ? 'first' : 'follow';
+      events.push({
+        actor,
+        at: new Date(),
+        entityType: ENTITY,
+        entityId: kind,
+        before: { slot, kind: previous?.kind ?? null },
+        after: { slot, kind: classifyLetterhead(entry.bytes) },
+      });
+    }
+    await saveLetterheadUploads(dir, entries, () =>
+      withDatabase(() => this.prisma.auditEvent.createMany({ data: events })),
+    );
+    return this.current();
+  }
+
+  /** Kopiert eine bereits hinterlegte Datei unverändert. */
+  private async storeCopy(
+    kind: DocumentTemplateKind,
+    page: 'first' | 'follow',
+    bytes: Buffer,
+    actor: string,
+  ): Promise<void> {
     const dir = this.dir();
     const slot = documentLetterheadSlot(kind, page);
     const previous = await readLetterheadFile(dir, slot);
@@ -170,7 +220,6 @@ export class DocumentLetterheadService {
         },
       }),
     );
-    return this.current();
   }
 
   async remove(
@@ -206,7 +255,7 @@ export class DocumentLetterheadService {
         const file = page === 'first' ? source.first : source.follow;
         if (file) {
           const bytes = file.kind === 'pdf' ? file.bytes : Buffer.from(file.svg, 'utf8');
-          await this.upload(other, page, bytes, actor);
+          await this.storeCopy(other, page, bytes, actor);
         } else await this.remove(other, page, actor);
       }
     }
@@ -221,9 +270,9 @@ export class DocumentLetterheadService {
       readLetterheadFile(dir, 'letterhead-follow'),
     ]);
     for (const kind of DOCUMENT_TEMPLATE_KIND_KEYS) {
-      if (first) await this.upload(kind, 'first', first.bytes, actor);
+      if (first) await this.storeCopy(kind, 'first', first.bytes, actor);
       else await this.remove(kind, 'first', actor);
-      if (follow) await this.upload(kind, 'follow', follow.bytes, actor);
+      if (follow) await this.storeCopy(kind, 'follow', follow.bytes, actor);
       else await this.remove(kind, 'follow', actor);
     }
     return this.current();
@@ -286,7 +335,13 @@ export class DocumentLetterheadService {
 
   private async ensureRow(kind: DocumentTemplateKind) {
     const existing = await this.prisma.documentLetterhead.findUnique({ where: { kind } });
-    if (existing) return existing;
+    if (existing) {
+      if (existing.recipientBlock !== null) return existing;
+      return this.prisma.documentLetterhead.update({
+        where: { kind },
+        data: layoutData(layoutFromRow(existing)),
+      });
+    }
     const layout = defaultDocumentLetterhead(kind);
     return this.prisma.documentLetterhead.create({
       data: { kind, ...layoutData(layout) },
@@ -294,59 +349,41 @@ export class DocumentLetterheadService {
   }
 }
 
-function layoutFromRow(row: {
-  kind: string;
-  pageSize: string;
-  customWidthMm: Prisma.Decimal | null;
-  customHeightMm: Prisma.Decimal | null;
-  contentTopFirstMm: Prisma.Decimal | null;
-  contentTopFollowMm: Prisma.Decimal | null;
-  bottomGapFirstMm: Prisma.Decimal | null;
-  bottomGapFollowMm: Prisma.Decimal | null;
-  marginLeftMm: Prisma.Decimal | null;
-  marginRightMm: Prisma.Decimal | null;
-}): DocumentLetterheadLayout {
+function layoutFromRow(row: DocumentLetterhead): DocumentLetterheadLayout {
   const kind = isDocumentTemplateKind(row.kind) ? row.kind : 'letter';
   const fallback = defaultDocumentLetterhead(kind);
   const pageSize = isDocumentPageSize(row.pageSize) ? row.pageSize : fallback.pageSize;
   const customWidthMm = row.customWidthMm == null ? null : Number(row.customWidthMm);
   const customHeightMm = row.customHeightMm == null ? null : Number(row.customHeightMm);
   const page = documentPageSizeMm({ pageSize, customWidthMm, customHeightMm });
-  return {
-    kind,
-    pageSize,
-    customWidthMm,
-    customHeightMm,
-    ...spacingOf(
-      {
-        contentTopFirstMm: decimalOrUndefined(row.contentTopFirstMm),
-        contentTopFollowMm: decimalOrUndefined(row.contentTopFollowMm),
-        bottomGapFirstMm: decimalOrUndefined(row.bottomGapFirstMm),
-        bottomGapFollowMm: decimalOrUndefined(row.bottomGapFollowMm),
-        marginLeftMm: decimalOrUndefined(row.marginLeftMm),
-        marginRightMm: decimalOrUndefined(row.marginRightMm),
-      },
-      page,
-    ),
-  };
+  const stored: Partial<DocumentLayout> = {};
+  for (const key of [...DOCUMENT_SPACING_KEYS, ...DOCUMENT_BLOCK_KEYS]) {
+    const value = row[key];
+    if (value != null) stored[key] = Number(value);
+  }
+  const layout = isDocumentRecipientBlock(row.recipientBlock)
+    ? documentLayoutOf(kind, page, {
+        ...stored,
+        recipientBlock: row.recipientBlock,
+        dateEnabled: row.dateEnabled ?? undefined,
+        kindEnabled: row.kindEnabled ?? undefined,
+        pageNumberMode: (row.pageNumberMode ?? undefined) as DocumentLayout['pageNumberMode'],
+      })
+    : convertLegacyDocumentLayout(kind, page, spacingOf(stored, page));
+  return { kind, pageSize, customWidthMm, customHeightMm, ...layout };
 }
 
 function layoutData(layout: DocumentLetterheadLayout) {
+  const measures = Object.fromEntries(
+    [...DOCUMENT_SPACING_KEYS, ...DOCUMENT_BLOCK_KEYS].map((key) => [key, layout[key].toFixed(2)]),
+  );
   return {
     pageSize: layout.pageSize,
     customWidthMm: layout.customWidthMm == null ? null : layout.customWidthMm.toFixed(2),
     customHeightMm: layout.customHeightMm == null ? null : layout.customHeightMm.toFixed(2),
-    contentTopFirstMm: layout.contentTopFirstMm.toFixed(2),
-    contentTopFollowMm: layout.contentTopFollowMm.toFixed(2),
-    bottomGapFirstMm: layout.bottomGapFirstMm.toFixed(2),
-    bottomGapFollowMm: layout.bottomGapFollowMm.toFixed(2),
-    marginLeftMm: layout.marginLeftMm.toFixed(2),
-    marginRightMm: layout.marginRightMm.toFixed(2),
+    ...pickSwitches(layout),
+    ...measures,
   };
-}
-
-function decimalOrUndefined(value: Prisma.Decimal | null): number | undefined {
-  return value == null ? undefined : Number(value);
 }
 
 function layoutJson(layout: DocumentLetterheadLayout): Prisma.InputJsonObject {
@@ -354,15 +391,7 @@ function layoutJson(layout: DocumentLetterheadLayout): Prisma.InputJsonObject {
 }
 
 function sameLayout(left: DocumentLetterheadLayout, right: DocumentLetterheadLayout): boolean {
-  return (
-    left.pageSize === right.pageSize &&
-    left.customWidthMm === right.customWidthMm &&
-    left.customHeightMm === right.customHeightMm &&
-    left.contentTopFirstMm === right.contentTopFirstMm &&
-    left.contentTopFollowMm === right.contentTopFollowMm &&
-    left.bottomGapFirstMm === right.bottomGapFirstMm &&
-    left.bottomGapFollowMm === right.bottomGapFollowMm &&
-    left.marginLeftMm === right.marginLeftMm &&
-    left.marginRightMm === right.marginRightMm
+  return (Object.keys(left) as Array<keyof DocumentLetterheadLayout>).every(
+    (key) => left[key] === right[key],
   );
 }

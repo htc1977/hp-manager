@@ -1,8 +1,19 @@
 import {
+  documentAddressLineMm,
+  documentAddressLines,
+  documentAddressPt,
+  documentBlocks,
+  documentDateLines,
+  documentLayoutOf,
+  documentPageNumberText,
   documentPageSizeMm,
-  documentTemplateKindLabel,
+  documentPatientLines,
+  documentShowsPageNumber,
+  documentTypography,
   mmToPt,
-  spacingOf,
+  type DocumentBox,
+  type DocumentLayout,
+  type DocumentPatient,
   type DocumentSpacing,
   type DocumentTemplateKind,
 } from '@hp/shared';
@@ -21,14 +32,7 @@ export type DocumentPdfInput = {
     email: string;
     phone: string;
   };
-  patient: {
-    salutation: string;
-    name: string;
-    street: string;
-    houseNumber: string;
-    postalCode: string;
-    city: string;
-  };
+  patient: DocumentPatient;
   kind: DocumentTemplateKind;
   title: string;
   /** TT.MM.JJJJ */
@@ -37,7 +41,7 @@ export type DocumentPdfInput = {
   pageSize?: { widthMm: number; heightMm: number };
   letterheadFirst?: LetterheadFile | null;
   letterheadFollow?: LetterheadFile | null;
-  spacing?: Partial<DocumentSpacing> | null;
+  spacing?: Partial<DocumentLayout> | null;
   preview?: boolean;
 };
 
@@ -50,10 +54,11 @@ export async function renderDocumentPdf(
   const pageSize: [number, number] = [mmToPt(page.widthMm), mmToPt(page.heightMm)];
   const first = input.letterheadFirst ?? null;
   const follow = input.letterheadFollow ?? first;
+  const layout = documentLayoutOf(input.kind, page, input.spacing);
   const content = await pdfBuffer((doc) => {
     const fonts = registerPdfFonts(doc, fontFiles);
     if (input.preview) markPreviewPages(doc);
-    draw(doc, input, fonts, page, first === null, spacingOf(input.spacing, page));
+    draw(doc, input, fonts, page, first === null, layout);
   }, pageSize);
   if (!first && !follow) return content;
   return underlayLetterhead(content, first, follow, pageSize);
@@ -65,45 +70,70 @@ function draw(
   fonts: PdfFonts,
   page: { widthMm: number; heightMm: number },
   generatedLetterhead: boolean,
-  spacing: DocumentSpacing,
+  layout: DocumentLayout,
 ): void {
-  const left = mmToPt(spacing.marginLeftMm);
-  const right = mmToPt(spacing.marginRightMm);
+  const left = mmToPt(layout.marginLeftMm);
+  const right = mmToPt(layout.marginRightMm);
   const width = doc.page.width - left - right;
-  const top = mmToPt(spacing.contentTopFirstMm);
-  if (generatedLetterhead) {
-    drawLetterhead(doc, input.practice, left, width, fonts, mmToPt(spacing.marginLeftMm));
-    doc.y = Math.max(doc.y, top);
-  } else {
-    doc.y = top;
+  const type = documentTypography(page);
+  const blocks = documentBlocks(layout, page);
+  if (generatedLetterhead) drawLetterhead(doc, input.practice, left, width, fonts, left);
+  doc.font(fonts.regular);
+  if (blocks.address) {
+    drawLines(doc, blocks.address, documentAddressLines(input.patient), {
+      size: documentAddressPt(layout, page),
+      lineMm: documentAddressLineMm(layout, page),
+    });
   }
-  const address = [
-    input.patient.salutation,
-    input.patient.name,
-    [input.patient.street, input.patient.houseNumber]
-      .filter((part) => part.trim().length > 0)
-      .join(' '),
-    `${input.patient.postalCode} ${input.patient.city}`.trim(),
-  ].filter((line) => line.trim().length > 0);
-  const addressTop = doc.y;
-  doc.font(fonts.regular).fontSize(page.widthMm < 160 ? 10 : 11);
-  for (const line of address) doc.text(line, left, doc.y, { width: width * 0.62 });
-  const addressBottom = doc.y;
-  doc.font(fonts.regular).fontSize(page.widthMm < 160 ? 9 : 10);
-  doc.text(input.date, left + width * 0.62, addressTop, { width: width * 0.38, align: 'right' });
-  doc.text(documentTemplateKindLabel(input.kind), left + width * 0.62, doc.y, {
-    width: width * 0.38,
-    align: 'right',
-  });
-  doc.y = Math.max(addressBottom, doc.y) + 18;
+  if (blocks.patient) {
+    drawLines(doc, blocks.patient, documentPatientLines(input.patient), {
+      size: type.bodyPt,
+      lineMm: type.bodyLineMm,
+    });
+  }
+  if (blocks.date) {
+    drawLines(doc, blocks.date, documentDateLines(layout, input.kind, input.date), {
+      size: type.datePt,
+      lineMm: type.dateLineMm,
+      alignRight: true,
+    });
+  }
   doc
     .font(fonts.bold)
-    .fontSize(page.widthMm < 160 ? 12 : 14)
-    .text(input.title, left, doc.y, {
-      width,
-    });
+    .fontSize(type.titlePt)
+    .text(input.title, left, mmToPt(layout.contentTopFirstMm), { width });
   doc.moveDown(0.7);
-  drawBody(doc, input.body, left, width, fonts, spacing, generatedLetterhead, page);
+  drawBody(doc, input.body, left, width, fonts, layout, generatedLetterhead, page);
+
+  const range = doc.bufferedPageRange();
+  if (blocks.pageNumber && documentShowsPageNumber(layout.pageNumberMode, range.count)) {
+    doc.font(fonts.regular);
+    for (let index = 0; index < range.count; index += 1) {
+      doc.switchToPage(range.start + index);
+      drawLines(doc, blocks.pageNumber, [documentPageNumberText(index + 1, range.count)], {
+        size: type.pageNumberPt,
+        lineMm: type.pageNumberLineMm,
+      });
+    }
+  }
+}
+
+/** Zeichnet einzeilige Einträge in ihre Fläche. Zu lange Zeilen werden verkleinert. */
+function drawLines(
+  doc: PDFKit.PDFDocument,
+  box: DocumentBox,
+  lines: string[],
+  style: { size: number; lineMm: number; alignRight?: boolean },
+): void {
+  const width = mmToPt(box.widthMm);
+  lines.forEach((raw, index) => {
+    const line = raw.replace(/\s+/g, ' ').trim();
+    doc.fontSize(style.size);
+    const natural = doc.widthOfString(line);
+    if (natural > width) doc.fontSize((style.size * width) / natural);
+    const x = mmToPt(box.xMm) + (style.alignRight ? width - doc.widthOfString(line) : 0);
+    doc.text(line, x, mmToPt(box.yMm + index * style.lineMm), { lineBreak: false });
+  });
 }
 
 function drawLetterhead(
@@ -141,10 +171,13 @@ function drawBody(
   generatedLetterhead: boolean,
   page: { widthMm: number; heightMm: number },
 ): void {
-  doc.font(fonts.regular).fontSize(page.widthMm < 160 ? 10 : 11);
+  const size = documentTypography(page).bodyPt;
+  doc.font(fonts.regular).fontSize(size);
   const lines = body.replace(/\r\n/g, '\n').split('\n');
   let pageNumber = 1;
   for (const line of lines) {
+    // Der Vorschau-Schriftzug stellt auf neuen Seiten die Schrift um.
+    doc.font(fonts.regular).fontSize(size);
     if (line.length === 0) {
       pageNumber = ensureSpace(doc, 14, spacing, generatedLetterhead, pageNumber);
       doc.moveDown(0.45);
@@ -152,7 +185,7 @@ function drawBody(
     }
     const height = doc.heightOfString(line, { width });
     pageNumber = ensureSpace(doc, height + 2, spacing, generatedLetterhead, pageNumber);
-    doc.text(line, left, doc.y, { width });
+    doc.font(fonts.regular).fontSize(size).text(line, left, doc.y, { width });
   }
 }
 
@@ -193,6 +226,7 @@ function pdfBuffer(
       size: pageSize,
       margin: 0,
       compress: false,
+      bufferPages: true,
       info: { Creator: 'Praxisverwaltung', Producer: 'Praxisverwaltung' },
     });
     const chunks: Buffer[] = [];

@@ -26,7 +26,7 @@ import { InvoiceFontDto } from './dto/invoice-font.dto';
 import { InvoiceLayoutDto } from './dto/invoice-layout.dto';
 import { InvoiceLayoutService } from './invoice-layout.service';
 import { LayoutUploadFilter } from './layout-upload.filter';
-import { parseLetterheadSlot } from './letterhead-store';
+import { parseLetterheadPageChoice, parseLetterheadSlot } from './letterhead-store';
 
 @Controller()
 @UseFilters(LayoutUploadFilter)
@@ -144,6 +144,7 @@ export class InvoiceLayoutController {
   upload(
     @Param('slot') slot: string,
     @UploadedFile() file: { buffer?: Buffer } | undefined,
+    @Body('pages') pages: unknown,
     @Req() request: Request,
   ) {
     requireAdministrator(request);
@@ -152,7 +153,9 @@ export class InvoiceLayoutController {
     if (!file?.buffer || file.buffer.length === 0) {
       throw new BadRequestException('Eine Datei ist erforderlich.');
     }
-    return this.layouts.upload(parsed, file.buffer, actorFrom(request));
+    const choice = parseLetterheadPageChoice(pages);
+    if (!choice) throw new BadRequestException('Die Auswahl der PDF-Seiten ist ungültig.');
+    return this.layouts.upload(parsed, file.buffer, actorFrom(request), choice);
   }
 
   @Delete('admin/invoice-layout/letterhead/:slot')

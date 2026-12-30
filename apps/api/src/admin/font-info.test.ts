@@ -14,6 +14,8 @@ describe('Schriftdatei', () => {
     assert.equal(regular?.family, 'Liberation Sans');
     assert.equal(regular?.style, 'regular');
     assert.equal(bold?.style, 'bold');
+    assert.equal(regular?.faceName, 'Regular');
+    assert.equal(bold?.faceName, 'Bold');
   });
 
   it('lehnt eine Datei ohne Schriftkopf ab', () => {

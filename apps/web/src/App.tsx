@@ -7,6 +7,7 @@ import { loginPath } from './auth/return-path';
 import { AppointmentSettingsPage } from './administration/AppointmentSettingsPage';
 import { BrandingPage } from './administration/BrandingPage';
 import { DocumentLetterheadPage } from './administration/DocumentLetterheadPage';
+import { FontsPage } from './administration/FontsPage';
 import { CaldavPage } from './administration/CaldavPage';
 import { applyAppIcon } from './layout/app-icon';
 import { MailDebugPage } from './administration/MailDebugPage';
@@ -130,6 +131,7 @@ export function App() {
             <Route path="/administration/termine" element={<AppointmentSettingsPage />} />
             <Route path="/administration/rechnung" element={<InvoiceSettingsPage />} />
             <Route path="/administration/briefpapier" element={<DocumentLetterheadPage />} />
+            <Route path="/administration/briefpapier/schriften" element={<FontsPage />} />
             <Route path="/administration/versand-debug" element={<MailDebugPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

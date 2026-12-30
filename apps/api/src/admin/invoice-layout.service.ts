@@ -13,6 +13,7 @@ import {
   type InvoiceLayout,
   type InvoiceLayoutView,
   type LetterheadKind,
+  type LetterheadPageChoice,
 } from '@hp/shared';
 import { Prisma } from '@prisma/client';
 import { APP_CONFIG } from '../config/app-config';
@@ -20,12 +21,14 @@ import { withDatabase } from '../prisma/database';
 import { PrismaService } from '../prisma/prisma.service';
 import { FontsService } from './fonts.service';
 import {
+  classifyLetterhead,
   letterheadDir,
   listLetterheads,
   readLetterhead,
   readLetterheadFile,
   removeLetterhead,
-  saveLetterhead,
+  prepareLetterheadUpload,
+  saveLetterheadUploads,
   type LetterheadFile,
   type LetterheadSlot,
 } from './letterhead-store';
@@ -110,28 +113,36 @@ export class InvoiceLayoutService {
     });
   }
 
-  async upload(slot: LetterheadSlot, bytes: Buffer, actor: string): Promise<InvoiceLayoutView> {
+  async upload(
+    slot: LetterheadSlot,
+    bytes: Buffer,
+    actor: string,
+    choice: LetterheadPageChoice = 'first',
+  ): Promise<InvoiceLayoutView> {
     const dir = this.dir();
-    const previous = await readLetterheadFile(dir, slot);
-    try {
-      await saveLetterhead(dir, slot, bytes);
-    } catch (error) {
+    const entries = await prepareLetterheadUpload(
+      bytes,
+      { selected: slot, first: 'letterhead-first', follow: 'letterhead-follow' },
+      choice,
+    ).catch((error: unknown) => {
       const message =
         error instanceof Error ? error.message : 'Nur SVG oder PDF, höchstens 8 MB, ohne Skript.';
       throw new UnprocessableEntityException(message);
+    });
+    const events: Prisma.AuditEventCreateManyInput[] = [];
+    for (const entry of entries) {
+      const previous = await readLetterheadFile(dir, entry.slot);
+      events.push({
+        actor,
+        at: new Date(),
+        entityType: ENTITY,
+        entityId: '1',
+        before: { slot: entry.slot, kind: previous?.kind ?? null },
+        after: { slot: entry.slot, kind: classifyLetterhead(entry.bytes) },
+      });
     }
-    const stored = await readLetterheadFile(dir, slot);
-    await withDatabase(() =>
-      this.prisma.auditEvent.create({
-        data: {
-          actor,
-          at: new Date(),
-          entityType: ENTITY,
-          entityId: '1',
-          before: { slot, kind: previous?.kind ?? null },
-          after: { slot, kind: stored?.kind ?? null },
-        },
-      }),
+    await saveLetterheadUploads(dir, entries, () =>
+      withDatabase(() => this.prisma.auditEvent.createMany({ data: events })),
     );
     return this.current();
   }

@@ -2,6 +2,16 @@
 
 Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist 1.0.0.
 
+## 0.9.0 – 30. Dezember 2026
+
+- Die Briefpapier-Vorschau zeigt PDF-Briefpapier als Bild ohne PDF-Reader. (#165)
+- Mehrseitige PDFs fragen vor dem Speichern nach, ob beide Seiten oder nur die erste übernommen werden. Beschädigte und verschlüsselte PDFs werden verständlich abgelehnt. (#165)
+- Für Briefe, Atteste, Einverständnisse und Rezepte lassen sich Adressfeld oder Patientenblock, Datum, Dokumentart und Seitenzahl einstellen. (#163)
+- „Maße übernehmen von …“ kopiert Maße der Rechnung oder einer anderen Dokumentart gleichen Formats. (#163)
+- Die PDF-Vorschau mehrseitiger Dokumente bricht ab der zweiten Seite genauso um wie das erzeugte PDF. (#163)
+- Die Briefpapier-Seite ist kompakter, hat einen Upload für beide Seiten, gruppierte Maße, eine mitlaufende und vergrößerbare Vorschau und einen gemeinsamen Speichern-Button. (#164)
+- Schriften liegen auf einer eigenen Seite, nach Familien gruppiert und mit den echten Namen der Schnitte. (#164)
+
 ## 0.8.0 – 30. Dezember 2026
 
 - Rechnungspositionen übernehmen den Sitzungstext vollständig, mehrzeilig und mit Formatierung. (#149)

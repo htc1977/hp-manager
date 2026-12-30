@@ -168,6 +168,9 @@ export type InvoiceLayout = {
 
 export type LetterheadKind = 'svg' | 'pdf';
 
+/** Umgang mit einem mehrseitigen PDF beim Hochladen. */
+export type LetterheadPageChoice = 'both' | 'first';
+
 export type InvoiceLayoutView = {
   layout: InvoiceLayout;
   letterheadFirst: LetterheadKind | null;

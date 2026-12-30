@@ -17,8 +17,10 @@ import { SESSION_COOKIE } from '../auth/session.middleware';
 import { loadConfig } from '../config/load-config';
 import { createApplication } from '../create-application';
 import { pdfPlainText } from '../documents/document-pdf';
+import { pdfTexts } from '../markdown/pdf-texts.test-helper';
 import { databaseUrl } from '../prisma/database-url';
 import { prepareDatabase } from '../prisma/prepare-database';
+import { samplePdf, underlayMarks } from './letterhead-pdf.test-helper';
 
 const password = 'korr3ktes-passwort';
 const dbPassword = 'hp-local-dev';
@@ -171,7 +173,7 @@ describe('Briefpapier der Dokumente', { concurrency: 1 }, () => {
 
     const spaced = await send('/api/admin/document-letterheads/letter', cookie, 'PUT', {
       pageSize: 'a4',
-      contentTopFirstMm: 62,
+      contentTopFirstMm: 105,
       contentTopFollowMm: 40,
       bottomGapFirstMm: 22,
       bottomGapFollowMm: 20,
@@ -182,7 +184,7 @@ describe('Briefpapier der Dokumente', { concurrency: 1 }, () => {
     const spacedLetter = ((await spaced.json()) as DocumentLetterheadView).kinds.find(
       (entry) => entry.kind === 'letter',
     );
-    assert.equal(spacedLetter?.contentTopFirstMm, 62);
+    assert.equal(spacedLetter?.contentTopFirstMm, 105);
     assert.equal(spacedLetter?.marginLeftMm, 18);
 
     const paperLetter = await generateLetter(cookie, patient.id, letterTemplate, 'Mit Papier');
@@ -231,6 +233,125 @@ describe('Briefpapier der Dokumente', { concurrency: 1 }, () => {
     );
     assert.equal(follow.status, 201, await follow.clone().text());
   });
+
+  it('speichert Bausteine und nutzt sie in Vorschau und PDF', async () => {
+    const cookie = await adminCookie();
+    const patient = await createPatient(cookie, 'Lena Berg');
+    const path = '/api/admin/document-letterheads/certificate';
+    const template = await createTemplate(cookie, 'certificate', 'Bescheinigung', 'Text.');
+    const old = await generateLetter(cookie, patient.id, template, 'Alt');
+    const oldPdf = await readPdf(cookie, patient.id, old.id);
+
+    await prisma.documentLetterhead.update({
+      where: { kind: 'certificate' },
+      data: { recipientBlock: null, contentTopFirstMm: 48, marginLeftMm: 21 },
+    });
+    const converted = await readKind(cookie, 'certificate');
+    assert.equal(converted.contentTopFirstMm, 100);
+    assert.equal(converted.marginLeftMm, 21);
+    assert.equal(converted.recipientBlock, 'address');
+
+    const invalid = await send(path, cookie, 'PUT', { pageSize: 'a4', contentTopFirstMm: 60 });
+    assert.equal(invalid.status, 422);
+    assert.match(
+      ((await invalid.json()) as { message: string }).message,
+      /überdeckt das Adressfeld/,
+    );
+
+    const saved = await send(path, cookie, 'PUT', {
+      pageSize: 'a4',
+      recipientBlock: 'patient',
+      patientXMm: 33,
+      patientYMm: 61,
+      kindEnabled: true,
+      pageNumberMode: 'always',
+    });
+    assert.equal(saved.status, 200, await saved.clone().text());
+    const stored = await readKind(cookie, 'certificate');
+    assert.equal(stored.patientXMm, 33);
+    assert.equal(stored.kindEnabled, true);
+    assert.equal(stored.pageNumberMode, 'always');
+
+    const created = await generateLetter(cookie, patient.id, template, 'Neu');
+    const pdf = pdfTexts(await readPdf(cookie, patient.id, created.id));
+    const name = pdf.find((entry) => entry.text === 'Lena Berg');
+    assert.ok(name && Math.abs(name.x - mmToPt(33)) < 0.5);
+    for (const text of ['geb. 12.04.1990', 'Attest', 'Seite 1 von 1']) {
+      assert.ok(
+        pdf.some((entry) => entry.text === text),
+        text,
+      );
+    }
+    const preview = await send(
+      `/api/patients/${patient.id}/documents/from-template/preview`,
+      cookie,
+      'POST',
+      { templateId: template, title: 'Neu', text: '' },
+    );
+    const shown = pdfTexts(Buffer.from(await preview.arrayBuffer()));
+    assert.deepEqual(
+      shown.filter((entry) => entry.text !== 'VORSCHAU'),
+      pdf,
+    );
+    assert.equal((await readPdf(cookie, patient.id, old.id)).equals(oldPdf), true);
+  });
+
+  it('teilt mehrseitige PDFs für Dokumente und Rechnungen auf', async () => {
+    const cookie = await adminCookie();
+    const patient = await createPatient(cookie, 'Tom Weiß');
+    const body = Array.from({ length: 60 }, (_, index) => `Zeile ${index}`).join('\n');
+    const template = await createTemplate(cookie, 'consent', 'Lang', body);
+    const pages = async (file: string) =>
+      (await PDFDocument.load(readFileSync(join(scratch, 'data', file)))).getPageCount();
+    const two = await samplePdf(2);
+
+    const both = await upload(
+      '/api/admin/document-letterheads/consent/first',
+      cookie,
+      two,
+      'a.pdf',
+      'both',
+    );
+    assert.equal(both.status, 201, await both.clone().text());
+    assert.equal(await pages('document-letterheads/consent-first.pdf'), 1);
+    assert.equal(await pages('document-letterheads/consent-follow.pdf'), 1);
+    const created = await generateLetter(cookie, patient.id, template, 'Lang');
+    const marks = await underlayMarks(await readPdf(cookie, patient.id, created.id));
+    assert.ok(marks.length > 1);
+    assert.deepEqual(marks[0], [1]);
+    assert.deepEqual(marks[1], [2]);
+
+    const only = await upload(
+      '/api/admin/document-letterheads/consent/follow',
+      cookie,
+      two,
+      'a.pdf',
+      'first',
+    );
+    assert.equal(only.status, 201);
+    const again = await generateLetter(cookie, patient.id, template, 'Lang');
+    assert.deepEqual((await underlayMarks(await readPdf(cookie, patient.id, again.id)))[1], [1]);
+
+    const invoice = await upload(
+      '/api/admin/invoice-layout/letterhead/follow',
+      cookie,
+      two,
+      'a.pdf',
+      'both',
+    );
+    assert.equal(invoice.status, 201, await invoice.clone().text());
+    assert.equal(await pages('letterheads/letterhead-first.pdf'), 1);
+    assert.equal(await pages('letterheads/letterhead-follow.pdf'), 1);
+
+    const locked = await upload(
+      '/api/admin/invoice-layout/letterhead/first',
+      cookie,
+      await samplePdf(1, true),
+      'b.pdf',
+    );
+    assert.equal(locked.status, 422);
+    assert.match(((await locked.json()) as { message: string }).message, /verschlüsselt/);
+  });
 });
 
 function provisionDatabase(): void {
@@ -259,9 +380,20 @@ async function adminCookie(): Promise<string> {
   return cookie;
 }
 
-async function createPatient(cookie: string): Promise<PatientDetail> {
+async function readKind(cookie: string, kind: string) {
+  const response = await fetch(`${base}/api/admin/document-letterheads`, {
+    headers: { cookie: pair(cookie) },
+  });
+  const found = ((await response.json()) as DocumentLetterheadView).kinds.find(
+    (entry) => entry.kind === kind,
+  );
+  assert.ok(found);
+  return found;
+}
+
+async function createPatient(cookie: string, name = 'Mara Feld'): Promise<PatientDetail> {
   const response = await send('/api/patients', cookie, 'POST', {
-    name: 'Mara Feld',
+    name,
     salutation: 'Frau',
     street: 'Lindenweg',
     houseNumber: '4',
@@ -345,8 +477,10 @@ async function upload(
   cookie: string,
   bytes: Buffer,
   filename: string,
+  pages?: string,
 ): Promise<Response> {
   const body = new FormData();
+  if (pages) body.set('pages', pages);
   body.set('file', new Blob([bytes]), filename);
   return fetch(`${base}${path}`, {
     method: 'POST',

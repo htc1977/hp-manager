@@ -9,6 +9,7 @@ import {
   type LetterheadKind,
 } from '@hp/shared';
 import QRCode from 'qrcode';
+import { LetterheadBackground } from './LetterheadParts';
 
 const SAMPLE_GIRO =
   'BCD\n002\n1\nSCT\nCOBADEFFXXX\nPraxis\nDE89370400440532013000\nEUR80.00\n\nRE-2026-0001\n\nRechnung';
@@ -185,10 +186,7 @@ function Letterhead({
 }) {
   if (kind && version) {
     const src = `/api/admin/invoice-layout/letterhead/${slot}?v=${encodeURIComponent(version)}`;
-    if (kind === 'pdf') {
-      return <object className="sheet-bg" data={src} type="application/pdf" aria-hidden="true" />;
-    }
-    return <img className="sheet-bg" src={src} alt="" />;
+    return <LetterheadBackground kind={kind} url={src} />;
   }
   return (
     <div className="sheet-letterhead" style={{ padding: compact ? '4% 8% 0' : '4% 8% 0' }}>

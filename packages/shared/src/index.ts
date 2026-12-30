@@ -571,34 +571,13 @@ export {
   fontFamilyOptions,
   fontStyleLabel,
   fontStyleOf,
+  usedFontFaceIds,
   type FontFaceIds,
   type FontFamilyOption,
   type PracticeFontInfo,
   type PracticeFontStyle,
 } from './fonts';
-export {
-  DOCUMENT_CUSTOM_SIZE_MAX_MM,
-  DOCUMENT_CUSTOM_SIZE_MIN_MM,
-  DOCUMENT_LETTER_PAGE_SIZES,
-  DOCUMENT_PAGE_SIZES,
-  DOCUMENT_PRESCRIPTION_PAGE_SIZES,
-  allowedDocumentPageSizes,
-  defaultDocumentLetterhead,
-  defaultDocumentPageSize,
-  defaultDocumentSpacing,
-  documentLetterheadError,
-  documentPageSizeLabel,
-  documentPageSizeMm,
-  documentSpacingError,
-  isDocumentPageSize,
-  roundDocumentLetterhead,
-  spacingOf,
-  type DocumentLetterheadKindView,
-  type DocumentLetterheadLayout,
-  type DocumentLetterheadView,
-  type DocumentPageSize,
-  type DocumentSpacing,
-} from './document-letterhead';
+export * from './document-letterhead';
 export {
   DOCUMENT_TEMPLATE_BODY_MAX,
   DOCUMENT_TEMPLATE_KIND_KEYS,
@@ -717,4 +696,5 @@ export {
   type InvoiceLayoutView,
   type InvoicePageSize,
   type LetterheadKind,
+  type LetterheadPageChoice,
 } from './invoice-layout';

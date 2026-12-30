@@ -427,6 +427,14 @@ describe('Sitzungen', { concurrency: 1 }, () => {
     assert.equal(second.items[0]?.excerpt, 'Eintrag 01');
   });
 
+  it('liefert die Editor-Formate nur nach Anmeldung', async () => {
+    assert.equal((await fetch(`${base}/api/editor-config`)).status, 401);
+    const response = await send('/api/editor-config', await adminCookie(), 'GET');
+    assert.equal(response.status, 200);
+    const all = ['ueberschriften', 'listen', 'fett', 'kursiv', 'links'];
+    assert.deepEqual(await response.json(), { sitzungen: all, therapieplaene: all });
+  });
+
   it('verlangt eine Anmeldung', async () => {
     const response = await fetch(`${base}/api/sessions`);
     assert.equal(response.status, 401);

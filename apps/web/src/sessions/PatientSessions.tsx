@@ -100,7 +100,7 @@ export function PatientSessions({ patientId }: { patientId: number }) {
                   </Link>
                 </td>
                 <td>{formatSessionTiming(session)}</td>
-                <td>{session.excerpt}</td>
+                <td className="excerpt-lines">{session.excerpt}</td>
                 <td>
                   <SessionBillingSwitch
                     id={session.id}

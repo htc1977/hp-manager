@@ -1,13 +1,18 @@
 import { readFileSync } from 'node:fs';
 import { load } from 'js-yaml';
 import {
+  DEFAULT_EDITOR_FORMATS,
   DEFAULT_SESSION_TTL_MINUTES,
+  EDITOR_AREAS,
+  EDITOR_FORMATS,
   MAX_SESSION_TTL_MINUTES,
   MIN_SESSION_TTL_MINUTES,
   type AppConfig,
   type AuthConfig,
   type AuthUserConfig,
   type DatabaseConfig,
+  type EditorConfig,
+  type EditorFormat,
   type PathsConfig,
   type SecretsConfig,
 } from '@hp/shared';
@@ -47,7 +52,36 @@ export function parseConfigYaml(raw: string, origin: string): AppConfig {
     secrets: parseSecrets(root.secrets),
     auth: parseAuth(root.auth),
     paths: parsePaths(root.paths),
+    editor: parseEditor(root.editor),
   };
+}
+
+function parseEditor(value: unknown): EditorConfig {
+  const record = value === undefined || value === null ? {} : asRecord(value, 'editor');
+  for (const key of Object.keys(record)) {
+    if (!(EDITOR_AREAS as readonly string[]).includes(key)) {
+      throw new Error(`Konfiguration ungültig: editor.${key} ist kein bekannter Bereich.`);
+    }
+  }
+  return {
+    sitzungen: parseEditorFormats(record.sitzungen, 'editor.sitzungen'),
+    therapieplaene: parseEditorFormats(record.therapieplaene, 'editor.therapieplaene'),
+  };
+}
+
+function parseEditorFormats(value: unknown, path: string): EditorFormat[] {
+  if (value === undefined || value === null) return [...DEFAULT_EDITOR_FORMATS];
+  if (!Array.isArray(value)) {
+    throw new Error(`Konfiguration ungültig: ${path} muss eine Liste sein.`);
+  }
+  for (const entry of value) {
+    if (!(EDITOR_FORMATS as readonly unknown[]).includes(entry)) {
+      throw new Error(
+        `Konfiguration ungültig: ${path} '${String(entry)}' ist kein Format. Erlaubt: ${EDITOR_FORMATS.join(', ')}.`,
+      );
+    }
+  }
+  return EDITOR_FORMATS.filter((format) => value.includes(format));
 }
 
 const DEFAULT_PATHS: PathsConfig = {

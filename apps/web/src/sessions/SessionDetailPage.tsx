@@ -109,7 +109,7 @@ export function SessionDetailPage() {
       ) : null}
       {session && !editing ? (
         <>
-          <SessionMarkdown content={session.content} />
+          <SessionMarkdown content={session.content} keepBreaks />
           <div className="form-actions">
             <button type="button" className="button danger" onClick={() => void onDelete()}>
               Löschen

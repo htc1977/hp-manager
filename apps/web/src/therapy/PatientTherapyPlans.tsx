@@ -59,7 +59,7 @@ export function PatientTherapyPlans({ patientId }: { patientId: number }) {
                   </Link>
                 </td>
                 <td>{item.title}</td>
-                <td>{item.excerpt}</td>
+                <td className="excerpt-lines">{item.excerpt}</td>
               </tr>
             ))}
             {!loading && (items?.length ?? 0) === 0 ? (

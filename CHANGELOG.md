@@ -2,6 +2,14 @@
 
 Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist 1.0.0.
 
+## 0.6.0 – 30. Dezember 2026
+
+- Sitzungsnotizen und Therapiepläne lassen sich in einem Editor mit Werkzeugleiste formatieren. Gespeichert wird weiterhin Markdown. (#129)
+- Die erlaubten Formate stehen je Bereich in `config.yaml` unter `editor.sitzungen` und `editor.therapieplaene`. Fehlt der Abschnitt, gelten Überschriften, Listen, fett, kursiv und Links. (#129)
+- Einfache Zeilenumbrüche bleiben in Editor, Ansicht und Listenauszügen sichtbar. (#129)
+- Listenauszüge und übernommene Rechnungstexte zeigen maskierte Zeichen ohne Backslash. (#129)
+- Abhängigkeiten wurden über Dependabot aktualisiert. (#146)
+
 ## 0.5.0 – 30. Dezember 2026
 
 - Rechnungen, Dokumente aus Vorlagen und Rezepte lassen sich vor dem Erstellen als PDF-Vorschau ansehen. Die Vorschau ist mit „VORSCHAU“ gekennzeichnet. (#133)

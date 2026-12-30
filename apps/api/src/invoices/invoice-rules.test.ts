@@ -148,6 +148,49 @@ describe('Rechnungssummen', () => {
     assert.equal(plainSessionText(literal), literal);
   });
 
+  it('wandelt die Ausgabe des Editors in reinen Text', () => {
+    // Ausgabe des Editors.
+    const cases: [string, string][] = [
+      [String.raw`\*Stern\* und \_Unterstrich\_`, '*Stern* und _Unterstrich_'],
+      [String.raw`\# Titel`, '# Titel'],
+      [String.raw`\- liste`, '- liste'],
+      [String.raw`1\. liste`, '1. liste'],
+      [String.raw`\> zitat`, '> zitat'],
+      [String.raw`\---`, '---'],
+      [String.raw`2 \* 3 = 6 & a < b`, '2 * 3 = 6 & a < b'],
+      [String.raw`Wert \[offen] \<b>`, 'Wert [offen] <b>'],
+      [String.raw`C:\Pfad und \\\*`, String.raw`C:\Pfad und \*`],
+      [String.raw`\~~weg~~ \[x]\(javascript:alert(1))`, '~~weg~~ [x](javascript:alert(1))'],
+      [
+        String.raw`\*\*fett\*\* *kursiv* \[L]\(https://example.org)`,
+        '**fett** kursiv [L](https://example.org)',
+      ],
+      [String.raw`\`code\` [Link](https://example.org)`, '`code` Link'],
+      ['Wor&#x74;**(fett)**&#x65;nde', 'Wort(fett)ende'],
+      ['Mehr **eins**', 'Mehr eins'],
+      ['**zwei _drei_**', 'zwei drei'],
+      ['**zwei**_drei_', 'zweidrei'],
+      ['Siehe <https://example.org/a?b=1&c=2>', 'Siehe https://example.org/a?b=1&c=2'],
+      [String.raw`x\![L](https://a.de/x_\(y\))`, 'x!L'],
+      ['[L](<https://a.de/a b>)', 'L'],
+    ];
+    for (const [markdown, plain] of cases)
+      assert.equal(plainSessionText(markdown), plain, markdown);
+    assert.equal(
+      plainSessionText(String.raw`\`\`\`a\`\`\` und \`\`\`b\`\`\``),
+      '```a``` und ```b```',
+    );
+    assert.equal(plainSessionText('**eins\nzwei** _drei\nvier_'), 'eins zwei drei vier');
+    assert.equal(
+      sessionPositionText({
+        date: '2026-06-01',
+        durationMinutes: 50,
+        content: '## Befund\n\n- **ruhig**\n- 3\\. Sitzung \\*stabil\\*',
+      }),
+      'Behandlung am 01.06.2026 (50 Min.). Befund ruhig 3. Sitzung *stabil*',
+    );
+  });
+
   it('baut einen GiroCode nur mit Bankdaten und Betrag', () => {
     const text = giroCodeText({
       bic: 'COBADEFFXXX',

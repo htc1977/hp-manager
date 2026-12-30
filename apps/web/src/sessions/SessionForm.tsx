@@ -6,6 +6,7 @@ import {
   type SessionWrite,
 } from '@hp/shared';
 import { ApiError } from '../api';
+import { MarkdownEditor } from '../editor/MarkdownEditor';
 
 type TimingMode = 'duration' | 'clock';
 
@@ -121,18 +122,12 @@ export function SessionForm({
           </label>
         </div>
         {hinted !== null ? <p className="field-help field-full">Dauer: {hinted} Minuten.</p> : null}
-        <label className="field-full">
-          Inhalt
-          <textarea
-            name="content"
-            rows={12}
-            maxLength={SESSION_CONTENT_MAX}
-            defaultValue={initial?.content ?? ''}
-          />
-        </label>
-        <p className="field-help field-full">
-          Markdown: Überschriften mit #, Listen, **fett** und *kursiv*.
-        </p>
+        <MarkdownEditor
+          area="sitzungen"
+          className="field-full"
+          initial={initial?.content}
+          maxLength={SESSION_CONTENT_MAX}
+        />
       </div>
       <div className="form-actions">
         {onCancel ? (

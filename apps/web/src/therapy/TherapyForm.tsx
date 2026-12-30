@@ -6,6 +6,7 @@ import {
   type TherapyPlanWrite,
 } from '@hp/shared';
 import { ApiError } from '../api';
+import { MarkdownEditor } from '../editor/MarkdownEditor';
 
 export function TherapyForm({
   initial,
@@ -56,18 +57,12 @@ export function TherapyForm({
           Datum
           <input name="date" type="date" defaultValue={initial?.date ?? todayInBerlin()} />
         </label>
-        <label className="span-2">
-          Inhalt
-          <textarea
-            name="content"
-            rows={12}
-            maxLength={THERAPY_CONTENT_MAX}
-            defaultValue={initial?.content ?? ''}
-          />
-        </label>
-        <p className="field-help span-2">
-          Markdown: Überschriften mit #, Listen, **fett** und *kursiv*.
-        </p>
+        <MarkdownEditor
+          area="therapieplaene"
+          className="span-2"
+          initial={initial?.content}
+          maxLength={THERAPY_CONTENT_MAX}
+        />
       </div>
       <div className="form-actions">
         {onCancel ? (

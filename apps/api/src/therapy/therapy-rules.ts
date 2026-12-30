@@ -1,5 +1,6 @@
 import { THERAPY_CONTENT_MAX, THERAPY_TITLE_MAX } from '@hp/shared';
 import { recordedDateError } from '../anamnesis/anamnesis-rules';
+import { excerptLines, stripMarkdown } from '../sessions/session-rules';
 
 const EXCERPT_LENGTH = 140;
 
@@ -38,11 +39,7 @@ export function therapyDraft(input: TherapyInput): TherapyDraft {
 }
 
 export function therapyExcerpt(content: string): string {
-  const flat = content
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/[#>*_~`]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
+  const flat = excerptLines(stripMarkdown(content, '· '));
   if (flat.length <= EXCERPT_LENGTH) return flat;
-  return `${flat.slice(0, EXCERPT_LENGTH - 1)}…`;
+  return `${flat.slice(0, EXCERPT_LENGTH - 1).trimEnd()}…`;
 }

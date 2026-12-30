@@ -63,25 +63,62 @@ export function storedDuration(draft: SessionDraft): number {
 
 /** Entfernt Markdown-Syntax. Dieselben Zeichen im Fließtext („#106“, „a_b“, „2 * 3“) bleiben. */
 export function stripMarkdown(content: string, bullet: string): string {
-  return content
-    .replace(/^[ \t]*(?:```|~~~)[^\n]*$/gm, ' ')
-    .replace(/^[ \t]*(?:>[ \t]?)+/gm, '')
-    .replace(/^[ \t]*([*_-])(?:[ \t]*\1){2,}[ \t]*$/gm, ' ')
-    .replace(/^[ \t]*#{1,6}(?:[ \t]+|$)/gm, '')
-    .replace(/^[ \t]*[-*+][ \t]+/gm, bullet)
-    .replace(/!?\[([^[\]\n]*)\]\([^()\s]*\)/g, '$1')
-    .replace(/`([^`\n]+)`/g, '$1')
-    .replace(/~~(?=[^\s~])([^~\n]*?[^\s~])~~/g, '$1')
-    .replace(/\*\*\*(?=[^\s*])([^*\n]*?[^\s*])\*\*\*/g, '$1')
-    .replace(/\*\*(?=[^\s*])((?:[^*\n]|\*[^*\n]{1,200}\*){0,2000}?[^\s])\*\*/g, '$1')
-    .replace(/(?<!\*)\*(?=[^\s*])([^*\n]*?[^\s*])\*(?!\*)/g, '$1')
-    .replace(/(?<![\p{L}\p{N}_])(_{1,3})(?=[^\s_])([^_\n]*?[^\s_])\1(?![\p{L}\p{N}_])/gu, '$2');
+  // Maskierte Zeichen und Zeichenreferenzen werden vorübergehend ersetzt, damit sie nicht als Syntax gelten.
+  const literals: string[] = [];
+  const keep = (literal: string) => `\uE000${literals.push(literal) - 1}\uE001`;
+  return (
+    content
+      .replace(/[\uE000\uE001]/g, '')
+      .replace(/\r\n?/g, '\n')
+      .replace(
+        /\\([!-/:-@[-`{-~\n])|&#(?:[xX]([0-9a-fA-F]{1,6})|(\d{1,7}));/g,
+        (match, escaped?: string, hex?: string, decimal?: string) => {
+          if (escaped === '\n') return '\n';
+          if (escaped !== undefined) return keep(escaped);
+          const code = hex !== undefined ? parseInt(hex, 16) : Number(decimal);
+          if (code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) return match;
+          return keep(String.fromCodePoint(code));
+        },
+      )
+      .replace(/^[ \t]*(?:```|~~~)[^\n]*$/gm, ' ')
+      .replace(/^[ \t]*(?:>[ \t]?)+/gm, '')
+      .replace(/^[ \t]*([*_-])(?:[ \t]*\1){2,}[ \t]*$/gm, ' ')
+      .replace(/^[ \t]*#{1,6}(?:[ \t]+|$)/gm, '')
+      .replace(/^[ \t]*[-*+][ \t]+/gm, bullet)
+      .replace(
+        /!?\[([^[\]\n]*)\]\((?:<[^<>\n]*>|[^()\s]*)(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?\)/g,
+        '$1',
+      )
+      .replace(/<((?:https?|mailto):[^\s<>]+|[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+)>/gi, '$1')
+      .replace(/`([^`\n]+)`/g, '$1')
+      .replace(/~~(?=[^\s~])([^~\n]*?[^\s~])~~/g, '$1')
+      // Unterstriche zuerst: Der Editor schreibt „**zwei**_drei_“.
+      .replace(
+        /(?<![\p{L}\p{N}_])(_{1,3})(?=[^\s_])((?:[^_\n]|\n(?![ \t]*\n))*?[^\s_])\1(?![\p{L}\p{N}_])/gu,
+        '$2',
+      )
+      .replace(/\*\*\*(?=[^\s*])((?:[^*\n]|\n(?![ \t]*\n))*?[^\s*])\*\*\*/g, '$1')
+      .replace(
+        /\*\*(?=[^\s*])((?:[^*\n]|\n(?![ \t]*\n)|\*[^*\n]{1,200}\*){0,2000}?[^\s])\*\*/g,
+        '$1',
+      )
+      .replace(/(?<!\*)\*(?=[^\s*])((?:[^*\n]|\n(?![ \t]*\n))*?[^\s*])\*(?!\*)/g, '$1')
+      .replace(/\uE000(\d+)\uE001/g, (_, index: string) => literals[Number(index)] ?? '')
+  );
+}
+
+/** Behält Zeilenumbrüche, fasst Leerraum in der Zeile und Leerzeilen zusammen. */
+export function excerptLines(text: string): string {
+  return text
+    .replace(/[^\S\n]+/g, ' ')
+    .replace(/ ?\n\s*/g, '\n')
+    .trim();
 }
 
 export function sessionExcerpt(content: string): string {
-  const flat = stripMarkdown(content, '· ').replace(/\s+/g, ' ').trim();
+  const flat = excerptLines(stripMarkdown(content, '· '));
   if (flat.length <= EXCERPT_LENGTH) return flat;
-  return `${flat.slice(0, EXCERPT_LENGTH - 1)}…`;
+  return `${flat.slice(0, EXCERPT_LENGTH - 1).trimEnd()}…`;
 }
 
 export function sessionListError(input: {

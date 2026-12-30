@@ -200,7 +200,7 @@ export function SessionListPage() {
                   </Link>
                 </td>
                 <td className="nowrap">{formatSessionTiming(session)}</td>
-                <td className="excerpt">{session.excerpt}</td>
+                <td className="excerpt excerpt-lines">{session.excerpt}</td>
                 <td>
                   <SessionBillingSwitch
                     id={session.id}

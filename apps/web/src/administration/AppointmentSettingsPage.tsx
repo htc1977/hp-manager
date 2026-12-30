@@ -18,6 +18,7 @@ import {
 } from '@hp/shared';
 import { toast } from 'sonner';
 import { ApiError, api } from '../api';
+import { Switch } from '../components/switch';
 import { TimeField } from '../components/time-field';
 
 const EMPTY: AppointmentSettings = {
@@ -206,118 +207,129 @@ export function AppointmentSettingsPage() {
         </div>
       </header>
       {error ? <p className="banner error">{error}</p> : null}
-      <div className="panel">
-        <div className="form-grid flat">
-          <label>
-            Standardlänge neuer Termine in Minuten
-            <input
-              name="defaultDurationMinutes"
-              type="number"
-              min={APPOINTMENT_DURATION_MIN}
-              max={APPOINTMENT_DURATION_MAX}
-              step={1}
-              disabled={!ready || saving}
-              value={durationText}
-              onChange={(event) => {
-                const next = event.target.value;
-                setDurationText(next);
-                scheduleSave(next, reminderText);
-              }}
-              onBlur={() => scheduleSave(durationText, reminderText)}
-            />
-          </label>
-          <label>
-            Terminerinnerung in Tagen vor dem Termin
-            <input
-              name="reminderDays"
-              type="number"
-              min={APPOINTMENT_REMINDER_DAYS_MIN}
-              max={APPOINTMENT_REMINDER_DAYS_MAX}
-              step={1}
-              disabled={!ready || saving}
-              value={reminderText}
-              onChange={(event) => {
-                const next = event.target.value;
-                setReminderText(next);
-                scheduleSave(durationText, next);
-              }}
-              onBlur={() => scheduleSave(durationText, reminderText)}
-            />
-          </label>
-          <label>
-            Wochenkapazität in Minuten
-            <input
-              name="weeklyCapacityMinutes"
-              type="number"
-              min={60}
-              max={10080}
-              step={1}
-              disabled={!ready || saving || !privacy}
-              value={capacityText}
-              onChange={(event) => setCapacityText(event.target.value)}
-              onBlur={() => void saveCapacity()}
-            />
-          </label>
-        </div>
-      </div>
-      <h2>Kalenderzeiten</h2>
-      <div className="panel">
-        <p className="muted">
-          Beginn und Ende je Wochentag. Geschlossene Tage erscheinen gedämpft.
-        </p>
-        <div className="form-grid flat">
-          {settings.calendarHours.map((day, index) => (
-            <fieldset key={day.weekday} className="span-2">
-              <legend>{WEEKDAYS[index]}</legend>
+      {!ready ? <p className="muted">Termineinstellungen werden geladen …</p> : null}
+      {privacy ? (
+        <>
+          <div className="panel">
+            <div className="form-grid flat">
               <label>
+                Standardlänge neuer Termine in Minuten
                 <input
-                  type="checkbox"
-                  checked={day.closed}
+                  name="defaultDurationMinutes"
+                  type="number"
+                  min={APPOINTMENT_DURATION_MIN}
+                  max={APPOINTMENT_DURATION_MAX}
+                  step={1}
                   disabled={!ready || saving}
-                  onChange={(event) =>
-                    saveHours(
-                      settings.calendarHours.map((item) =>
-                        item.weekday === day.weekday
-                          ? { ...item, closed: event.target.checked }
-                          : item,
-                      ),
-                    )
-                  }
-                />{' '}
-                geschlossen
+                  value={durationText}
+                  onChange={(event) => {
+                    const next = event.target.value;
+                    setDurationText(next);
+                    scheduleSave(next, reminderText);
+                  }}
+                  onBlur={() => scheduleSave(durationText, reminderText)}
+                />
               </label>
-              <TimeField
-                label="Beginn"
-                value={day.start}
-                disabled={!ready || saving || day.closed}
-                error={hourErrors[`${day.weekday}-start`] ?? null}
-                onCommit={(start) =>
-                  saveHours(
-                    settings.calendarHours.map((item) =>
-                      item.weekday === day.weekday ? { ...item, start } : item,
-                    ),
-                    `${day.weekday}-start`,
-                  )
-                }
-              />
-              <TimeField
-                label="Ende"
-                value={day.end}
-                disabled={!ready || saving || day.closed}
-                error={hourErrors[`${day.weekday}-end`] ?? null}
-                onCommit={(end) =>
-                  saveHours(
-                    settings.calendarHours.map((item) =>
-                      item.weekday === day.weekday ? { ...item, end } : item,
-                    ),
-                    `${day.weekday}-end`,
-                  )
-                }
-              />
-            </fieldset>
-          ))}
-        </div>
-      </div>
+              <label>
+                Terminerinnerung in Tagen vor dem Termin
+                <input
+                  name="reminderDays"
+                  type="number"
+                  min={APPOINTMENT_REMINDER_DAYS_MIN}
+                  max={APPOINTMENT_REMINDER_DAYS_MAX}
+                  step={1}
+                  disabled={!ready || saving}
+                  value={reminderText}
+                  onChange={(event) => {
+                    const next = event.target.value;
+                    setReminderText(next);
+                    scheduleSave(durationText, next);
+                  }}
+                  onBlur={() => scheduleSave(durationText, reminderText)}
+                />
+              </label>
+              <label>
+                Wochenkapazität in Minuten
+                <input
+                  name="weeklyCapacityMinutes"
+                  type="number"
+                  min={60}
+                  max={10080}
+                  step={1}
+                  disabled={!ready || saving || !privacy}
+                  value={capacityText}
+                  onChange={(event) => setCapacityText(event.target.value)}
+                  onBlur={() => void saveCapacity()}
+                />
+              </label>
+            </div>
+          </div>
+          <h2>Kalenderzeiten</h2>
+          <div className="panel">
+            <p className="muted">
+              Beginn und Ende je Wochentag. Geschlossene Tage erscheinen gedämpft.
+            </p>
+            <div className="calendar-hours">
+              <div className="calendar-hours-row calendar-hours-head muted" aria-hidden>
+                <span>Tag</span>
+                <span>Geöffnet</span>
+                <span>Beginn</span>
+                <span>Ende</span>
+              </div>
+              {settings.calendarHours.map((day, index) => (
+                <div
+                  key={day.weekday}
+                  className="calendar-hours-row"
+                  role="group"
+                  aria-label={WEEKDAYS[index]}
+                >
+                  <span>{WEEKDAYS[index]}</span>
+                  <Switch
+                    checked={!day.closed}
+                    label={`${WEEKDAYS[index]} geöffnet`}
+                    disabled={!ready || saving}
+                    onChange={(isOpen) =>
+                      saveHours(
+                        settings.calendarHours.map((item) =>
+                          item.weekday === day.weekday ? { ...item, closed: !isOpen } : item,
+                        ),
+                      )
+                    }
+                  />
+                  <TimeField
+                    label={`${WEEKDAYS[index]} Beginn`}
+                    value={day.start}
+                    disabled={!ready || saving || day.closed}
+                    error={hourErrors[`${day.weekday}-start`] ?? null}
+                    onCommit={(start) =>
+                      saveHours(
+                        settings.calendarHours.map((item) =>
+                          item.weekday === day.weekday ? { ...item, start } : item,
+                        ),
+                        `${day.weekday}-start`,
+                      )
+                    }
+                  />
+                  <TimeField
+                    label={`${WEEKDAYS[index]} Ende`}
+                    value={day.end}
+                    disabled={!ready || saving || day.closed}
+                    error={hourErrors[`${day.weekday}-end`] ?? null}
+                    onCommit={(end) =>
+                      saveHours(
+                        settings.calendarHours.map((item) =>
+                          item.weekday === day.weekday ? { ...item, end } : item,
+                        ),
+                        `${day.weekday}-end`,
+                      )
+                    }
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        </>
+      ) : null}
       <h2>Erinnerungen</h2>
       <div className="panel">
         <p className="muted">

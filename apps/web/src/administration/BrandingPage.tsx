@@ -230,7 +230,7 @@ export function BrandingPage() {
           accept=".svg,.png,.webp,image/svg+xml,image/png,image/webp"
           onFile={(file) => void uploadLogo(file)}
         />
-        <p className="muted">
+        <p className="field-help">
           Das Logo erscheint in der Sidebar, auf der Login-Seite und auf Rechnungen. Fehlt ein
           eigenes Icon, entstehen die App-Icons aus diesem Logo.
         </p>
@@ -259,7 +259,7 @@ export function BrandingPage() {
           accept=".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp"
           onFile={(file) => void uploadIcon(file)}
         />
-        <p className="muted">
+        <p className="field-help">
           Daraus entstehen die Icons für den Browser-Tab, die Web-App und Mobilgeräte. Das
           hochgeladene Original bleibt gespeichert.
         </p>

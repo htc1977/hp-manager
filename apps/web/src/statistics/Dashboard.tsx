@@ -79,12 +79,14 @@ export function Dashboard() {
               values={report.months.map((month) => Number(month.revenue))}
               color="var(--color-chart-revenue)"
               format={(value) => formatMoney(value.toFixed(2))}
+              formatShort={formatShortMoney}
             />
             <MonthChart
               title={`Auslastung ${report.year}`}
               values={report.months.map((month) => month.utilizationPercent)}
               color="var(--color-chart-util)"
               format={formatPercent}
+              formatShort={formatPercent}
             />
           </div>
           <TreatmentChart title={`Häufige Behandlungen ${report.year}`} items={report.treatments} />
@@ -99,4 +101,12 @@ function formatPercent(value: number): string {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   }).format(value)} %`;
+}
+
+function formatShortMoney(value: number): string {
+  const short = (amount: number, digits: number) =>
+    new Intl.NumberFormat('de-DE', { maximumFractionDigits: digits }).format(amount);
+  if (value < 999.5) return `${short(value, 0)}\u00a0€`;
+  if (value < 999_500) return `${short(value / 1000, value < 99_950 ? 1 : 0)}\u00a0T€`;
+  return `${short(value / 1_000_000, 1)}\u00a0Mio€`;
 }

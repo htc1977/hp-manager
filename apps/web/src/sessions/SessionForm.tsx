@@ -120,7 +120,7 @@ export function SessionForm({
             />
           </label>
         </div>
-        {hinted !== null ? <p className="muted span-2">Dauer: {hinted} Minuten.</p> : null}
+        {hinted !== null ? <p className="field-help span-2">Dauer: {hinted} Minuten.</p> : null}
         <label className="span-2">
           Inhalt
           <textarea
@@ -130,7 +130,7 @@ export function SessionForm({
             defaultValue={initial?.content ?? ''}
           />
         </label>
-        <p className="muted span-2">
+        <p className="field-help span-2">
           Markdown: Überschriften mit #, Listen, **fett** und *kursiv*.
         </p>
       </div>

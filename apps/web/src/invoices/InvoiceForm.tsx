@@ -140,13 +140,11 @@ export function InvoiceForm({
   function changeMode(line: DraftLine, mode: 'flat' | 'time') {
     if (line.durationMinutes === null) return;
     const next = sessionDraft(mode, line.durationMinutes);
-    const price =
-      mode === 'time' ? (settings.defaultHourlyRate ?? '') : (settings.defaultSessionPrice ?? '');
     updateLine(line.key, {
       billingMode: mode,
       quantity: mode === 'time' ? displayHoursDe(next.quantity) : next.quantity,
       unit: next.unit,
-      unitPrice: price,
+      unitPrice: defaultPrice(mode, settings),
     });
   }
 
@@ -382,7 +380,7 @@ export function InvoiceForm({
                   }
                   onChange={(vat) => updateLine(line.key, { vat })}
                 />
-                <p className="muted">
+                <p className="field-help">
                   {!vatLocked && line.vat ? '19 % MwSt.' : 'umsatzsteuerfrei'}
                 </p>
               </div>
@@ -440,13 +438,17 @@ function sessionLine(session: BillableSession, settings: InvoiceSettings): Draft
     text: session.text,
     quantity: mode === 'time' ? displayHoursDe(draft.quantity) : draft.quantity,
     unit: draft.unit,
-    unitPrice:
-      mode === 'time' ? (settings.defaultHourlyRate ?? '') : (settings.defaultSessionPrice ?? ''),
+    unitPrice: defaultPrice(mode, settings),
     vat: false,
     sessionNoteId: session.id,
     billingMode: mode,
     durationMinutes: session.durationMinutes,
   };
+}
+
+function defaultPrice(mode: 'flat' | 'time', settings: InvoiceSettings): string {
+  const price = mode === 'time' ? settings.defaultHourlyRate : settings.defaultSessionPrice;
+  return price ? displayHoursDe(price) : '';
 }
 
 function sessionDraft(mode: 'flat' | 'time', durationMinutes: number) {

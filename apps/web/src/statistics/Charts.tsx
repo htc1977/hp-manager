@@ -1,4 +1,3 @@
-const FONT = 'Source Sans 3, Segoe UI, sans-serif';
 const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
 
 export function MonthChart({
@@ -6,65 +5,50 @@ export function MonthChart({
   values,
   color,
   format,
+  formatShort,
 }: {
   title: string;
   values: number[];
   color: string;
   format: (value: number) => string;
+  formatShort: (value: number) => string;
 }) {
-  const width = 360;
-  const height = 176;
-  const padTop = 14;
-  const padBottom = 24;
-  const inner = height - padTop - padBottom;
   const max = Math.max(1, ...values);
-  const slot = width / 12;
-  const barWidth = slot * 0.62;
   return (
     <figure className="chart" data-chart={title}>
       <figcaption>{title}</figcaption>
-      <svg role="img" aria-label={title} viewBox={`0 0 ${width} ${height}`}>
-        <line
-          x1="0"
-          x2={width}
-          y1={padTop + inner}
-          y2={padTop + inner}
-          stroke="var(--color-line)"
-          strokeWidth="1"
-        />
+      <div className="month-chart" aria-hidden>
         {values.map((value, index) => {
-          const heightOf = value <= 0 ? 0 : Math.max(3, (value / max) * inner);
-          const x = index * slot + (slot - barWidth) / 2;
-          const y = padTop + inner - heightOf;
           const label = MONTHS[index] ?? String(index + 1);
           return (
-            <g key={label}>
-              <title>{`${label}: ${format(value)}`}</title>
-              <rect x={x} y={y} width={barWidth} height={heightOf} rx="3" fill={color} />
-              <text
-                x={index * slot + slot / 2}
-                y={height - 6}
-                textAnchor="middle"
-                fill="#6f655b"
-                fontSize="9"
-                fontFamily={FONT}
-              >
-                {label}
-              </text>
-            </g>
+            <div key={label} title={`${label}: ${format(value)}`}>
+              <div className="month-chart-track">
+                {value > 0 ? (
+                  <div
+                    className="month-chart-bar"
+                    style={{ height: `max(3px, ${(value / max) * 100}%)`, background: color }}
+                  />
+                ) : null}
+              </div>
+              <div className="month-chart-label">{label}</div>
+              <div className="month-chart-value">{value > 0 ? formatShort(value) : ''}</div>
+            </div>
           );
         })}
-      </svg>
-      <table className="chart-data">
-        <tbody>
-          {values.map((value, index) => (
-            <tr key={MONTHS[index]}>
-              <th scope="row">{MONTHS[index]}</th>
-              <td>{format(value)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      </div>
+      <div className="sr-only">
+        <table>
+          <caption>{title}</caption>
+          <tbody>
+            {values.map((value, index) => (
+              <tr key={MONTHS[index]}>
+                <th scope="row">{MONTHS[index]}</th>
+                <td>{format(value)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }

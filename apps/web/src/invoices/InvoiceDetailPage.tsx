@@ -172,7 +172,7 @@ export function InvoiceDetailPage() {
                 <tr>
                   <th>Text</th>
                   <th>Menge</th>
-                  <th>Einzelpreis</th>
+                  <th className="num">Einzelpreis</th>
                   <th>USt.</th>
                   <th className="num">Netto</th>
                 </tr>
@@ -184,7 +184,7 @@ export function InvoiceDetailPage() {
                     <td>
                       {formatQuantity(line.quantity, line.unit)} {line.unit}
                     </td>
-                    <td>{formatMoney(line.unitPrice)}</td>
+                    <td className="num">{formatMoney(line.unitPrice)}</td>
                     <td>{line.vat ? '19 %' : '0 %'}</td>
                     <td className="num">{formatMoney(line.lineNet)}</td>
                   </tr>

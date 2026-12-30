@@ -2,6 +2,21 @@
 
 Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist 1.0.0.
 
+## 0.2.1 – 30. Dezember 2026
+
+- Vorbelegte Preise im Rechnungsformular stehen mit Komma. (#116)
+- Positionstexte und Sitzungsauszüge entfernen nur Markdown-Syntax und behalten Zeichen wie „#“ im Text. (#117)
+- Rechnungsnummer, Datum und Betrag bleiben in Tabellen einzeilig, Beträge stehen rechtsbündig. (#118)
+- Kurze Termine zeigen bei wenig Platz zuerst den Namen. (#113)
+- Die Tagesansicht blättert tageweise und bietet eine Datumsauswahl. (#119)
+- Der Änderungsverlauf eines Termins zeigt keine leeren Einträge und nennt Kenntnisnahme und Absagefelder. (#120)
+- Kalenderzeiten stehen in einer kompakten Zeile je Wochentag und bieten eine Zeitauswahl. (#114)
+- Einwilligungen, CalDAV- und Termineinstellungen zeigen beim Laden einen Ladehinweis. (#115)
+- Hilfetexte haben einheitlichen Abstand, Dokumenttypen und die Scrollleiste folgen dem Farbschema, der untere Bereich der Seitenleiste ist kompakter. (#121)
+- Die Monatsdiagramme der Übersicht zeigen ihre Werte direkt. (#122)
+- Die Speichern-Buttons der Rechnungseinstellungen stehen rechtsbündig mit Abstand. (#123)
+- Das CalDAV-Protokoll ist standardmäßig eingeklappt. (#124)
+
 ## 0.2.0 – 29. Dezember 2026
 
 - Ein Klick auf einen externen Kalendertermin bleibt ohne Wirkung. Ein extern verschobener Termin steht im Wochenkalender zur gültigen Zeit und ist gekennzeichnet. (#99, #100)

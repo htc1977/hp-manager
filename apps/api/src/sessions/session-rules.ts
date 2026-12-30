@@ -61,13 +61,25 @@ export function storedDuration(draft: SessionDraft): number {
   return draft.durationMinutes;
 }
 
+/** Entfernt Markdown-Syntax. Dieselben Zeichen im Fließtext („#106“, „a_b“, „2 * 3“) bleiben. */
+export function stripMarkdown(content: string, bullet: string): string {
+  return content
+    .replace(/^[ \t]*(?:```|~~~)[^\n]*$/gm, ' ')
+    .replace(/^[ \t]*(?:>[ \t]?)+/gm, '')
+    .replace(/^[ \t]*([*_-])(?:[ \t]*\1){2,}[ \t]*$/gm, ' ')
+    .replace(/^[ \t]*#{1,6}(?:[ \t]+|$)/gm, '')
+    .replace(/^[ \t]*[-*+][ \t]+/gm, bullet)
+    .replace(/!?\[([^[\]\n]*)\]\([^()\s]*\)/g, '$1')
+    .replace(/`([^`\n]+)`/g, '$1')
+    .replace(/~~(?=[^\s~])([^~\n]*?[^\s~])~~/g, '$1')
+    .replace(/\*\*\*(?=[^\s*])([^*\n]*?[^\s*])\*\*\*/g, '$1')
+    .replace(/\*\*(?=[^\s*])((?:[^*\n]|\*[^*\n]{1,200}\*){0,2000}?[^\s])\*\*/g, '$1')
+    .replace(/(?<!\*)\*(?=[^\s*])([^*\n]*?[^\s*])\*(?!\*)/g, '$1')
+    .replace(/(?<![\p{L}\p{N}_])(_{1,3})(?=[^\s_])([^_\n]*?[^\s_])\1(?![\p{L}\p{N}_])/gu, '$2');
+}
+
 export function sessionExcerpt(content: string): string {
-  const flat = content
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/^\s*[-*+]\s+/gm, '· ')
-    .replace(/[#>*_~`]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
+  const flat = stripMarkdown(content, '· ').replace(/\s+/g, ' ').trim();
   if (flat.length <= EXCERPT_LENGTH) return flat;
   return `${flat.slice(0, EXCERPT_LENGTH - 1)}…`;
 }

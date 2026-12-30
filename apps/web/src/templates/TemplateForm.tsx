@@ -80,7 +80,9 @@ export function TemplateForm({
             maxLength={DOCUMENT_TEMPLATE_BODY_MAX}
           />
         </label>
-        <p className="muted span-2">Platzhalter: {DOCUMENT_TEMPLATE_PLACEHOLDERS.join(', ')}</p>
+        <p className="field-help span-2">
+          Platzhalter: {DOCUMENT_TEMPLATE_PLACEHOLDERS.join(', ')}
+        </p>
         <div className="span-2 form-actions">
           <button className="button" type="submit" disabled={saving}>
             {saving ? 'Wird gespeichert …' : submitLabel}

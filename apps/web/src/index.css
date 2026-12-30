@@ -64,6 +64,28 @@ body {
   color: var(--color-muted);
 }
 
+/* Einheitlich 0,5rem Abstand zum Feld, auch wo das Layout schon einen Abstand setzt. */
+.field-help {
+  display: block;
+  margin: 0.5rem 0 0;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.form-grid label > .field-help {
+  margin-top: 0.25rem;
+}
+
+.form-grid > .field-help {
+  margin-top: -0.25rem;
+}
+
+.side-nav {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--color-ink) 30%, var(--color-card)) transparent;
+}
+
 .button {
   border: 0;
   background: var(--color-accent);
@@ -679,6 +701,12 @@ a.text-link {
   font-size: 0.85rem;
 }
 
+.pill.document-kind {
+  align-self: flex-start;
+  background: color-mix(in srgb, var(--color-line) 60%, var(--color-card));
+  color: var(--color-ink);
+}
+
 .pill.warn {
   background: #f4ead2;
   color: #6a4b16;
@@ -760,7 +788,7 @@ fieldset.choice legend {
 
 .chart-grid {
   display: grid;
-  grid-template-columns: 1.4fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 40rem), 1fr));
   gap: 0.75rem;
   margin-top: 1rem;
 }
@@ -778,25 +806,51 @@ fieldset.choice legend {
   margin-bottom: 0.45rem;
 }
 
-.chart svg {
-  width: 100%;
-  height: auto;
-  display: block;
+.month-chart {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  text-align: center;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  white-space: nowrap;
 }
 
-.chart-data {
-  width: 100%;
-  border-collapse: collapse;
-  margin-top: 0.45rem;
-  font-size: 0.75rem;
+.month-chart-track {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 6.5rem;
+  margin-bottom: 0.3rem;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.month-chart-bar {
+  width: 60%;
+  max-width: 2.5rem;
+  border-radius: 3px 3px 0 0;
+}
+
+.month-chart-label {
   color: var(--color-muted);
 }
 
-.chart-data th,
-.chart-data td {
-  text-align: left;
-  padding: 0.12rem 0.4rem 0.12rem 0;
-  font-weight: 500;
+.month-chart-value {
+  min-height: 1.4em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 720px) {
+  .month-chart {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    row-gap: 0.6rem;
+    font-size: 0.7rem;
+  }
+
+  .month-chart-track {
+    height: 5rem;
+  }
 }
 
 fieldset.plain-fields {
@@ -1366,7 +1420,7 @@ tr.diff-changed {
 }
 
 .app-version {
-  margin: 0.85rem 0 0;
+  margin: 0.4rem 0 0;
   color: var(--color-muted);
   font-size: 0.75rem;
   text-align: center;
@@ -1728,6 +1782,21 @@ tr.is-overdue td {
   white-space: nowrap;
 }
 
+table.data .num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+table.data td.truncate {
+  width: 50%;
+  min-width: 7rem;
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 td.excerpt {
   min-width: 8rem;
   max-width: 28rem;
@@ -1861,7 +1930,8 @@ a.kpi-link {
   color: #4e463e;
 }
 
-.week-toolbar input[type='week'] {
+.week-toolbar input[type='week'],
+.week-toolbar input[type='date'] {
   border: 1px solid var(--color-line);
   border-radius: 0.35rem;
   padding: 0.45rem 0.55rem;
@@ -2059,6 +2129,49 @@ a.kpi-link {
   white-space: nowrap;
 }
 
+.week-event {
+  container-type: inline-size;
+}
+
+.week-event .week-label-narrow {
+  display: none;
+}
+
+@container (max-width: 11rem) {
+  .week-event.open > strong,
+  .week-event.open > span {
+    font-size: 0.75rem;
+    line-height: 1.2;
+  }
+
+  .week-event .week-label-wide {
+    display: none;
+  }
+
+  .week-event .week-label-narrow {
+    display: flex;
+    align-items: baseline;
+    gap: 0 0.3rem;
+    font-size: 0.75rem;
+    line-height: 1.2;
+  }
+
+  .week-event .week-label-narrow.stacked {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .week-event .week-label-time {
+    flex-shrink: 0;
+    font-size: 0.65rem;
+    opacity: 0.85;
+  }
+
+  .week-event .week-label-narrow:not(.stacked) .week-label-time {
+    display: none;
+  }
+}
+
 .week-draft {
   background: #e4efe8;
   color: #24533a;
@@ -2120,4 +2233,120 @@ a.kpi-link {
 
 .page-head .head-actions {
   align-items: center;
+}
+
+.calendar-hours {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.7rem;
+}
+
+.calendar-hours-row {
+  display: grid;
+  grid-template-columns: 7rem 4.5rem 7rem 7rem;
+  align-items: start;
+  gap: 0.8rem;
+}
+
+.calendar-hours-row > span,
+.calendar-hours-row > .switch {
+  margin-top: 0.3rem;
+}
+
+.calendar-hours-head {
+  font-size: 0.85rem;
+}
+
+.time-field {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.time-field-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--color-line);
+  border-radius: 0.35rem;
+  background: var(--color-card);
+}
+
+.time-field-control:focus-within {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.time-field-control input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.3rem 0 0.3rem 0.5rem;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.time-field-control input:disabled {
+  color: var(--color-muted);
+  -webkit-text-fill-color: var(--color-muted);
+  opacity: 1;
+}
+
+.time-field-control:has(input:disabled) {
+  background: var(--color-paper);
+}
+
+.time-field-control .icon-button {
+  flex: none;
+  width: 1.8rem;
+  height: 1.8rem;
+}
+
+.time-field-control .icon-button:disabled {
+  visibility: hidden;
+}
+
+.time-field-list {
+  position: absolute;
+  top: calc(100% + 0.2rem);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  max-height: 12rem;
+  margin: 0;
+  padding: 0.2rem 0;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--color-line);
+  border-radius: 0.35rem;
+  background: var(--color-card);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+  font-variant-numeric: tabular-nums;
+}
+
+.time-field-list li {
+  padding: 0.25rem 0.5rem;
+  cursor: pointer;
+}
+
+.time-field-list li:hover,
+.time-field-list li[aria-selected='true'] {
+  background: color-mix(in srgb, var(--color-accent) 16%, var(--color-card));
+}
+
+@media (max-width: 640px) {
+  .calendar-hours-row {
+    grid-template-columns: minmax(0, 1fr) 3.6rem 5.6rem 5.6rem;
+    gap: 0.4rem;
+  }
+}
+
+.protocol-log summary {
+  cursor: pointer;
+}
+
+.protocol-log .table-wrap {
+  margin-top: 0.7rem;
 }

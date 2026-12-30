@@ -134,6 +134,8 @@ export function CaldavPage() {
     }
   }
 
+  const lastRun = job?.runs[0];
+
   return (
     <section className="page">
       <header className="page-head">
@@ -149,144 +151,160 @@ export function CaldavPage() {
       </header>
       {error ? <p className="banner error">{error}</p> : null}
       {notice ? <p className="banner debug">{notice}</p> : null}
-      <form className="panel" onSubmit={onSubmit}>
-        <div className="form-grid flat">
-          <label className="span-2">
-            CalDAV-Kalenderadresse
-            <input
-              name="calendarUrl"
-              type="url"
-              required
-              autoComplete="off"
-              placeholder="https://cloud.beispiel.de/remote.php/dav/calendars/<benutzer>/<kalender>/"
-              value={settings.calendarUrl}
-              onChange={(event) =>
-                setSettings((current) => ({ ...current, calendarUrl: event.target.value }))
-              }
+      {!ready ? <p className="muted">Kalendereinstellungen werden geladen …</p> : null}
+      {job ? (
+        <>
+          <form className="panel" onSubmit={onSubmit}>
+            <div className="form-grid flat">
+              <label className="span-2">
+                CalDAV-Kalenderadresse
+                <input
+                  name="calendarUrl"
+                  type="url"
+                  required
+                  autoComplete="off"
+                  placeholder="https://cloud.beispiel.de/remote.php/dav/calendars/<benutzer>/<kalender>/"
+                  value={settings.calendarUrl}
+                  onChange={(event) =>
+                    setSettings((current) => ({ ...current, calendarUrl: event.target.value }))
+                  }
+                />
+                <span className="field-help">
+                  Beispiel:
+                  https://cloud.beispiel.de/remote.php/dav/calendars/&lt;benutzer&gt;/&lt;kalender&gt;/
+                  (Nextcloud). Bei anderen Diensten (z. B. Synology, Apple iCloud) steht die Adresse
+                  in den Einstellungen des jeweiligen Kalenders. Bitte die Adresse des einzelnen
+                  Kalenders eintragen, nicht die der Weboberfläche.
+                </span>
+              </label>
+              <label className="span-2">
+                Benutzer
+                <input
+                  name="username"
+                  autoComplete="off"
+                  required
+                  value={settings.username}
+                  onChange={(event) =>
+                    setSettings((current) => ({ ...current, username: event.target.value }))
+                  }
+                />
+              </label>
+              <label className="span-2">
+                Passwort
+                <input
+                  name="password"
+                  type="password"
+                  autoComplete="new-password"
+                  value={password}
+                  placeholder={settings.passwordSet ? 'Gesetzt, unverändert lassen' : ''}
+                  onChange={(event) => setPassword(event.target.value)}
+                />
+              </label>
+              <label className="span-2">
+                Rückblick für Import und Export
+                <select
+                  name="lookbackDays"
+                  value={settings.lookbackDays}
+                  onChange={(event) =>
+                    setSettings((current) => ({
+                      ...current,
+                      lookbackDays: Number(
+                        event.target.value,
+                      ) as CaldavSettingsView['lookbackDays'],
+                    }))
+                  }
+                >
+                  <option value={0}>Nur ab heute</option>
+                  <option value={7}>1 Woche</option>
+                  <option value={14}>2 Wochen</option>
+                  <option value={30}>1 Monat</option>
+                  <option value={90}>3 Monate</option>
+                </select>
+              </label>
+            </div>
+            <div className="form-actions">
+              <button
+                type="button"
+                className="button ghost"
+                disabled={!ready || !settings.passwordSet || testing}
+                onClick={() => void onTest()}
+              >
+                {testing ? 'Prüft …' : 'Verbindung prüfen'}
+              </button>
+              <button type="submit" className="button" disabled={saving || !ready}>
+                {saving ? 'Speichert …' : 'Speichern'}
+              </button>
+            </div>
+          </form>
+          <h2>Abgleich</h2>
+          <div className="panel">
+            <p className="muted">
+              {job
+                ? `Der Abgleich läuft ${job.job.scheduleLabel} (Zeitzone Europe/Berlin). Ein ausgeschalteter Zeitplan startet nicht. „Jetzt synchronisieren“ startet ihn trotzdem.`
+                : 'Zeitplan wird geladen …'}
+            </p>
+            <p className="muted">
+              Letzter erfolgreicher Import:{' '}
+              {settings.lastImportAt ? formatBerlinDateTime(settings.lastImportAt) : 'noch keiner'}
+            </p>
+            <SwitchField
+              checked={job?.job.enabled ?? false}
+              disabled={!ready || !job}
+              label="Zeitplan"
+              onChange={(next) => void onEnabled(next)}
             />
-            <span className="muted">
-              Beispiel:
-              https://cloud.beispiel.de/remote.php/dav/calendars/&lt;benutzer&gt;/&lt;kalender&gt;/
-              (Nextcloud). Bei anderen Diensten (z. B. Synology, Apple iCloud) steht die Adresse in
-              den Einstellungen des jeweiligen Kalenders. Bitte die Adresse des einzelnen Kalenders
-              eintragen, nicht die der Weboberfläche.
-            </span>
-          </label>
-          <label className="span-2">
-            Benutzer
-            <input
-              name="username"
-              autoComplete="off"
-              required
-              value={settings.username}
-              onChange={(event) =>
-                setSettings((current) => ({ ...current, username: event.target.value }))
-              }
-            />
-          </label>
-          <label className="span-2">
-            Passwort
-            <input
-              name="password"
-              type="password"
-              autoComplete="new-password"
-              value={password}
-              placeholder={settings.passwordSet ? 'Gesetzt, unverändert lassen' : ''}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          </label>
-          <label className="span-2">
-            Rückblick für Import und Export
-            <select
-              name="lookbackDays"
-              value={settings.lookbackDays}
-              onChange={(event) =>
-                setSettings((current) => ({
-                  ...current,
-                  lookbackDays: Number(event.target.value) as CaldavSettingsView['lookbackDays'],
-                }))
-              }
-            >
-              <option value={0}>Nur ab heute</option>
-              <option value={7}>1 Woche</option>
-              <option value={14}>2 Wochen</option>
-              <option value={30}>1 Monat</option>
-              <option value={90}>3 Monate</option>
-            </select>
-          </label>
-        </div>
-        <div className="form-actions">
-          <button
-            type="button"
-            className="button ghost"
-            disabled={!ready || !settings.passwordSet || testing}
-            onClick={() => void onTest()}
-          >
-            {testing ? 'Prüft …' : 'Verbindung prüfen'}
-          </button>
-          <button type="submit" className="button" disabled={saving || !ready}>
-            {saving ? 'Speichert …' : 'Speichern'}
-          </button>
-        </div>
-      </form>
-      <h2>Abgleich</h2>
-      <div className="panel">
-        <p className="muted">
-          {job
-            ? `Der Abgleich läuft ${job.job.scheduleLabel} (Zeitzone Europe/Berlin). Ein ausgeschalteter Zeitplan startet nicht. „Jetzt synchronisieren“ startet ihn trotzdem.`
-            : 'Zeitplan wird geladen …'}
-        </p>
-        <p className="muted">
-          Letzter erfolgreicher Import:{' '}
-          {settings.lastImportAt ? formatBerlinDateTime(settings.lastImportAt) : 'noch keiner'}
-        </p>
-        <SwitchField
-          checked={job?.job.enabled ?? false}
-          disabled={!ready || !job}
-          label="Zeitplan"
-          onChange={(next) => void onEnabled(next)}
-        />
-        <div className="form-actions">
-          <button
-            type="button"
-            className="button"
-            disabled={!ready || running || job?.job.running}
-            onClick={() => void onRun()}
-          >
-            {running || job?.job.running ? 'läuft …' : 'Jetzt synchronisieren'}
-          </button>
-        </div>
-      </div>
-      <h2>Protokoll</h2>
-      <div className="table-wrap">
-        <table className="data">
-          <thead>
-            <tr>
-              <th>Beginn</th>
-              <th>Auslöser</th>
-              <th>Status</th>
-              <th>Protokoll</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(job?.runs ?? []).map((run) => (
-              <tr key={run.id}>
-                <td>{formatBerlinDateTime(run.startedAt)}</td>
-                <td>{run.trigger === 'manual' ? 'manuell' : 'Zeitplan'}</td>
-                <td>{syncRunStatusLabel(run.status)}</td>
-                <td>{run.protocol ? <pre className="protocol">{run.protocol}</pre> : '—'}</td>
-              </tr>
-            ))}
-            {(job?.runs.length ?? 0) === 0 ? (
-              <tr>
-                <td colSpan={4} className="muted">
-                  Noch kein Lauf.
-                </td>
-              </tr>
-            ) : null}
-          </tbody>
-        </table>
-      </div>
+            <div className="form-actions">
+              <button
+                type="button"
+                className="button"
+                disabled={!ready || running || job?.job.running}
+                onClick={() => void onRun()}
+              >
+                {running || job?.job.running ? 'läuft …' : 'Jetzt synchronisieren'}
+              </button>
+            </div>
+          </div>
+          <h2>Protokoll</h2>
+          {lastRun ? (
+            <details className="protocol-log">
+              <summary>
+                Letzter Lauf: {formatBerlinDateTime(lastRun.startedAt)}{' '}
+                {lastRun.status === 'failed' ? (
+                  <strong className="pill bad">{syncRunStatusLabel(lastRun.status)}</strong>
+                ) : (
+                  <span className="muted">· {syncRunStatusLabel(lastRun.status)}</span>
+                )}
+              </summary>
+              <div className="table-wrap">
+                <table className="data">
+                  <thead>
+                    <tr>
+                      <th>Beginn</th>
+                      <th>Auslöser</th>
+                      <th>Status</th>
+                      <th>Protokoll</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(job?.runs ?? []).map((run) => (
+                      <tr key={run.id}>
+                        <td>{formatBerlinDateTime(run.startedAt)}</td>
+                        <td>{run.trigger === 'manual' ? 'manuell' : 'Zeitplan'}</td>
+                        <td>{syncRunStatusLabel(run.status)}</td>
+                        <td>
+                          {run.protocol ? <pre className="protocol">{run.protocol}</pre> : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          ) : (
+            <p className="muted">Noch kein Lauf.</p>
+          )}
+        </>
+      ) : null}
     </section>
   );
 }

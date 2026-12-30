@@ -161,12 +161,12 @@ export function InvoiceListPage() {
           <table className="data">
             <thead>
               <tr>
-                <th>Nummer</th>
-                <th>Datum</th>
-                <th>Fällig</th>
+                <th className="nowrap">Nummer</th>
+                <th className="nowrap">Datum</th>
+                <th className="nowrap">Fällig</th>
                 <th>Patient</th>
                 <th>Titel</th>
-                <th>Betrag</th>
+                <th className="num">Betrag</th>
                 <th>Zahlung</th>
                 <th>Erinnerung</th>
               </tr>
@@ -176,16 +176,18 @@ export function InvoiceListPage() {
                 const overdue = item.paymentStatus === 'open' && item.dueOn < today;
                 return (
                   <tr key={item.id} className={overdue ? 'is-overdue' : undefined}>
-                    <td>
+                    <td className="nowrap">
                       <Link to={`/rechnungen/${item.id}`}>{item.number}</Link>
                     </td>
-                    <td>{formatGermanDate(item.issuedOn)}</td>
-                    <td>{formatGermanDate(item.dueOn)}</td>
-                    <td>
+                    <td className="nowrap">{formatGermanDate(item.issuedOn)}</td>
+                    <td className="nowrap">{formatGermanDate(item.dueOn)}</td>
+                    <td className="truncate" title={item.patientName}>
                       <Link to={`/patienten/${item.patientId}`}>{item.patientName}</Link>
                     </td>
-                    <td>{item.title}</td>
-                    <td>{formatMoney(item.grossAmount)}</td>
+                    <td className="truncate" title={item.title}>
+                      {item.title}
+                    </td>
+                    <td className="num">{formatMoney(item.grossAmount)}</td>
                     <td>{paymentStatusLabel(item.paymentStatus)}</td>
                     <td>{reminderStatusLabel(item.reminderStatus)}</td>
                   </tr>

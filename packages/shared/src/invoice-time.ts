@@ -22,7 +22,7 @@ export function displayHours(quantity: string): string {
   return parsed.toFixed(2);
 }
 
-/** Deutsches Dezimalkomma für die Stundenmenge im Formular. */
+/** Deutsches Dezimalkomma für Stundenmenge und vorbelegte Preise im Formular. */
 export function displayHoursDe(quantity: string): string {
   return displayHours(quantity).replace('.', ',');
 }

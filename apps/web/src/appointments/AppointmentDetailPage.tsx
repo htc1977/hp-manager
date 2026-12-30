@@ -29,6 +29,9 @@ export function AppointmentDetailPage() {
   const [cancelling, setCancelling] = useState(false);
   const [cancelledBy, setCancelledBy] = useState<'patient' | 'practice'>('patient');
   const [cancelReason, setCancelReason] = useState('');
+  const history = (appointment?.audit ?? [])
+    .map((event) => ({ event, lines: auditLines(event) }))
+    .filter(({ lines }) => lines.length > 0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -259,17 +262,17 @@ export function AppointmentDetailPage() {
             </dl>
           )}
           <h2>Änderungen</h2>
-          {appointment.audit.length === 0 ? (
+          {history.length === 0 ? (
             <p className="muted">Noch keine Änderungen.</p>
           ) : (
             <ul className="audit">
-              {appointment.audit.map((event) => (
+              {history.map(({ event, lines }) => (
                 <li key={event.id}>
                   <p>
                     <strong>{event.actor}</strong>
                     <span className="muted"> · {formatBerlinDateTime(event.at)}</span>
                   </p>
-                  {auditLines(event).map((line, index) => (
+                  {lines.map((line, index) => (
                     <p key={`${event.id}-${index}`}>{line}</p>
                   ))}
                 </li>

@@ -203,9 +203,11 @@ export function PatientDocuments({
               <textarea value={extra} onChange={(event) => setExtra(event.target.value)} />
             </label>
             {selected && templateUsesExtraText(selected.body) ? (
-              <p className="muted span-2">Der Zusatztext ersetzt {'{{text}}'} in der Vorlage.</p>
+              <p className="field-help span-2">
+                Der Zusatztext ersetzt {'{{text}}'} in der Vorlage.
+              </p>
             ) : (
-              <p className="muted span-2">
+              <p className="field-help span-2">
                 Ohne {'{{text}}'} in der Vorlage wird der Zusatztext angehängt.
               </p>
             )}
@@ -247,7 +249,7 @@ export function PatientDocuments({
               disabled={pending}
               onFile={(file) => void uploadFile(file)}
             />
-            <p className="muted">Die Freigabe speichert sofort.</p>
+            <p className="field-help">Die Freigabe speichert sofort.</p>
           </>
         )}
       </div>

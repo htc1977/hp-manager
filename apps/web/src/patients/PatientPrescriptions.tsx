@@ -101,7 +101,7 @@ export function PatientPrescriptions({ patientId }: { patientId: number }) {
             required={!templateId}
           />
         </label>
-        <p className="muted span-2">
+        <p className="field-help span-2">
           {templateId
             ? 'Der Text ersetzt {{text}} oder wird an die Vorlage angehängt.'
             : 'Ohne Vorlage ist der Text der Inhalt. Platzhalter für Patient und Praxis bleiben möglich.'}

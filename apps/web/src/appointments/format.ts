@@ -1,4 +1,8 @@
-import { appointmentStatusLabel, type AppointmentAuditChange } from '@hp/shared';
+import {
+  appointmentCancelByLabel,
+  appointmentStatusLabel,
+  type AppointmentAuditChange,
+} from '@hp/shared';
 
 const fieldOrder = [
   'patientId',
@@ -10,6 +14,8 @@ const fieldOrder = [
   'status',
   'proposedStartsAt',
   'proposedEndsAt',
+  'cancelledBy',
+  'cancelReason',
 ] as const;
 
 const fieldLabels: Record<(typeof fieldOrder)[number], string> = {
@@ -22,6 +28,8 @@ const fieldLabels: Record<(typeof fieldOrder)[number], string> = {
   status: 'Status',
   proposedStartsAt: 'Vorschlag Beginn',
   proposedEndsAt: 'Vorschlag Ende',
+  cancelledBy: 'Absage',
+  cancelReason: 'Grund der Absage',
 };
 
 export function formatBerlinDateTime(iso: string): string {
@@ -68,7 +76,11 @@ export function auditLines(event: AppointmentAuditChange): string[] {
       (key) =>
         `${fieldLabels[key]}: ${show(key, event.before?.[key])} → ${show(key, event.after?.[key])}`,
     );
-  return lines.length > 0 ? lines : ['Änderung'];
+  // Nur „Zur Kenntnis nehmen“ schreibt einen Eintrag ohne Feldänderung im Status extern gelöscht.
+  if (lines.length === 0 && event.after?.status === 'externally_deleted') {
+    return ['Externe Löschung zur Kenntnis genommen'];
+  }
+  return lines;
 }
 
 function formatBerlinTime(iso: string): string {
@@ -95,6 +107,7 @@ function emptyAuditValue(value: string | null | undefined): boolean {
 function show(key: string, value: string | null | undefined): string {
   if (value === undefined || value === null || value === '') return '—';
   if (key === 'status') return appointmentStatusLabel(value);
+  if (key === 'cancelledBy') return appointmentCancelByLabel(value);
   if (
     key.endsWith('At') ||
     key.endsWith('startsAt') ||

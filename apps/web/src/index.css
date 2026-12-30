@@ -218,6 +218,8 @@ input[type='radio']:disabled {
 }
 
 .table-wrap {
+  /* Hält absolut positionierte Inhalte wie `.sr-only` im Scrollbereich. */
+  position: relative;
   overflow-x: auto;
   background: var(--color-card);
   border: 1px solid var(--color-line);
@@ -1054,7 +1056,7 @@ a.text-link {
   --facts-gap: var(--space-6);
   grid-template-columns: repeat(
     auto-fill,
-    minmax(min(100%, max(13rem, calc((100% - 2 * var(--facts-gap)) / 3))), 1fr)
+    minmax(min(100%, max(11rem, calc((100% - 2 * var(--facts-gap)) / 3))), 1fr)
   );
   gap: var(--space-3) var(--facts-gap);
 }

@@ -75,10 +75,7 @@ export function stripMarkdown(content: string, bullet: string): string {
     .replace(/\*\*\*(?=[^\s*])([^*\n]*?[^\s*])\*\*\*/g, '$1')
     .replace(/\*\*(?=[^\s*])((?:[^*\n]|\*[^*\n]{1,200}\*){0,2000}?[^\s])\*\*/g, '$1')
     .replace(/(?<!\*)\*(?=[^\s*])([^*\n]*?[^\s*])\*(?!\*)/g, '$1')
-    .replace(
-      /(?<![\p{L}\p{N}_])(_{1,3})(?=[^\s_])([^_\n]*?[^\s_])\1(?![\p{L}\p{N}_])/gu,
-      '$2',
-    );
+    .replace(/(?<![\p{L}\p{N}_])(_{1,3})(?=[^\s_])([^_\n]*?[^\s_])\1(?![\p{L}\p{N}_])/gu, '$2');
 }
 
 export function sessionExcerpt(content: string): string {

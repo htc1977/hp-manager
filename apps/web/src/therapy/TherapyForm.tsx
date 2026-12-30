@@ -65,7 +65,7 @@ export function TherapyForm({
             defaultValue={initial?.content ?? ''}
           />
         </label>
-        <p className="muted span-2">
+        <p className="field-help span-2">
           Markdown: Überschriften mit #, Listen, **fett** und *kursiv*.
         </p>
       </div>

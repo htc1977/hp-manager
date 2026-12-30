@@ -14,7 +14,7 @@ export function PatientConsents({ patientId, locked }: { patientId: number; lock
   const { user } = useAuth();
   const confirm = useConfirm();
   const canDelete = user ? canDeleteConsents(user.role) : false;
-  const [rows, setRows] = useState<ConsentRecord[]>([]);
+  const [rows, setRows] = useState<ConsentRecord[] | null>(null);
   const [subject, setSubject] = useState('');
   const [version, setVersion] = useState('');
   const [decision, setDecision] = useState('granted');
@@ -43,7 +43,7 @@ export function PatientConsents({ patientId, locked }: { patientId: number; lock
         method: 'POST',
         body: JSON.stringify({ subject, version, decision }),
       });
-      setRows((current) => [saved, ...current]);
+      setRows((current) => [saved, ...(current ?? [])]);
       setSubject('');
       setVersion('');
       setDecision('granted');
@@ -66,7 +66,7 @@ export function PatientConsents({ patientId, locked }: { patientId: number; lock
     setError(null);
     try {
       await api(`/api/patients/${patientId}/consents/${row.id}`, { method: 'DELETE' });
-      setRows((current) => current.filter((item) => item.id !== row.id));
+      setRows((current) => (current ?? []).filter((item) => item.id !== row.id));
     } catch (caught: unknown) {
       setError(
         caught instanceof ApiError ? caught.message : 'Die Einwilligung wurde nicht gelöscht.',
@@ -127,7 +127,11 @@ export function PatientConsents({ patientId, locked }: { patientId: number; lock
           </div>
         </form>
       )}
-      {rows.length === 0 ? (
+      {rows === null ? (
+        error ? null : (
+          <p className="muted consent-table">Einwilligungen werden geladen …</p>
+        )
+      ) : rows.length === 0 ? (
         <p className="muted consent-table">Noch keine Einwilligung.</p>
       ) : (
         <div className="table-wrap consent-table">

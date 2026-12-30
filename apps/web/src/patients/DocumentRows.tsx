@@ -153,7 +153,9 @@ function DocumentCard({
             onBlur={() => void saveTitle()}
           />
         </label>
-        {item.kind ? <span className="pill">{documentTemplateKindLabel(item.kind)}</span> : null}
+        {item.kind ? (
+          <span className="pill document-kind">{documentTemplateKindLabel(item.kind)}</span>
+        ) : null}
         <span className="muted">{formatGermanTimestamp(item.createdAt)}</span>
         {item.templateName ? <span className="muted">Vorlage {item.templateName}</span> : null}
       </div>

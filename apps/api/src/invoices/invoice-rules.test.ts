@@ -51,8 +51,20 @@ describe('Dezimaltrennzeichen', () => {
     assert.equal(hourly, '95,00');
     const priced = priceInvoice(
       [
-        { text: 'Pauschal', ...sessionLineDraft('flat', 50), unitPrice: flat, vat: false, sessionNoteId: 1 },
-        { text: 'Nach Zeit', ...sessionLineDraft('time', 50), unitPrice: hourly, vat: false, sessionNoteId: 2 },
+        {
+          text: 'Pauschal',
+          ...sessionLineDraft('flat', 50),
+          unitPrice: flat,
+          vat: false,
+          sessionNoteId: 1,
+        },
+        {
+          text: 'Nach Zeit',
+          ...sessionLineDraft('time', 50),
+          unitPrice: hourly,
+          vat: false,
+          sessionNoteId: 2,
+        },
       ],
       openVat,
     ) as PricedInvoice;
@@ -126,7 +138,10 @@ describe('Rechnungssummen', () => {
     assert.equal(plainSessionText('#106 Rundung, Nr. #3'), '#106 Rundung, Nr. #3');
     assert.equal(plainSessionText('# Überschrift'), 'Überschrift');
     assert.equal(plainSessionText('Text\n### **fett** und _kursiv_'), 'Text fett und kursiv');
-    assert.equal(plainSessionText('> Zitat\n* *Punkt* [Link](https://example.org)'), 'Zitat Punkt Link');
+    assert.equal(
+      plainSessionText('> Zitat\n* *Punkt* [Link](https://example.org)'),
+      'Zitat Punkt Link',
+    );
     const literal = 'a_b_c, 2 * 3, 2*3, Wert > 5 [offen]';
     assert.equal(plainSessionText(literal), literal);
   });

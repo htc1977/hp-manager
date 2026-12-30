@@ -172,9 +172,11 @@ export function InvoiceSettingsPage() {
             />
           </label>
         </div>
-        <button className="button" type="submit" disabled={!ready || saving}>
-          Abrechnung speichern
-        </button>
+        <div className="form-actions">
+          <button className="button" type="submit" disabled={!ready || saving}>
+            Abrechnung speichern
+          </button>
+        </div>
       </form>
       <form className="panel" onSubmit={onNumbering}>
         <div className="form-grid flat">
@@ -198,13 +200,15 @@ export function InvoiceSettingsPage() {
             />
           </label>
         </div>
-        <p className="muted">
+        <p className="field-help">
           Variablen: {'{nummer}'}, {'{nummer:n}'}, {'{jahr}'}, {'{monat}'}, {'{tag}'}. Die nächste
           Rechnung verwendet das gespeicherte Muster.
         </p>
-        <button className="button" type="submit" disabled={!ready || saving}>
-          Nummernkreis speichern
-        </button>
+        <div className="form-actions">
+          <button className="button" type="submit" disabled={!ready || saving}>
+            Nummernkreis speichern
+          </button>
+        </div>
       </form>
       <form className="panel" onSubmit={onBank}>
         <div className="form-grid flat">
@@ -240,9 +244,11 @@ export function InvoiceSettingsPage() {
             <input name="vatId" defaultValue={settings.vatId} key={settings.vatId} />
           </label>
         </div>
-        <button className="button" type="submit" disabled={!ready || saving}>
-          Bankverbindung speichern
-        </button>
+        <div className="form-actions">
+          <button className="button" type="submit" disabled={!ready || saving}>
+            Bankverbindung speichern
+          </button>
+        </div>
       </form>
     </section>
   );

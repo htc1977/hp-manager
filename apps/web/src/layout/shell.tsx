@@ -346,7 +346,7 @@ function SideNav({
     : [{ label: 'Fachliche Vorlagen und Einstellungen', links: [privacyLink] }];
   return (
     <nav
-      className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-4"
+      className="side-nav flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-4"
       aria-label="Hauptnavigation"
     >
       {links.map((link) => (
@@ -456,16 +456,20 @@ function Account({
     );
   }
   return (
-    <div className="mt-auto border-t border-line px-4 py-4">
-      <p className="truncate text-sm font-semibold">{userName}</p>
-      <p className="text-xs text-ink/70">{role}</p>
-      <Button variant="secondary" className="mt-3 w-full" onClick={onProfile}>
-        Profil
-      </Button>
-      <Button variant="secondary" className="mt-2 w-full" onClick={onLogout}>
-        <LogOut className="size-4" />
-        Abmelden
-      </Button>
+    <div className="mt-auto border-t border-line px-4 py-2.5">
+      <p className="truncate text-sm">
+        <span className="font-semibold">{userName}</span>
+        <span className="text-xs text-ink/70"> · {role}</span>
+      </p>
+      <div className="mt-2 flex gap-2">
+        <Button variant="secondary" className="flex-1 py-1.5" onClick={onProfile}>
+          Profil
+        </Button>
+        <Button variant="secondary" className="flex-1 py-1.5" onClick={onLogout}>
+          <LogOut className="size-4" />
+          Abmelden
+        </Button>
+      </div>
       <AppVersion />
     </div>
   );

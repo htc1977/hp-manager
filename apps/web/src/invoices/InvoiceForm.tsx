@@ -380,7 +380,7 @@ export function InvoiceForm({
                   }
                   onChange={(vat) => updateLine(line.key, { vat })}
                 />
-                <p className="muted">
+                <p className="field-help">
                   {!vatLocked && line.vat ? '19 % MwSt.' : 'umsatzsteuerfrei'}
                 </p>
               </div>

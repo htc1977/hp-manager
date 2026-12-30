@@ -2,6 +2,13 @@
 
 Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist 1.0.0.
 
+## 0.5.0 – 30. Dezember 2026
+
+- Rechnungen, Dokumente aus Vorlagen und Rezepte lassen sich vor dem Erstellen als PDF-Vorschau ansehen. Die Vorschau ist mit „VORSCHAU“ gekennzeichnet. (#133)
+- Die Vorschau verbraucht keine Rechnungsnummer, speichert nichts, versendet nichts und lässt Sitzungen unverändert. Nach dem Schließen bleibt das Formular ausgefüllt. (#133)
+- Dependabot schlägt keine Major-Updates für npm-Abhängigkeiten mehr vor.
+- Abhängigkeiten wurden über Dependabot aktualisiert. (#140)
+
 ## 0.4.0 – 30. Dezember 2026
 
 - Rechnungen lassen sich stornieren. Es entsteht eine Stornorechnung mit der nächsten Nummer und negativen Beträgen, auf Wunsch per Mail an den Patienten. (#134)

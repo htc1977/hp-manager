@@ -20,6 +20,7 @@ import {
   type PdfFontFiles,
   type PdfFonts,
 } from '../documents/pdf-fonts';
+import { markPreviewPages } from '../documents/pdf-preview';
 import { underlayLetterhead } from '../documents/pdf-underlay';
 import {
   cancellationNote,
@@ -53,6 +54,7 @@ export type InvoicePdfInput = {
   letterheadFollow?: LetterheadFile | null;
   fontFiles?: PdfFontFiles | null;
   cancellation?: InvoiceCancellation;
+  preview?: boolean;
 };
 
 type DrawInput = InvoicePdfInput & { layout: InvoiceLayout; fonts: PdfFonts };
@@ -76,6 +78,7 @@ export async function renderInvoicePdf(input: InvoicePdfInput): Promise<Buffer> 
   const content = await pdfBuffer(
     (doc) => {
       const fonts = registerPdfFonts(doc, input.fontFiles ?? null);
+      if (input.preview) markPreviewPages(doc);
       draw(doc, { ...input, layout, fonts }, qr, {
         first: first === null,
         follow: follow === null,

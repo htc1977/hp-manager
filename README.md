@@ -109,7 +109,7 @@ Die Integrationstests erwarten MariaDB auf `127.0.0.1:3306` und legen je Suite e
 
 ## Abhängigkeiten mit Dependabot
 
-Dependabot prüft einmal im Monat die npm-Abhängigkeiten des pnpm-Workspaces und die GitHub Actions. Die Konfiguration liegt in `.github/dependabot.yml`. Minor- und Patch-Updates kommen in einem gesammelten Pull Request, Major-Updates einzeln oder als Gruppe zusammengehöriger Pakete. Die CI läuft auf jedem dieser Pull Requests. Gemergt wird nur von Hand, weil jeder Merge auf `main` sofort ein `nightly`-Image baut.
+Dependabot prüft einmal im Monat die npm-Abhängigkeiten des pnpm-Workspaces und die GitHub Actions. Die Konfiguration liegt in `.github/dependabot.yml`. Minor- und Patch-Updates kommen in einem gesammelten Pull Request, Major-Updates für npm-Abhängigkeiten ignoriert Dependabot. Die CI läuft auf jedem dieser Pull Requests. Gemergt wird nur von Hand, weil jeder Merge auf `main` sofort ein `nightly`-Image baut.
 
 Ein einzelnes Update überspringt ein Kommentar im Dependabot-Pull-Request, zum Beispiel `@dependabot ignore this dependency`, `@dependabot ignore this major version` oder in einem gesammelten Pull Request `@dependabot ignore vite`.
 

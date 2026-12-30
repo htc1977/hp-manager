@@ -367,6 +367,97 @@ describe('Vorlagen, Dokumente und Rezepte', { concurrency: 1 }, () => {
   });
 });
 
+describe('PDF-Vorschau', { concurrency: 1 }, () => {
+  // Die Datei-Kennung im Trailer gehört nicht zum Text.
+  const textOf = (bytes: Buffer) =>
+    pdfPlainText(Buffer.from(bytes.toString('latin1').replace(/\/ID \[.*\]/, ''), 'latin1'));
+
+  async function preview(cookie: string, path: string, body: unknown): Promise<string> {
+    const response = await send(`${path}/preview`, cookie, 'POST', body);
+    assert.equal(response.status, 200, await response.clone().text());
+    assert.match(response.headers.get('content-type') ?? '', /application\/pdf/);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    assert.equal(bytes.subarray(0, 5).toString('latin1'), '%PDF-');
+    return textOf(bytes);
+  }
+
+  async function snapshot() {
+    return {
+      documents: await prisma.patientDocument.count(),
+      letterheads: await prisma.documentLetterhead.count(),
+      audits: await prisma.auditEvent.count(),
+      files: readdirSync(scratch, { recursive: true }).map(String).sort(),
+      mails: readdirSync(MAIL_DEBUG_DIR).sort(),
+    };
+  }
+
+  it('zeigt Dokument und Rezept wie beim Erzeugen und speichert nichts', async () => {
+    const cookie = await adminCookie();
+    const patient = await createPatient(cookie, 'Gina Schau', 'gina.schau@praxis.test');
+    const letter = await createTemplate(cookie, 'letter', 'Schaubrief', 'Hallo {{patient.name}}.');
+    const recipe = await createTemplate(cookie, 'prescription', 'Schautee', 'Einnahme: {{text}}');
+    const fromTemplate = `/api/patients/${patient.id}/documents/from-template`;
+    const prescriptions = `/api/patients/${patient.id}/prescriptions`;
+    await prisma.documentLetterhead.deleteMany();
+
+    for (const [path, body] of [
+      [fromTemplate, { templateId: letter.id, title: '', text: 'Zusatz' }],
+      [prescriptions, { templateId: null, title: 'Tee', text: 'Fuer {{patient.name}}' }],
+      [prescriptions, { templateId: recipe.id, title: 'Tee zwei', text: 'abends' }],
+    ] as const) {
+      const before = await snapshot();
+      const shown = await preview(cookie, path, body);
+      assert.deepEqual(await snapshot(), before);
+      const created = await send(path, cookie, 'POST', body);
+      assert.equal(created.status, 201, await created.clone().text());
+      const { id } = (await created.json()) as PatientDocumentItem;
+      const stored = textOf(await readPdf(cookie, patient.id, id));
+      assert.ok(!stored.includes('VORSCHAU'));
+      assert.equal(shown, `VORSCHAU${stored}`);
+    }
+
+    const long = Array.from({ length: 120 }, (_, index) => `Zeile ${index}`).join('\n');
+    const shown = await preview(cookie, fromTemplate, { templateId: letter.id, text: long });
+    assert.ok(shown.split('VORSCHAU').length - 1 >= 2);
+  });
+
+  it('prüft wie das Erzeugen und verlangt eine Mitarbeiter-Anmeldung', async () => {
+    const cookie = await adminCookie();
+    const patient = await createPatient(cookie, 'Hans Pruef', 'hans.pruef@praxis.test');
+    const letter = await createTemplate(cookie, 'letter', 'Pruefbrief', 'Text');
+    const inactive = await createTemplate(cookie, 'letter', 'Ruhebrief', 'Text');
+    await send(`/api/admin/document-templates/${inactive.id}/active`, cookie, 'PATCH', {
+      active: false,
+    });
+    const fromTemplate = `/api/patients/${patient.id}/documents/from-template`;
+    const prescriptions = `/api/patients/${patient.id}/prescriptions`;
+    for (const [path, body, status] of [
+      [fromTemplate, { templateId: inactive.id }, 422],
+      [fromTemplate, { templateId: 999999 }, 404],
+      [fromTemplate, {}, 400],
+      [prescriptions, { templateId: letter.id, title: 'Nein' }, 422],
+      [prescriptions, { templateId: null, title: 'Leer', text: '' }, 422],
+    ] as const) {
+      const shown = await send(`${path}/preview`, cookie, 'POST', body);
+      const created = await send(path, cookie, 'POST', body);
+      assert.equal(shown.status, status);
+      assert.equal(created.status, status);
+      assert.equal(await messageOf(shown), await messageOf(created));
+    }
+
+    const assistant = await login('assistenz', 'assistenz-passwort');
+    const portal = await portalCookie('hans.pruef@praxis.test', patient.id, cookie);
+    for (const [path, body] of [
+      [fromTemplate, { templateId: letter.id }],
+      [prescriptions, { templateId: null, title: 'Tee', text: 'Abends' }],
+    ] as const) {
+      await preview(assistant, path, body);
+      assert.equal((await post(`${path}/preview`, body)).status, 401);
+      assert.equal((await send(`${path}/preview`, portal, 'POST', body)).status, 401);
+    }
+  });
+});
+
 async function createTemplate(
   cookie: string,
   kind: string,

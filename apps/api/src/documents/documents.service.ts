@@ -34,6 +34,7 @@ import {
   pathInside,
 } from './document-rules';
 import { extraTextError, fillTemplate, generatedFileName } from './document-template-rules';
+import { previewFile } from './pdf-preview';
 import type { DocumentFromTemplateDto, PrescriptionCreateDto } from './dto/document-template.dto';
 
 const ENTITY = 'patient_document';
@@ -204,6 +205,22 @@ export class DocumentsService {
     input: DocumentFromTemplateDto,
     actor: string,
   ): Promise<PatientDocumentItem> {
+    return this.storeGenerated({ ...(await this.prepareFromTemplate(patientId, input)), actor });
+  }
+
+  async previewFromTemplate(
+    patientId: number,
+    input: DocumentFromTemplateDto,
+  ): Promise<StreamableFile> {
+    return previewFile(
+      await this.renderGenerated(await this.prepareFromTemplate(patientId, input), true),
+    );
+  }
+
+  private async prepareFromTemplate(
+    patientId: number,
+    input: DocumentFromTemplateDto,
+  ): Promise<GeneratedDocument> {
     const text = input.text ?? '';
     const textError = extraTextError(text, false);
     if (textError) throw new UnprocessableEntityException(textError);
@@ -218,18 +235,17 @@ export class DocumentsService {
       today,
       text,
     });
-    return this.storeGenerated({
+    return {
       patientId,
       title,
       kind: prepared.kind,
       templateId: prepared.template.id,
       templateName: prepared.template.name,
       renderedBody: rendered,
-      actor,
       today,
       patient: prepared.patient,
       practice: prepared.practice,
-    });
+    };
   }
 
   async createPrescription(
@@ -237,6 +253,22 @@ export class DocumentsService {
     input: PrescriptionCreateDto,
     actor: string,
   ): Promise<PatientDocumentItem> {
+    return this.storeGenerated({ ...(await this.preparePrescription(patientId, input)), actor });
+  }
+
+  async previewPrescription(
+    patientId: number,
+    input: PrescriptionCreateDto,
+  ): Promise<StreamableFile> {
+    return previewFile(
+      await this.renderGenerated(await this.preparePrescription(patientId, input), true),
+    );
+  }
+
+  private async preparePrescription(
+    patientId: number,
+    input: PrescriptionCreateDto,
+  ): Promise<GeneratedDocument> {
     const titleError = documentTitleError(input.title);
     if (titleError) throw new UnprocessableEntityException(titleError);
     const text = input.text ?? '';
@@ -252,18 +284,17 @@ export class DocumentsService {
         today,
         text: '',
       });
-      return this.storeGenerated({
+      return {
         patientId,
         title: input.title.trim(),
         kind: 'prescription',
         templateId: null,
         templateName: null,
         renderedBody: rendered,
-        actor,
         today,
         patient: prepared.patient,
         practice: prepared.practice,
-      });
+      };
     }
     const textError = extraTextError(text, false);
     if (textError) throw new UnprocessableEntityException(textError);
@@ -278,18 +309,17 @@ export class DocumentsService {
       today,
       text,
     });
-    return this.storeGenerated({
+    return {
       patientId,
       title: input.title.trim(),
       kind: 'prescription',
       templateId: prepared.template.id,
       templateName: prepared.template.name,
       renderedBody: rendered,
-      actor,
       today,
       patient: prepared.patient,
       practice: prepared.practice,
-    });
+    };
   }
 
   async remove(patientId: number, id: number, actor: string): Promise<void> {
@@ -355,21 +385,10 @@ export class DocumentsService {
     };
   }
 
-  private async storeGenerated(input: {
-    patientId: number;
-    title: string;
-    kind: DocumentTemplateKind;
-    templateId: number | null;
-    templateName: string | null;
-    renderedBody: string;
-    actor: string;
-    today: string;
-    patient: PreparedParties['patient'];
-    practice: PreparedParties['practice'];
-  }): Promise<PatientDocumentItem> {
-    const layout = await this.letterheads.layout(input.kind);
+  private async renderGenerated(input: GeneratedDocument, preview = false): Promise<Buffer> {
+    const layout = await this.letterheads.layout(input.kind, preview);
     const paper = await this.letterheads.letterheads(input.kind);
-    const pdf = await renderDocumentPdf(
+    return renderDocumentPdf(
       {
         practice: input.practice,
         patient: input.patient,
@@ -381,9 +400,16 @@ export class DocumentsService {
         letterheadFirst: paper.first,
         letterheadFollow: paper.follow,
         spacing: layout,
+        preview,
       },
       await this.fonts.selectedFiles(),
     );
+  }
+
+  private async storeGenerated(
+    input: GeneratedDocument & { actor: string },
+  ): Promise<PatientDocumentItem> {
+    const pdf = await this.renderGenerated(input);
     const stored = await this.writeFile(input.patientId, '.pdf', pdf);
     try {
       return await withDatabase(() =>
@@ -463,6 +489,18 @@ export async function readStoredDocument(
     disposition: inline ? inlineDisposition(fileName) : attachmentDisposition(fileName),
   });
 }
+
+type GeneratedDocument = {
+  patientId: number;
+  title: string;
+  kind: DocumentTemplateKind;
+  templateId: number | null;
+  templateName: string | null;
+  renderedBody: string;
+  today: string;
+  patient: PreparedParties['patient'];
+  practice: PreparedParties['practice'];
+};
 
 type PreparedParties = {
   patient: {

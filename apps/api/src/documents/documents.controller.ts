@@ -77,6 +77,18 @@ export class DocumentsController {
     );
   }
 
+  @Post('patients/:id/documents/from-template/preview')
+  @HttpCode(HttpStatus.OK)
+  async previewFromTemplate(@Param('id', patientId) id: number, @Body() body: unknown) {
+    return this.documents.previewFromTemplate(id, await parseDto(DocumentFromTemplateDto, body));
+  }
+
+  @Post('patients/:id/prescriptions/preview')
+  @HttpCode(HttpStatus.OK)
+  async previewPrescription(@Param('id', patientId) id: number, @Body() body: unknown) {
+    return this.documents.previewPrescription(id, await parseDto(PrescriptionCreateDto, body));
+  }
+
   @Post('patients/:id/prescriptions')
   @HttpCode(HttpStatus.CREATED)
   async prescription(

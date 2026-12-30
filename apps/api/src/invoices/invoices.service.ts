@@ -32,6 +32,7 @@ import { BrandingService } from '../admin/branding.service';
 import { FontsService } from '../admin/fonts.service';
 import { InvoiceLayoutService } from '../admin/invoice-layout.service';
 import { APP_CONFIG } from '../config/app-config';
+import { PREVIEW_MARK, previewFile } from '../documents/pdf-preview';
 import { SmtpMailer } from '../mail/smtp-mailer';
 import { smtpFailureText } from '../mail/smtp-errors';
 import { usablePatientEmail } from '../portal/portal-mail';
@@ -243,6 +244,98 @@ export class InvoicesService {
   }
 
   async create(input: InvoiceCreateDto, actor: string, pageBase: string): Promise<InvoiceDetail> {
+    const { practice, settings, title, debug, issuedOn, dueOn, prepared } = await this.prepareIssue(
+      input,
+      pageBase,
+    );
+    const issued = await this.persist({
+      actor,
+      patientId: input.patientId,
+      title,
+      issuedOn,
+      dueOn,
+      practice,
+      parties: prepared.parties,
+      priced: prepared.priced,
+      settings,
+      debug,
+      sessionIds: prepared.sessionIds,
+    });
+    const url = `${pageBase}/rechnung/${issued.token}`;
+    try {
+      await this.writeFiles({
+        issued,
+        title,
+        issuedOn,
+        dueOn,
+        parties: prepared.parties,
+        priced: prepared.priced,
+        settings,
+        debug,
+      });
+      const message = invoiceMail({
+        patientName: prepared.parties.patient.name,
+        number: issued.number,
+        issuedOn,
+        dueOn,
+        title,
+        grossAmount: prepared.priced.grossAmount,
+        url,
+      });
+      await this.mailer.sendOutgoing(
+        { to: prepared.parties.patient.email, ...message },
+        'rechnung',
+      );
+    } catch (error) {
+      await this.revert(issued, prepared.previousPractice);
+      throw new UnprocessableEntityException(
+        `${smtpFailureText(error)} Die Rechnung wurde nicht ausgestellt.`,
+      );
+    }
+    await this.auditIssue({
+      actor,
+      invoiceId: issued.id,
+      number: issued.number,
+      patientId: input.patientId,
+      title,
+      gross: prepared.priced.grossAmount,
+      sessionIds: prepared.sessionIds,
+      practiceId: prepared.practiceId,
+      beforePractice: prepared.previousPractice,
+      practice,
+    });
+    return this.detail(issued.id);
+  }
+
+  /** Erzeugt die PDF nur zur Anzeige. Verbraucht keine Nummer, speichert und versendet nichts. */
+  async preview(input: InvoiceCreateDto, pageBase: string): Promise<StreamableFile> {
+    const { settings, title, issuedOn, dueOn, prepared } = await this.prepareIssue(input, pageBase);
+    const sequenceYear = invoiceNumberUsesYear(settings.numberPattern) ? todayYear(issuedOn) : 0;
+    const current = await withDatabase(() =>
+      this.prisma.invoiceYearSequence.findUnique({ where: { year: sequenceYear } }),
+    );
+    const sequence = current
+      ? Math.max(current.lastValue + 1, settings.numberStart)
+      : settings.numberStart;
+    if (!formatInvoiceNumber(settings.numberPattern, issuedOn, sequence)) {
+      throw new UnprocessableEntityException('Die Rechnungsnummer ist ungültig.');
+    }
+    return previewFile(
+      await this.renderPdf({
+        number: PREVIEW_MARK,
+        title,
+        issuedOn,
+        dueOn,
+        parties: prepared.parties,
+        priced: prepared.priced,
+        settings,
+        preview: true,
+      }),
+    );
+  }
+
+  /** Gemeinsame Prüfungen und Aufbereitung für Ausstellung und Vorschau. */
+  private async prepareIssue(input: InvoiceCreateDto, pageBase: string) {
     if (!/^https?:\/\/[^/\s]+(?::\d+)?$/i.test(pageBase)) {
       throw new UnprocessableEntityException('Die Adresse für den Download-Link fehlt.');
     }
@@ -313,63 +406,7 @@ export class InvoicesService {
         throw new UnprocessableEntityException(probe.problems[0] ?? 'ZUGFeRD ist unvollständig.');
       }
     }
-    const issued = await this.persist({
-      actor,
-      patientId: input.patientId,
-      title,
-      issuedOn,
-      dueOn,
-      practice,
-      parties: prepared.parties,
-      priced: prepared.priced,
-      settings,
-      debug,
-      sessionIds: prepared.sessionIds,
-    });
-    const url = `${pageBase}/rechnung/${issued.token}`;
-    try {
-      await this.writeFiles({
-        issued,
-        title,
-        issuedOn,
-        dueOn,
-        parties: prepared.parties,
-        priced: prepared.priced,
-        settings,
-        debug,
-      });
-      const message = invoiceMail({
-        patientName: prepared.parties.patient.name,
-        number: issued.number,
-        issuedOn,
-        dueOn,
-        title,
-        grossAmount: prepared.priced.grossAmount,
-        url,
-      });
-      await this.mailer.sendOutgoing(
-        { to: prepared.parties.patient.email, ...message },
-        'rechnung',
-      );
-    } catch (error) {
-      await this.revert(issued, prepared.previousPractice);
-      throw new UnprocessableEntityException(
-        `${smtpFailureText(error)} Die Rechnung wurde nicht ausgestellt.`,
-      );
-    }
-    await this.auditIssue({
-      actor,
-      invoiceId: issued.id,
-      number: issued.number,
-      patientId: input.patientId,
-      title,
-      gross: prepared.priced.grossAmount,
-      sessionIds: prepared.sessionIds,
-      practiceId: prepared.practiceId,
-      beforePractice: prepared.previousPractice,
-      practice,
-    });
-    return this.detail(issued.id);
+    return { practice, settings, title, debug, issuedOn, dueOn, prepared };
   }
 
   /** Storniert eine Rechnung vollständig und liefert die neue Stornorechnung. */
@@ -1019,40 +1056,10 @@ export class InvoicesService {
           select: { parties: true },
         });
     const issuedParties = stored ? readParties(stored.parties) : parties;
-    const giro = input.cancellation
-      ? null
-      : giroCodeText({
-          bic: input.settings.bic,
-          accountHolder: input.settings.accountHolder || issuedParties.practice.name,
-          iban: input.settings.iban,
-          grossAmount: input.priced.grossAmount,
-          reference: input.issued.number,
-        });
-    const [layout, letterheads, fontFiles] = await Promise.all([
-      this.layouts.layout(),
-      this.layouts.letterheads(),
-      this.fonts.selectedFiles(),
-    ]);
-    let pdf = await renderInvoicePdf({
+    let pdf = await this.renderPdf({
+      ...input,
       number: input.issued.number,
-      title: input.title,
-      issuedOn: input.issuedOn,
-      dueOn: input.dueOn,
       parties: issuedParties,
-      lines: input.priced.lines,
-      exemptNet: input.priced.exemptNet,
-      taxableNet: input.priced.taxableNet,
-      vatAmount: input.priced.vatAmount,
-      grossAmount: input.priced.grossAmount,
-      taxNote: input.priced.taxNote,
-      giroText: giro,
-      vatId: input.settings.vatId,
-      logoPng: await this.branding.invoiceLogoPng(),
-      layout,
-      letterheadFirst: letterheads.first,
-      letterheadFollow: letterheads.follow,
-      fontFiles,
-      cancellation: input.cancellation,
     });
     if (input.settings.zugferdEnabled) {
       const factur = buildFacturX({
@@ -1102,6 +1109,56 @@ export class InvoicesService {
     });
     await writeArchiveFile(input.issued.pdfPath, pdf);
     await writeArchiveFile(input.issued.yamlPath, yaml);
+  }
+
+  /** Gemeinsame PDF-Erzeugung für Ausstellung, Stornierung und Vorschau. */
+  private async renderPdf(input: {
+    number: string;
+    title: string;
+    issuedOn: string;
+    dueOn: string;
+    parties: InvoiceParties;
+    priced: PricedInvoice;
+    settings: InvoiceSettings;
+    cancellation?: InvoiceCancellation;
+    preview?: boolean;
+  }): Promise<Buffer> {
+    const giro = input.cancellation
+      ? null
+      : giroCodeText({
+          bic: input.settings.bic,
+          accountHolder: input.settings.accountHolder || input.parties.practice.name,
+          iban: input.settings.iban,
+          grossAmount: input.priced.grossAmount,
+          reference: input.number,
+        });
+    const [layout, letterheads, fontFiles] = await Promise.all([
+      this.layouts.layout(input.preview === true),
+      this.layouts.letterheads(),
+      this.fonts.selectedFiles(),
+    ]);
+    return renderInvoicePdf({
+      number: input.number,
+      title: input.title,
+      issuedOn: input.issuedOn,
+      dueOn: input.dueOn,
+      parties: input.parties,
+      lines: input.priced.lines,
+      exemptNet: input.priced.exemptNet,
+      taxableNet: input.priced.taxableNet,
+      vatAmount: input.priced.vatAmount,
+      grossAmount: input.priced.grossAmount,
+      taxNote: input.priced.taxNote,
+      giroText: giro,
+      vatId: input.settings.vatId,
+      logoPng: await this.branding.invoiceLogoPng(),
+      layout,
+      letterheadFirst: letterheads.first,
+      letterheadFollow: letterheads.follow,
+      fontFiles,
+      cancellation: input.cancellation,
+      preview: input.preview,
+    });
   }
 
   private async revert(issued: IssuedRow, practice: InvoicePractice): Promise<void> {

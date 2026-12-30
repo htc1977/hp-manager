@@ -8,6 +8,7 @@ import {
 } from '@hp/shared';
 import { ApiError, api } from '../api';
 import { DropZone } from '../components/drop-zone';
+import { PdfPreview } from '../documents/PdfPreview';
 import { practiceUnkept, previewTemplate } from '../template-preview';
 import { DocumentRows } from './DocumentRows';
 
@@ -106,6 +107,10 @@ export function PatientDocuments({
     }
   }
 
+  function generateBody(id: number) {
+    return { templateId: id, title: generatedTitle, text: extra };
+  }
+
   async function onGenerate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selected) {
@@ -117,11 +122,7 @@ export function PatientDocuments({
     try {
       await api(`/api/patients/${patientId}/documents/from-template`, {
         method: 'POST',
-        body: JSON.stringify({
-          templateId: selected.id,
-          title: generatedTitle,
-          text: extra,
-        }),
+        body: JSON.stringify(generateBody(selected.id)),
       });
       setExtra('');
       setReloadKey((current) => current + 1);
@@ -217,6 +218,12 @@ export function PatientDocuments({
               </pre>
             ) : null}
             <div className="span-2 form-actions">
+              <PdfPreview
+                path={`/api/patients/${patientId}/documents/from-template/preview`}
+                title="Vorschau des Dokuments"
+                disabled={pending}
+                body={() => (selected ? generateBody(selected.id) : 'Die Vorlage fehlt.')}
+              />
               <button className="button" type="submit" disabled={pending}>
                 {pending ? 'Wird erzeugt …' : 'Dokument erzeugen'}
               </button>

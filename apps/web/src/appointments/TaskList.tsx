@@ -10,13 +10,7 @@ import { EmptyState } from '../components/empty-state';
 import { formatAppointmentRange, formatBerlinDateTime } from './format';
 import { publishTasksChanged } from './task-count';
 
-export function TaskList({
-  limit,
-  onCount,
-}: {
-  limit?: number;
-  onCount?: (count: number) => void;
-}) {
+export function TaskList({ onCount }: { onCount?: (count: number) => void }) {
   const [data, setData] = useState<AppointmentTaskListResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -67,7 +61,7 @@ export function TaskList({
     }
   }
 
-  const items = (data?.items ?? []).slice(0, limit ?? data?.items.length ?? 0);
+  const items = data?.items ?? [];
 
   return (
     <div>

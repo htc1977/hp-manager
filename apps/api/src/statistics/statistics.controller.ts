@@ -5,6 +5,11 @@ import { StatisticsService } from './statistics.service';
 export class StatisticsController {
   constructor(@Inject(StatisticsService) private readonly statistics: StatisticsService) {}
 
+  @Get('statistics/today')
+  today() {
+    return this.statistics.today();
+  }
+
   @Get('statistics')
   report(@Query('year') year?: string) {
     return this.statistics.report(parseYear(year));

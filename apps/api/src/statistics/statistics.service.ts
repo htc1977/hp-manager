@@ -1,7 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   berlinParts,
+  nextBerlinDay,
+  startOfBerlinDay,
   todayInBerlin,
+  type TodayOverview,
   type StatisticsMonth,
   type StatisticsReport,
 } from '@hp/shared';
@@ -38,6 +41,40 @@ type AppointmentRow = {
 @Injectable()
 export class StatisticsService {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+
+  today(): Promise<TodayOverview> {
+    return withDatabase(async () => {
+      const date = todayInBerlin();
+      const [rows, unbilledSessions, openTasks, openInvoices] = await Promise.all([
+        this.prisma.appointment.findMany({
+          where: {
+            status: { in: ['confirmed', 'externally_changed'] },
+            startsAt: { gte: startOfBerlinDay(date)!, lt: nextBerlinDay(date)! },
+          },
+          include: { patient: { select: { name: true } } },
+          orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+        }),
+        this.prisma.sessionNote.count({ where: { billingStatus: 'unbilled' } }),
+        this.prisma.appointmentTask.count({ where: { status: 'open' } }),
+        this.prisma.invoice.count({ where: { AND: [ACTIVE_INVOICE, { paymentStatus: 'open' }] } }),
+      ]);
+      return {
+        date,
+        appointments: rows.map((row) => ({
+          id: row.id,
+          patientId: row.patientId,
+          patientName: row.patient.name,
+          title: row.title,
+          startsAt: row.startsAt.toISOString(),
+          endsAt: row.endsAt.toISOString(),
+          changed: row.status === 'externally_changed',
+        })),
+        unbilledSessions,
+        openTasks,
+        openInvoices,
+      };
+    });
+  }
 
   report(year: number | null): Promise<StatisticsReport> {
     return withDatabase(async () => {

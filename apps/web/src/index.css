@@ -1133,46 +1133,109 @@ fieldset.choice legend {
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-  gap: var(--space-3);
+  gap: var(--stack-gap);
 }
 
 .chart-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 40rem), 1fr));
-  gap: var(--space-3);
-  margin-top: 1rem;
+  gap: var(--stack-gap);
 }
 
 .chart {
+  min-width: 0;
   background: var(--color-card);
   border: 1px solid var(--color-line);
   border-radius: 0.5rem;
-  padding: 0.9rem 1rem 0.6rem;
-  margin: 0.75rem 0 0;
+  padding: var(--panel-pad);
+  margin: 0;
 }
 
 .chart figcaption {
   font-weight: 650;
-  margin-bottom: 0.45rem;
+  margin-bottom: var(--stack-gap);
 }
 
 .month-chart {
+  --chart-height: 8rem;
   position: relative;
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   text-align: center;
   font-size: 0.8rem;
   line-height: 1.4;
   white-space: nowrap;
 }
 
+.month-chart.scaled {
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
+  padding-top: var(--space-2);
+}
+
+.month-chart-half {
+  display: contents;
+}
+
+.month-chart-half + .month-chart-half > .month-chart-axis {
+  display: none;
+}
+
+/* Die Beschriftungen liegen übereinander, damit die Achse so breit wie die längste ist. */
+.month-chart-axis {
+  display: grid;
+  height: var(--chart-height);
+  margin-right: var(--space-2);
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.month-chart-tick {
+  position: relative;
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+
+.month-chart-tick::before {
+  content: attr(data-tick);
+}
+
+.month-chart-tick > span {
+  position: absolute;
+  right: 0;
+  visibility: visible;
+  line-height: 1;
+  transform: translateY(50%);
+}
+
+.month-chart-plot {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.month-chart-grid {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--chart-height);
+  pointer-events: none;
+}
+
+.month-chart-grid > span {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 1px dashed var(--color-week-half-line);
+}
+
 .month-chart-track {
+  position: relative;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  height: 6.5rem;
-  margin-bottom: 0.3rem;
-  border-bottom: 1px solid var(--color-line);
+  height: var(--chart-height);
+  margin-bottom: var(--space-1);
+  border-bottom: 1px solid var(--color-week-line);
 }
 
 .month-chart-bar {
@@ -1192,14 +1255,24 @@ fieldset.choice legend {
 }
 
 @media (max-width: 720px) {
-  .month-chart {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    row-gap: 0.6rem;
+  .month-chart,
+  .month-chart.scaled {
+    --chart-height: 6rem;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--space-4);
     font-size: 0.7rem;
   }
 
-  .month-chart-track {
-    height: 5rem;
+  .month-chart.scaled {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .month-chart-half + .month-chart-half > .month-chart-axis {
+    display: grid;
+  }
+
+  .month-chart-axis {
+    font-size: 0.65rem;
   }
 }
 
@@ -3517,7 +3590,8 @@ html:has(.sticky-actions) {
   }
 
   .app-main {
-    padding: var(--space-8);
+    /* Auf sehr breiten Bildschirmen bleibt der Inhalt höchstens 1360 Pixel breit. */
+    padding: var(--space-8) max(var(--space-8), calc((100% - 1360px) / 2));
   }
 }
 
@@ -4090,4 +4164,109 @@ table.data.ruled tbody tr:last-child > td {
 
 .audit-day li {
   overflow-wrap: anywhere;
+}
+
+/* Tagesbereich der Startseite. */
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+}
+
+.page .section-head > h2 {
+  margin: 0;
+  font-weight: 600;
+}
+
+.today-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+  gap: var(--stack-gap);
+}
+
+.today-grid > .panel {
+  margin-top: 0;
+}
+
+.today-grid h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.today-grid .empty-state {
+  padding-block: var(--space-4);
+}
+
+.today-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.today-list > li + li {
+  border-top: 1px solid var(--color-line);
+}
+
+.today-appointment {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: var(--space-1) var(--space-3);
+  padding-block: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.today-appointment a {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+.today-appointment a.today-patient,
+.today-appointment a:hover {
+  color: var(--color-accent-text);
+}
+
+.today-time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.today-patient {
+  font-weight: 650;
+}
+
+.today-point {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--control-height);
+  padding-block: var(--space-2);
+}
+
+.today-point > span {
+  color: var(--color-accent-text);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+.today-point > strong {
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 900px) {
+  .today-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .today-appointment {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

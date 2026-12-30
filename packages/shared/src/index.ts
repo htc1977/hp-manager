@@ -688,6 +688,8 @@ export {
   STATISTICS_TREATMENT_LIMIT,
   type StatisticsMonth,
   type StatisticsReport,
+  type TodayAppointment,
+  type TodayOverview,
   type TreatmentCount,
 } from './statistics';
 export {

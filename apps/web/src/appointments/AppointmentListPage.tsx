@@ -4,7 +4,7 @@ import {
   type AppointmentListResponse,
   type AppointmentStatus,
 } from '@hp/shared';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { ApiError, api } from '../api';
 import { EmptyState } from '../components/empty-state';
 import { ListLoading } from '../components/list-controls';
@@ -17,14 +17,19 @@ type StatusFilter = AppointmentStatus | 'all';
 type OverviewView = 'week' | 'day' | 'list';
 const VIEW_KEY = 'hp.appointments-view';
 
-function storedView(): OverviewView {
+function storedView(calendarOnly: boolean): OverviewView {
   const value = localStorage.getItem(VIEW_KEY);
+  if (calendarOnly) return value === 'day' ? 'day' : 'week';
   return value === 'day' || value === 'list' || value === 'week' ? value : 'week';
 }
 
 export function AppointmentListPage() {
   const navigate = useNavigate();
-  const [view, setView] = useState<OverviewView>(storedView);
+  const [search] = useSearchParams();
+  // Ein Link „Zum Kalender“ öffnet den Kalender, auch wenn zuletzt die Liste gewählt war.
+  const [view, setView] = useState<OverviewView>(() =>
+    storedView(search.get('view') === 'calendar'),
+  );
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [status, setStatus] = useState<StatusFilter>('all');

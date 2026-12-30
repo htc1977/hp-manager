@@ -23,3 +23,24 @@ export interface StatisticsReport {
   months: StatisticsMonth[];
   treatments: TreatmentCount[];
 }
+
+export interface TodayAppointment {
+  id: number;
+  patientId: number;
+  patientName: string;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  /** Extern geändert, die Entscheidung steht aus. */
+  changed: boolean;
+}
+
+/** Tagesbereich der Startseite. */
+export interface TodayOverview {
+  /** Heutiger Kalendertag in Europe/Berlin. */
+  date: string;
+  appointments: TodayAppointment[];
+  unbilledSessions: number;
+  openTasks: number;
+  openInvoices: number;
+}

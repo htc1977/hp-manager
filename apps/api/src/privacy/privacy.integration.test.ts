@@ -6,7 +6,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import {
+  nextBerlinDay,
+  startOfBerlinDay,
   todayInBerlin,
+  type InvoiceListResponse,
+  type TodayOverview,
   zonedInstant,
   type ConsentRecord,
   type DeletionProtocolItem,
@@ -168,6 +172,48 @@ describe('Statistik, Einwilligung, Audit und Löschung', () => {
       headers: { cookie: pair(cookie) },
     });
     assert.equal(rejected.status, 400);
+  });
+
+  it('liefert die heutigen Termine und offenen Punkte', async () => {
+    const cookie = await adminCookie();
+    const patient = await createPatient(cookie, 'Theo Heute', 'theo.heute@praxis.test');
+    const get = async <T>(url: string) =>
+      (await (await fetch(`${base}${url}`, { headers: { cookie: pair(cookie) } })).json()) as T;
+    const today = todayInBerlin();
+    const from = startOfBerlinDay(today)!.getTime();
+    const until = nextBerlinDay(today)!.getTime();
+    const add = (title: string, at: number, status = 'confirmed') =>
+      prisma.appointment.create({
+        data: { ...appointmentRow(patient.id, title, new Date(at), 30), status },
+      });
+    const before = await get<TodayOverview>('/api/statistics/today');
+    const late = await add('Spät', until - 60_000, 'externally_changed');
+    const early = await add('Früh', from);
+    await add('Abgesagt', from + 3_600_000, 'cancelled');
+    await add('Gelöscht', from + 3_600_000, 'externally_deleted');
+    await add('Gestern', from - 60_000);
+    await add('Morgen', until);
+    await prisma.appointmentTask.create({
+      data: { appointmentId: late.id, kind: 'moved', message: 'Verschoben', createdAt: new Date() },
+    });
+
+    const day = await get<TodayOverview>('/api/statistics/today');
+    assert.equal(day.date, today);
+    const mine = day.appointments.filter((item) => item.patientId === patient.id);
+    assert.deepEqual(
+      mine.map((item) => [item.id, item.patientName, item.changed]),
+      [
+        [early.id, 'Theo Heute', false],
+        [late.id, 'Theo Heute', true],
+      ],
+    );
+    assert.equal(day.openTasks, before.openTasks + 1);
+    const open = await get<InvoiceListResponse>('/api/invoices?payment=open');
+    assert.ok(open.total > 0);
+    assert.equal(day.openInvoices, open.total);
+    assert.equal((await fetch(`${base}/api/statistics/today`)).status, 401);
+    await prisma.appointmentTask.deleteMany({ where: { appointmentId: late.id } });
+    await prisma.appointment.deleteMany({ where: { patientId: patient.id } });
   });
 
   it('speichert eine Einwilligung mit Zeitpunkt und zeigt die Änderung im Audit', async () => {

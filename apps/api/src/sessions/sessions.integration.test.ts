@@ -12,6 +12,7 @@ import {
   type SessionListItem,
   type SessionListResponse,
   type SessionRecord,
+  type TodayOverview,
 } from '@hp/shared';
 import { PrismaClient } from '@prisma/client';
 import type { INestApplication } from '@nestjs/common';
@@ -118,6 +119,11 @@ describe('Sitzungen', { concurrency: 1 }, () => {
       await fetch(`${base}/api/sessions`, { headers: { cookie: pair(cookie) } })
     ).json()) as SessionListResponse;
     assert.equal(overview.pageSize, 30);
+    const day = (await (
+      await fetch(`${base}/api/statistics/today`, { headers: { cookie: pair(cookie) } })
+    ).json()) as TodayOverview;
+    assert.ok(day.unbilledSessions > 0);
+    assert.equal(day.unbilledSessions, overview.total);
     assert.equal(
       overview.items.some((item) => item.id === session.id && item.patientName === 'Mara Feld'),
       true,

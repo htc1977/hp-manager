@@ -61,6 +61,7 @@ export function PatientConsents({ patientId, locked }: { patientId: number; lock
       title: 'Einwilligung löschen',
       description: `„${row.subject}“ wird gelöscht.`,
       confirmLabel: 'Löschen',
+      danger: true,
     });
     if (!accepted) return;
     setError(null);
@@ -158,7 +159,7 @@ export function PatientConsents({ patientId, locked }: { patientId: number; lock
                     <td className="actions">
                       <button
                         type="button"
-                        className="button ghost"
+                        className="button danger"
                         onClick={() => void remove(row)}
                       >
                         Löschen

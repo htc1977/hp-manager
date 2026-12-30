@@ -13,6 +13,8 @@ export type ConfirmOptions = {
   description?: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  /** Bestätigen in der Farbe für Löschaktionen. */
+  danger?: boolean;
 };
 
 const ConfirmContext = createContext<((options: ConfirmOptions) => Promise<boolean>) | null>(null);
@@ -80,7 +82,11 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             <button type="button" className="button ghost" onClick={() => settle(false)}>
               {pending.cancelLabel ?? 'Abbrechen'}
             </button>
-            <button type="button" className="button" onClick={() => settle(true)}>
+            <button
+              type="button"
+              className={pending.danger ? 'button danger' : 'button'}
+              onClick={() => settle(true)}
+            >
               {pending.confirmLabel ?? 'Bestätigen'}
             </button>
           </div>

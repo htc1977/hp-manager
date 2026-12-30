@@ -84,7 +84,7 @@ export function LoginPage() {
               size={6}
               value={otpCode}
               onChange={(event) => setOtpCode(event.target.value)}
-              className="otp-input mt-1 rounded-md border border-line bg-white px-3 py-2"
+              className="otp-input mt-1 rounded-md border border-input-line bg-input text-on-input px-3 py-2"
             />
           </>
         ) : (
@@ -99,7 +99,7 @@ export function LoginPage() {
               required
               value={username}
               onChange={(event) => setUsername(event.target.value)}
-              className="mt-1 w-full rounded-md border border-line bg-white px-3 py-2"
+              className="mt-1 w-full rounded-md border border-input-line bg-input text-on-input px-3 py-2"
             />
             <label className="mt-4 block text-sm font-semibold" htmlFor="password">
               Passwort
@@ -112,7 +112,7 @@ export function LoginPage() {
               required
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              className="mt-1 w-full rounded-md border border-line bg-white px-3 py-2"
+              className="mt-1 w-full rounded-md border border-input-line bg-input text-on-input px-3 py-2"
             />
           </>
         )}

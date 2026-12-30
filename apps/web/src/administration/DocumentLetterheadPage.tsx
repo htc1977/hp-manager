@@ -457,6 +457,7 @@ export function DocumentLetterheadPage() {
                       <span className="muted">verwendet</span>
                     ) : (
                       <IconAction
+                        danger
                         label={`${font.label} entfernen`}
                         onClick={() => void removeFont(font.id)}
                       >
@@ -589,7 +590,7 @@ function LetterheadSlot({
       {present ? (
         <div className="logo-current">
           <span>Briefpapier liegt vor.</span>
-          <IconAction label={`${title} entfernen`} onClick={onRemove}>
+          <IconAction danger label={`${title} entfernen`} onClick={onRemove}>
             <Trash2 aria-hidden className="size-4" />
           </IconAction>
         </div>

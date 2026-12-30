@@ -52,6 +52,18 @@ export class BrandingColorsDto {
   @IsString()
   @Matches(HEX, { message: 'Die Farbe externer Kalender ist ungültig.' })
   weekExternal!: string;
+
+  @IsString()
+  @Matches(HEX, { message: 'Die Farbe Löschaktionen ist ungültig.' })
+  danger!: string;
+
+  @IsString()
+  @Matches(HEX, { message: 'Die Farbe Eingabefelder ist ungültig.' })
+  input!: string;
+
+  @IsString()
+  @Matches(HEX, { message: 'Die Farbe Sekundäre Buttons ist ungültig.' })
+  secondary!: string;
 }
 
 export class BrandingColorsWriteDto {

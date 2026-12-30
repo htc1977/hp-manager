@@ -107,6 +107,7 @@ export function PrivacyPage() {
       description:
         'Vorgemerkte Patienten, deren Frist abgelaufen ist, werden endgültig entfernt. Das Protokoll bleibt.',
       confirmLabel: 'Löschlauf starten',
+      danger: true,
     });
     if (!accepted) return;
     setError(null);
@@ -166,6 +167,7 @@ export function PrivacyPage() {
       title: 'Verarbeiter entfernen?',
       description: row.name,
       confirmLabel: 'Entfernen',
+      danger: true,
     });
     if (!accepted) return;
     try {
@@ -232,7 +234,7 @@ export function PrivacyPage() {
           </p>
           <button
             type="button"
-            className="button ghost"
+            className="button danger"
             disabled={dueCount === 0}
             onClick={() => void purge()}
           >
@@ -374,7 +376,7 @@ export function PrivacyPage() {
                       </button>
                       <button
                         type="button"
-                        className="button ghost"
+                        className="button danger"
                         onClick={() => removeProcessor(row)}
                       >
                         Entfernen

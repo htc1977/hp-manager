@@ -273,6 +273,9 @@ export class BrandingService {
         chartTreatment: row.colorChartTreatment,
         weekEvent: row.colorWeekEvent,
         weekExternal: row.colorWeekExternal,
+        danger: row.colorDanger,
+        input: row.colorInput,
+        secondary: row.colorSecondary,
       };
     } catch {
       return { ...DEFAULT_BRANDING_COLORS };
@@ -320,6 +323,9 @@ function normalizeColors(colors: BrandingColors): BrandingColors {
     chartTreatment: colors.chartTreatment.trim().toLowerCase(),
     weekEvent: colors.weekEvent.trim().toLowerCase(),
     weekExternal: colors.weekExternal.trim().toLowerCase(),
+    danger: colors.danger.trim().toLowerCase(),
+    input: colors.input.trim().toLowerCase(),
+    secondary: colors.secondary.trim().toLowerCase(),
   };
 }
 
@@ -335,6 +341,9 @@ function colorColumns(colors: BrandingColors) {
     colorChartTreatment: colors.chartTreatment,
     colorWeekEvent: colors.weekEvent,
     colorWeekExternal: colors.weekExternal,
+    colorDanger: colors.danger,
+    colorInput: colors.input,
+    colorSecondary: colors.secondary,
   };
 }
 

@@ -94,6 +94,7 @@ export function AppointmentDetailPage() {
       description:
         'Der Termin bleibt sichtbar, belegt den Kalender nicht mehr und wird aus dem verbundenen Kalender entfernt.',
       confirmLabel: 'Absagen',
+      danger: true,
     });
     if (!accepted) return;
     setBusy(true);

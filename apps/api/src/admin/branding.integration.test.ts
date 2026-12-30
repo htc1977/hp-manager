@@ -5,7 +5,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { after, before, describe, it } from 'node:test';
-import type { BrandingSettings, PublicBranding, RoleItem } from '@hp/shared';
+import {
+  contrastRatio,
+  DEFAULT_BRANDING_COLORS,
+  readableTextColor,
+  type BrandingSettings,
+  type PublicBranding,
+  type RoleItem,
+} from '@hp/shared';
 import type { INestApplication } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { SESSION_COOKIE } from '../auth/session.middleware';
@@ -200,6 +207,38 @@ describe('Logo, Icon und Anwendungsname', () => {
       appTitle: 'Fremd',
     });
     assert.equal(forbidden.status, 403);
+  });
+
+  it('ergänzt bestehende Farben um die Standardwerte und speichert die neuen Farben', async () => {
+    await prisma.$executeRaw`DELETE FROM app_setting`;
+    await prisma.$executeRaw`INSERT INTO app_setting (singleton, color_accent) VALUES (1, '#123456')`;
+    const read = async () =>
+      ((await (await fetch(`${base}/api/branding`)).json()) as PublicBranding).colors;
+    const before = await read();
+    assert.deepEqual(before, { ...DEFAULT_BRANDING_COLORS, accent: '#123456' });
+    assert.equal(before.danger, '#8d3b32');
+    assert.equal(before.input, '#ffffff');
+
+    const cookie = await adminCookie();
+    const next = { ...before, danger: '#aa0000', input: '#202020', secondary: '#ddeeff' };
+    const saved = await send('/api/admin/branding/colors', cookie, 'PUT', { colors: next });
+    assert.equal(saved.status, 200, await saved.clone().text());
+    assert.deepEqual(await read(), next);
+
+    const invalid = await send('/api/admin/branding/colors', cookie, 'PUT', {
+      colors: { ...next, danger: 'rot' },
+    });
+    assert.equal(invalid.status >= 400, true);
+  });
+
+  it('wählt auf hellen und dunklen Farben eine lesbare Textfarbe', () => {
+    assert.equal(readableTextColor(DEFAULT_BRANDING_COLORS.danger), '#ffffff');
+    assert.equal(readableTextColor('#ffffff', '#1c1915'), '#1c1915');
+    assert.equal(readableTextColor('#ffe066'), '#1c1915');
+    assert.equal(readableTextColor('#101010', '#1c1915'), '#ffffff');
+    for (const background of ['#777777', '#808080', '#e02020', '#0088cc', '#00aa00']) {
+      assert.ok(contrastRatio(readableTextColor(background), background) >= 4.5, background);
+    }
   });
 });
 

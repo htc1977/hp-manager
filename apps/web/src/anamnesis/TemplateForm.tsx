@@ -63,6 +63,7 @@ export function TemplateForm({
       title: 'Feld entfernen?',
       description: 'Das Feld verschwindet aus dieser Vorlage.',
       confirmLabel: 'Entfernen',
+      danger: true,
     });
     if (!accepted) return;
     setFields((current) => current.filter((_, at) => at !== index));
@@ -137,7 +138,7 @@ export function TemplateForm({
                     <ChevronDown className="size-4" />
                   </IconAction>
                 </span>
-                <IconAction label="Feld entfernen" onClick={() => void remove(index)}>
+                <IconAction danger label="Feld entfernen" onClick={() => void remove(index)}>
                   <Trash2 className="size-4" />
                 </IconAction>
               </span>

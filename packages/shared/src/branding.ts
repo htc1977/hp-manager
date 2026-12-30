@@ -13,6 +13,9 @@ export const DEFAULT_BRANDING_COLORS = {
   chartTreatment: '#8a5a2a',
   weekEvent: '#efe4d4',
   weekExternal: '#d6e4f0',
+  danger: '#8d3b32',
+  input: '#ffffff',
+  secondary: '#ebe3d7',
 } as const;
 
 export type BrandingColors = {
@@ -26,6 +29,9 @@ export type BrandingColors = {
   chartTreatment: string;
   weekEvent: string;
   weekExternal: string;
+  danger: string;
+  input: string;
+  secondary: string;
 };
 
 export function isHexColor(value: string): boolean {
@@ -45,6 +51,18 @@ export function contrastRatio(foreground: string, background: string): number {
   const lighter = Math.max(left, right);
   const darker = Math.min(left, right);
   return (lighter + 0.05) / (darker + 0.05);
+}
+
+/** Lesbare Textfarbe auf `background`. Die bevorzugte Farbe bleibt, solange der Kontrast reicht. */
+export function readableTextColor(background: string, preferred = '#ffffff'): string {
+  if (contrastRatio(preferred, background) >= 4.5) return preferred;
+  const best = ['#ffffff', '#1c1915'].reduce((left, right) =>
+    contrastRatio(left, background) >= contrastRatio(right, background) ? left : right,
+  );
+  if (contrastRatio(best, background) >= 4.5) return best;
+  return contrastRatio('#ffffff', background) >= contrastRatio('#000000', background)
+    ? '#ffffff'
+    : '#000000';
 }
 
 function relativeLuminance(hex: string): number {

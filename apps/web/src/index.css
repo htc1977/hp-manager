@@ -13,6 +13,13 @@
   --color-week-event: #efe4d4;
   --color-week-external: #d6e4f0;
   --color-muted: #4a433c;
+  --color-danger: #8d3b32;
+  --color-on-danger: #ffffff;
+  --color-input: #ffffff;
+  --color-on-input: #1c1915;
+  --color-input-line: color-mix(in srgb, var(--color-on-input) 18%, var(--color-line));
+  --color-secondary: #ebe3d7;
+  --color-on-secondary: #1c1915;
 }
 
 body {
@@ -103,14 +110,18 @@ body {
 }
 
 .button.ghost {
-  background: transparent;
-  color: var(--color-ink);
+  background: var(--color-secondary);
+  color: var(--color-on-secondary);
   border: 1px solid var(--color-line);
 }
 
+.button.ghost:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-on-secondary) 8%, var(--color-secondary));
+}
+
 .button.danger {
-  background: #8d3b32;
-  color: #fff;
+  background: var(--color-danger);
+  color: var(--color-on-danger);
 }
 
 .table-wrap {
@@ -247,6 +258,15 @@ table.data td.pre {
   outline-offset: 2px;
 }
 
+.icon-action.danger {
+  color: var(--color-danger);
+}
+
+.icon-action.danger:hover:not(:disabled) {
+  color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+}
+
 .icon-action:disabled {
   opacity: 0.4;
   cursor: not-allowed;
@@ -286,10 +306,11 @@ td.actions {
 .form-grid input:not([type='radio']):not([type='checkbox']):not([type='color']),
 .form-grid select,
 .form-grid textarea {
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-input-line);
   border-radius: 0.35rem;
   padding: 0.45rem 0.55rem;
-  background: var(--color-card);
+  background: var(--color-input);
+  color: var(--color-on-input);
   font: inherit;
 }
 
@@ -475,10 +496,11 @@ a.row-link:hover,
 .toolbar select {
   box-sizing: border-box;
   height: 2.45rem;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-input-line);
   border-radius: 0.35rem;
   padding: 0.45rem 0.55rem;
-  background: var(--color-card);
+  background: var(--color-input);
+  color: var(--color-on-input);
   font: inherit;
 }
 
@@ -508,10 +530,11 @@ a.row-link:hover,
   justify-content: space-between;
   gap: 0.5rem;
   height: 2.45rem;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-input-line);
   border-radius: 0.35rem;
   padding: 0 0.25rem 0 0.55rem;
-  background: var(--color-card);
+  background: var(--color-input);
+  color: var(--color-on-input);
 }
 
 .picker-chosen .button {
@@ -1257,10 +1280,11 @@ fieldset.plain-fields {
   font: inherit;
   font-size: 1rem;
   font-weight: 400;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-input-line);
   border-radius: 0.35rem;
   padding: 0.45rem 0.6rem;
-  background: var(--color-card);
+  background: var(--color-input);
+  color: var(--color-on-input);
 }
 
 .portal-form input[name='code'] {
@@ -1788,10 +1812,12 @@ td.excerpt {
 
 .document-card .document-meta input {
   width: 100%;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-input-line);
   border-radius: 0.35rem;
   padding: 0.35rem 0.5rem;
   font: inherit;
+  background: var(--color-input);
+  color: var(--color-on-input);
 }
 
 .document-title {
@@ -1911,10 +1937,11 @@ a.kpi-link {
 
 .week-toolbar input[type='week'],
 .week-toolbar input[type='date'] {
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-input-line);
   border-radius: 0.35rem;
   padding: 0.45rem 0.55rem;
-  background: var(--color-card);
+  background: var(--color-input);
+  color: var(--color-on-input);
   font: inherit;
   min-height: 2.45rem;
 }
@@ -2245,9 +2272,10 @@ a.kpi-link {
   position: relative;
   display: flex;
   align-items: center;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-input-line);
   border-radius: 0.35rem;
-  background: var(--color-card);
+  background: var(--color-input);
+  color: var(--color-on-input);
 }
 
 .time-field-control:focus-within {
@@ -2262,7 +2290,7 @@ a.kpi-link {
   border: 0;
   outline: none;
   background: transparent;
-  color: var(--color-ink);
+  color: var(--color-on-input);
   font: inherit;
   font-variant-numeric: tabular-nums;
 }
@@ -2278,6 +2306,7 @@ a.kpi-link {
 }
 
 .time-field-control .icon-button {
+  color: var(--color-on-input);
   flex: none;
   width: 1.8rem;
   height: 1.8rem;
@@ -2300,7 +2329,8 @@ a.kpi-link {
   list-style: none;
   border: 1px solid var(--color-line);
   border-radius: 0.35rem;
-  background: var(--color-card);
+  background: var(--color-input);
+  color: var(--color-on-input);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
   font-variant-numeric: tabular-nums;
 }
@@ -2312,7 +2342,7 @@ a.kpi-link {
 
 .time-field-list li:hover,
 .time-field-list li[aria-selected='true'] {
-  background: color-mix(in srgb, var(--color-accent) 16%, var(--color-card));
+  background: color-mix(in srgb, var(--color-accent) 16%, var(--color-input));
 }
 
 @media (max-width: 640px) {
@@ -2413,4 +2443,23 @@ a.kpi-link {
     width: 100%;
     max-width: 100%;
   }
+}
+
+.color-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.color-preview-input {
+  display: block;
+  width: var(--field-medium);
+  max-width: 100%;
+  margin-top: 0.4rem;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.35rem;
+  font: inherit;
 }

@@ -472,6 +472,8 @@ Die Administration pflegt das Erscheinungsbild. Nur die Rolle Administrator änd
 
 Unter Erscheinungsbild stellt der Administrator die Farben für Hintergrund, Flächen, Text, Buttons und Akzent, Linien, Statistikbalken sowie Praxistermine und externe Kalendertermine ein. Die Standardwerte sind die bisherigen Farben. Praxistermine bleiben `#efe4d4`, externe Kalendertermine sind `#d6e4f0`. Nur gültige Hex-Farben `#RRGGBB` werden gespeichert. Die Oberfläche weist auf schwachen Kontrast von Text auf Hintergrund und von heller Schrift auf der Buttonfarbe hin. Ein Zurücksetzen stellt die Standardfarben wieder her. Die Farben sind ohne Sitzung lesbar, damit Anmeldung und Portal sie verwenden. Speichern schreibt ein AuditEvent. Kalenderfarben gehören zu derselben Farbverwaltung.
 
+Zusätzlich stellt der Administrator die Farben für Löschaktionen (Standard `#8d3b32`), Eingabefelder (Standard `#ffffff`) und sekundäre Buttons (Standard `#ebe3d7`) ein. Alle Lösch- und Entfernen-Aktionen nutzen die Farbe für Löschaktionen, auch der Bestätigen-Button im zugehörigen Dialog. Icon-Aktionen bleiben Symbole in dieser Farbe. „Termin absagen“ zeigt sie nur im Bestätigungsdialog. Die Farbe für Eingabefelder gilt auch auf den Anmelde- und Passwortseiten. Die Textfarbe auf diesen drei Farben richtet sich nach dem Kontrast. Bereits eingestellte Farben bleiben bei der Einführung unverändert.
+
 **Anwendungsname**
 
 Der Name hat 1 bis 80 Zeichen. Der Seed-Name ist „Praxisverwaltung“. Er erscheint in der Sidebar, im Browser-Titel und auf der Login-Seite. Ein leerer Name wird abgelehnt. Die Änderung schreibt ein AuditEvent.
@@ -592,6 +594,7 @@ Der Anamnese-Bogen bleibt unverändert: Im Portal wird jede Änderung sofort ges
 ### 0.29 – 30. Dezember 2026
 
 - Eingaben und Auswahlfelder speichern mit „Speichern“ je Abschnitt, eigenständige Schalter sofort. Vor dem Verlassen mit ungespeicherten Änderungen kommt eine Rückfrage. Die Anamnese bleibt unverändert.
+- Erscheinungsbild kennt Farben für Löschaktionen, Eingabefelder und sekundäre Buttons. Die Textfarbe darauf folgt dem Kontrast.
 
 ### 0.28 – 30. Dezember 2026
 

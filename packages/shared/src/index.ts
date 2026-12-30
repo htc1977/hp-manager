@@ -658,6 +658,7 @@ export {
   LOGO_BYTE_LIMIT,
   brandingColorError,
   contrastRatio,
+  readableTextColor,
   isHexColor,
   type AppIconInfo,
   type AppIconKind,

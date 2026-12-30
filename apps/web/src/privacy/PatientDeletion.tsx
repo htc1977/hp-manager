@@ -29,6 +29,7 @@ export function PatientDeletionPanel({
       title: 'Löschung vormerken?',
       description: `${patientName} wird inaktiv. Die Daten bleiben bis zum Fristende lesbar und werden danach vom Löschlauf entfernt.`,
       confirmLabel: 'Vormerken',
+      danger: true,
     });
     if (!accepted) return;
     try {

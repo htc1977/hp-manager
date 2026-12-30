@@ -3,7 +3,8 @@ import { twMerge } from 'tailwind-merge';
 
 const variants = {
   primary: 'bg-accent text-white hover:bg-accent/90',
-  secondary: 'border border-line bg-card text-ink hover:bg-paper',
+  secondary:
+    'border border-line bg-secondary text-on-secondary hover:bg-[color-mix(in_srgb,var(--color-on-secondary)_8%,var(--color-secondary))]',
   ghost: 'text-ink hover:bg-paper',
 } as const;
 

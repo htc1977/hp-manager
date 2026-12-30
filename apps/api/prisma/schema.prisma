@@ -447,6 +447,9 @@ model AppSetting {
   colorChartTreatment String @default("#8a5a2a") @map("color_chart_treatment") @db.VarChar(7)
   colorWeekEvent      String @default("#efe4d4") @map("color_week_event") @db.VarChar(7)
   colorWeekExternal   String @default("#d6e4f0") @map("color_week_external") @db.VarChar(7)
+  colorDanger         String @default("#8d3b32") @map("color_danger") @db.VarChar(7)
+  colorInput          String @default("#ffffff") @map("color_input") @db.VarChar(7)
+  colorSecondary      String @default("#ebe3d7") @map("color_secondary") @db.VarChar(7)
 
   @@map("app_setting")
 }

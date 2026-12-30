@@ -50,6 +50,7 @@ export function DocumentRows({
       title: 'Dokument entfernen',
       description: `„${item.title}“ wird gelöscht.`,
       confirmLabel: 'Entfernen',
+      danger: true,
     });
     if (!accepted) return;
     onError(null);
@@ -205,7 +206,7 @@ function DocumentCard({
         >
           Herunterladen
         </button>
-        <button type="button" className="button ghost" onClick={onRemove}>
+        <button type="button" className="button danger" onClick={onRemove}>
           Entfernen
         </button>
       </div>

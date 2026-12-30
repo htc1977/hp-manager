@@ -291,7 +291,7 @@ export function InvoiceForm({
               <strong>Position {index + 1}</strong>
               <button
                 type="button"
-                className="button ghost"
+                className="button danger"
                 onClick={() =>
                   setLines((current) => {
                     const next = current.filter((item) => item.key !== line.key);

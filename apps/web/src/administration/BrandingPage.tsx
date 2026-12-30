@@ -4,6 +4,7 @@ import {
   DEFAULT_APP_TITLE,
   DEFAULT_BRANDING_COLORS,
   contrastRatio,
+  readableTextColor,
   type AppIconInfo,
   type BrandingColors,
   type BrandingSettings,
@@ -23,6 +24,9 @@ const COLOR_FIELDS: Array<{ key: keyof BrandingColors; label: string }> = [
   { key: 'ink', label: 'Text' },
   { key: 'accent', label: 'Buttons und Akzent' },
   { key: 'line', label: 'Linien' },
+  { key: 'danger', label: 'Löschaktionen' },
+  { key: 'input', label: 'Eingabefelder' },
+  { key: 'secondary', label: 'Sekundäre Buttons' },
   { key: 'chartRevenue', label: 'Statistik Umsatz' },
   { key: 'chartUtil', label: 'Statistik Auslastung' },
   { key: 'chartTreatment', label: 'Statistik Behandlungen' },
@@ -220,7 +224,7 @@ export function BrandingPage() {
         {mark ? (
           <div className="logo-current">
             <img src={mark} alt="" />
-            <IconAction label="Logo entfernen" onClick={() => void removeLogo()}>
+            <IconAction danger label="Logo entfernen" onClick={() => void removeLogo()}>
               <Trash2 aria-hidden className="size-4" />
             </IconAction>
           </div>
@@ -248,7 +252,7 @@ export function BrandingPage() {
               alt=""
             />
             {iconFromLogo ? null : (
-              <IconAction label="Icon entfernen" onClick={() => void removeIcon()}>
+              <IconAction danger label="Icon entfernen" onClick={() => void removeIcon()}>
                 <Trash2 aria-hidden className="size-4" />
               </IconAction>
             )}
@@ -295,8 +299,35 @@ export function BrandingPage() {
           <button type="button" className="button" style={{ background: colors.accent }}>
             Beispielbutton
           </button>
+          <button
+            type="button"
+            className="button ghost"
+            style={{
+              background: colors.secondary,
+              color: readableTextColor(colors.secondary, colors.ink),
+            }}
+          >
+            Sekundär
+          </button>
+          <button
+            type="button"
+            className="button danger"
+            style={{ background: colors.danger, color: readableTextColor(colors.danger) }}
+          >
+            Löschen
+          </button>
           <article className="panel" style={{ background: colors.card, color: colors.ink }}>
             Beispielkarte
+            <input
+              className="color-preview-input"
+              aria-label="Beispielfeld"
+              readOnly
+              value="Eingabefeld"
+              style={{
+                background: colors.input,
+                color: readableTextColor(colors.input, colors.ink),
+              }}
+            />
           </article>
           <span
             className="treatment-bar"

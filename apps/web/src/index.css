@@ -4392,6 +4392,10 @@ table.data.ruled tbody tr:last-child > td {
   flex: 1 1 auto;
 }
 
+form.stack > .sticky-actions {
+  border-top: 1px solid var(--color-line);
+}
+
 @media (max-width: 900px) {
   .field-card.collapsible .icon-action > span {
     display: none;

@@ -4,7 +4,7 @@ Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist
 
 ## 0.14.0 – 30. Dezember 2026
 
-- Felder im Anamnese-Editor lassen sich einklappen. Verschieben und Entfernen sind klarer beschriftet, „Speichern“ bleibt am unteren Rand erreichbar. (#162)
+- Felder im Anamnese-Editor lassen sich einklappen. Verschieben und Entfernen sind klarer beschriftet, „Speichern“ bleibt am unteren Rand erreichbar. Nach dem Speichern zeigt der Editor den gespeicherten Stand. (#162)
 - Die Anamnese-Detailseite zeigt den Status, die Gültigkeit des Links und kurze Antworten in zwei Spalten. Der Link zum Ausfüllen lässt sich nach einer Rückfrage mit Empfängeradresse erneut senden. (#162)
 - Die Seite Versand-Debugmodus erklärt, welche Mails abgefangen werden und wo sie liegen. Die SMTP-Seite nennt das Ziel der Testmail und weist auf den gespeicherten Stand hin. (#162)
 - In der Vorlagenliste steht neben den Schaltern kein zusätzliches „Aktiv“ mehr. (#162)

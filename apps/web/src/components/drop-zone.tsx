@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type DragEvent } from 'react';
+import { useId, useRef, useState, type DragEvent, type ReactNode } from 'react';
 
 /** Ablagefläche statt eines Datei-Textfelds. Ablegen und Klick wählen die Datei. */
 export function DropZone({
@@ -8,6 +8,7 @@ export function DropZone({
   disabled,
   multiple = false,
   compact = false,
+  row,
   onFile,
   onFiles,
 }: {
@@ -18,6 +19,8 @@ export function DropZone({
   multiple?: boolean;
   /** Einzeilige Variante ohne Anzeige des Dateinamens. */
   compact?: boolean;
+  /** Zeile mit Vorschau und eigenen Aktionen. Nur der Button öffnet die Dateiauswahl. */
+  row?: { preview: ReactNode; action: string; extra?: ReactNode };
   onFile?: (file: File) => void;
   onFiles?: (files: File[]) => void;
 }) {
@@ -36,6 +39,72 @@ export function DropZone({
 
   function openPicker() {
     if (!disabled) inputRef.current?.click();
+  }
+
+  const input = (
+    <input
+      ref={inputRef}
+      id={inputId}
+      hidden
+      type="file"
+      accept={accept}
+      multiple={multiple}
+      disabled={disabled}
+      onClick={(event) => event.stopPropagation()}
+      onChange={(event) => {
+        take(event.target.files);
+        event.target.value = '';
+      }}
+    />
+  );
+
+  if (row) {
+    return (
+      <div
+        className={hot ? 'drop-zone row is-hot' : 'drop-zone row'}
+        role="group"
+        aria-labelledby={`${inputId}-label`}
+        data-disabled={disabled ? 'true' : undefined}
+        onDragOver={(event) => {
+          event.preventDefault();
+          if (!disabled) setHot(true);
+        }}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setHot(false);
+        }}
+        onDrop={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          setHot(false);
+          take(event.dataTransfer.files);
+        }}
+      >
+        <span className="drop-zone-preview">{row.preview}</span>
+        <span className="drop-zone-text">
+          <span className="drop-zone-label" id={`${inputId}-label`}>
+            {label}
+          </span>
+          <span className="muted" id={`${inputId}-hint`}>
+            {hint}
+          </span>
+        </span>
+        <span className="row-actions">
+          <button
+            type="button"
+            className="button ghost"
+            disabled={disabled}
+            aria-labelledby={`${inputId}-label ${inputId}-button`}
+            aria-describedby={`${inputId}-hint`}
+            id={`${inputId}-button`}
+            onClick={openPicker}
+          >
+            {row.action}
+          </button>
+          {row.extra}
+        </span>
+        {input}
+      </div>
+    );
   }
 
   return (
@@ -78,20 +147,7 @@ export function DropZone({
         {multiple ? 'Dateien auswählen' : 'Datei auswählen'}
       </button>
       {chosen && !compact ? <span className="drop-zone-file">{chosen}</span> : null}
-      <input
-        ref={inputRef}
-        id={inputId}
-        hidden
-        type="file"
-        accept={accept}
-        multiple={multiple}
-        disabled={disabled}
-        onClick={(event) => event.stopPropagation()}
-        onChange={(event) => {
-          take(event.target.files);
-          event.target.value = '';
-        }}
-      />
+      {input}
     </div>
   );
 }

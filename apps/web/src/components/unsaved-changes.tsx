@@ -9,13 +9,16 @@ import {
   type ReactNode,
 } from 'react';
 import { useBeforeUnload, useBlocker, type BlockerFunction } from 'react-router';
-import { useConfirm, type ConfirmOptions } from './confirm-dialog';
+import { dangerConfirmOptions } from './danger-action';
+import { useConfirm } from './confirm-dialog';
 import { UnsavedGuard, hasChanged, snapshot, withDefaults } from './unsaved-guard';
 
-const DISCARD: ConfirmOptions = {
-  title: 'Ungespeicherte Änderungen verwerfen?',
-  description: 'Die Änderungen auf dieser Seite sind noch nicht gespeichert.',
-  confirmLabel: 'Verwerfen',
+const DISCARD = {
+  ...dangerConfirmOptions('other', {
+    title: 'Ungespeicherte Änderungen verwerfen?',
+    description: 'Die ungespeicherten Änderungen auf dieser Seite gehen verloren.',
+    confirmLabel: 'Verwerfen',
+  }),
   cancelLabel: 'Hier bleiben',
 };
 

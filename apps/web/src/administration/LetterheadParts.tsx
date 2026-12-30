@@ -2,9 +2,12 @@ import { ChevronRight } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { LetterheadKind, LetterheadPageChoice, MeasureRange } from '@hp/shared';
+import { DangerAction } from '../components/danger-action';
 import { DropZone } from '../components/drop-zone';
 import {
+  copyAllDescription,
   defaultPageChoice,
+  deleteSheetDescription,
   followSheetHint,
   ignoredPagesHint,
   measureError,
@@ -12,6 +15,7 @@ import {
   replaceHint,
   sheetStatus,
   uploadLabel,
+  type KindTab,
   type Sheet,
   type StoredSheets,
 } from './letterhead-form';
@@ -217,6 +221,7 @@ export function MeasureGroup({
 }
 
 export type SheetActions = {
+  kind: KindTab;
   stored: StoredSheets;
   sheet: Sheet;
   busy: boolean;
@@ -283,24 +288,28 @@ export function LetterheadFrame({
           <div className="letterhead-state">
             <span className="pill">{sheetStatus(stored, sheet)}</span>
             {present ? (
-              <button
-                type="button"
-                className="button danger-ghost"
+              <DangerAction
+                kind="delete"
                 disabled={busy}
-                onClick={actions.onRemove}
-              >
-                Entfernen
-              </button>
+                confirm={{
+                  title: 'Briefpapier löschen?',
+                  description: deleteSheetDescription(actions.kind, stored, sheet),
+                }}
+                onConfirm={actions.onRemove}
+              />
             ) : null}
           </div>
-          <button
-            type="button"
-            className="button ghost push-end"
+          <DangerAction
+            label="Für alle Dokumentarten übernehmen"
+            className="push-end"
             disabled={busy}
-            onClick={actions.onCopyAll}
-          >
-            Für alle Dokumentarten übernehmen
-          </button>
+            confirm={{
+              title: 'Für alle Dokumentarten übernehmen?',
+              description: copyAllDescription(actions.kind, stored),
+              confirmLabel: 'Übernehmen',
+            }}
+            onConfirm={actions.onCopyAll}
+          />
         </div>
         <DropZone
           compact

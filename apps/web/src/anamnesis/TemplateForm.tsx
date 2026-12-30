@@ -9,9 +9,9 @@ import {
   type AnamnesisFieldType,
   type AnamnesisTemplateWrite,
 } from '@hp/shared';
-import { ArrowDown, ArrowUp, ChevronRight, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronRight } from 'lucide-react';
 import { ApiError } from '../api';
-import { useConfirm } from '../components/confirm-dialog';
+import { DangerAction } from '../components/danger-action';
 import { IconAction } from '../components/icon-action';
 import { FieldLabel, ValidatedForm } from '../components/validated-form';
 
@@ -44,7 +44,6 @@ export function TemplateForm({
   const [open, setOpen] = useState<ReadonlySet<string>>(
     () => new Set(initial ? [] : fields.map((field) => field.key)),
   );
-  const confirm = useConfirm();
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -89,14 +88,7 @@ export function TemplateForm({
     });
   }
 
-  async function remove(index: number) {
-    const accepted = await confirm({
-      title: 'Feld entfernen?',
-      description: 'Das Feld verschwindet aus dieser Vorlage.',
-      confirmLabel: 'Entfernen',
-      danger: true,
-    });
-    if (!accepted) return;
+  function remove(index: number) {
     const key = fields[index]?.key;
     if (key) setExpanded([key], false);
     setFields((current) => current.filter((_, at) => at !== index));
@@ -205,14 +197,15 @@ export function TemplateForm({
                     <ArrowDown aria-hidden className="size-4" />
                     <span>Nach unten</span>
                   </IconAction>
-                  <IconAction
-                    danger
-                    label={`${number} entfernen`}
-                    onClick={() => void remove(index)}
-                  >
-                    <Trash2 aria-hidden className="size-4" />
-                    <span>Entfernen</span>
-                  </IconAction>
+                  <DangerAction
+                    kind="remove"
+                    accessibleLabel={`${number} entfernen`}
+                    confirm={{
+                      title: 'Feld entfernen?',
+                      description: `${number}${field.label.trim() ? ` „${field.label.trim()}“` : ''} verschwindet aus dieser Vorlage, sobald Sie speichern.`,
+                    }}
+                    onConfirm={() => remove(index)}
+                  />
                 </span>
               </div>
               <div id={bodyId} className="field-card-body" hidden={!expanded}>

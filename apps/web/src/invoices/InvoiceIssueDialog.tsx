@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { ApiError } from '../api';
+import { openConfirmDialog } from '../components/confirm-dialog';
 import { formatMoney } from './format';
 import { MailChoice } from './MailChoice';
 
@@ -18,13 +19,13 @@ export function InvoiceIssueDialog({
   onIssue: (send: boolean) => Promise<void>;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
   const [send, setSend] = useState(true);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (dialog && !dialog.open) dialog.showModal();
+    openConfirmDialog(dialogRef, cancelRef);
   }, []);
 
   function close() {
@@ -74,7 +75,8 @@ export function InvoiceIssueDialog({
       <form className="record-form" onSubmit={onSubmit}>
         <div className="form-grid flat sized">
           <p className="field-full">
-            Die Rechnung für {patientName} wird mit {formatMoney(amount)} ausgestellt.
+            Die Rechnung für {patientName} wird mit {formatMoney(amount)} ausgestellt und erhält
+            eine eigene Rechnungsnummer.
           </p>
           {error ? (
             <p className="banner error field-full" role="alert">
@@ -98,7 +100,13 @@ export function InvoiceIssueDialog({
           )}
         </div>
         <div className="form-actions">
-          <button type="button" className="button ghost" disabled={pending} onClick={close}>
+          <button
+            ref={cancelRef}
+            type="button"
+            className="button ghost"
+            disabled={pending}
+            onClick={close}
+          >
             Abbrechen
           </button>
           <button type="submit" className="button" disabled={pending || !recipient}>

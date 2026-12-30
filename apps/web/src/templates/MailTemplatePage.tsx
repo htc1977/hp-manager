@@ -17,7 +17,7 @@ import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ApiError, api } from '../api';
 import { BackButton } from '../components/back-button';
-import { useConfirm } from '../components/confirm-dialog';
+import { DangerAction } from '../components/danger-action';
 import { useFormGuard } from '../components/unsaved-changes';
 import { FieldLabel, ValidatedForm } from '../components/validated-form';
 import { formatGermanTimestamp } from '../patients/format';
@@ -113,7 +113,6 @@ function MailTemplateForm({
   template: MailTemplateDetail;
   onSaved: (next: MailTemplateDetail) => void;
 }) {
-  const confirm = useConfirm();
   const [draft, setDraft] = useState<MailTemplateWrite>(template.content);
   const guard = useFormGuard(draft, setDraft);
   const [busy, setBusy] = useState<'save' | 'reset' | 'preview' | null>(null);
@@ -179,13 +178,6 @@ function MailTemplateForm({
   }
 
   async function reset() {
-    const accepted = await confirm({
-      title: 'Auf Standard zurücksetzen?',
-      description: `„${definition.label}“ verwendet wieder den Standardtext. Eigene Änderungen gehen verloren.`,
-      confirmLabel: 'Zurücksetzen',
-      danger: true,
-    });
-    if (!accepted) return;
     await run('reset', async () => {
       const next = template.customized
         ? await api<MailTemplateDetail>(path, { method: 'DELETE' })
@@ -256,16 +248,18 @@ function MailTemplateForm({
         </dl>
       </div>
       <div className="form-actions">
-        <button
-          type="button"
-          className="button danger-ghost"
+        <DangerAction
+          label="Auf Standard zurücksetzen"
           disabled={
             busy !== null || (!template.customized && sameMailTemplate(draft, definition.defaults))
           }
-          onClick={() => void reset()}
-        >
-          Auf Standard zurücksetzen
-        </button>
+          confirm={{
+            title: 'Auf Standard zurücksetzen?',
+            description: `„${definition.label}“ verwendet wieder den Standardtext. Eigene Änderungen gehen verloren.`,
+            confirmLabel: 'Zurücksetzen',
+          }}
+          onConfirm={reset}
+        />
         <button
           type="button"
           className="button ghost"

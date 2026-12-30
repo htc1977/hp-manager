@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronRight, Trash2 } from 'lucide-react';
+import { ArrowLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import {
@@ -11,7 +11,7 @@ import {
 import { toast } from 'sonner';
 import { ApiError, api } from '../api';
 import { DropZone } from '../components/drop-zone';
-import { IconAction } from '../components/icon-action';
+import { DangerAction } from '../components/danger-action';
 import { useUnsavedChanges } from '../components/unsaved-changes';
 import { parseKindTab } from './letterhead-form';
 
@@ -106,8 +106,8 @@ export function FontsPage() {
             method: 'DELETE',
           }),
         ),
-      'Schrift entfernt.',
-      'Die Schrift konnte nicht entfernt werden.',
+      'Schrift gelöscht.',
+      'Die Schrift konnte nicht gelöscht werden.',
     );
 
   const upload = (files: File[]) =>
@@ -215,7 +215,7 @@ export function FontsPage() {
                       </summary>
                       {active === family ? (
                         <p className="field-help">
-                          Schnitte der aktiven Familie lassen sich nicht entfernen.
+                          Schnitte der aktiven Familie lassen sich nicht löschen.
                         </p>
                       ) : null}
                       <ul>
@@ -276,9 +276,16 @@ function Face({
       </span>
       {used ? <span className="pill">verwendet</span> : null}
       {font.inUse ? null : (
-        <IconAction danger label={`${font.label} entfernen`} disabled={busy} onClick={onRemove}>
-          <Trash2 aria-hidden className="size-4" />
-        </IconAction>
+        <DangerAction
+          kind="delete"
+          iconFor={font.label}
+          disabled={busy}
+          confirm={{
+            title: 'Schrift löschen?',
+            description: `Die Schrift „${font.label}“ wird endgültig gelöscht und steht für Dokumente nicht mehr zur Auswahl.`,
+          }}
+          onConfirm={onRemove}
+        />
       )}
     </li>
   );

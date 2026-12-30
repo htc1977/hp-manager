@@ -9,17 +9,10 @@ import {
 } from '@hp/shared';
 import { toast } from 'sonner';
 import { ApiError, api } from '../api';
-import { useConfirm } from '../components/confirm-dialog';
 import { useConfirmLeave } from '../components/unsaved-changes';
 import { DocumentLayoutEditor } from './DocumentLayoutEditor';
 import { InvoiceLayoutEditor } from './InvoiceLayoutPage';
-import {
-  KIND_TABS,
-  copyAllDescription,
-  parseKindTab,
-  type KindTab,
-  type Sheet,
-} from './letterhead-form';
+import { KIND_TABS, parseKindTab, type KindTab, type Sheet } from './letterhead-form';
 import { PdfPagesDialog, type SheetActions } from './LetterheadParts';
 import { inspectLetterhead, type PdfInspection } from './pdf-image';
 
@@ -29,7 +22,6 @@ const messageOf = (caught: unknown, fallback: string) =>
 export function DocumentLetterheadPage() {
   const [params] = useSearchParams();
   const confirmLeave = useConfirmLeave();
-  const confirm = useConfirm();
   const [view, setView] = useState<DocumentLetterheadView | null>(null);
   const [invoice, setInvoice] = useState<InvoiceLayoutView | null>(null);
   const [kind, setKind] = useState<KindTab>(() => parseKindTab(params.get('art')));
@@ -125,13 +117,6 @@ export function DocumentLetterheadPage() {
   }
 
   async function copyAll() {
-    if (!stored) return;
-    const accepted = await confirm({
-      title: 'Für alle Dokumentarten übernehmen?',
-      description: copyAllDescription(kind, stored),
-      confirmLabel: 'Übernehmen',
-    });
-    if (!accepted) return;
     await run(
       async () => {
         setView(
@@ -148,6 +133,7 @@ export function DocumentLetterheadPage() {
   }
 
   const actions: SheetActions | null = stored && {
+    kind,
     stored,
     sheet,
     busy,
@@ -156,8 +142,8 @@ export function DocumentLetterheadPage() {
     onRemove: () =>
       void run(
         () => sendSheet(sheet, { method: 'DELETE' }),
-        'Briefpapier entfernt.',
-        'Das Briefpapier konnte nicht entfernt werden.',
+        'Briefpapier gelöscht.',
+        'Das Briefpapier konnte nicht gelöscht werden.',
       ),
     onCopyAll: () => void copyAll(),
   };

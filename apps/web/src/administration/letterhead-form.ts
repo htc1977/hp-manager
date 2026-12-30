@@ -122,6 +122,19 @@ export function replaceHint(
   return null;
 }
 
+export function deleteSheetDescription(kind: KindTab, stored: StoredSheets, sheet: Sheet): string {
+  const page = sheet === 'first' ? 'der ersten Seite' : 'der Folgeseiten';
+  const after =
+    sheet === 'follow' && stored.letterheadFirst
+      ? 'die Folgeseiten verwenden danach das Briefpapier der ersten Seite'
+      : sheet === 'first' && !stored.letterheadFollow
+        ? 'alle Seiten verwenden danach den gezeichneten Bogen aus den Praxisdaten'
+        : sheet === 'first'
+          ? 'die erste Seite verwendet danach den gezeichneten Bogen aus den Praxisdaten'
+          : 'die Folgeseiten verwenden danach den gezeichneten Bogen aus den Praxisdaten';
+  return `Das Briefpapier ${page} für „${kindTabLabel(kind)}“ wird gelöscht und ${after}.`;
+}
+
 export function copyAllDescription(kind: KindTab, stored: StoredSheets): string {
   const targets = KIND_TABS.filter((entry) => entry.key !== kind).map((entry) => entry.label);
   const list = `${targets.slice(0, -1).join(', ')} und ${targets[targets.length - 1]}`;

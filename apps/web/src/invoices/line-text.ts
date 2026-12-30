@@ -14,6 +14,36 @@ export function lineTextError(lines: readonly LineText[]): string | null {
   return null;
 }
 
+type LineContent = {
+  text: string;
+  quantity: string;
+  unit: string;
+  unitPrice: string;
+  vat: boolean;
+  sessionNoteId: number | null;
+};
+
+/** Eine neue Position ohne Eingaben. Nur sie verschwindet ohne Rückfrage. */
+export function isUntouchedLine(line: LineContent): boolean {
+  return (
+    line.sessionNoteId === null &&
+    line.text.trim() === '' &&
+    line.unitPrice.trim() === '' &&
+    line.quantity.trim() === '1' &&
+    line.unit.trim() === 'Stück' &&
+    !line.vat
+  );
+}
+
+export function removeLineDescription(line: LineContent, number: number): string {
+  const words = line.text.replace(/\s+/g, ' ').trim();
+  const excerpt = words.length > 60 ? `${words.slice(0, 60).trimEnd()} …` : words;
+  const subject = `Position ${number}${excerpt ? ` „${excerpt}“` : ''}`;
+  return line.sessionNoteId === null
+    ? `${subject} wird mit allen Eingaben aus diesem Rechnungsentwurf entfernt.`
+    : `${subject} wird aus diesem Rechnungsentwurf entfernt. Die Sitzung bleibt abrechenbar.`;
+}
+
 export function priceUnit(mode: 'flat' | 'time' | null): string {
   return mode === 'time' ? '€/Std.' : '€';
 }

@@ -6,6 +6,7 @@ import { ApiError, api } from '../api';
 import { useAuth } from '../auth/auth-context';
 import { BackButton } from '../components/back-button';
 import { useConfirm } from '../components/confirm-dialog';
+import { DangerAction, DangerButton } from '../components/danger-action';
 import { formatGermanDate } from '../patients/format';
 import { formatMoney, formatQuantity } from './format';
 import { InvoiceBadge } from './InvoiceBadge';
@@ -82,16 +83,16 @@ export function InvoiceDetailPage() {
     }
   }
 
-  async function setPayment(status: 'paid' | 'open') {
+  async function markPaid() {
     const accepted = await confirm({
-      title: status === 'paid' ? 'Als bezahlt markieren?' : 'Zahlung zurücksetzen?',
-      description:
-        status === 'paid'
-          ? 'Die Rechnung gilt danach als bezahlt und zählt nicht mehr als offen.'
-          : 'Die Rechnung gilt danach wieder als offen.',
-      confirmLabel: status === 'paid' ? 'Als bezahlt markieren' : 'Zurücksetzen',
+      title: 'Als bezahlt markieren?',
+      description: `Die Rechnung ${invoice?.number} gilt danach als bezahlt und zählt nicht mehr als offen.`,
+      confirmLabel: 'Als bezahlt markieren',
     });
-    if (!accepted) return;
+    if (accepted) await setPayment('paid');
+  }
+
+  async function setPayment(status: 'paid' | 'open') {
     setPending(true);
     setError(null);
     try {
@@ -336,19 +337,21 @@ export function InvoiceDetailPage() {
                     type="button"
                     className="button"
                     disabled={pending}
-                    onClick={() => void setPayment('paid')}
+                    onClick={() => void markPaid()}
                   >
                     Als bezahlt markieren
                   </button>
                 ) : (
-                  <button
-                    type="button"
-                    className="button ghost"
+                  <DangerAction
+                    label="Zahlung zurücksetzen"
                     disabled={pending}
-                    onClick={() => void setPayment('open')}
-                  >
-                    Zahlung zurücksetzen
-                  </button>
+                    confirm={{
+                      title: 'Zahlung zurücksetzen?',
+                      description: `Die Rechnung ${invoice.number} gilt danach wieder als offen und das Zahlungsdatum wird gelöscht.`,
+                      confirmLabel: 'Zurücksetzen',
+                    }}
+                    onConfirm={() => setPayment('open')}
+                  />
                 )}
                 {invoice.paymentStatus === 'open' && invoice.reminderStatus !== 'done' ? (
                   <button
@@ -360,14 +363,11 @@ export function InvoiceDetailPage() {
                     Zahlungserinnerung senden
                   </button>
                 ) : null}
-                <button
-                  type="button"
-                  className="button danger-ghost"
+                <DangerButton
+                  label="Stornieren"
                   disabled={pending}
                   onClick={() => setCancelling(true)}
-                >
-                  Stornieren
-                </button>
+                />
               </div>
             ) : null}
           </section>

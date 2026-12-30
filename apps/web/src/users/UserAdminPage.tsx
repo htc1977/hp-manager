@@ -1,17 +1,16 @@
 import { useEffect, useState } from 'react';
 import type { UserListItem } from '@hp/shared';
-import { Pencil, Trash2 } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import { ApiError, api } from '../api';
 import { useAuth } from '../auth/auth-context';
 import { IconAction } from '../components/icon-action';
-import { useConfirm } from '../components/confirm-dialog';
+import { DangerAction } from '../components/danger-action';
 import { useModal } from '../layout/Modal';
 import { UserForm } from './UserForm';
 
 export function UserAdminPage() {
   const { user: sessionUser } = useAuth();
   const { openModal } = useModal();
-  const confirm = useConfirm();
   const [users, setUsers] = useState<UserListItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -71,13 +70,6 @@ export function UserAdminPage() {
   }
 
   async function remove(user: UserListItem) {
-    const confirmed = await confirm({
-      title: 'Benutzer löschen?',
-      description: `${user.displayName} (${user.username}) wird gelöscht. Das Konto kann sich danach nicht mehr anmelden.`,
-      confirmLabel: 'Löschen',
-      danger: true,
-    });
-    if (!confirmed) return;
     try {
       await api<void>(`/api/users/${user.id}`, { method: 'DELETE' });
       reload();
@@ -130,9 +122,15 @@ export function UserAdminPage() {
                     {user.id === sessionUser?.id ? (
                       <span className="row-actions-spacer" aria-hidden />
                     ) : (
-                      <IconAction danger label="Löschen" onClick={() => remove(user)}>
-                        <Trash2 aria-hidden className="size-4" />
-                      </IconAction>
+                      <DangerAction
+                        kind="delete"
+                        iconFor={user.displayName}
+                        confirm={{
+                          title: 'Benutzer löschen?',
+                          description: `${user.displayName} (${user.username}) wird gelöscht. Das Konto kann sich danach nicht mehr anmelden.`,
+                        }}
+                        onConfirm={() => remove(user)}
+                      />
                     )}
                   </div>
                 </td>

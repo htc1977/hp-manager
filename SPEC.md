@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.41 (Stand: 30. Dezember 2026)
+SPEC Version: 0.42 (Stand: 30. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -323,7 +323,7 @@ Eine Position hat Text, Menge, Einheit und Einzelpreis. Der Einzelpreis ist nett
 
 Eine Position kann eine nicht abgerechnete Sitzung desselben Patienten übernehmen. Mehrere Sitzungen desselben Patienten dürfen auf einer Rechnung stehen; jede Sitzung ist eine eigene Position mit eigener Abrechnungsart. Das Formular zeigt die offenen Sitzungen mit Kontrollkästchen und „Alle auswählen“. Jede Sitzung nennt Datum, Dauer und einen einzeiligen Auszug ihres Inhalts ohne Markdown-Syntax, höchstens 80 Zeichen. „Ausgewählte übernehmen“ legt je gewählter Sitzung eine Position an. Die Sitzungsliste am Patienten und die Übersicht nicht abgerechneter Sitzungen können ausgewählte Sitzungen eines Patienten an die Rechnungserstellung übergeben. Dasselbe gilt für die Detailseite einer Sitzung. Sitzungen verschiedener Patienten lassen sich dort nicht gemeinsam abrechnen.
 
-Beim Übernehmen wählt der Anwender je Position „Pauschal“ oder „Nach Zeit“. Pauschal: Menge 1, Einheit „Sitzung“, Preis je Sitzung. Nach Zeit: Einheit „Std.“, Menge aus der Dauer in Stunden, Preis als Stundensatz. Die Menge bleibt gesperrt. Die Stundenmenge wird kaufmännisch auf zwei Nachkommastellen gerundet (Minuten geteilt durch 60) und so gespeichert. Ein kurzer Hinweis an der Position erklärt die Rundung. Die Dauer in Minuten bleibt in der Beschreibung. Der Betrag ist die gerundete Menge mal Stundensatz, auf Cent gerundet, damit Menge mal Einzelpreis den Betrag ergibt. Beispiel: 50 Minuten bei 80,00 € je Stunde ergeben 0,83 Std. und 66,40 €. Formular und PDF zeigen dieselben Werte, die Menge mit deutschem Dezimalkomma. Auch vorbelegte Preise stehen im Formular mit Komma. Der vorgeschlagene Text beginnt mit „Behandlung am TT.MM.JJJJ (N Min.)“ als eigener erster Zeile. Darunter folgt der vollständige Inhalt der Sitzung (siehe „Positionstext“). Der Text und der Preis bleiben änderbar. Das Formular zeigt den Betrag neben dem Preis. „Entfernen“ steht auch bei nur einer Position. Unter Administration → Rechnungseinstellungen stellt der Administrator die Standard-Abrechnungsart und optional einen Standardpreis je Sitzung sowie einen Standard-Stundensatz ein. Beide Preise stehen dort mit Komma und tragen die Einheit „€“ bzw. „€/Std.“.
+Beim Übernehmen wählt der Anwender je Position „Pauschal“ oder „Nach Zeit“. Pauschal: Menge 1, Einheit „Sitzung“, Preis je Sitzung. Nach Zeit: Einheit „Std.“, Menge aus der Dauer in Stunden, Preis als Stundensatz. Die Menge bleibt gesperrt. Die Stundenmenge wird kaufmännisch auf zwei Nachkommastellen gerundet (Minuten geteilt durch 60) und so gespeichert. Ein kurzer Hinweis an der Position erklärt die Rundung. Die Dauer in Minuten bleibt in der Beschreibung. Der Betrag ist die gerundete Menge mal Stundensatz, auf Cent gerundet, damit Menge mal Einzelpreis den Betrag ergibt. Beispiel: 50 Minuten bei 80,00 € je Stunde ergeben 0,83 Std. und 66,40 €. Formular und PDF zeigen dieselben Werte, die Menge mit deutschem Dezimalkomma. Auch vorbelegte Preise stehen im Formular mit Komma. Der vorgeschlagene Text beginnt mit „Behandlung am TT.MM.JJJJ (N Min.)“ als eigener erster Zeile. Darunter folgt der vollständige Inhalt der Sitzung (siehe „Positionstext“). Der Text und der Preis bleiben änderbar. Das Formular zeigt den Betrag neben dem Preis. „Entfernen“ steht auch bei nur einer Position und fragt nach, sobald die Position Inhalt hat. Eine leere, unveränderte Position verschwindet ohne Rückfrage. Unter Administration → Rechnungseinstellungen stellt der Administrator die Standard-Abrechnungsart und optional einen Standardpreis je Sitzung sowie einen Standard-Stundensatz ein. Beide Preise stehen dort mit Komma und tragen die Einheit „€“ bzw. „€/Std.“.
 
 Mit der Ausstellung wird jede übernommene Sitzung abgerechnet. Ist sie schon abgerechnet oder schon einer Rechnung zugeordnet, lehnt die Anwendung die Übernahme ab. Bereits ausgestellte Rechnungen und ihre PDF bleiben unverändert.
 
@@ -585,11 +585,13 @@ Die Grafiken zeigen den Umsatz je Monat, die Auslastung je Monat und die häufig
 
 Die Administration pflegt das Erscheinungsbild. Nur die Rolle Administrator ändert es. Die Oberfläche blendet den Bereich sonst aus, die Schnittstelle antwortet mit 403.
 
+Anwendungsname, Praxis-Logo und App-Icon stehen zusammen in einem Bereich über den Farben. Der Name wird mit „Speichern“ übernommen. Logo und App-Icon sind je eine Zeile mit Vorschaubild, kurzem Hinweis zu Format, Größe und Verwendung sowie „Ersetzen“ und dem Mülleimer zum Löschen. Ohne eigenes Bild zeigt die Zeile einen Platzhalter und „Hochladen“. Eine Datei lässt sich auch auf die Zeile ziehen.
+
 **Farben**
 
-Unter Erscheinungsbild stellt der Administrator die Farben für Hintergrund, Flächen, Text, Buttons und Akzent, Linien, Statistikbalken sowie Praxistermine und externe Kalendertermine ein. Die Standardwerte sind die bisherigen Farben. Praxistermine bleiben `#efe4d4`, externe Kalendertermine sind `#d6e4f0`. Nur gültige Hex-Farben `#RRGGBB` werden gespeichert. Die Oberfläche weist auf schwachen Kontrast von Text auf Hintergrund und von heller Schrift auf der Buttonfarbe hin. Ein Zurücksetzen stellt die Standardfarben wieder her. Die Farben sind ohne Sitzung lesbar, damit Anmeldung und Portal sie verwenden. Speichern schreibt ein AuditEvent. Kalenderfarben gehören zu derselben Farbverwaltung.
+Unter Erscheinungsbild stellt der Administrator die Farben für Hintergrund, Flächen, Text, Buttons und Akzent, Linien, Statistikbalken sowie Praxistermine und externe Kalendertermine ein. Die Standardwerte sind die bisherigen Farben. Praxistermine bleiben `#efe4d4`, externe Kalendertermine sind `#d6e4f0`. Nur gültige Hex-Farben `#RRGGBB` werden gespeichert. Die Oberfläche weist auf schwachen Kontrast von Text auf Hintergrund und von heller Schrift auf der Buttonfarbe hin. „Auf Standard zurücksetzen“ stellt nach einer Bestätigung die Standardfarben wieder her. Die Farben sind ohne Sitzung lesbar, damit Anmeldung und Portal sie verwenden. Speichern schreibt ein AuditEvent. Kalenderfarben gehören zu derselben Farbverwaltung.
 
-Zusätzlich stellt der Administrator die Farben für Löschaktionen (Standard `#8d3b32`), Eingabefelder (Standard `#ffffff`) und sekundäre Buttons (Standard `#ebe3d7`) ein. Alle Lösch- und Entfernen-Aktionen nutzen die Farbe für Löschaktionen, auch der Bestätigen-Button im zugehörigen Dialog. Icon-Aktionen bleiben Symbole in dieser Farbe. „Termin absagen“ zeigt sie nur im Bestätigungsdialog. Die Farbe für Eingabefelder gilt auch auf den Anmelde- und Passwortseiten. Die Textfarbe auf diesen drei Farben richtet sich nach dem Kontrast. Bereits eingestellte Farben bleiben bei der Einführung unverändert.
+Zusätzlich stellt der Administrator die Farben für Löschaktionen (Standard `#8d3b32`), Eingabefelder (Standard `#ffffff`) und sekundäre Buttons (Standard `#ebe3d7`) ein. Alle Lösch- und Entfernen-Aktionen nutzen die Farbe für Löschaktionen, auch der Bestätigen-Button im zugehörigen Dialog. Icon-Aktionen bleiben Symbole in dieser Farbe. Dieselbe Farbe gilt für „Löschung vormerken“, „Löschlauf starten“, „Stornieren“, „Termin absagen“ und „Absagen“, „Zurücksetzen“, „Verwerfen“ und „Für alle Dokumentarten übernehmen“. Aus ihr leitet die Oberfläche auch die Farben für Fehlermeldungen, Fehlerkennzeichen, Kalenderkonflikte und überfällige Rechnungen ab. Die Farbe für Eingabefelder gilt auch auf den Anmelde- und Passwortseiten. Die Textfarbe auf diesen drei Farben richtet sich nach dem Kontrast. Bereits eingestellte Farben bleiben bei der Einführung unverändert.
 
 Die vollflächige Farbe für Löschaktionen ist Löschbestätigungen und abgesetzten Gefahrenbereichen vorbehalten. Wiederkehrende Entfernen-Aktionen und Löschen neben anderen Aktionen zeigen sie als Rahmen und Schrift. Aus den eingestellten Farben leitet die Oberfläche Kontrastfarben ab: gedämpfter Text, Platzhalter und abgeleitete Schrift erreichen mindestens 4,5:1, Eingaberahmen und ausgeschaltete Schalter mindestens 3:1. Checkboxen und Optionsfelder nutzen die Akzentfarbe. Die eingestellten Farben selbst bleiben unverändert. Der Browser merkt sich die zuletzt geladenen Farben und wendet sie beim nächsten Laden sofort an.
 
@@ -599,13 +601,13 @@ Der Name hat 1 bis 80 Zeichen. Der Seed-Name ist „Praxisverwaltung“. Er ersc
 
 **Praxis-Logo**
 
-Das Logo liegt unter `/data/branding/` als SVG, PNG oder WebP, höchstens 1 MB. Ein SVG darf kein Skript enthalten. Die Datei ersetzt das bisherige Logo. Das Original bleibt erhalten. Es erscheint in der Sidebar, auf der Login-Seite, im Patientenportal, in den Mails und auf dem Briefbogen der Rechnung. Für Mails entsteht eine PNG-Fassung, eingebettet ohne externes Nachladen. In der Sidebar steht es zentriert und proportional skaliert, im kompakten Kopfbereich bis etwa 100 Pixel hoch, ohne die Navigation zu verdrängen. Auf der Login-Seite steht es zentriert und proportional, bis etwa 200 bis 300 Pixel hoch. Ein breites Logo nutzt die verfügbare Breite und bleibt dabei unverzerrt. Auf schmalen Ansichten bleibt es erkennbar, die Navigation bleibt bedienbar. Fehlt das Logo, bleibt die bisherige Textmarke in ihrer bisherigen Größe. Entfernen stellt diesen Stand wieder her. Die Anzeigegröße ändert die App-Icons nicht. Name und Logo sind ohne Sitzung lesbar, damit die Login-Seite sie zeigt. Der Upload und das Entfernen schreiben ein AuditEvent.
+Das Logo liegt unter `/data/branding/` als SVG, PNG oder WebP, höchstens 1 MB. Ein SVG darf kein Skript enthalten. Die Datei ersetzt das bisherige Logo. Das Original bleibt erhalten. Es erscheint in der Sidebar, auf der Login-Seite, im Patientenportal, in den Mails und auf dem Briefbogen der Rechnung. Für Mails entsteht eine PNG-Fassung, eingebettet ohne externes Nachladen. In der Sidebar steht es zentriert und proportional skaliert, im kompakten Kopfbereich bis etwa 100 Pixel hoch, ohne die Navigation zu verdrängen. Auf der Login-Seite steht es zentriert und proportional, bis etwa 200 bis 300 Pixel hoch. Ein breites Logo nutzt die verfügbare Breite und bleibt dabei unverzerrt. Auf schmalen Ansichten bleibt es erkennbar, die Navigation bleibt bedienbar. Fehlt das Logo, bleibt die bisherige Textmarke in ihrer bisherigen Größe. Löschen stellt diesen Stand nach einer Bestätigung wieder her. Die Anzeigegröße ändert die App-Icons nicht. Name und Logo sind ohne Sitzung lesbar, damit die Login-Seite sie zeigt. Der Upload und das Löschen schreiben ein AuditEvent.
 
 **App-Icon**
 
-Aus dem Logo oder aus einem eigenen quadratischen Bild entstehen die Icons für den Browser-Tab, die Web-App und Mobilgeräte. Das eigene Icon ist SVG, PNG, JPEG oder WebP, höchstens 1 MB, quadratisch. Ein SVG darf kein Skript enthalten. Ein nicht quadratisches Bild wird abgelehnt. Liegt ein eigenes Icon, gilt es. Sonst entstehen die Icons aus dem Logo; ein nicht quadratisches Logo wird dafür in ein Quadrat gesetzt. Das jeweilige Original bleibt neben den Ableitungen liegen. Entfernen des eigenen Icons fällt auf das Logo zurück, sonst auf das mitgelieferte Zeichen. Die Icon-Dateien sind ohne Sitzung abrufbar. Der Upload und das Entfernen schreiben ein AuditEvent.
+Aus dem Logo oder aus einem eigenen quadratischen Bild entstehen die Icons für den Browser-Tab, die Web-App und Mobilgeräte. Das eigene Icon ist SVG, PNG, JPEG oder WebP, höchstens 1 MB, quadratisch. Ein SVG darf kein Skript enthalten. Ein nicht quadratisches Bild wird abgelehnt. Liegt ein eigenes Icon, gilt es. Sonst entstehen die Icons aus dem Logo; ein nicht quadratisches Logo wird dafür in ein Quadrat gesetzt. Das jeweilige Original bleibt neben den Ableitungen liegen. Löschen des eigenen Icons fällt nach einer Bestätigung auf das Logo zurück, sonst auf das mitgelieferte Zeichen. Die Icon-Dateien sind ohne Sitzung abrufbar. Der Upload und das Löschen schreiben ein AuditEvent.
 
-Uploads erfolgen über Drop-Flächen. Eine ungültige Datei wird mit einer verständlichen Meldung abgelehnt.
+Uploads erfolgen über die Zeile als Drop-Fläche. Eine ungültige Datei wird mit einer verständlichen Meldung abgelehnt.
 
 ### 3.12 Rechnungslayout
 
@@ -617,7 +619,7 @@ Die Rechnung hat DIN A4, DIN A5 oder Letter. Die Voreinstellung ist DIN A4. Die 
 
 **Briefpapier der Rechnung**
 
-Je Seite gibt es ein Briefpapier: erste Seite und Folgeseiten. Die Datei ist PDF oder SVG, höchstens 8 MB. Ein SVG darf kein Skript enthalten. Die Dateien liegen unter `/data/letterheads/`. Der Upload ersetzt das bisherige Briefpapier derselben Seite. Entfernen stellt den gezeichneten Bogen aus den Praxisdaten wieder her, auf der Folgeseite zuerst das Briefpapier der ersten Seite. Uploads erfolgen über Drop-Flächen, per Ablegen und per Auswahl. Eine ungültige Datei wird mit einer verständlichen Meldung abgelehnt. Für mehrseitige, beschädigte und verschlüsselte PDFs gilt Abschnitt 3.14.
+Je Seite gibt es ein Briefpapier: erste Seite und Folgeseiten. Die Datei ist PDF oder SVG, höchstens 8 MB. Ein SVG darf kein Skript enthalten. Die Dateien liegen unter `/data/letterheads/`. Der Upload ersetzt das bisherige Briefpapier derselben Seite. Löschen stellt nach einer Bestätigung den gezeichneten Bogen aus den Praxisdaten wieder her, auf der Folgeseite zuerst das Briefpapier der ersten Seite. Uploads erfolgen über Drop-Flächen, per Ablegen und per Auswahl. Eine ungültige Datei wird mit einer verständlichen Meldung abgelehnt. Für mehrseitige, beschädigte und verschlüsselte PDFs gilt Abschnitt 3.14.
 
 **Maße**
 
@@ -627,11 +629,11 @@ Die Maße stehen in Millimetern auf dem gewählten Format und liegen in der Date
 
 Schriftfamilien lassen sich als TrueType oder OpenType hochladen, höchstens 2 MB je Datei. Mehrere Schnitte derselben Familie (normal, fett, kursiv, fett kursiv) gehören zusammen. Die Dateien liegen unter `/data/fonts/`. Familie und Schnitt liest die Anwendung aus der Datei. Eine ungültige Datei wird mit einer verständlichen Meldung abgelehnt. Uploads erfolgen über Drop-Flächen, per Ablegen und per Auswahl.
 
-Die Administration wählt eine Familie für den Rechnungstext. Dieselbe Familie gilt für Briefe, Atteste, Einverständniserklärungen und Rezepte. Fehlt ein Schnitt, bleibt der Text im vorhandenen Schnitt derselben Familie. Ohne Auswahl gilt die bisherige Standardschrift. Eine verwendete Schrift lässt sich nicht entfernen. Speichern, Upload und Entfernen schreiben ein AuditEvent.
+Die Administration wählt eine Familie für den Rechnungstext. Dieselbe Familie gilt für Briefe, Atteste, Einverständniserklärungen und Rezepte. Fehlt ein Schnitt, bleibt der Text im vorhandenen Schnitt derselben Familie. Ohne Auswahl gilt die bisherige Standardschrift. Eine verwendete Schrift lässt sich nicht löschen. Speichern, Upload und Löschen schreiben ein AuditEvent.
 
 **Vorschau**
 
-Die Administration zeigt eine Live-Vorschau derselben Maße, des Formats und des hochgeladenen Bogens, getrennt für die erste Seite und die Folgeseite. Ungespeicherte Maßänderungen erscheinen sofort in der Vorschau. Die nächste ausgestellte Rechnung verwendet den gespeicherten Stand. Speichern, Upload und Entfernen schreiben ein AuditEvent.
+Die Administration zeigt eine Live-Vorschau derselben Maße, des Formats und des hochgeladenen Bogens, getrennt für die erste Seite und die Folgeseite. Ungespeicherte Maßänderungen erscheinen sofort in der Vorschau. Die nächste ausgestellte Rechnung verwendet den gespeicherten Stand. Speichern, Upload und Löschen schreiben ein AuditEvent.
 
 ### 3.13 Mitarbeiter-OTP
 
@@ -660,13 +662,13 @@ Die Administration hinterlegt unter Briefpapier je Art Rechnung, Brief, Attest, 
 
 **Aufbau der Seite**
 
-Alle Arten einschließlich Rechnung nutzen denselben Aufbau. Oben steht die Auswahl der Art, rechts daneben abgesetzt der Zugang „Schriften“. Darunter stehen in einer kompakten Zeile die Formatgröße, der Zustand des Briefpapiers der gewählten Seite (hinterlegt oder Standard) mit „Entfernen“ und „Für alle Dokumentarten übernehmen“.
+Alle Arten einschließlich Rechnung nutzen denselben Aufbau. Oben steht die Auswahl der Art, rechts daneben abgesetzt der Zugang „Schriften“. Darunter stehen in einer kompakten Zeile die Formatgröße, der Zustand des Briefpapiers der gewählten Seite (hinterlegt oder Standard) mit „Löschen“ und „Für alle Dokumentarten übernehmen“.
 
 Es gibt eine kompakte Upload-Fläche. Der Umschalter „Erste Seite / Folgeseite“ bestimmt gemeinsam die Seite für Upload, Zustand und Vorschau. Ablegen und Dateiauswahl sind möglich; erlaubte Formate und Höchstgröße stehen daneben.
 
 Links stehen die Maße in einklappbaren Gruppen je Baustein: Adressfeld (bzw. Patientenblock), Datum bzw. Datenblock, Inhalt und Ränder, Seitenzahl, bei Rechnungen zusätzlich GiroCode und Tabelle. Jedes Feld trägt die Einheit mm. Abgeschaltete Bausteine blenden ihre Maße aus. Rechts steht die Vorschau, höchstens so hoch wie der sichtbare Bereich und beim Scrollen mitlaufend. Ein Klick vergrößert sie. Auf schmalen Bildschirmen steht sie unter den Maßen.
 
-Ein gemeinsamer Button „Speichern“ übernimmt Format und Maße und ist nur bei Änderungen aktiv. Vor dem Verlassen und vor dem Wechsel der Art mit ungespeicherten Änderungen fragt die Anwendung nach. Upload und Entfernen wirken sofort. Passen die Maße nach einem Formatwechsel nicht mehr oder galten bei Brief, Attest, Einverständnis und Rezept noch die Voreinstellungen, setzt die Oberfläche die Voreinstellungen des neuen Formats ein.
+Ein gemeinsamer Button „Speichern“ übernimmt Format und Maße und ist nur bei Änderungen aktiv. Vor dem Verlassen und vor dem Wechsel der Art mit ungespeicherten Änderungen fragt die Anwendung nach. Der Upload wirkt sofort, Löschen sofort nach der Bestätigung. Passen die Maße nach einem Formatwechsel nicht mehr oder galten bei Brief, Attest, Einverständnis und Rezept noch die Voreinstellungen, setzt die Oberfläche die Voreinstellungen des neuen Formats ein.
 
 **Formatgröße**
 
@@ -674,7 +676,7 @@ Brief, Attest und Einverständnis haben DIN A4, DIN A5 oder Letter. Die Voreinst
 
 **Vorlage**
 
-Je Art gibt es ein Briefpapier der ersten Seite und optional eines der Folgeseiten. Die Datei ist PDF oder SVG, höchstens 8 MB. Ein SVG darf kein Skript enthalten. Die Dateien liegen unter `/data/document-letterheads/`. Der Upload ersetzt die bisherige Datei derselben Art und Seite. Entfernen der ersten Seite stellt den gezeichneten Briefbogen aus den Praxisdaten wieder her. Entfernen der Folgeseite lässt zuerst das Briefpapier der ersten Seite gelten, sonst den gezeichneten Bogen. Ohne Upload entsteht das Dokument mit dem Standardlayout aus den Praxisdaten. Uploads erfolgen über Drop-Flächen, per Ablegen und per Auswahl. Eine ungültige Datei wird mit einer verständlichen Meldung abgelehnt.
+Je Art gibt es ein Briefpapier der ersten Seite und optional eines der Folgeseiten. Die Datei ist PDF oder SVG, höchstens 8 MB. Ein SVG darf kein Skript enthalten. Die Dateien liegen unter `/data/document-letterheads/`. Der Upload ersetzt die bisherige Datei derselben Art und Seite. Löschen der ersten Seite stellt den gezeichneten Briefbogen aus den Praxisdaten wieder her. Löschen der Folgeseite lässt zuerst das Briefpapier der ersten Seite gelten, sonst den gezeichneten Bogen. Ohne Upload entsteht das Dokument mit dem Standardlayout aus den Praxisdaten. Uploads erfolgen über Drop-Flächen, per Ablegen und per Auswahl. Eine ungültige Datei wird mit einer verständlichen Meldung abgelehnt.
 
 **Mehrseitige PDFs**
 
@@ -729,9 +731,9 @@ Die Vorschau zeigt das hinterlegte Briefpapier und die aktiven Bausteine an ihre
 
 Briefe, Atteste, Einverständniserklärungen und Rezepte verwenden die Schriftfamilie aus Abschnitt 3.12. Fehlt ein Schnitt, bleibt der Text im vorhandenen Schnitt derselben Familie. Ohne Auswahl gilt die bisherige Standardschrift.
 
-Die eigene Seite „Schriften“ (`/administration/briefpapier/schriften`) führt zurück zum Briefpapier und weist darauf hin, dass die Schrift für alle Dokumente gilt. Je Familie zeigt eine Zeile Name, Schriftprobe, Anzahl der Schnitte und die Kennzeichnung der aktiven Familie. Dort wird die aktive Familie gewählt und gespeichert. Aufgeklappt erscheinen die Schnitte mit ihrem Namen aus der Datei. Als verwendet gekennzeichnet sind nur die Schnitte, die die PDF-Erzeugung tatsächlich nutzt. Schnitte der aktiven Familie lassen sich weiterhin nicht entfernen. Der Upload liegt auf dieser Seite.
+Die eigene Seite „Schriften“ (`/administration/briefpapier/schriften`) führt zurück zum Briefpapier und weist darauf hin, dass die Schrift für alle Dokumente gilt. Je Familie zeigt eine Zeile Name, Schriftprobe, Anzahl der Schnitte und die Kennzeichnung der aktiven Familie. Dort wird die aktive Familie gewählt und gespeichert. Aufgeklappt erscheinen die Schnitte mit ihrem Namen aus der Datei. Als verwendet gekennzeichnet sind nur die Schnitte, die die PDF-Erzeugung tatsächlich nutzt. Schnitte der aktiven Familie lassen sich weiterhin nicht löschen. Die übrigen Schnitte werden nach einer Bestätigung gelöscht. Der Upload liegt auf dieser Seite.
 
-Speichern der Formatgröße, der Abstände und Bausteine, Upload und Entfernen schreiben ein AuditEvent.
+Speichern der Formatgröße, der Abstände und Bausteine, Upload und Löschen schreiben ein AuditEvent.
 
 ### 3.15 Speicherverhalten
 
@@ -755,13 +757,19 @@ Ab 1024 Pixel Breite steht die Sidebar mit 260 Pixel Breite links. Darunter ist 
 
 **Formulare**
 
-Pflichtfelder tragen ein `*` an der Beschriftung. Das Formular erklärt es mit „* Pflichtfeld“. Beim Absenden prüft die Oberfläche alle Felder zugleich, ohne die Meldungen des Browsers. Jedes fehlende oder ungültige Feld erhält einen roten Rahmen und eine deutsche Meldung direkt am Feld, beides für Hilfstechniken verknüpft. Der Fokus springt zum ersten fehlerhaften Feld. Die Prüfung in der API bleibt unverändert. Die Vorschau behält ihre deutsche Meldung im Formular. Preise, Dauern, Fristen in Tagen und Maße zeigen ihre Einheit am Feld. Eingabefelder einer Zeile stehen auf gleicher Höhe, auch wenn eine Beschriftung umbricht oder unter einem Feld ein Hinweis oder eine Meldung steht.
+Pflichtfelder tragen ein `*` an der Beschriftung. Das Formular erklärt es mit „* Pflichtfeld“. Beim Absenden prüft die Oberfläche alle Felder zugleich, ohne die Meldungen des Browsers. Jedes fehlende oder ungültige Feld erhält einen Rahmen in der Farbe für Löschaktionen und eine deutsche Meldung direkt am Feld, beides für Hilfstechniken verknüpft. Der Fokus springt zum ersten fehlerhaften Feld. Die Prüfung in der API bleibt unverändert. Die Vorschau behält ihre deutsche Meldung im Formular. Preise, Dauern, Fristen in Tagen und Maße zeigen ihre Einheit am Feld. Eingabefelder einer Zeile stehen auf gleicher Höhe, auch wenn eine Beschriftung umbricht oder unter einem Feld ein Hinweis oder eine Meldung steht.
 
 **Listen**
 
 In den Listen der Patienten, Sitzungen und Rechnungen stehen Suche, Filter, Sortierung und Seite in der Adresse. Eine Änderung ersetzt den aktuellen Eintrag im Verlauf. „Zurück“, Neuladen und weitergegebene Links zeigen denselben Stand. Bisherige Links mit Filterparametern gelten weiter. Sortiert wird über den gesamten Datenbestand, danach wird geblättert. In der Tabelle sortiert ein Klick auf die Spaltenüberschrift, in der Kartenansicht ein Auswahlfeld. Die Hauptspalte ist als Link erkennbar. Ein Klick auf die übrige Zeile öffnet den Eintrag ebenfalls, außer in Zellen mit Schaltern oder Kontrollkästchen und auf anderen Links. Während des ersten Ladens steht ein Ladehinweis anstelle einer leeren Tabelle. Die Status-Schalter in der Patientenliste und in den Sitzungslisten speichern sofort und ohne Rückfrage. Danach bietet ein Hinweis „Rückgängig“ an, das den vorherigen Stand wiederherstellt.
 
 Leere Listen zeigen anstelle eines leeren Tabellenkopfs einen einheitlichen Leerzustand mit kurzer Erklärung. Wo es passt, bietet er die nächste Aktion an, etwa das Anlegen eines Eintrags oder „Filter zurücksetzen“. Aktionen folgen den Rechten der Rolle.
+
+**Löschen, Zurücksetzen und Bestätigungen**
+
+Nichts wird gelöscht oder auf Standard zurückgesetzt, ohne dass vorher ein Bestätigungsdialog erscheint. „Löschen“ gilt für gespeicherte Daten, „Entfernen“ für Zeilen in noch nicht gespeicherten Formularen wie Rechnungspositionen und Anamnese-Felder. In Listen, Tabellenzeilen und Karten ist der Auslöser ein Mülleimer-Symbol mit Tooltip, zugänglichem Namen und 38 Pixel Klickfläche. Auf Detailseiten, in Formularen und in Dialogen steht der Mülleimer vor dem Text. „Löschung vormerken“, „Löschlauf starten“, „Stornieren“, „Absagen“, „Zurücksetzen“ und „Verwerfen“ behalten ihren Text. Abmelden, „Vormerkung aufheben“, „Einladung erneut senden“, „Filter zurücksetzen“ und Einstellungsschalter bleiben neutral.
+
+Jeder Bestätigungsdialog hat eine Frage als Titel, nennt das betroffene Objekt und beschreibt die Folge. Im Kopf steht ×, darunter folgen „Abbrechen“ und die Bestätigung. Beim Öffnen liegt der Fokus auf „Abbrechen“. Escape und „Abbrechen“ ändern nichts.
 
 ---
 
@@ -788,6 +796,12 @@ Leere Listen zeigen anstelle eines leeren Tabellenkopfs einen einheitlichen Leer
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.42 – 30. Dezember 2026
+
+- Löschen und Zurücksetzen auf Standard verlangen immer eine Bestätigung. Darstellung, Bezeichnungen und Bestätigungsdialoge sind einheitlich.
+- Weitere Gefahrenaktionen sowie Fehler-, Konflikt- und Überfälligkeitsfarben folgen der Farbe für Löschaktionen.
+- Anwendungsname, Logo und App-Icon stehen kompakt in einem Bereich.
 
 ### 0.41 – 30. Dezember 2026
 

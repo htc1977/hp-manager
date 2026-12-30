@@ -16,6 +16,7 @@ import {
 } from '@hp/shared';
 import {
   copyAllDescription,
+  deleteSheetDescription,
   defaultPageChoice,
   followSheetHint,
   followTopWarning,
@@ -182,5 +183,23 @@ describe('Spannen der Maße', () => {
         );
       }
     }
+  });
+});
+
+describe('Briefpapier löschen', () => {
+  it('nennt Seite, Dokumentart und die Folge', () => {
+    const both = { letterheadFirst: 'pdf', letterheadFollow: 'svg' } as const;
+    const first = { letterheadFirst: 'pdf', letterheadFollow: null } as const;
+    const follow = { letterheadFirst: null, letterheadFollow: 'svg' } as const;
+    assert.equal(
+      deleteSheetDescription('invoice', first, 'first'),
+      'Das Briefpapier der ersten Seite für „Rechnung“ wird gelöscht und alle Seiten verwenden danach den gezeichneten Bogen aus den Praxisdaten.',
+    );
+    assert.match(deleteSheetDescription('letter', both, 'first'), /„Brief“.*die erste Seite/);
+    assert.match(
+      deleteSheetDescription('letter', both, 'follow'),
+      /Folgeseiten.*Briefpapier der ersten Seite/,
+    );
+    assert.match(deleteSheetDescription('letter', follow, 'follow'), /gezeichneten Bogen/);
   });
 });

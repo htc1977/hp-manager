@@ -9,12 +9,12 @@ import {
   type BrandingColors,
   type BrandingSettings,
 } from '@hp/shared';
-import { Trash2 } from 'lucide-react';
+import { AppWindow, ImageIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiError, api } from '../api';
 import { useSavedBaseline } from '../components/unsaved-changes';
 import { DropZone } from '../components/drop-zone';
-import { IconAction } from '../components/icon-action';
+import { DangerAction } from '../components/danger-action';
 import { applyAppIcon } from '../layout/app-icon';
 import { applySavedBrandingColors, logoSrc, useBranding } from '../layout/branding';
 import { FieldLabel, ValidatedForm } from '../components/validated-form';
@@ -172,7 +172,7 @@ export function BrandingPage() {
       );
     } catch (caught) {
       setError(
-        caught instanceof ApiError ? caught.message : 'Das Icon konnte nicht entfernt werden.',
+        caught instanceof ApiError ? caught.message : 'Das Icon konnte nicht gelöscht werden.',
       );
     }
   }
@@ -185,12 +185,13 @@ export function BrandingPage() {
       toast.success('Textmarke wiederhergestellt.');
     } catch (caught) {
       setError(
-        caught instanceof ApiError ? caught.message : 'Das Logo konnte nicht entfernt werden.',
+        caught instanceof ApiError ? caught.message : 'Das Logo konnte nicht gelöscht werden.',
       );
     }
   }
 
   const mark = logoSrc({ logoPresent, logoVersion });
+  const ownIcon = iconPresent && !iconFromLogo ? iconVersion : null;
 
   return (
     <section className="page">
@@ -203,76 +204,79 @@ export function BrandingPage() {
       {error ? <p className="banner error">{error}</p> : null}
       {loading ? <p className="muted">Einstellungen werden geladen …</p> : null}
       <div className="sections">
-        <ValidatedForm className="panel stack" onSubmit={onSubmit}>
-          <h2>Anwendungsname</h2>
-          <div className="form-grid flat sized">
-            <label className="field-long">
-              <FieldLabel>Anwendungsname</FieldLabel>
-              <input
-                value={appTitle}
-                maxLength={APP_TITLE_MAX}
-                required
-                onChange={(event) => setAppTitle(event.target.value)}
-              />
-            </label>
-          </div>
-          <div className="form-actions">
-            <button type="submit" className="button" disabled={saving || loading}>
-              {saving ? 'Speichert …' : 'Speichern'}
-            </button>
-          </div>
-        </ValidatedForm>
         <section className="panel stack">
-          <h2>Praxis-Logo</h2>
-          {mark ? (
-            <div className="logo-current">
-              <img src={mark} alt="" />
-              <IconAction danger label="Logo entfernen" onClick={() => void removeLogo()}>
-                <Trash2 aria-hidden className="size-4" />
-              </IconAction>
+          <h2>Name, Logo und App-Icon</h2>
+          <ValidatedForm className="inline-form" onSubmit={onSubmit}>
+            <div className="form-grid flat sized">
+              <label className="field-grow">
+                <FieldLabel>Anwendungsname</FieldLabel>
+                <input
+                  value={appTitle}
+                  maxLength={APP_TITLE_MAX}
+                  required
+                  onChange={(event) => setAppTitle(event.target.value)}
+                />
+              </label>
             </div>
-          ) : (
-            <p className="muted">Ohne eigenes Logo gilt die Textmarke in Sidebar und Anmeldung.</p>
-          )}
+            <div className="form-actions">
+              <button type="submit" className="button" disabled={saving || loading}>
+                {saving ? 'Speichert …' : 'Speichern'}
+              </button>
+            </div>
+          </ValidatedForm>
           <DropZone
-            label="Logo hochladen"
-            hint="SVG, PNG oder WebP hier ablegen oder auswählen. Höchstens 1 MB."
+            label="Praxis-Logo"
+            hint={`Für Sidebar, Login-Seite und Rechnungen${mark ? '' : ', bisher als Textmarke'}. SVG, PNG oder WebP, höchstens 1 MB. Datei hierher ziehen oder auswählen.`}
             accept=".svg,.png,.webp,image/svg+xml,image/png,image/webp"
             onFile={(file) => void uploadLogo(file)}
+            row={{
+              preview: mark ? (
+                <img src={mark} alt="Aktuelles Praxis-Logo" />
+              ) : (
+                <ImageIcon aria-label="Kein eigenes Logo" role="img" className="size-6" />
+              ),
+              action: mark ? 'Ersetzen' : 'Hochladen',
+              extra: mark ? (
+                <DangerAction
+                  kind="delete"
+                  iconFor="Logo"
+                  confirm={{
+                    title: 'Logo löschen?',
+                    description: `Das Praxis-Logo wird gelöscht und Sidebar und Anmeldung zeigen wieder die Textmarke${iconFromLogo ? '. Auch das daraus erzeugte App-Icon entfällt' : ''}.`,
+                  }}
+                  onConfirm={removeLogo}
+                />
+              ) : null,
+            }}
           />
-          <p className="field-help">
-            Das Logo erscheint in der Sidebar, auf der Login-Seite und auf Rechnungen. Fehlt ein
-            eigenes Icon, entstehen die App-Icons aus diesem Logo.
-          </p>
-        </section>
-        <section className="panel stack">
-          <h2>App-Icon</h2>
-          {iconPresent && iconVersion ? (
-            <div className="logo-current">
-              <img
-                className="app-icon-preview"
-                src={`/api/branding/icon-file/icon-192.png?v=${encodeURIComponent(iconVersion)}`}
-                alt=""
-              />
-              {iconFromLogo ? null : (
-                <IconAction danger label="Icon entfernen" onClick={() => void removeIcon()}>
-                  <Trash2 aria-hidden className="size-4" />
-                </IconAction>
-              )}
-            </div>
-          ) : (
-            <p className="muted">Im Browser-Tab gilt das mitgelieferte Zeichen.</p>
-          )}
           <DropZone
-            label="Icon hochladen"
-            hint="Quadratisches SVG, PNG, JPEG oder WebP hier ablegen oder auswählen. Höchstens 1 MB."
+            label="App-Icon"
+            hint={`Für Browser-Tab, Web-App und Mobilgeräte${ownIcon ? '' : iconFromLogo ? ', bisher aus dem Logo erzeugt' : ', bisher das mitgelieferte Zeichen'}. Quadratisches SVG, PNG, JPEG oder WebP, höchstens 1 MB. Datei hierher ziehen oder auswählen.`}
             accept=".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp"
             onFile={(file) => void uploadIcon(file)}
+            row={{
+              preview: ownIcon ? (
+                <img
+                  src={`/api/branding/icon-file/icon-192.png?v=${encodeURIComponent(ownIcon)}`}
+                  alt="Aktuelles App-Icon"
+                />
+              ) : (
+                <AppWindow aria-label="Kein eigenes App-Icon" role="img" className="size-6" />
+              ),
+              action: ownIcon ? 'Ersetzen' : 'Hochladen',
+              extra: ownIcon ? (
+                <DangerAction
+                  kind="delete"
+                  iconFor="App-Icon"
+                  confirm={{
+                    title: 'App-Icon löschen?',
+                    description: `Das eigene App-Icon wird gelöscht und ${logoPresent ? 'das App-Icon entsteht wieder aus dem Logo' : 'es gilt wieder das mitgelieferte Zeichen'}.`,
+                  }}
+                  onConfirm={removeIcon}
+                />
+              ) : null,
+            }}
           />
-          <p className="field-help">
-            Daraus entstehen die Icons für den Browser-Tab, die Web-App und Mobilgeräte. Das
-            hochgeladene Original bleibt gespeichert.
-          </p>
         </section>
         <section className="panel stack">
           <h2>Farben</h2>
@@ -338,14 +342,17 @@ export function BrandingPage() {
             />
           </div>
           <div className="form-actions">
-            <button
-              type="button"
-              className="button ghost"
+            <DangerAction
+              label="Auf Standard zurücksetzen"
               disabled={saving || loading}
-              onClick={() => void saveColors({ ...DEFAULT_BRANDING_COLORS })}
-            >
-              Auf Standard zurücksetzen
-            </button>
+              confirm={{
+                title: 'Farben auf Standard zurücksetzen?',
+                description:
+                  'Alle eingestellten Farben der Oberfläche werden sofort durch die Standardfarben ersetzt.',
+                confirmLabel: 'Zurücksetzen',
+              }}
+              onConfirm={() => saveColors({ ...DEFAULT_BRANDING_COLORS })}
+            />
             <button
               type="button"
               className="button"

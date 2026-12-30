@@ -25,6 +25,11 @@
   --color-placeholder: #777573;
   --color-accent-text: #8a5a2a;
   --color-danger-text: #8d3b32;
+  --color-danger-surface: #f4e9e4;
+  --color-danger-surface-hover: #ead9d4;
+  --color-on-danger-surface: #8d3b32;
+  --color-danger-surface-text: #1c1915;
+  --color-danger-surface-line: #a7675f;
   --color-switch-off: #8e8b87;
   --color-switch-off-knob: #ffffff;
   --color-switch-on: #2f6b4f;
@@ -228,7 +233,13 @@ input[type='radio']:disabled {
 }
 
 .button.danger-ghost:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-danger-text) 8%, transparent);
+  background: var(--color-danger-surface);
+  color: var(--color-on-danger-surface);
+}
+
+.button > svg,
+.icon-action > svg {
+  flex: none;
 }
 
 .button:focus-visible {
@@ -330,8 +341,8 @@ table.data td.pre {
 }
 
 .banner.error {
-  background: #f8ece8;
-  color: #8d3b32;
+  background: var(--color-danger-surface);
+  color: var(--color-on-danger-surface);
 }
 
 .banner.note {
@@ -389,12 +400,15 @@ table.data td.pre {
 }
 
 .icon-action.danger {
+  flex: none;
+  width: var(--control-height);
+  height: var(--control-height);
   color: var(--color-danger-text);
 }
 
 .icon-action.danger:hover:not(:disabled) {
-  color: var(--color-danger-text);
-  background: color-mix(in srgb, var(--color-danger-text) 12%, transparent);
+  color: var(--color-on-danger-surface);
+  background: var(--color-danger-surface);
 }
 
 .icon-action:disabled {
@@ -416,7 +430,7 @@ table.data .actions {
 }
 
 .row-actions-spacer {
-  width: 2rem;
+  width: var(--control-height);
 }
 
 .record-form,
@@ -651,6 +665,11 @@ dialog.modal {
 
 dialog.modal.modal-confirm {
   width: min(28rem, calc(100vw - 2rem));
+}
+
+.modal-confirm > .muted {
+  margin-block: var(--space-3) 0;
+  overflow-wrap: anywhere;
 }
 
 .modal-confirm .muted,
@@ -1053,8 +1072,8 @@ a.text-link {
 }
 
 .pill.bad {
-  background: #f8ece8;
-  color: #8d3b32;
+  background: var(--color-danger-surface);
+  color: var(--color-on-danger-surface);
 }
 
 .protocol {
@@ -1843,25 +1862,6 @@ tr.diff-changed {
   margin-top: var(--section-gap);
 }
 
-.logo-current {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-1);
-}
-
-.logo-current img {
-  height: 2.6rem;
-  width: auto;
-  max-width: 12rem;
-  object-fit: contain;
-}
-
-.logo-current img.app-icon-preview {
-  width: 2.6rem;
-  height: 2.6rem;
-}
-
 .drop-zone {
   display: flex;
   flex-direction: column;
@@ -2236,8 +2236,8 @@ aside .brand-logo-frame.is-small .brand-logo {
 }
 
 tr.is-overdue td {
-  background: #f8ece8;
-  color: #1c1915;
+  background: var(--color-danger-surface);
+  color: var(--color-danger-surface-text);
 }
 
 .nowrap {
@@ -2297,8 +2297,14 @@ td.excerpt {
 }
 
 .document-card .document-meta {
-  flex: 1 1 12rem;
   gap: var(--space-2);
+}
+
+/* Nur nebeneinander wachsen, untereinander bestimmt der Inhalt die Höhe. */
+@media (min-width: 720px) {
+  .document-card .document-meta {
+    flex: 1 1 12rem;
+  }
 }
 
 .document-card .switch-field {
@@ -2765,9 +2771,9 @@ a.kpi-link {
 
 .week-event.conflict,
 .week-draft.conflict {
-  background: #f8ece8;
-  color: #8d3b32;
-  border-color: #c45b4e;
+  background: var(--color-danger-surface);
+  color: var(--color-on-danger-surface);
+  border-color: var(--color-danger-surface-line);
 }
 
 @media (max-width: 1100px) {
@@ -3019,10 +3025,15 @@ div[data-field] > input + .field-error {
   contain: inline-size;
 }
 
+/* `.field-grow` wächst nur in die Breite. In Spalten bestimmt der Inhalt die Höhe. */
 .field-grow {
   --field-width: 100%;
-  flex: 1 1 var(--field-medium);
+  flex: none;
   min-width: 0;
+}
+
+:where(.form-grid.sized:not(.form-rows), .form-row, .timing-fields) > .field-grow {
+  flex: 1 1 var(--field-medium);
 }
 
 .form-grid.sized .field-grow :is(input:not([type='radio']):not([type='checkbox']), select) {
@@ -3097,7 +3108,7 @@ div[data-field] > input + .field-error {
     align-items: stretch;
   }
 
-  .form-row:not(.keep-row) > .field-grow {
+  :is(.form-grid.sized, .timing-fields, .form-row:not(.keep-row)) > .field-grow {
     flex: none;
   }
 
@@ -3183,6 +3194,83 @@ div[data-field] > input + .field-error {
 
 .drop-zone.compact > .button {
   margin-left: auto;
+}
+
+/* Einzelnes Feld mit „Speichern“ in derselben Zeile. */
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3) var(--space-4);
+}
+
+.inline-form > .form-grid {
+  flex: 1 1 20rem;
+  min-width: 0;
+}
+
+.inline-form > .form-actions {
+  margin-left: auto;
+  padding: 0;
+}
+
+/* Ablagefläche als Zeile mit Vorschau. */
+.drop-zone.row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  width: 100%;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+  cursor: default;
+}
+
+.drop-zone-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 6rem;
+  height: 3.5rem;
+  padding: var(--space-1);
+  border-radius: 0.35rem;
+  background: color-mix(in srgb, var(--color-text) 5%, var(--color-card));
+  color: var(--color-muted);
+}
+
+.drop-zone-preview > img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.drop-zone-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.drop-zone.row .drop-zone-label {
+  font-size: 1rem;
+  color: var(--color-text);
+}
+
+@media (max-width: 640px) {
+  .drop-zone.row {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .drop-zone-preview {
+    width: 4rem;
+  }
+
+  .drop-zone.row > .row-actions {
+    grid-column: 1 / -1;
+  }
 }
 
 .measure-groups {
@@ -3695,8 +3783,8 @@ html:has(.sticky-actions) {
   }
 
   table.data.cards tbody tr.is-overdue {
-    background: #f8ece8;
-    color: #1c1915;
+    background: var(--color-danger-surface);
+    color: var(--color-danger-surface-text);
   }
 
   table.data.cards tbody td {
@@ -3747,7 +3835,6 @@ html:has(.sticky-actions) {
 
   table.data.cards tbody tr.is-overdue td[data-label]::before {
     color: inherit;
-    opacity: 0.8;
   }
 
   table.data.cards tbody td.card-select {
@@ -3901,7 +3988,7 @@ tr.link-row > td.row-control {
   }
 
   tr.link-row.is-overdue:hover > td {
-    background: color-mix(in srgb, #8d3b32 8%, #f8ece8);
+    background: var(--color-danger-surface-hover);
   }
 }
 
@@ -4377,6 +4464,12 @@ table.data.ruled tbody tr:last-child > td {
   height: var(--control-height);
   padding: 0 var(--space-2);
   font: inherit;
+  font-size: 0.9rem;
+}
+
+.field-card.collapsible .field-card-actions > .button {
+  gap: var(--space-1);
+  padding-inline: var(--space-2);
   font-size: 0.9rem;
 }
 

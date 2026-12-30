@@ -69,6 +69,24 @@ function knob(track: string): string {
   return contrastRatio('#ffffff', track) >= UI_CONTRAST ? '#ffffff' : readableTextColor(track);
 }
 
+/** Flächen für Fehler und Gefahren, abgeleitet aus der Farbe für Löschaktionen. */
+function dangerSurfaces(colors: BrandingColors, text: string, dangerText: string) {
+  const surface = mixHex(colors.danger, colors.card, 0.1);
+  const hover = mixHex(colors.danger, colors.card, 0.18);
+  return {
+    dangerSurface: surface,
+    dangerSurfaceHover: hover,
+    onDangerSurface: ensureContrast(dangerText, dangerText, [surface, hover], TEXT_CONTRAST),
+    dangerSurfaceText: ensureContrast(text, text, [surface, hover], TEXT_CONTRAST),
+    dangerSurfaceLine: ensureContrast(
+      mixHex(dangerText, surface, 0.75),
+      dangerText,
+      [surface, colors.card],
+      UI_CONTRAST,
+    ),
+  };
+}
+
 /** Kontrastfarben, abgeleitet aus den eingestellten Farben. Diese selbst bleiben unverändert. */
 export function deriveContrastColors(colors: BrandingColors) {
   const surfaces = [colors.card, colors.paper];
@@ -80,7 +98,9 @@ export function deriveContrastColors(colors: BrandingColors) {
   const weekOff = mixHex(text, mixHex(colors.line, colors.card, 0.5), 0.04);
   const weekSurfaces = [colors.card, weekOff];
   const weekLine = ensureContrast(colors.line, text, weekSurfaces, GRID_CONTRAST);
+  const dangerText = ensureContrast(colors.danger, colors.danger, surfaces, TEXT_CONTRAST);
   return {
+    ...dangerSurfaces(colors, text, dangerText),
     weekOff,
     weekLine,
     weekHalfLine: mixHex(weekLine, colors.card, 0.5),
@@ -96,7 +116,7 @@ export function deriveContrastColors(colors: BrandingColors) {
       UI_CONTRAST,
     ),
     accentText: ensureContrast(colors.accent, colors.accent, surfaces, TEXT_CONTRAST),
-    dangerText: ensureContrast(colors.danger, colors.danger, surfaces, TEXT_CONTRAST),
+    dangerText,
     switchOff,
     switchOffKnob: knob(switchOff),
     switchOn,

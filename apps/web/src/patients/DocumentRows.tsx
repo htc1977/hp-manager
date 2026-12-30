@@ -6,13 +6,16 @@ import {
 } from '@hp/shared';
 import { Link } from 'react-router';
 import { ApiError, api } from '../api';
-import { useConfirm } from '../components/confirm-dialog';
+import { DangerAction } from '../components/danger-action';
 import { Switch } from '../components/switch';
 import { useUnsavedChanges } from '../components/unsaved-changes';
 import { DocumentThumb } from '../documents/DocumentThumb';
 import { downloadPortalFile } from '../portal/download';
 import { formatGermanTimestamp } from './format';
 import { FieldLabel, ValidatedForm } from '../components/validated-form';
+
+const nounOf = (item: PatientDocumentItem) =>
+  item.kind === 'prescription' ? 'Rezept' : 'Dokument';
 
 export function DocumentRows({
   patientId,
@@ -29,8 +32,6 @@ export function DocumentRows({
   onRemoved: (id: number) => void;
   onError: (message: string | null) => void;
 }) {
-  const confirm = useConfirm();
-
   async function setReleased(item: PatientDocumentItem, released: boolean) {
     onError(null);
     try {
@@ -47,19 +48,14 @@ export function DocumentRows({
   }
 
   async function remove(item: PatientDocumentItem) {
-    const accepted = await confirm({
-      title: 'Dokument entfernen',
-      description: `„${item.title}“ wird gelöscht.`,
-      confirmLabel: 'Entfernen',
-      danger: true,
-    });
-    if (!accepted) return;
     onError(null);
     try {
       await api(`/api/patients/${patientId}/documents/${item.id}`, { method: 'DELETE' });
       onRemoved(item.id);
     } catch (caught: unknown) {
-      onError(caught instanceof ApiError ? caught.message : 'Das Dokument wurde nicht entfernt.');
+      onError(
+        caught instanceof ApiError ? caught.message : `Das ${nounOf(item)} wurde nicht gelöscht.`,
+      );
     }
   }
 
@@ -207,9 +203,15 @@ function DocumentCard({
         >
           Herunterladen
         </button>
-        <button type="button" className="button danger-ghost" onClick={onRemove}>
-          Entfernen
-        </button>
+        <DangerAction
+          kind="delete"
+          iconFor={item.title}
+          confirm={{
+            title: `${nounOf(item)} löschen?`,
+            description: `Das ${nounOf(item)} „${item.title}“ wird samt Datei endgültig aus der Akte${item.released ? ' und dem Patientenportal' : ''} gelöscht.`,
+          }}
+          onConfirm={onRemove}
+        />
       </div>
     </li>
   );

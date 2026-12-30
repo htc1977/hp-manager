@@ -3,6 +3,8 @@ import { SMTP_PORTS, type SmtpSettingsView, type SmtpTestResult } from '@hp/shar
 import { toast } from 'sonner';
 import { ApiError, api } from '../api';
 import { useSavedBaseline } from '../components/unsaved-changes';
+import { hasChanged, snapshot } from '../components/unsaved-guard';
+import { smtpTestHint } from './smtp-hint';
 import { FieldLabel, ValidatedForm } from '../components/validated-form';
 
 type Encryption = 'starttls' | 'tls' | 'none';
@@ -20,6 +22,7 @@ const empty: SmtpSettingsView = {
 
 export function SmtpPage() {
   const [settings, setSettings] = useState<SmtpSettingsView>(empty);
+  const [stored, setStored] = useState<SmtpSettingsView>(empty);
   const [password, setPassword] = useState('');
   const markSaved = useSavedBaseline({ settings, password });
   const [error, setError] = useState<string | null>(null);
@@ -32,6 +35,7 @@ export function SmtpPage() {
     api<SmtpSettingsView>('/api/admin/smtp', { signal: controller.signal })
       .then((stored) => {
         setSettings(stored);
+        setStored(stored);
         markSaved({ settings: stored, password: '' });
       })
       .catch((caught: unknown) => {
@@ -78,6 +82,7 @@ export function SmtpPage() {
         }),
       });
       setSettings(saved);
+      setStored(saved);
       setPassword('');
       markSaved({ settings: saved, password: '' });
       toast.success('SMTP gespeichert.');
@@ -197,6 +202,9 @@ export function SmtpPage() {
             />
           </label>
         </div>
+        <p id="smtp-test-hint" className="field-help">
+          {smtpTestHint(stored, hasChanged(settings, snapshot(stored)) || password.length > 0)}
+        </p>
         <div className="form-actions">
           <button
             type="button"
@@ -210,6 +218,7 @@ export function SmtpPage() {
             type="button"
             className="button ghost"
             disabled={!ready || testing}
+            aria-describedby="smtp-test-hint"
             onClick={() => void runTest('/api/admin/smtp/test-mail', 'Testmail gesendet.')}
           >
             Testmail senden

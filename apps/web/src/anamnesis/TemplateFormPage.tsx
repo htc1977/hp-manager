@@ -5,6 +5,7 @@ import type {
   AnamnesisTemplateWrite,
 } from '@hp/shared';
 import { Link, useNavigate, useParams } from 'react-router';
+import { toast } from 'sonner';
 import { ApiError, api } from '../api';
 import { BackButton } from '../components/back-button';
 import { formatGermanTimestamp } from '../patients/format';
@@ -49,11 +50,17 @@ export function TemplateFormPage() {
   }
 
   async function onUpdate(value: AnamnesisTemplateWrite) {
-    await api(`/api/admin/anamnesis-templates/${templateId}`, {
-      method: 'PATCH',
-      body: JSON.stringify(value),
-    });
+    const saved = await api<AnamnesisTemplateRecord>(
+      `/api/admin/anamnesis-templates/${templateId}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(value),
+      },
+    );
+    // Das neu aufgebaute Formular braucht sofort den gespeicherten Stand.
+    setTemplate((current) => (current ? { ...current, ...saved } : current));
     setFormKey((current) => current + 1);
+    toast.success('Vorlage gespeichert.');
   }
 
   return (

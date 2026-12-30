@@ -1,9 +1,10 @@
+import { withTemplate, type TemplatedMail } from '../mail/mail-template';
 export function appointmentReminderMail(input: {
   patientName: string;
   title: string;
   startsAt: Date;
   location: string;
-}): { subject: string; text: string; html: string } {
+}): TemplatedMail {
   const greeting = greet(input.patientName);
   const when = berlinStamp(input.startsAt);
   const place = input.location.trim();
@@ -12,7 +13,18 @@ export function appointmentReminderMail(input: {
   const text = lines.join('\n');
   const placeHtml = place.length > 0 ? `<p>Ort: ${escapeHtml(place)}</p>` : '';
   const html = `<p>${escapeHtml(greeting)}</p><p>wir erinnern an Ihren Termin „${escapeHtml(input.title)}“ am ${escapeHtml(when)}.</p>${placeHtml}`;
-  return { subject: `Terminerinnerung: ${input.title}`, text, html };
+  return withTemplate(
+    { subject: `Terminerinnerung: ${input.title}`, text, html },
+    {
+      kind: 'appointment_reminder',
+      values: {
+        'patient.name': input.patientName.trim(),
+        'termin.titel': input.title,
+        'termin.beginn': when,
+        'termin.ort': place,
+      },
+    },
+  );
 }
 
 function greet(name: string): string {

@@ -18,10 +18,12 @@ export function AnamnesisVersions({ anamnesis }: { anamnesis: AnamnesisDetail })
     );
 
   return (
-    <section>
+    <section className="panel stack">
       <h2>Versionen</h2>
       {versions.length === 0 ? (
-        <p className="muted">Noch keine abgeschlossene Version. Der Patient füllt den Bogen.</p>
+        <p className="muted">
+          Noch keine abgeschlossene Version. Der Bogen wird vom Patienten ausgefüllt.
+        </p>
       ) : (
         <ul className="audit">
           {versions.map((version, index) => (

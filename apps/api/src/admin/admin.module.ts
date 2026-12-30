@@ -13,12 +13,15 @@ import { FontsService } from './fonts.service';
 import { InvoiceLayoutController } from './invoice-layout.controller';
 import { InvoiceLayoutService } from './invoice-layout.service';
 import { MailDebugService } from './mail-debug.service';
+import { MailTemplateController } from './mail-template.controller';
+import { MailTemplateService } from './mail-template.service';
 import { PracticeController } from './practice.controller';
 import { PracticeService } from './practice.service';
 
 @Module({
   controllers: [
     AdminController,
+    MailTemplateController,
     AppointmentSettingsController,
     BrandingController,
     InvoiceLayoutController,
@@ -27,6 +30,7 @@ import { PracticeService } from './practice.service';
   ],
   providers: [
     MailDebugService,
+    MailTemplateService,
     BrandingService,
     FontsService,
     InvoiceLayoutService,

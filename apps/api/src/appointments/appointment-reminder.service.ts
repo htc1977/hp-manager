@@ -63,7 +63,7 @@ export class AppointmentReminderService {
             location: row.location,
           });
           await this.mailer.sendOutgoing(
-            { to: row.patient.email, subject: mail.subject, text: mail.text, html: mail.html },
+            { to: row.patient.email, ...mail },
             'appointment-reminder',
           );
           await this.prisma.appointment.update({

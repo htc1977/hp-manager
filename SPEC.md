@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.39 (Stand: 30. Dezember 2026)
+SPEC Version: 0.40 (Stand: 30. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -48,7 +48,7 @@ Nicht im Scope (vorerst):
 | Rechnungen | Erstellung mit Übernahme aus Sitzungen, Versand, Download, manuelle Zahlungserinnerungen |
 | Rezepte | Erstellung, Vorlagen, Versand/Download |
 | Dokumente & Verträge | Verwaltung, Vorlagen, Zuordnung zu Patienten |
-| Vorlagen-System | Briefe, Atteste, Einverständnisse, Rezeptvorlagen, Rechnungspositionen |
+| Vorlagen-System | Briefe, Atteste, Einverständnisse, Rezeptvorlagen, E-Mail-Vorlagen, Rechnungspositionen |
 | Benutzer & Rollen | Heilpraktiker, Assistenten/Mitbehandler, Administration |
 | Patientenportal | Login, Termine einsehen, Rechnungen/Dokumente herunterladen |
 | Statistiken | Umsatz, Auslastung, häufige Behandlungen, offene Rechnungen |
@@ -141,6 +141,8 @@ Vorlage:
 - Aktiv oder inaktiv. Eine neue Vorlage ist aktiv. Der Schieberegler speichert sofort.
 - Mindestens ein Feld, höchstens 40. Die Reihenfolge ist die Reihenfolge im Bogen.
 
+Im Editor der Vorlage lässt sich jedes Feld einzeln ein- und ausklappen. Gespeicherte Felder sind zunächst eingeklappt, ein neues Feld ist aufgeklappt. Die Kopfzeile zeigt Nummer, Beschriftung, Feldtyp und die Pflichtangabe. Verschieben und Entfernen haben eine Beschriftung oder einen Tooltip und eine Klickfläche von mindestens 36 × 36 Pixeln. „Speichern“ läuft am unteren Rand mit. Enthält ein eingeklapptes Feld beim Speichern eine fehlende oder ungültige Angabe, klappt es auf.
+
 Ein Feld hat eine Beschriftung von 1 bis 200 Zeichen. Innerhalb der Vorlage ist die Beschriftung eindeutig, ohne Groß- und Kleinschreibung. Der Feldtyp ist Text, Auswahl, Datum oder Mehrfachauswahl. Ein Feld kann Pflicht sein.
 
 - Text: bis 10 000 Zeichen. Eine leere optionale Antwort bleibt leer.
@@ -161,7 +163,9 @@ Pflicht beim Ausfüllen und beim Ändern:
 
 Die Patientenseite zeigt alle Anamnesen dieses Patienten, neueste zuerst: Datum absteigend, am selben Tag die höhere Id zuerst. Die Zeile zeigt Datum, Vorlagenname, Status und einen Auszug der ersten gefüllten Textantwort. Der Status ist „in der Praxis ausgefüllt“, „offen“, „begonnen“ oder „beendet am“ mit dem Tag der letzten abgeschlossenen Version. Bei offenen und begonnenen Bögen stehen das Datum der Zuweisung und das Ablaufdatum des Portal-Links.
 
-Anlegen und Ändern einer Vorlage, der Aktiv-Schalter, Anlegen und Ändern einer ausgefüllten Anamnese, die Zuweisung an einen Patienten und „Anamnese beendet“ schreiben ein AuditEvent mit Akteur, Zeitpunkt und dem Stand davor und danach. Eine unveränderte Speicherung schreibt keins. Das sofortige Speichern einzelner Antworten im Portal schreibt keins. Jeder angemeldete Mitarbeiter darf Anamnesen anlegen, ändern und zuweisen. Vorlagen pflegt nur die Rolle Administrator.
+Die Detailseite einer Anamnese zeigt denselben Status als Kennzeichnung. Kurze Antworten stehen in zwei Spalten, lange oder mehrzeilige über die volle Breite, auf schmalen Displays in einer Spalte. Bei einem zugewiesenen Bogen nennt sie den Stand des Portal-Links: gültig bis, eingelöst am oder abgelaufen am. Maßgeblich ist der jüngste gültige, sonst der zuletzt versendete Link dieses Patienten.
+
+Anlegen und Ändern einer Vorlage, der Aktiv-Schalter, Anlegen und Ändern einer ausgefüllten Anamnese, die Zuweisung an einen Patienten, das erneute Senden des Links und „Anamnese beendet“ schreiben ein AuditEvent mit Akteur, Zeitpunkt und dem Stand davor und danach. Eine unveränderte Speicherung schreibt keins. Das sofortige Speichern einzelner Antworten im Portal schreibt keins. Jeder angemeldete Mitarbeiter darf Anamnesen anlegen, ändern und zuweisen. Vorlagen pflegt nur die Rolle Administrator.
 
 **Zuweisung an den Patienten**
 
@@ -169,9 +173,11 @@ Ein angemeldeter Mitarbeiter weist eine aktive Vorlage einem Patienten zu. Dabei
 
 Die E-Mail des Patienten muss gültig sein. Fehlt sie oder ist sie ungültig, wird die Zuweisung abgelehnt. Es entsteht keine Anamnese und es geht keine Mail hinaus.
 
-Ist die Adresse gültig, geht eine E-Mail mit einem persönlichen Link zur Portal-Anmeldung hinaus. Der Link gilt sieben Tage und nur einmal. Die Mail sagt, dass der Link nur einmal gilt und der Patient den Bogen später über die Anmeldung mit seiner E-Mail-Adresse wieder öffnet, sobald der Zugang eingerichtet ist. Er meldet genau diesen Patienten an. Die Sitzung ist von der Mitarbeiter-Sitzung getrennt und folgt der konfigurierten Gültigkeit. Steht in der Konfiguration eine öffentliche Adresse, verwendet der Link diese, sonst die Adresse des Aufrufs.
+Ist die Adresse gültig, geht eine E-Mail mit einem persönlichen Link zur Portal-Anmeldung hinaus. Der Link gilt sieben Tage und nur einmal. Die Mail sagt im Standardtext, dass der Link nur einmal gilt und der Patient den Bogen später über die Anmeldung mit seiner E-Mail-Adresse wieder öffnet, sobald der Zugang eingerichtet ist. Er meldet genau diesen Patienten an. Die Sitzung ist von der Mitarbeiter-Sitzung getrennt und folgt der konfigurierten Gültigkeit. Steht in der Konfiguration eine öffentliche Adresse, verwendet der Link diese, sonst die Adresse des Aufrufs.
 
 Schlägt der Versand fehl, wird die Zuweisung nicht gespeichert. Ist der Versand-Debugmodus an, schreibt die Anwendung die Mail nach `/_debug/` und behandelt sie als zugestellt.
+
+Auf der Detailseite eines zugewiesenen Bogens sendet „Link erneut senden“ dieselbe Mail mit einem neuen Link. Vorher fragt die Anwendung nach und nennt die Empfängeradresse. Hat sich die Adresse seit der Rückfrage geändert, wird nichts versendet. Es gelten dieselben Regeln für Rechte, E-Mail-Adresse, Gültigkeit, Löschvormerkung und Debugmodus wie bei der Zuweisung. Antworten und Versionen bleiben unverändert. Bisherige Links des Patienten behalten ihre Gültigkeit. Schlägt der Versand fehl, entsteht kein neuer Link. Gespeichert wird nur der Hash des Links; kopieren lässt er sich in der Oberfläche nicht.
 
 **Ausfüllen im Portal**
 
@@ -476,6 +482,8 @@ Der Administrator führt die Verarbeiter. Pflicht sind ein Name von 1 bis 200 Ze
 
 Wie in OIM: Versand-Debugmodus fängt Mails ab und schreibt nach `/_debug/`. Abgelegt werden der Textteil und der HTML-Teil. Zusätzlich Test-Patienten und Test-Logins möglich.
 
+Die Seite Versand-Debugmodus erklärt, dass abgefangene Mails die Empfänger nicht erreichen, als Text- und HTML-Datei unter `/_debug/` auf dem Server liegen und in der Anwendung als versendet gelten. Sie nennt die Ausnahmen, die weiter über SMTP zugestellt werden: Passwort zurücksetzen und die SMTP-Testmail. Die SMTP-Seite nennt bei „Testmail senden“ die Zieladresse und weist darauf hin, dass der gespeicherte Stand getestet wird. Ziel ist die gespeicherte Absenderadresse, ohne sie der gespeicherte Benutzer.
+
 Jede ausgehende Mail nutzt dieselbe HTML-Vorlage: Kopf mit Praxis-Logo als eingebettetes PNG, sonst dem Praxisnamen, einspaltiger Inhalt, Schaltfläche für die Hauptaktion, Codes groß mit Gültigkeit, bei Rechnung und Zahlungserinnerung eine kurze Übersicht, Fuß mit Gruß und den gepflegten Praxisdaten. Der Textteil bleibt vollständig. Ohne Logo bleibt die Mail lesbar.
 
 ### 3.9 Vorlagen und Rezepte
@@ -516,6 +524,28 @@ Ein Rezept ist ein Dokument der Art Rezept. Es entsteht aus einer aktiven Rezept
 **PDF-Vorschau**
 
 „Vorschau“ neben „Dokument erzeugen“ und „Rezept erstellen“ öffnet die PDF in einem Dialog. Sie gilt für Dokumente aus einer Vorlage und für Rezepte mit und ohne Vorlage. Eingaben, Prüfungen, Platzhalter, Briefpapier, Format, Abstände, Bausteine und Schrift sind dieselben wie beim Erzeugen. Jede Seite trägt den Schriftzug „VORSCHAU“. Fehlt eine Pflichtangabe oder schlägt eine Prüfung fehl, erscheint eine deutsche Meldung im Formular und der Dialog bleibt zu. Die Vorschau speichert weder Dokument noch Datei noch AuditEvent. Schließen führt zum unverändert ausgefüllten Formular zurück. Wie das Erzeugen steht sie jedem angemeldeten Mitarbeiter offen.
+
+**E-Mail-Vorlagen**
+
+Unter Administration → Vorlagen gibt es je ausgehender Mail-Art genau eine Vorlage: Rechnung, Stornorechnung, Zahlungserinnerung, Code für den Rechnungsdownload, Terminerinnerung, Anamnese-Zuweisung, Portal-Einladung, Portal-Anmeldecode, Mitarbeiter-Anmeldecode, Passwort zurücksetzen und SMTP-Testmail. Weitere Vorlagen lassen sich nicht anlegen. Nur die Rolle Administrator pflegt sie.
+
+Änderbar sind der Betreff (eine Zeile, 1 bis 200 Zeichen) und der Text (1 bis 5000 Zeichen). Hat die Mail einen festen Baustein, gibt es zusätzlich einen optionalen Text danach mit höchstens 5000 Zeichen. Bei Rechnungen, Stornorechnungen und Zahlungserinnerungen steht er zwischen Übersicht und Schaltfläche, sonst nach dem Code oder der Schaltfläche. Alles ist reiner Text. Eine Leerzeile trennt Absätze, Zeilenumbrüche bleiben erhalten. HTML wird nicht ausgewertet, sondern maskiert.
+
+Das Layout aus Abschnitt 3.8 bleibt fest. Code samt Gültigkeit, Link, Schaltfläche und Rechnungsübersicht setzt immer das Layout ein. Sie sind keine Platzhalter und können deshalb nicht fehlen. Pflichtplatzhalter gibt es nicht. Die Debug-Kennzeichnung im Betreff und am Anfang der Mail bleibt unverändert.
+
+Platzhalter je Mail-Art:
+
+- alle: `{{praxis.name}}`, `{{praxis.adresse}}`
+- zusätzlich `{{patient.name}}` bei Rechnung, Stornorechnung, Zahlungserinnerung, Terminerinnerung, Anamnese-Zuweisung und Portal-Einladung
+- Rechnung, Stornorechnung, Zahlungserinnerung: `{{rechnung.nummer}}`, `{{rechnung.datum}}`, `{{rechnung.betrag}}`
+- Rechnung und Zahlungserinnerung: `{{rechnung.faellig}}`; Rechnung und Stornorechnung: `{{rechnung.titel}}`
+- Stornorechnung: `{{storno.ursprungsnummer}}`, `{{storno.ursprungsdatum}}`
+- Terminerinnerung: `{{termin.titel}}`, `{{termin.beginn}}`, `{{termin.ort}}`
+- Anamnese-Zuweisung: `{{anamnese.name}}`
+
+Leerzeichen innerhalb der Klammern sind erlaubt. Ein unbekannter oder unvollständiger Platzhalter verhindert das Speichern. Ein leerer Wert wird zur leeren Zeichenkette. Eine Zeile mit `{{termin.ort}}` entfällt, wenn der Termin keinen Ort hat.
+
+Ohne eigene Vorlage gelten unverändert die bisherigen Standardtexte. Entspricht der gespeicherte Inhalt dem Standard, gilt das als keine eigene Vorlage. Bei einer eigenen Vorlage enthalten Text- und HTML-Teil denselben Inhalt in derselben Reihenfolge. „Auf Standard zurücksetzen“ entfernt die eigene Vorlage nach einer Rückfrage. „Vorschau“ zeigt den aktuellen Entwurf mit Beispieldaten und den gepflegten Praxisdaten, ohne zu speichern oder zu versenden. Lässt sich eine eigene Vorlage beim Versand nicht laden oder anwenden, geht der Standardtext hinaus. Eine Änderung gilt für künftige Mails; bereits versendete oder abgelegte Mails bleiben unberührt. Speichern und Zurücksetzen schreiben ein AuditEvent.
 
 Rechnungspositionsvorlagen, die GebüH-Automatik und die Lagerverwaltung gehören nicht zu dieser Fassung.
 
@@ -695,7 +725,7 @@ Speichern der Formatgröße, der Abstände und Bausteine, Upload und Entfernen s
 
 Eingabefelder, Auswahlfelder und das Wochentags-Raster der Kalenderzeiten einschließlich „geschlossen“ speichern mit einem „Speichern“ je Abschnitt. Das gilt auch für Formatgröße und Maße unter Briefpapier (gemeinsam), für die Schriftfamilie unter Schriften und für den Titel eines gespeicherten Dokuments. Eigenständige Schalter wie Aktiv, Portal-Freigabe, Zeitplan, Versand-Debugmodus und die Schalter unter Administration → Rechnungseinstellungen speichern sofort.
 
-Liegen auf einer Einstellungsseite der Administration, in einem Dokumenttitel oder in einem Formular zum Anlegen oder Ändern von Patienten, Sitzungen, Terminen und Therapieplänen oder zum Ausstellen einer Rechnung ungespeicherte Änderungen, fragt die Anwendung vor dem Verlassen der Seite, vor „Zurück“, vor dem Abbrechen und vor dem Wechsel des Tabs nach. Erst die Bestätigung verwirft die Änderungen. Vorbelegte Werte gelten nicht als Änderung.
+Liegen auf einer Einstellungsseite der Administration, in einer E-Mail-Vorlage, in einem Dokumenttitel oder in einem Formular zum Anlegen oder Ändern von Patienten, Sitzungen, Terminen und Therapieplänen oder zum Ausstellen einer Rechnung ungespeicherte Änderungen, fragt die Anwendung vor dem Verlassen der Seite, vor „Zurück“, vor dem Abbrechen und vor dem Wechsel des Tabs nach. Erst die Bestätigung verwirft die Änderungen. Vorbelegte Werte gelten nicht als Änderung.
 
 Nach erfolgreichem Speichern oder Anlegen in diesen Formularen und nach dem Ausstellen einer Rechnung erscheint ohne Rückfrage eine kurze Bestätigung.
 
@@ -739,13 +769,19 @@ Leere Listen zeigen anstelle eines leeren Tabellenkopfs einen einheitlichen Leer
 ## 5. Offene Punkte / nächste Entscheidungen
 
 1. CalDAV-Client: Anbindung an bestehende (z. B. Nextcloud, Google, Apple, grommunio)? - Ja!
-2. Vorlagen für Terminerinnerungen.
+2. Vorlagen für Terminerinnerungen. - Ja, als E-Mail-Vorlage in Abschnitt 3.9.
 
 ---
 
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.40 – 30. Dezember 2026
+
+- Felder im Anamnese-Editor sind einklappbar, „Speichern“ läuft mit. Die Detailseite zeigt Status, Link-Gültigkeit und kurze Antworten in zwei Spalten. Der Link eines zugewiesenen Bogens lässt sich nach Rückfrage mit Empfängeradresse erneut senden.
+- Die Seiten Versand-Debugmodus und SMTP erklären ihre Wirkung und das Ziel der Testmail.
+- Betreff und Text aller ausgehenden Mails lassen sich unter Vorlagen als reiner Text mit Platzhaltern anpassen, mit Vorschau und Zurücksetzen. Code, Link, Schaltfläche und Übersicht setzt weiter das Layout ein.
 
 ### 0.39 – 30. Dezember 2026
 

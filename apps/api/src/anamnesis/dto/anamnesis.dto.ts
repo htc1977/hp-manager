@@ -22,6 +22,12 @@ export class AnamnesisAssignDto {
   templateId!: number;
 }
 
+export class AnamnesisResendDto {
+  @Transform(trim)
+  @IsString({ message: 'Die bestätigte Empfängeradresse fehlt.' })
+  recipient!: string;
+}
+
 export class AnamnesisCreateDto {
   @IsInt({ message: 'Die Vorlage fehlt.' })
   templateId!: number;

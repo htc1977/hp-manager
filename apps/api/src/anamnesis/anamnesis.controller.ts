@@ -22,6 +22,7 @@ import { requireAdministrator } from '../users/access';
 import {
   AnamnesisAssignDto,
   AnamnesisCreateDto,
+  AnamnesisResendDto,
   AnamnesisTemplateActiveDto,
   AnamnesisTemplateWriteDto,
   AnamnesisUpdateDto,
@@ -142,6 +143,22 @@ export class AnamnesisController {
   @Get('anamneses/:id')
   detail(@Param('id', anamnesisId) id: number) {
     return this.anamnesis.detail(id);
+  }
+
+  @Post('anamneses/:id/resend')
+  @HttpCode(HttpStatus.OK)
+  async resend(
+    @Param('id', anamnesisId) id: number,
+    @Body() body: unknown,
+    @Req() request: Request,
+  ) {
+    const parsed = await parseDto(AnamnesisResendDto, body);
+    return this.anamnesis.resend(
+      id,
+      parsed.recipient,
+      pageBase(request, this.config),
+      actorFrom(request),
+    );
   }
 
   @Patch('anamneses/:id')

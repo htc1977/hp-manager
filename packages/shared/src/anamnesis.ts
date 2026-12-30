@@ -140,10 +140,29 @@ export interface AnamnesisVersion {
   answers: AnamnesisAnswers;
 }
 
+/** Stand des Portal-Links eines Patienten. Der Link selbst ist nicht abrufbar. */
+export interface AnamnesisLink {
+  state: 'valid' | 'used' | 'expired' | 'none';
+  /** ISO-Zeitpunkt: Ablauf, bei `used` das Einlösen. */
+  at: string | null;
+  /** Gültige E-Mail-Adresse des Patienten, sonst null. */
+  recipient: string | null;
+  /** False, solange der Patient zur Löschung vorgemerkt ist. */
+  resendable: boolean;
+}
+
+export interface AnamnesisResend {
+  /** In der Rückfrage bestätigte Empfängeradresse. */
+  recipient: string;
+}
+
 export interface AnamnesisDetail extends AnamnesisRecord {
   audit: AnamnesisAuditChange[];
   /** Neueste zuerst. */
   versions: AnamnesisVersion[];
+  fillStatus: AnamnesisFillStatus;
+  /** Nur bei einem zugewiesenen Bogen. */
+  link: AnamnesisLink | null;
 }
 
 export interface AnamnesisAnswerChange {

@@ -2,6 +2,15 @@
 
 Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist 1.0.0.
 
+## 0.14.0 – 30. Dezember 2026
+
+- Felder im Anamnese-Editor lassen sich einklappen. Verschieben und Entfernen sind klarer beschriftet, „Speichern“ bleibt am unteren Rand erreichbar. Nach dem Speichern zeigt der Editor den gespeicherten Stand. (#162)
+- Die Anamnese-Detailseite zeigt den Status, die Gültigkeit des Links und kurze Antworten in zwei Spalten. Der Link zum Ausfüllen lässt sich nach einer Rückfrage mit Empfängeradresse erneut senden. (#162)
+- Die Seite Versand-Debugmodus erklärt, welche Mails abgefangen werden und wo sie liegen. Die SMTP-Seite nennt das Ziel der Testmail und weist auf den gespeicherten Stand hin. (#162)
+- In der Vorlagenliste steht neben den Schaltern kein zusätzliches „Aktiv“ mehr. (#162)
+- Betreff und Text aller elf ausgehenden E-Mails lassen sich unter Administration → Vorlagen anpassen, mit Platzhaltern, Vorschau und „Auf Standard zurücksetzen“. (#128)
+- Code, Link, Schaltfläche und Rechnungsübersicht setzt weiterhin das Layout ein. Ohne eigene Vorlage oder bei einem Fehler darin gilt der bisherige Text. (#128)
+
 ## 0.13.0 – 30. Dezember 2026
 
 - Wochen- und Tageskalender zeigen deutlichere Stundenlinien und Tagesgrenzen. Abgesagte Termine haben einen gestrichelten Rahmen, einen durchgestrichenen Titel und gut lesbare Schrift. (#160)

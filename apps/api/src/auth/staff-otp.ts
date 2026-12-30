@@ -1,3 +1,4 @@
+import { withTemplate, type TemplatedMail } from '../mail/mail-template';
 import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
 import { STAFF_OTP_EMAIL, STAFF_OTP_TOTP, type StaffOtpMethod } from '@hp/shared';
 import { escapeHtml, mailCode } from '../mail/mail-layout';
@@ -40,11 +41,11 @@ export function staffOtpExpiresAt(sentAt: Date): Date {
   return new Date(sentAt.getTime() + STAFF_OTP_TTL_MS);
 }
 
-export function staffOtpMail(input: { code: string; minutes: number; debug: boolean }): {
-  subject: string;
-  text: string;
-  html: string;
-} {
+export function staffOtpMail(input: {
+  code: string;
+  minutes: number;
+  debug: boolean;
+}): TemplatedMail {
   const note = input.debug
     ? 'Dies ist eine Debug-Ablage. Es wurde keine Mail an die Mitarbeiteradresse versendet.'
     : null;
@@ -57,13 +58,20 @@ export function staffOtpMail(input: { code: string; minutes: number; debug: bool
     .filter((line): line is string => line !== null)
     .join('\n\n');
   const html = `${note ? `<p>${escapeHtml(note)}</p>` : ''}<p>Ihr Code für die Mitarbeiter-Anmeldung:</p>${mailCode(input.code, `Er gilt ${input.minutes} Minuten und nur einmal.`)}<p>Wenn Sie diese E-Mail nicht erwarten, ignorieren Sie sie.</p>`;
-  return {
-    subject: input.debug
-      ? '[DEBUG] Ihr Code für die Mitarbeiter-Anmeldung'
-      : 'Ihr Code für die Mitarbeiter-Anmeldung',
-    text,
-    html,
-  };
+  return withTemplate(
+    {
+      subject: input.debug
+        ? '[DEBUG] Ihr Code für die Mitarbeiter-Anmeldung'
+        : 'Ihr Code für die Mitarbeiter-Anmeldung',
+      text,
+      html,
+    },
+    {
+      kind: 'staff_code',
+      code: { value: input.code, validity: `Er gilt ${input.minutes} Minuten und nur einmal.` },
+      debugNote: note,
+    },
+  );
 }
 
 export function staffOtpCodesMatch(storedHash: string, code: string): boolean {

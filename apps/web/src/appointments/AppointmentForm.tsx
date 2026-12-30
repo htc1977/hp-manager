@@ -213,7 +213,7 @@ export function AppointmentForm({
                 />
               </label>
             </div>
-            <label className="field-long">
+            <label className="field-full">
               <FieldLabel>Ort</FieldLabel>
               <input
                 name="location"

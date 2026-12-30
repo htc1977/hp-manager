@@ -3001,7 +3001,7 @@ div[data-field] > input + .field-error {
     align-items: stretch;
   }
 
-  .field-grow {
+  .form-row:not(.keep-row) > .field-grow {
     flex: none;
   }
 
@@ -3181,6 +3181,19 @@ div[data-field] > input + .field-error {
 .unit-input {
   position: relative;
   display: block;
+}
+
+.form-grid.sized :is(.field-short, .field-medium, .field-long, .field-full) > .unit-input {
+  align-self: flex-start;
+  width: var(--field-width);
+  max-width: 100%;
+}
+
+.form-grid.sized
+  :is(.field-short, .field-medium, .field-long, .field-full)
+  > .unit-input
+  > input:not([type='radio']):not([type='checkbox']):not([type='color']) {
+  width: 100%;
 }
 
 .form-grid .unit-input input:not([type='radio']):not([type='checkbox']):not([type='color']) {
@@ -3914,5 +3927,14 @@ tr.link-row > td.row-control {
   .hinted-action > .field-help {
     flex-basis: auto;
     text-align: left;
+  }
+
+  .form-actions > .hinted-action {
+    flex-direction: column-reverse;
+    align-items: flex-end;
+  }
+
+  .form-actions > .hinted-action > .field-help {
+    text-align: right;
   }
 }

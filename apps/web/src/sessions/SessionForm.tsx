@@ -101,7 +101,7 @@ export function SessionForm({
               checked={mode === 'duration'}
               onChange={() => setMode('duration')}
             />
-            Dauer in Minuten
+            Dauer
           </label>
           <label className="checkline">
             <input

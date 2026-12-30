@@ -8,12 +8,15 @@ export function PdfPreview({
   path,
   title,
   body,
+  validate,
   disabled = false,
 }: {
   path: string;
   title: string;
   /** Liefert die Eingabe wie beim Erstellen oder eine Fehlermeldung. */
   body: () => object | string;
+  /** Eigene Prüfung des Formulars. Bei false bleibt die Vorschau zu. */
+  validate?: () => boolean;
   disabled?: boolean;
 }) {
   const [pending, setPending] = useState(false);
@@ -22,6 +25,10 @@ export function PdfPreview({
 
   async function open(event: MouseEvent<HTMLButtonElement>) {
     if (event.currentTarget.form?.reportValidity() === false) return;
+    if (validate && !validate()) {
+      setError(null);
+      return;
+    }
     const input = body();
     if (typeof input === 'string') {
       setError(input);

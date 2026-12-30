@@ -89,6 +89,7 @@ export function InvoiceForm({
   const [sessions, setSessions] = useState<BillableSession[]>([]);
   const [selected, setSelected] = useState<number[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [checked, setChecked] = useState(false);
   const [saving, setSaving] = useState(false);
   const vatLocked = settings.smallBusiness || !settings.allowPositionVat;
   const practiceReady = practiceReadyOf(practice);
@@ -198,12 +199,11 @@ export function InvoiceForm({
       setError('Die Praxisdaten fehlen. Bitte unter Administration pflegen.');
       return;
     }
-    const invalid = lineTextError(lines);
-    if (invalid) {
-      setError(invalid);
+    setError(null);
+    if (lineTextError(lines)) {
+      setChecked(true);
       return;
     }
-    setError(null);
     const accepted = await confirm({
       title: 'Rechnung ausstellen?',
       description: `Die Rechnung wird mit ${formatMoney(totals.gross)} ausgestellt und versendet.`,
@@ -224,6 +224,7 @@ export function InvoiceForm({
     }
   }
 
+  const textError = checked ? lineTextError(lines) : null;
   const taken = new Set(
     lines.flatMap((line) => (line.sessionNoteId === null ? [] : [line.sessionNoteId])),
   );
@@ -459,16 +460,22 @@ export function InvoiceForm({
           <dd>{formatMoney(totals.gross)}</dd>
         </div>
       </dl>
+      {checked && textError ? (
+        <p className="banner error" role="alert">
+          {textError}
+        </p>
+      ) : null}
       <div className="form-actions">
         <PdfPreview
           path="/api/invoices/preview"
           title="Vorschau der Rechnung"
           disabled={saving}
-          body={() =>
-            patientId === ''
-              ? 'Der Patient fehlt.'
-              : (lineTextError(lines) ?? previewBody(draftOf(patientId)))
-          }
+          validate={() => {
+            const invalid = patientId !== '' && lineTextError(lines) !== null;
+            setChecked(invalid);
+            return !invalid;
+          }}
+          body={() => (patientId === '' ? 'Der Patient fehlt.' : previewBody(draftOf(patientId)))}
         />
         <button className="button" type="submit" disabled={saving || !practiceReady}>
           {saving ? 'Wird ausgestellt …' : submitLabel}

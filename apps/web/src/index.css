@@ -4114,8 +4114,26 @@ table.data.ruled tbody tr:last-child > td {
 }
 
 /* Übersicht der Patientenakte. */
+/* Fünf Karten in einer Reihe oder als drei plus zwei. */
 .overview-cards {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr));
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.overview-cards > .kpi {
+  flex: 1 1 10rem;
+}
+
+@media (max-width: 1279px) {
+  .overview-cards > .kpi {
+    flex-basis: 28%;
+  }
+}
+
+@media (max-width: 640px) {
+  .overview-cards > .kpi {
+    flex-basis: 40%;
+  }
 }
 
 .overview-cards .kpi {

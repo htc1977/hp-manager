@@ -2,6 +2,20 @@
 
 Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist 1.0.0.
 
+## 0.13.0 – 30. Dezember 2026
+
+- Wochen- und Tageskalender zeigen deutlichere Stundenlinien und Tagesgrenzen. Abgesagte Termine haben einen gestrichelten Rahmen, einen durchgestrichenen Titel und gut lesbare Schrift. (#160)
+- Die Tagesansicht nennt den gewählten Tag mit Wochentag. Die Terminliste hat Zeilentrennlinien und mehr Abstand am unteren Rand. (#160)
+- „Aufgaben“ heißt jetzt „Kalenderkonflikte“. Die Navigation zeigt die Anzahl offener Einträge, die Adresse `/aufgaben` bleibt. (#160)
+- Leere Listen zeigen einen einheitlichen Leerzustand mit Erklärung und, wo passend, einer passenden Aktion. (#160)
+- Die Patientenakte öffnet mit einer Übersicht: Schnellaktionen für Termin, Sitzung und Rechnung, Kennzahlen und die Stammdaten in einer Leseansicht mit „Bearbeiten“. (#159)
+- Der neue Tab „Rechnungen“ zeigt die Rechnungen des Patienten mit Status, Betrag und PDF. Der Tab „Termine“ zeigt auch vergangene Termine. (#159)
+- „Löschung vormerken“ steht abgesetzt am Ende des Tabs „Einwilligungen und Patientenportal“. (#159)
+- Das Protokoll der Akte ist nach Tagen gruppiert, blättert mit 20 Einträgen und blendet Zugriffe auf Wunsch ein. (#159)
+- Bei Rezepten steht die Liste über der Erstellung. Fehlen Rezeptvorlagen, erklärt das ein Hinweis. (#159)
+- Die Startseite beginnt mit „Heute in der Praxis“: heutige Termine, offene Punkte und Schnellaktionen. (#161)
+- Monatsgrafiken haben eine Skala mit Hilfslinien. Die Abstände der Startseite sind einheitlich, der Hauptinhalt ist auf sehr breiten Bildschirmen begrenzt. (#161)
+
 ## 0.12.0 – 30. Dezember 2026
 
 - Pflichtfelder tragen ein `*`. Fehlende oder ungültige Angaben erscheinen beim Absenden gleichzeitig und auf Deutsch direkt am Feld. (#157)

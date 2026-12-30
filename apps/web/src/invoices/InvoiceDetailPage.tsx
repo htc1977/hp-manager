@@ -156,6 +156,7 @@ export function InvoiceDetailPage() {
     patientName: invoice?.patientName,
     tab: 'rechnungen',
     list: { label: 'Rechnungen', to: '/rechnungen' },
+    loading: !invoice && !error,
   });
 
   return (

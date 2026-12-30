@@ -38,6 +38,7 @@ export function AppointmentDetailPage() {
     patientName: appointment?.patientName,
     tab: 'termine',
     list: { label: 'Termine', to: '/termine' },
+    loading: !appointment && !error,
   });
   const history = (appointment?.audit ?? [])
     .map((event) => ({ event, lines: auditLines(event) }))

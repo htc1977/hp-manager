@@ -29,13 +29,17 @@ export function recordTrail({
   patientName,
   tab,
   list,
+  loading = false,
 }: {
   origin: NavOrigin | null;
   patientId: number | null;
   patientName?: string | null;
   tab: PatientTab;
   list?: Crumb;
+  /** Solange der Eintrag lädt, gilt der mitgegebene Ursprung. */
+  loading?: boolean;
 }): Trail {
+  if (loading && patientId === null && origin?.kind === 'patient') patientId = origin.patientId;
   const from =
     origin?.kind === 'patient' && origin.patientId === patientId
       ? PATIENT_TABS.find((item) => item.key === origin.tab)?.key

@@ -197,6 +197,14 @@ describe('Rückweg einer Seite', () => {
     assert.deepEqual(trail.origin, patientOrigin(7, 'stammdaten'));
   });
 
+  it('folgt beim Laden dem mitgegebenen Ursprung', () => {
+    const pending = { ...base, patientId: null, patientName: null, list, loading: true };
+    const trail = recordTrail({ ...pending, origin: patientOrigin(7, 'stammdaten') });
+    assert.deepEqual(trail.crumbs, [{ label: 'Patienten', to: '/patienten' }]);
+    assert.equal(trail.back, '/patienten/7?tab=stammdaten');
+    assert.deepEqual(recordTrail({ ...pending, origin: null }).crumbs, [list]);
+  });
+
   it('behält den Rückweg zur Gesamtliste', () => {
     const trail = recordTrail({ ...base, origin: null, list });
     assert.deepEqual(trail.crumbs, [list]);

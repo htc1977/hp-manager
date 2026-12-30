@@ -2,6 +2,15 @@
 
 Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist 1.0.0.
 
+## 0.16.0 – 30. Dezember 2026
+
+- Die Felder der Praxisdaten stehen wieder mit normalem Abstand untereinander. (#177)
+- Briefpapier, Logo, App-Icon und Schriften werden erst nach einer Bestätigung gelöscht. Auch das Zurücksetzen der Farben und das Entfernen ausgefüllter Rechnungspositionen fragen nach. (#176)
+- Löschaktionen sehen überall gleich aus: Mülleimer in Listen, Text mit Mülleimer auf Detailseiten und in Formularen. Gespeicherte Daten heißen „Löschen“, ungespeicherte Zeilen „Entfernen“. (#176)
+- „Termin absagen“, „Zahlung zurücksetzen“, „Verwerfen“ und weitere Gefahrenaktionen nutzen die Farbe für Löschaktionen. Fehler, Kalenderkonflikte und überfällige Rechnungen leiten ihre Farben daraus ab. (#176)
+- Bestätigungsdialoge stellen eine Frage, nennen Objekt und Folge und setzen den Fokus auf „Abbrechen“. (#176)
+- Anwendungsname, Logo und App-Icon stehen unter Erscheinungsbild kompakt in einem Bereich. Dateien lassen sich weiter auf die Zeile ziehen. (#178)
+
 ## 0.15.0 – 30. Dezember 2026
 
 - Vorlagentexte, Zusatztexte und Rezepttexte lassen sich im Editor formatieren. Die erlaubten Formate stehen in der Konfiguration unter `editor.vorlagen`. (#130)

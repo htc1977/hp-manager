@@ -134,6 +134,7 @@ export function TemplateListPage() {
                       id={item.id}
                       name={item.name}
                       active={item.active}
+                      hideText
                       onChanged={(active) => onActive(item.id, active)}
                       onError={setError}
                     />

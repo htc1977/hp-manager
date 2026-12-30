@@ -543,6 +543,8 @@ export {
   type AnamnesisAuditValue,
   type AnamnesisCreate,
   type AnamnesisDetail,
+  type AnamnesisLink,
+  type AnamnesisResend,
   type AnamnesisField,
   type AnamnesisFieldType,
   type AnamnesisFillStatus,

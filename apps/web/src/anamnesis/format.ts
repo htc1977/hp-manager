@@ -16,6 +16,14 @@ export function anamnesisAuditLines(
 ): string[] {
   if (!event.before && event.after) {
     if (event.after.versionAt) return ['Version angelegt'];
+    if (typeof event.after.linkRecipient === 'string') {
+      const until = event.after.linkExpiresAt;
+      return [
+        `Link erneut an ${event.after.linkRecipient} gesendet${
+          typeof until === 'string' ? `, gültig bis ${formatGermanTimestamp(until)}` : ''
+        }`,
+      ];
+    }
     return [event.after.templateName ? 'Anamnese angelegt' : 'Vorlage angelegt'];
   }
   const labels = { ...fixedLabels };

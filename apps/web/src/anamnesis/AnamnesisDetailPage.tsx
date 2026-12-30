@@ -7,6 +7,7 @@ import { patientTabPath } from '../patients/tabs';
 import { formatGermanDate, formatGermanTimestamp } from '../patients/format';
 import { AnamnesisAnswersView } from './AnamnesisAnswers';
 import { AnamnesisForm } from './AnamnesisForm';
+import { AnamnesisStatus } from './AnamnesisStatus';
 import { AnamnesisVersions } from './AnamnesisVersions';
 import { anamnesisAuditLines } from './format';
 
@@ -92,36 +93,43 @@ export function AnamnesisDetailPage() {
         </div>
       ) : null}
       {anamnesis && !editing ? (
-        <>
-          <AnamnesisAnswersView fields={anamnesis.fields} answers={anamnesis.answers} />
-          {anamnesis.portal ? (
-            <AnamnesisVersions anamnesis={anamnesis} />
-          ) : (
-            <div className="form-actions">
-              <button type="button" className="button" onClick={() => setEditing(true)}>
-                Bearbeiten
-              </button>
+        <div className="sections">
+          <AnamnesisStatus key={anamnesis.id} anamnesis={anamnesis} onChanged={setAnamnesis} />
+          <section className="panel stack">
+            <div className="panel-head">
+              <h2>Antworten</h2>
+              {anamnesis.portal ? null : (
+                <button type="button" className="button" onClick={() => setEditing(true)}>
+                  Bearbeiten
+                </button>
+              )}
             </div>
-          )}
-          <h2>Änderungen</h2>
-          {anamnesis.audit.length === 0 ? (
-            <p className="muted">Noch keine Änderungen.</p>
-          ) : (
-            <ul className="audit">
-              {anamnesis.audit.map((event) => (
-                <li key={event.id}>
-                  <p>
-                    <strong>{event.actor}</strong>
-                    <span className="muted"> · {formatGermanTimestamp(event.at)}</span>
-                  </p>
-                  {anamnesisAuditLines(event, anamnesis.fields).map((line, index) => (
-                    <p key={`${event.id}-${index}`}>{line}</p>
-                  ))}
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
+            <AnamnesisAnswersView fields={anamnesis.fields} answers={anamnesis.answers} />
+          </section>
+          {anamnesis.portal ? (
+            <AnamnesisVersions key={anamnesis.versions.length} anamnesis={anamnesis} />
+          ) : null}
+          <section className="panel stack">
+            <h2>Änderungen</h2>
+            {anamnesis.audit.length === 0 ? (
+              <p className="muted">Noch keine Änderungen.</p>
+            ) : (
+              <ul className="audit">
+                {anamnesis.audit.map((event) => (
+                  <li key={event.id}>
+                    <p>
+                      <strong>{event.actor}</strong>
+                      <span className="muted"> · {formatGermanTimestamp(event.at)}</span>
+                    </p>
+                    {anamnesisAuditLines(event, anamnesis.fields).map((line, index) => (
+                      <p key={`${event.id}-${index}`}>{line}</p>
+                    ))}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
       ) : null}
     </section>
   );

@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.39 (Stand: 30. Dezember 2026)
+SPEC Version: 0.40 (Stand: 30. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -141,6 +141,8 @@ Vorlage:
 - Aktiv oder inaktiv. Eine neue Vorlage ist aktiv. Der Schieberegler speichert sofort.
 - Mindestens ein Feld, höchstens 40. Die Reihenfolge ist die Reihenfolge im Bogen.
 
+Im Editor der Vorlage lässt sich jedes Feld einzeln ein- und ausklappen. Gespeicherte Felder sind zunächst eingeklappt, ein neues Feld ist aufgeklappt. Die Kopfzeile zeigt Nummer, Beschriftung, Feldtyp und die Pflichtangabe. Verschieben und Entfernen haben eine Beschriftung oder einen Tooltip und eine Klickfläche von mindestens 36 × 36 Pixeln. „Speichern“ läuft am unteren Rand mit. Enthält ein eingeklapptes Feld beim Speichern eine fehlende oder ungültige Angabe, klappt es auf.
+
 Ein Feld hat eine Beschriftung von 1 bis 200 Zeichen. Innerhalb der Vorlage ist die Beschriftung eindeutig, ohne Groß- und Kleinschreibung. Der Feldtyp ist Text, Auswahl, Datum oder Mehrfachauswahl. Ein Feld kann Pflicht sein.
 
 - Text: bis 10 000 Zeichen. Eine leere optionale Antwort bleibt leer.
@@ -161,7 +163,9 @@ Pflicht beim Ausfüllen und beim Ändern:
 
 Die Patientenseite zeigt alle Anamnesen dieses Patienten, neueste zuerst: Datum absteigend, am selben Tag die höhere Id zuerst. Die Zeile zeigt Datum, Vorlagenname, Status und einen Auszug der ersten gefüllten Textantwort. Der Status ist „in der Praxis ausgefüllt“, „offen“, „begonnen“ oder „beendet am“ mit dem Tag der letzten abgeschlossenen Version. Bei offenen und begonnenen Bögen stehen das Datum der Zuweisung und das Ablaufdatum des Portal-Links.
 
-Anlegen und Ändern einer Vorlage, der Aktiv-Schalter, Anlegen und Ändern einer ausgefüllten Anamnese, die Zuweisung an einen Patienten und „Anamnese beendet“ schreiben ein AuditEvent mit Akteur, Zeitpunkt und dem Stand davor und danach. Eine unveränderte Speicherung schreibt keins. Das sofortige Speichern einzelner Antworten im Portal schreibt keins. Jeder angemeldete Mitarbeiter darf Anamnesen anlegen, ändern und zuweisen. Vorlagen pflegt nur die Rolle Administrator.
+Die Detailseite einer Anamnese zeigt denselben Status als Kennzeichnung. Kurze Antworten stehen in zwei Spalten, lange oder mehrzeilige über die volle Breite, auf schmalen Displays in einer Spalte. Bei einem zugewiesenen Bogen nennt sie den Stand des Portal-Links: gültig bis, eingelöst am oder abgelaufen am. Maßgeblich ist der jüngste gültige, sonst der zuletzt versendete Link dieses Patienten.
+
+Anlegen und Ändern einer Vorlage, der Aktiv-Schalter, Anlegen und Ändern einer ausgefüllten Anamnese, die Zuweisung an einen Patienten, das erneute Senden des Links und „Anamnese beendet“ schreiben ein AuditEvent mit Akteur, Zeitpunkt und dem Stand davor und danach. Eine unveränderte Speicherung schreibt keins. Das sofortige Speichern einzelner Antworten im Portal schreibt keins. Jeder angemeldete Mitarbeiter darf Anamnesen anlegen, ändern und zuweisen. Vorlagen pflegt nur die Rolle Administrator.
 
 **Zuweisung an den Patienten**
 
@@ -169,9 +173,11 @@ Ein angemeldeter Mitarbeiter weist eine aktive Vorlage einem Patienten zu. Dabei
 
 Die E-Mail des Patienten muss gültig sein. Fehlt sie oder ist sie ungültig, wird die Zuweisung abgelehnt. Es entsteht keine Anamnese und es geht keine Mail hinaus.
 
-Ist die Adresse gültig, geht eine E-Mail mit einem persönlichen Link zur Portal-Anmeldung hinaus. Der Link gilt sieben Tage und nur einmal. Die Mail sagt, dass der Link nur einmal gilt und der Patient den Bogen später über die Anmeldung mit seiner E-Mail-Adresse wieder öffnet, sobald der Zugang eingerichtet ist. Er meldet genau diesen Patienten an. Die Sitzung ist von der Mitarbeiter-Sitzung getrennt und folgt der konfigurierten Gültigkeit. Steht in der Konfiguration eine öffentliche Adresse, verwendet der Link diese, sonst die Adresse des Aufrufs.
+Ist die Adresse gültig, geht eine E-Mail mit einem persönlichen Link zur Portal-Anmeldung hinaus. Der Link gilt sieben Tage und nur einmal. Die Mail sagt im Standardtext, dass der Link nur einmal gilt und der Patient den Bogen später über die Anmeldung mit seiner E-Mail-Adresse wieder öffnet, sobald der Zugang eingerichtet ist. Er meldet genau diesen Patienten an. Die Sitzung ist von der Mitarbeiter-Sitzung getrennt und folgt der konfigurierten Gültigkeit. Steht in der Konfiguration eine öffentliche Adresse, verwendet der Link diese, sonst die Adresse des Aufrufs.
 
 Schlägt der Versand fehl, wird die Zuweisung nicht gespeichert. Ist der Versand-Debugmodus an, schreibt die Anwendung die Mail nach `/_debug/` und behandelt sie als zugestellt.
+
+Auf der Detailseite eines zugewiesenen Bogens sendet „Link erneut senden“ dieselbe Mail mit einem neuen Link. Vorher fragt die Anwendung nach und nennt die Empfängeradresse. Hat sich die Adresse seit der Rückfrage geändert, wird nichts versendet. Es gelten dieselben Regeln für Rechte, E-Mail-Adresse, Gültigkeit, Löschvormerkung und Debugmodus wie bei der Zuweisung. Antworten und Versionen bleiben unverändert. Bisherige Links des Patienten behalten ihre Gültigkeit. Schlägt der Versand fehl, entsteht kein neuer Link. Gespeichert wird nur der Hash des Links; kopieren lässt er sich in der Oberfläche nicht.
 
 **Ausfüllen im Portal**
 
@@ -476,6 +482,8 @@ Der Administrator führt die Verarbeiter. Pflicht sind ein Name von 1 bis 200 Ze
 
 Wie in OIM: Versand-Debugmodus fängt Mails ab und schreibt nach `/_debug/`. Abgelegt werden der Textteil und der HTML-Teil. Zusätzlich Test-Patienten und Test-Logins möglich.
 
+Die Seite Versand-Debugmodus erklärt, dass abgefangene Mails die Empfänger nicht erreichen, als Text- und HTML-Datei unter `/_debug/` auf dem Server liegen und in der Anwendung als versendet gelten. Sie nennt die Ausnahmen, die weiter über SMTP zugestellt werden: Passwort zurücksetzen und die SMTP-Testmail. Die SMTP-Seite nennt bei „Testmail senden“ die Zieladresse und weist darauf hin, dass der gespeicherte Stand getestet wird. Ziel ist die gespeicherte Absenderadresse, ohne sie der gespeicherte Benutzer.
+
 Jede ausgehende Mail nutzt dieselbe HTML-Vorlage: Kopf mit Praxis-Logo als eingebettetes PNG, sonst dem Praxisnamen, einspaltiger Inhalt, Schaltfläche für die Hauptaktion, Codes groß mit Gültigkeit, bei Rechnung und Zahlungserinnerung eine kurze Übersicht, Fuß mit Gruß und den gepflegten Praxisdaten. Der Textteil bleibt vollständig. Ohne Logo bleibt die Mail lesbar.
 
 ### 3.9 Vorlagen und Rezepte
@@ -746,6 +754,11 @@ Leere Listen zeigen anstelle eines leeren Tabellenkopfs einen einheitlichen Leer
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.40 – 30. Dezember 2026
+
+- Felder im Anamnese-Editor sind einklappbar, „Speichern“ läuft mit. Die Detailseite zeigt Status, Link-Gültigkeit und kurze Antworten in zwei Spalten. Der Link eines zugewiesenen Bogens lässt sich nach Rückfrage mit Empfängeradresse erneut senden.
+- Die Seiten Versand-Debugmodus und SMTP erklären ihre Wirkung und das Ziel der Testmail.
 
 ### 0.39 – 30. Dezember 2026
 

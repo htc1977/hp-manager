@@ -7,12 +7,15 @@ export function TemplateActiveSwitch({
   id,
   name,
   active,
+  hideText = false,
   onChanged,
   onError,
 }: {
   id: number;
   name: string;
   active: boolean;
+  /** In Listen genügt die Spaltenüberschrift. */
+  hideText?: boolean;
   onChanged: (active: boolean) => void;
   onError: (message: string) => void;
 }) {
@@ -55,7 +58,7 @@ export function TemplateActiveSwitch({
         label={checked ? `${name} deaktivieren` : `${name} aktivieren`}
         onChange={onChange}
       />
-      <span aria-hidden="true">Aktiv</span>
+      {hideText ? null : <span aria-hidden="true">Aktiv</span>}
     </div>
   );
 }

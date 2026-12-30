@@ -168,6 +168,9 @@ describe('Anamnese im Portal', { concurrency: 1 }, () => {
       await fetch(`${base}/api/anamneses/${anamnesis.id}`, { headers: { cookie: pair(cookie) } })
     ).json()) as AnamnesisDetail;
     assert.equal(beforeFinish.versions.length, 0);
+    assert.equal(beforeFinish.fillStatus, 'started');
+    assert.equal(beforeFinish.link?.state, 'used');
+    assert.equal(beforeFinish.link?.recipient, 'nora.portal@praxis.test');
     const indicators = async () =>
       (
         (await (
@@ -193,6 +196,7 @@ describe('Anamnese im Portal', { concurrency: 1 }, () => {
       await fetch(`${base}/api/anamneses/${anamnesis.id}`, { headers: { cookie: pair(cookie) } })
     ).json()) as AnamnesisDetail;
     assert.equal(firstVersion.versions.length, 1);
+    assert.equal(firstVersion.fillStatus, 'completed');
     assert.equal((await indicators()).openAnamneses, 0);
     assert.equal(firstVersion.versions[0]?.answers.f1, 'Druck im Kopf');
     assert.equal(firstVersion.answers.f2, 'schlecht');
@@ -224,6 +228,85 @@ describe('Anamnese im Portal', { concurrency: 1 }, () => {
     assert.equal(compared.versions[0]?.answers.f1, 'Druck lässt nach');
     assert.equal(compared.versions[1]?.answers.f1, 'Druck im Kopf');
     assert.notEqual(compared.versions[0]?.at, compared.versions[1]?.at);
+  });
+
+  it('sendet einen neuen Link nur an die bestätigte Adresse', async () => {
+    const cookie = await adminCookie();
+    const template = await createTemplate(cookie, 'Erneut');
+    const email = 'erneut@praxis.test';
+    const patient = await createPatient(cookie, 'Eva Neu', email);
+    const assigned = await send(
+      `/api/patients/${patient.id}/anamneses/assign`,
+      cookie,
+      'POST',
+      { templateId: template.id },
+      base,
+    );
+    const { id } = (await assigned.json()) as AnamnesisRecord;
+    const detail = async () =>
+      (await (await send(`/api/anamneses/${id}`, cookie, 'GET')).json()) as AnamnesisDetail;
+    const resend = (recipient: string, target = id) =>
+      send(`/api/anamneses/${target}/resend`, cookie, 'POST', { recipient }, base);
+    const tokens = () => prisma.portalLoginToken.count({ where: { patientId: patient.id } });
+
+    const fresh = await detail();
+    assert.equal(fresh.fillStatus, 'open');
+    assert.equal(fresh.link?.state, 'valid');
+    assert.equal(fresh.link?.resendable, true);
+
+    await prisma.portalLoginToken.updateMany({
+      where: { patientId: patient.id },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    assert.equal((await detail()).link?.state, 'expired');
+
+    sink.messages.length = 0;
+    assert.equal((await resend('andere@praxis.test')).status, 422);
+    assert.equal(sink.messages.length, 0);
+    assert.equal(await tokens(), 1);
+
+    const sent = await resend(email);
+    assert.equal(sent.status, 200);
+    const next = (await sent.json()) as AnamnesisDetail;
+    assert.equal(next.link?.state, 'valid');
+    assert.equal(next.audit[0]?.after?.linkRecipient, email);
+    assert.deepEqual(next.answers, fresh.answers);
+    assert.equal(sink.messages.length, 1);
+    assert.equal(
+      (await post('/api/portal/login', { token: tokenFrom(sink.messages[0] ?? '') })).status,
+      200,
+    );
+
+    const smtp = await prisma.smtpSettings.findUniqueOrThrow({ where: { singleton: 1 } });
+    await prisma.smtpSettings.delete({ where: { singleton: 1 } });
+    try {
+      assert.equal((await resend(email)).status, 422);
+      assert.equal(await tokens(), 2);
+      assert.equal((await detail()).audit.length, next.audit.length);
+    } finally {
+      await prisma.smtpSettings.create({ data: smtp });
+    }
+
+    const own = await send(`/api/patients/${patient.id}/anamneses`, cookie, 'POST', {
+      templateId: template.id,
+      date: '2026-01-10',
+      answers: { f1: 'Text', f2: 'gut' },
+    });
+    assert.equal(own.status, 201);
+    const ownId = ((await own.json()) as AnamnesisRecord).id;
+    const ownDetail = (await (
+      await send(`/api/anamneses/${ownId}`, cookie, 'GET')
+    ).json()) as AnamnesisDetail;
+    assert.equal(ownDetail.fillStatus, 'practice');
+    assert.equal(ownDetail.link, null);
+    assert.equal((await resend(email, ownId)).status, 422);
+
+    await prisma.patient.update({
+      where: { id: patient.id },
+      data: { deletionRequestedAt: new Date() },
+    });
+    assert.equal((await detail()).link?.resendable, false);
+    assert.equal((await resend(email)).status, 422);
   });
 
   it('weist ohne gültige E-Mail nichts zu und versendet keine Mail', async () => {

@@ -4302,3 +4302,104 @@ table.data.ruled tbody tr:last-child > td {
     white-space: normal;
   }
 }
+
+/* Zwei Spalten für Angaben und kurze Antworten, auf schmalen Displays eine. */
+.facts.columns.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.facts.columns.two dt {
+  overflow-wrap: anywhere;
+}
+
+.modal-confirm .muted {
+  overflow-wrap: anywhere;
+}
+
+/* Einklappbare Felder mit ausreichend großer Klickfläche. */
+.field-card.collapsible {
+  padding: var(--space-2) var(--space-3);
+}
+
+.field-card.collapsible > .field-card-head {
+  flex-wrap: wrap;
+}
+
+.field-card-toggle {
+  display: flex;
+  flex: 1 1 14rem;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--control-height);
+  padding: var(--space-1);
+  border: 0;
+  border-radius: 0.35rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.field-card-toggle > svg {
+  flex: none;
+}
+
+.field-card-toggle[aria-expanded='true'] > svg {
+  transform: rotate(90deg);
+}
+
+.field-card-toggle:hover {
+  background: color-mix(in srgb, var(--color-text) 5%, transparent);
+}
+
+.field-card-toggle:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.field-card-toggle .field-help {
+  margin: 0;
+}
+
+.field-card.collapsible .field-card-actions {
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+.field-card.collapsible .icon-action {
+  gap: var(--space-1);
+  width: auto;
+  min-width: var(--control-height);
+  height: var(--control-height);
+  padding: 0 var(--space-2);
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+.field-card-body {
+  padding: var(--space-3) var(--space-1) var(--space-2);
+}
+
+.field-card-body[hidden] {
+  display: none;
+}
+
+.stack > .sticky-actions > .form-actions {
+  flex: 1 1 auto;
+}
+
+@media (max-width: 900px) {
+  .field-card.collapsible .icon-action > span {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .facts.columns.two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

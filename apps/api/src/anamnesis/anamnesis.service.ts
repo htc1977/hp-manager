@@ -11,6 +11,7 @@ import {
   type AnamnesisAuditValue,
   type AnamnesisDetail,
   type AnamnesisField,
+  type AnamnesisLink,
   type AnamnesisListItem,
   type AnamnesisRecord,
   type AnamnesisTemplateDetail,
@@ -256,11 +257,13 @@ export class AnamnesisService {
         where: { anamnesisId: id },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       });
-      const fields = parseStoredFields(row.fields);
+      const record = toRecord(row);
       return {
-        ...toRecord(row),
+        ...record,
         audit: audit.map(toAuditChange),
-        versions: versions.map((version) => toVersion(fields, version)),
+        versions: versions.map((version) => toVersion(record.fields, version)),
+        fillStatus: fillStatusOf(row.portal, record.answers, versions[0]?.createdAt ?? null),
+        link: row.portal ? await this.linkOf(row.patientId) : null,
       };
     });
   }
@@ -348,6 +351,114 @@ export class AnamnesisService {
       }
       return toRecord(prepared.row);
     });
+  }
+
+  /** Neuer Link für einen zugewiesenen Bogen. Bisherige Links des Patienten bleiben gültig. */
+  async resend(
+    id: number,
+    recipient: string,
+    pageBase: string,
+    actor: string,
+  ): Promise<AnamnesisDetail> {
+    if (!portalPageBase(pageBase)) {
+      throw new UnprocessableEntityException('Der Portal-Link konnte nicht gebildet werden.');
+    }
+    await withDatabase(async () => {
+      const prepared = await this.prisma.$transaction(async (tx) => {
+        const row = await tx.anamnesis.findUnique({ where: { id }, include: { patient: true } });
+        if (!row) throw new NotFoundException('Anamnese nicht gefunden.');
+        if (!row.portal) {
+          throw new UnprocessableEntityException(
+            'Nur ein zugewiesener Bogen hat einen Link zum Ausfüllen.',
+          );
+        }
+        assertPatientOpen(row.patient);
+        if (!usablePatientEmail(row.patient.email)) {
+          throw new UnprocessableEntityException(PORTAL_MAIL_MISSING);
+        }
+        const email = row.patient.email.trim();
+        if (email !== recipient.trim()) {
+          throw new UnprocessableEntityException(
+            'Die E-Mail-Adresse des Patienten hat sich geändert. Es wurde keine E-Mail versendet. Bitte die Seite neu laden.',
+          );
+        }
+        const now = new Date();
+        const issued = newResetToken();
+        const token = await tx.portalLoginToken.create({
+          data: {
+            patientId: row.patientId,
+            tokenHash: issued.tokenHash,
+            expiresAt: portalLoginExpiresAt(now),
+            createdAt: now,
+          },
+        });
+        return {
+          token,
+          plain: issued.token,
+          email,
+          patientName: row.patient.name,
+          templateName: row.templateName,
+        };
+      });
+      const url = `${pageBase}/portal/anmelden?token=${encodeURIComponent(prepared.plain)}`;
+      const message = portalInviteMail({
+        patientName: prepared.patientName,
+        templateName: prepared.templateName,
+        url,
+      });
+      try {
+        await this.mail.sendPortalInvite({ to: prepared.email, ...message });
+      } catch (error) {
+        await this.prisma.portalLoginToken
+          .deleteMany({ where: { id: prepared.token.id } })
+          .catch(() => undefined);
+        const name = error instanceof Error ? error.name : 'Versand';
+        this.logger.error(`Erneuter Portal-Link an ${prepared.email} fehlgeschlagen (${name}).`);
+        throw new UnprocessableEntityException(
+          'Die E-Mail konnte nicht versendet werden. Es ist kein neuer Link entstanden.',
+        );
+      }
+      await this.prisma.auditEvent.create({
+        data: {
+          actor,
+          at: new Date(),
+          entityType: ANAMNESIS_ENTITY,
+          entityId: String(id),
+          before: Prisma.JsonNull,
+          after: {
+            linkRecipient: prepared.email,
+            linkExpiresAt: prepared.token.expiresAt.toISOString(),
+          },
+        },
+      });
+    });
+    return this.detail(id);
+  }
+
+  private async linkOf(patientId: number): Promise<AnamnesisLink> {
+    const now = new Date();
+    const [patient, valid, latest] = await Promise.all([
+      this.prisma.patient.findUniqueOrThrow({
+        where: { id: patientId },
+        select: { email: true, deletionRequestedAt: true },
+      }),
+      this.prisma.portalLoginToken.findFirst({
+        where: { patientId, usedAt: null, expiresAt: { gt: now } },
+        orderBy: [{ expiresAt: 'desc' }, { id: 'desc' }],
+      }),
+      this.prisma.portalLoginToken.findFirst({
+        where: { patientId },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      }),
+    ]);
+    const target = {
+      recipient: usablePatientEmail(patient.email) ? patient.email.trim() : null,
+      resendable: patient.deletionRequestedAt === null,
+    };
+    if (valid) return { ...target, state: 'valid', at: valid.expiresAt.toISOString() };
+    if (!latest) return { ...target, state: 'none', at: null };
+    if (latest.usedAt) return { ...target, state: 'used', at: latest.usedAt.toISOString() };
+    return { ...target, state: 'expired', at: latest.expiresAt.toISOString() };
   }
 
   listPortal(patientId: number): Promise<PortalAnamnesisItem[]> {

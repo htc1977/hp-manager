@@ -2,6 +2,18 @@
 
 Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist 1.0.0.
 
+## 0.12.0 – 30. Dezember 2026
+
+- Pflichtfelder tragen ein `*`. Fehlende oder ungültige Angaben erscheinen beim Absenden gleichzeitig und auf Deutsch direkt am Feld. (#157)
+- Die Anrede ist eine Auswahl mit freier Eingabe. Gespeicherte Anreden bleiben erhalten. Straße und Hausnummer sowie PLZ und Ort stehen jeweils in einer Zeile. (#157)
+- Eingabefelder einer Zeile bleiben auf gleicher Höhe. Titel und Ort schließen im Terminformular bündig ab. (#157)
+- Preise stehen mit Komma und „€“ bzw. „€/Std.“, Dauern mit „Min.“ und Fristen mit „Tage“. Briefpapier-Maße nennen ihre zulässige Spanne, die Aufbewahrungsfrist ihre Entsprechung in Jahren. (#157)
+- Suche, Filter, Sortierung und Seite der Patienten-, Sitzungs- und Rechnungsliste stehen in der Adresse und bleiben nach „Zurück“ und Neuladen erhalten. (#158)
+- Diese Listen lassen sich über den gesamten Bestand sortieren, in der Kartenansicht über ein Auswahlfeld. Ein Klick auf die Zeile öffnet den Eintrag. Bei einem Treffer steht „1 Patient“. (#158)
+- Status-Schalter in Listen speichern sofort und bieten danach „Rückgängig“ an. (#158)
+- Sitzungslisten zeigen höchstens zwei Zeilen Inhalt und erklären, wann „Rechnung erstellen“ verfügbar ist. (#158)
+- Aus einer offenen Sitzung lässt sich direkt eine Rechnung erstellen. Abgerechnete Sitzungen verlinken in Listen, Detail und Änderungsverlauf auf ihre Rechnung. (#158)
+
 ## 0.11.0 – 30. Dezember 2026
 
 - Jede Seite hat einen eigenen Titel im Browser-Tab, ohne Patientennamen. (#153)

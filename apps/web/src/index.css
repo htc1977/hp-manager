@@ -820,7 +820,7 @@ fieldset.choice legend {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  height: 8rem;
+  height: 6.5rem;
   margin-bottom: 0.3rem;
   border-bottom: 1px solid var(--color-line);
 }
@@ -2129,7 +2129,7 @@ a.kpi-link {
   white-space: nowrap;
 }
 
-.week-event.compact {
+.week-event {
   container-type: inline-size;
 }
 
@@ -2138,6 +2138,12 @@ a.kpi-link {
 }
 
 @container (max-width: 11rem) {
+  .week-event.open > strong,
+  .week-event.open > span {
+    font-size: 0.75rem;
+    line-height: 1.2;
+  }
+
   .week-event .week-label-wide {
     display: none;
   }

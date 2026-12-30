@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { DocumentTemplateOption, PatientDocumentItem } from '@hp/shared';
 import { ApiError, api } from '../api';
+import { EmptyState } from '../components/empty-state';
 import { PdfPreview } from '../documents/PdfPreview';
 import { DocumentRows } from './DocumentRows';
 import { FieldLabel, ValidatedForm } from '../components/validated-form';
@@ -131,7 +132,11 @@ export function PatientPrescriptions({ patientId }: { patientId: number }) {
         onRemoved={(id) => setItems((current) => current?.filter((row) => row.id !== id) ?? null)}
         onError={setError}
       />
-      {items && prescriptions.length === 0 ? <p className="muted">Noch keine Rezepte.</p> : null}
+      {items && prescriptions.length === 0 ? (
+        <EmptyState title="Noch keine Rezepte">
+          Erstellte Rezepte dieses Patienten erscheinen hier als PDF.
+        </EmptyState>
+      ) : null}
     </section>
   );
 }

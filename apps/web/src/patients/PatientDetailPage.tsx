@@ -2,6 +2,7 @@ import { useEffect, useState, type KeyboardEvent } from 'react';
 import type { PatientDetail, PatientWrite } from '@hp/shared';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { ApiError, api } from '../api';
+import { EmptyState } from '../components/empty-state';
 import { toast } from 'sonner';
 import { BackButton } from '../components/back-button';
 import { PatientAppointments } from '../appointments/PatientAppointments';
@@ -211,7 +212,9 @@ function PatientAudit({ events }: { events: PatientDetail['audit'] }) {
   return (
     <>
       {changes.length === 0 ? (
-        <p className="muted">Noch keine fachlichen Änderungen.</p>
+        <EmptyState title="Noch keine fachlichen Änderungen">
+          Änderungen an den Stammdaten dieses Patienten erscheinen hier.
+        </EmptyState>
       ) : (
         <ul className="audit">
           {changes.map((event) => (

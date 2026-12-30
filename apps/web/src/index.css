@@ -32,6 +32,11 @@
   --color-check: #8a5a2a;
   --color-disabled: #e8e5e1;
   --color-on-disabled: #696662;
+  --color-week-off: #e9e4dc;
+  --color-week-line: #bcb5ab;
+  --color-week-half-line: #ded9d2;
+  --color-cancelled-line: #85827e;
+  --color-cancelled-text: #494642;
 }
 
 /* Gemeinsame Abstände und Maße. */
@@ -2324,8 +2329,19 @@ a.kpi-link {
 }
 
 .week-event.cancelled {
-  opacity: 0.55;
+  background: var(--color-card);
+  color: var(--color-cancelled-text);
+  border: 1px dashed var(--color-cancelled-line);
+}
+
+.week-event.cancelled > strong,
+.week-event.cancelled .week-label-wide,
+.week-event.cancelled .week-label-narrow > span:first-child {
   text-decoration: line-through;
+}
+
+.week-event.cancelled .week-label-time {
+  opacity: 1;
 }
 
 .week-calendar {
@@ -2363,6 +2379,11 @@ a.kpi-link {
   margin: 0 0 0.35rem;
 }
 
+.week-caption.is-day {
+  color: var(--color-text);
+  font-weight: 650;
+}
+
 .week-days {
   display: none;
   flex-wrap: wrap;
@@ -2386,7 +2407,7 @@ a.kpi-link {
 
 .week-scroll {
   overflow-x: auto;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-week-line);
   border-radius: 0.5rem;
   background: var(--color-card);
 }
@@ -2407,12 +2428,16 @@ a.kpi-link {
   min-width: 0;
 }
 
+.week-col {
+  border-left: 1px solid var(--color-week-line);
+}
+
 .week-head {
   height: 2.1rem;
   padding: 0.4rem 0.35rem;
   font-size: 0.8rem;
   font-weight: 650;
-  border-bottom: 1px solid var(--color-line);
+  border-bottom: 1px solid var(--color-week-line);
   background: color-mix(in srgb, var(--color-paper) 70%, var(--color-card));
 }
 
@@ -2422,7 +2447,7 @@ a.kpi-link {
   text-align: right;
   font-size: 0.72rem;
   color: var(--color-muted);
-  border-bottom: 1px solid var(--color-line);
+  border-bottom: 1px solid var(--color-week-line);
 }
 
 .week-body {
@@ -2433,10 +2458,15 @@ a.kpi-link {
   display: block;
   width: 100%;
   border: 0;
-  border-bottom: 1px solid #f3ece3;
+  border-bottom: 1px solid var(--color-week-line);
   background: transparent;
   padding: 0;
   cursor: pointer;
+}
+
+/* Halbe Stunden treten hinter dem Stundenraster zurück. */
+.week-slot.half {
+  border-bottom: 1px dotted var(--color-week-half-line);
 }
 
 .week-slot:hover,
@@ -2501,7 +2531,11 @@ a.kpi-link {
 
 .week-col.closed,
 .week-slot.muted {
-  background: #efeae3;
+  background: var(--color-week-off);
+}
+
+.week-slot.muted.half {
+  border-bottom-color: color-mix(in srgb, var(--color-week-line) 50%, var(--color-week-off));
 }
 
 .week-legend {
@@ -3937,4 +3971,81 @@ tr.link-row > td.row-control {
   .form-actions > .hinted-action > .field-help {
     text-align: right;
   }
+}
+
+/* Leerzustand anstelle einer leeren Liste. */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-8) var(--panel-pad);
+  border: 1px solid var(--color-line);
+  border-radius: 0.5rem;
+  background: var(--color-card);
+  text-align: center;
+}
+
+.panel .empty-state {
+  padding: var(--space-5) var(--space-4);
+  border-style: dashed;
+  border-color: var(--color-input-line);
+}
+
+.empty-state-icon {
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--color-muted);
+}
+
+.empty-state-title {
+  margin: 0;
+  font-weight: 650;
+}
+
+.empty-state-text {
+  max-width: 34rem;
+  margin: 0;
+}
+
+.empty-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.nav-badge {
+  flex: none;
+  min-width: 1.35rem;
+  margin-left: auto;
+  padding: 0 var(--space-1);
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: #fff;
+  font-size: 0.75rem;
+  line-height: 1.35rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.nav-badge.is-collapsed {
+  position: absolute;
+  top: 0;
+  right: var(--space-1);
+  margin: 0;
+  font-size: 0.7rem;
+  line-height: 1.1rem;
+  min-width: 1.1rem;
+}
+
+/* Deutlich getrennte Zeilen mit Luft am unteren Rand. */
+table.data.ruled :is(th, td) {
+  border-bottom-color: var(--color-week-line);
+}
+
+table.data.ruled tbody tr:last-child > td {
+  border-bottom: 0;
+  padding-bottom: var(--space-5);
 }

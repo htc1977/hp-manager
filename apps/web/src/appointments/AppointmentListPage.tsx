@@ -6,6 +6,8 @@ import {
 } from '@hp/shared';
 import { Link, useNavigate } from 'react-router';
 import { ApiError, api } from '../api';
+import { EmptyState } from '../components/empty-state';
+import { ListLoading } from '../components/list-controls';
 import { isCompleteDate, isOrderedRange } from '../date-filter';
 import { PatientFilter, type PatientChoice } from '../sessions/PatientFilter';
 import { AppointmentWeekCalendar } from './AppointmentWeekCalendar';
@@ -72,6 +74,17 @@ export function AppointmentListPage() {
   const pageSize = data?.pageSize ?? 30;
   const pages = Math.max(1, Math.ceil(total / pageSize));
 
+  const filtered = Boolean(from || to || patient) || status !== 'all';
+  const empty = view === 'list' && !error && data?.items.length === 0;
+
+  function resetFilters() {
+    setFrom('');
+    setTo('');
+    setStatus('all');
+    setPatient(null);
+    setPage(1);
+  }
+
   return (
     <section className="page calendar-page">
       <header className="page-head">
@@ -87,9 +100,11 @@ export function AppointmentListPage() {
             </p>
           )}
         </div>
-        <Link className="button" to="/termine/neu">
-          Termin anlegen
-        </Link>
+        {empty && !filtered ? null : (
+          <Link className="button" to="/termine/neu">
+            Termin anlegen
+          </Link>
+        )}
       </header>
       {error ? <p className="banner error">{error}</p> : null}
       <div className="toolbar calendar-views" role="tablist" aria-label="Ansicht">
@@ -170,9 +185,35 @@ export function AppointmentListPage() {
               </select>
             </label>
           </div>
-          {error && !data ? null : (
+          {loading && !data ? <ListLoading>Termine werden geladen …</ListLoading> : null}
+          {empty && filtered ? (
+            <EmptyState
+              title="Keine Termine in dieser Auswahl"
+              actions={
+                <button type="button" className="button ghost" onClick={resetFilters}>
+                  Filter zurücksetzen
+                </button>
+              }
+            >
+              Zu den gewählten Filtern gibt es keine Termine.
+            </EmptyState>
+          ) : null}
+          {empty && !filtered ? (
+            <EmptyState
+              title="Keine Termine ab heute"
+              actions={
+                <Link className="button" to="/termine/neu">
+                  Termin anlegen
+                </Link>
+              }
+            >
+              Die Liste zeigt Termine ab dem heutigen Tag. Frühere Termine erscheinen über den
+              Filter „Von“.
+            </EmptyState>
+          ) : null}
+          {data && data.items.length > 0 ? (
             <div className="table-wrap">
-              <table className="data">
+              <table className="data ruled">
                 <thead>
                   <tr>
                     <th>Zeit</th>
@@ -193,21 +234,14 @@ export function AppointmentListPage() {
                       <td>{item.title}</td>
                       <td>
                         <StatusPill status={item.status} />
-                        {item.openTask ? <span className="muted"> · Aufgabe</span> : null}
+                        {item.openTask ? <span className="muted"> · Konflikt</span> : null}
                       </td>
                     </tr>
                   ))}
-                  {!loading && !error && data?.items.length === 0 ? (
-                    <tr>
-                      <td colSpan={4} className="muted">
-                        Keine Termine.
-                      </td>
-                    </tr>
-                  ) : null}
                 </tbody>
               </table>
             </div>
-          )}
+          ) : null}
           {total > pageSize ? (
             <div className="pager">
               <button

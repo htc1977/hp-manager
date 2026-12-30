@@ -2,6 +2,8 @@ import { contrastRatio, readableTextColor, type BrandingColors } from '@hp/share
 
 export const TEXT_CONTRAST = 4.5;
 export const UI_CONTRAST = 3;
+/** Rasterlinien im Kalender: erkennbar, aber zurückhaltend. */
+export const GRID_CONTRAST = 1.6;
 
 function channels(hex: string): number[] {
   return [1, 3, 5].map((offset) => Number.parseInt(hex.slice(offset, offset + 2), 16));
@@ -75,7 +77,15 @@ export function deriveContrastColors(colors: BrandingColors) {
   const disabled = mixHex(colors.ink, colors.card, 0.1);
   const switchOff = switchTrack(mixHex(text, colors.card, 0.4), text, surfaces);
   const switchOn = switchTrack('#2f6b4f', '#2f6b4f', surfaces);
+  const weekOff = mixHex(text, mixHex(colors.line, colors.card, 0.5), 0.04);
+  const weekSurfaces = [colors.card, weekOff];
+  const weekLine = ensureContrast(colors.line, text, weekSurfaces, GRID_CONTRAST);
   return {
+    weekOff,
+    weekLine,
+    weekHalfLine: mixHex(weekLine, colors.card, 0.5),
+    cancelledLine: ensureContrast(mixHex(text, colors.card, 0.5), text, weekSurfaces, UI_CONTRAST),
+    cancelledText: softened(text, colors.card, 0.8, TEXT_CONTRAST),
     text,
     muted: ensureContrast(mixHex(colors.ink, colors.paper, 0.72), text, surfaces, TEXT_CONTRAST),
     placeholder: softened(onInput, colors.input, 0.5, TEXT_CONTRAST),

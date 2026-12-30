@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { DEFAULT_BRANDING_COLORS, contrastRatio, type BrandingColors } from '@hp/shared';
 import { BRANDING_CACHE_KEY, readCachedColors, writeCachedColors } from './branding-cache';
-import { TEXT_CONTRAST, UI_CONTRAST, deriveContrastColors } from './contrast';
+import { GRID_CONTRAST, TEXT_CONTRAST, UI_CONTRAST, deriveContrastColors } from './contrast';
 
 const palettes: Record<string, BrandingColors> = {
   Standard: DEFAULT_BRANDING_COLORS,
@@ -44,6 +44,17 @@ describe('Abgeleitete Kontrastfarben', () => {
         }
         atLeast(derived.switchOff, surface, UI_CONTRAST);
         atLeast(derived.switchOn, surface, UI_CONTRAST);
+      }
+    });
+  }
+
+  for (const [name, colors] of Object.entries(palettes)) {
+    it(`halten Kalenderraster und abgesagte Termine erkennbar: ${name}`, () => {
+      const derived = deriveContrastColors(colors);
+      assert.ok(contrastRatio(derived.cancelledText, colors.card) >= TEXT_CONTRAST);
+      for (const surface of [colors.card, derived.weekOff]) {
+        assert.ok(contrastRatio(derived.weekLine, surface) >= GRID_CONTRAST, surface);
+        assert.ok(contrastRatio(derived.cancelledLine, surface) >= UI_CONTRAST, surface);
       }
     });
   }

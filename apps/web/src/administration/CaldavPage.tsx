@@ -9,6 +9,7 @@ import {
 } from '@hp/shared';
 import { toast } from 'sonner';
 import { ApiError, api } from '../api';
+import { publishTasksChanged } from '../appointments/task-count';
 import { useSavedBaseline } from '../components/unsaved-changes';
 import { SwitchField } from '../components/switch';
 import { formatBerlinDateTime } from '../appointments/format';
@@ -128,6 +129,7 @@ export function CaldavPage() {
     setError(null);
     try {
       const result = await api<SyncRunView>('/api/admin/caldav/job/run', { method: 'POST' });
+      publishTasksChanged();
       toast.success(`Abgleich: ${syncRunStatusLabel(result.status)}.`);
       setReloadKey((value) => value + 1);
     } catch (caught: unknown) {

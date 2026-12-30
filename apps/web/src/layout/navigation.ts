@@ -31,7 +31,7 @@ export const PAGE_TITLES: Record<string, string> = {
   '/termine': 'Termine',
   '/termine/neu': 'Neuer Termin',
   '/termine/:id': 'Termin',
-  '/aufgaben': 'Aufgaben',
+  '/aufgaben': 'Kalenderkonflikte',
   '/datenschutz': 'Datenschutz',
   '/rechnungen': 'Rechnungen',
   '/rechnungen/neu': 'Rechnung erstellen',

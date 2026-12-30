@@ -6,9 +6,17 @@ import {
 } from '@hp/shared';
 import { Link } from 'react-router';
 import { ApiError, api } from '../api';
+import { EmptyState } from '../components/empty-state';
 import { formatAppointmentRange, formatBerlinDateTime } from './format';
+import { publishTasksChanged } from './task-count';
 
-export function TaskList({ limit }: { limit?: number }) {
+export function TaskList({
+  limit,
+  onCount,
+}: {
+  limit?: number;
+  onCount?: (count: number) => void;
+}) {
   const [data, setData] = useState<AppointmentTaskListResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -22,18 +30,24 @@ export function TaskList({ limit }: { limit?: number }) {
     api<AppointmentTaskListResponse>('/api/appointment-tasks?status=open', {
       signal: controller.signal,
     })
-      .then(setData)
+      .then((result) => {
+        setData(result);
+        onCount?.(result.total);
+        publishTasksChanged(result.total);
+      })
       .catch((caught: unknown) => {
         if (caught instanceof DOMException && caught.name === 'AbortError') return;
         setError(
-          caught instanceof ApiError ? caught.message : 'Die Aufgaben sind nicht erreichbar.',
+          caught instanceof ApiError
+            ? caught.message
+            : 'Die Kalenderkonflikte sind nicht erreichbar.',
         );
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [reloadKey]);
+  }, [reloadKey, onCount]);
 
   async function decide(task: AppointmentTaskItem, action: string) {
     setBusyId(task.id);
@@ -58,16 +72,26 @@ export function TaskList({ limit }: { limit?: number }) {
   return (
     <div>
       {error ? <p className="banner error">{error}</p> : null}
-      {loading && !data ? <p>Aufgaben werden geladen …</p> : null}
+      {loading && !data ? <p>Kalenderkonflikte werden geladen …</p> : null}
       {!loading && !error && data && items.length === 0 ? (
-        <p className="muted">Keine offenen Aufgaben.</p>
+        <EmptyState
+          title="Keine offenen Kalenderkonflikte"
+          actions={
+            <Link className="button ghost" to="/termine">
+              Zum Kalender
+            </Link>
+          }
+        >
+          Hier erscheinen Einträge, wenn ein Termin im angebundenen externen Kalender verschoben
+          oder gelöscht wurde und eine Entscheidung der Praxis braucht.
+        </EmptyState>
       ) : null}
       {items.length > 0 ? (
         <div className="table-wrap">
           <table className="data">
             <thead>
               <tr>
-                <th>Aufgabe</th>
+                <th>Änderung</th>
                 <th>Termin</th>
                 <th className="actions">Aktionen</th>
               </tr>

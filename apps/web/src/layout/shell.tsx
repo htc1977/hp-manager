@@ -1,14 +1,14 @@
 import { APP_VERSION, canAdminister, roleLabel } from '@hp/shared';
-import type { MailDebugSettings } from '@hp/shared';
+import type { AppointmentTaskCount, MailDebugSettings } from '@hp/shared';
 import {
   Bug,
   Calendar,
   CalendarClock,
+  CalendarSync,
   ChevronRight,
   ClipboardList,
   FileText,
   LayoutDashboard,
-  ListTodo,
   LogOut,
   Mail,
   Menu,
@@ -28,6 +28,13 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { MAIL_DEBUG_CHANGED } from '../administration/mail-debug-event';
 import { api } from '../api';
+import {
+  TASKS_CHANGED,
+  TASKS_PATH,
+  TASKS_TITLE,
+  badgeText,
+  tasksLabel,
+} from '../appointments/task-count';
 import { useAuth } from '../auth/auth-context';
 import { useConfirm } from '../components/confirm-dialog';
 import { useConfirmLeave } from '../components/unsaved-changes';
@@ -42,7 +49,7 @@ const links = [
   { to: '/', label: 'Übersicht', icon: LayoutDashboard },
   { to: '/patienten', label: 'Patienten', icon: Users },
   { to: '/termine', label: 'Termine', icon: Calendar },
-  { to: '/aufgaben', label: 'Aufgaben', icon: ListTodo },
+  { to: TASKS_PATH, label: TASKS_TITLE, icon: CalendarSync },
   { to: '/sitzungen', label: 'Sitzungen', icon: NotebookPen },
   { to: '/rechnungen', label: 'Rechnungen', icon: Receipt },
 ];
@@ -119,6 +126,26 @@ export function Shell() {
   if (adminChoice && adminChoice.pathname !== pathname) setAdminChoice(null);
   const [debugOn, setDebugOn] = useState(false);
   const isAdmin = user ? canAdminister(user.role) : false;
+  const [openTasks, setOpenTasks] = useState(0);
+  const [tasksKey, setTasksKey] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api<AppointmentTaskCount>('/api/appointment-tasks/count', { signal: controller.signal })
+      .then((row) => setOpenTasks(row.count))
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [pathname, tasksKey]);
+
+  useEffect(() => {
+    function onTasks(event: Event) {
+      const count = (event as CustomEvent<number | undefined>).detail;
+      if (typeof count === 'number') setOpenTasks(count);
+      else setTasksKey((value) => value + 1);
+    }
+    window.addEventListener(TASKS_CHANGED, onTasks);
+    return () => window.removeEventListener(TASKS_CHANGED, onTasks);
+  }, []);
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -192,6 +219,7 @@ export function Shell() {
           adminOpen={adminOpen || collapsed}
           showAdmin
           adminOnly={isAdmin}
+          openTasks={openTasks}
           onToggleAdmin={toggleAdmin}
         />
         <Account
@@ -236,6 +264,7 @@ export function Shell() {
             adminOpen={adminOpen}
             showAdmin
             adminOnly={isAdmin}
+            openTasks={openTasks}
             onToggleAdmin={toggleAdmin}
             onNavigate={() => setMenuOpen(false)}
           />
@@ -326,6 +355,7 @@ function SideNav({
   adminOpen,
   showAdmin,
   adminOnly,
+  openTasks,
   onToggleAdmin,
   onNavigate,
 }: {
@@ -334,6 +364,7 @@ function SideNav({
   adminOpen: boolean;
   showAdmin: boolean;
   adminOnly: boolean;
+  openTasks: number;
   onToggleAdmin: () => void;
   onNavigate?: () => void;
 }) {
@@ -356,7 +387,13 @@ function SideNav({
       aria-label="Hauptnavigation"
     >
       {links.map((link) => (
-        <NavItem key={link.to} link={link} collapsed={collapsed} onNavigate={onNavigate} />
+        <NavItem
+          key={link.to}
+          link={link}
+          collapsed={collapsed}
+          count={link.to === TASKS_PATH ? openTasks : 0}
+          onNavigate={onNavigate}
+        />
       ))}
       {showAdmin ? (
         <>
@@ -400,28 +437,36 @@ function SideNav({
 function NavItem({
   link,
   collapsed,
+  count = 0,
   onNavigate,
 }: {
   link: { to: string; label: string; icon: typeof LayoutDashboard };
   collapsed: boolean;
+  count?: number;
   onNavigate?: () => void;
 }) {
   const Icon = link.icon;
+  const label = count > 0 ? tasksLabel(count) : link.label;
   return (
     <NavLink
       to={link.to}
       end={link.to === '/'}
-      title={link.label}
-      aria-label={link.label}
+      title={label}
+      aria-label={label}
       onClick={onNavigate}
       className={({ isActive }) =>
-        `flex items-center gap-2 rounded-md py-2 text-sm font-semibold ${
+        `relative flex items-center gap-2 rounded-md py-2 text-sm font-semibold ${
           collapsed ? 'justify-center' : ''
         } ${isActive ? 'bg-paper text-accent-text' : 'text-text hover:bg-paper'}`
       }
     >
       <Icon className="size-4 shrink-0" />
       {collapsed ? null : link.label}
+      {count > 0 ? (
+        <span className={collapsed ? 'nav-badge is-collapsed' : 'nav-badge'} aria-hidden>
+          {badgeText(count)}
+        </span>
+      ) : null}
     </NavLink>
   );
 }

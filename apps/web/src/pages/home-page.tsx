@@ -9,7 +9,7 @@ export function HomePage() {
       <h1>Übersicht</h1>
       <p className="lead">Guten Tag{user ? `, ${user.displayName}` : ''}.</p>
       <Dashboard />
-      <h2>Offene Aufgaben</h2>
+      <h2>Offene Kalenderkonflikte</h2>
       <TaskList limit={5} />
     </section>
   );

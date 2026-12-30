@@ -17,6 +17,7 @@ import {
   type AppointmentListResponse,
   type AppointmentRecord,
   type AppointmentStatus,
+  type AppointmentTaskCount,
   type AppointmentTaskItem,
   type AppointmentTaskKind,
   type AppointmentTaskListResponse,
@@ -158,6 +159,12 @@ export class AppointmentsService {
         pageSize: APPOINTMENT_PAGE_SIZE,
       };
     });
+  }
+
+  openTaskCount(): Promise<AppointmentTaskCount> {
+    return withDatabase(async () => ({
+      count: await this.prisma.appointmentTask.count({ where: { status: 'open' } }),
+    }));
   }
 
   detail(id: number): Promise<AppointmentDetail> {

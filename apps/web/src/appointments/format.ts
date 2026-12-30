@@ -45,6 +45,42 @@ export function formatBerlinDateTime(iso: string): string {
   }).format(date);
 }
 
+const WEEKDAY_NAMES = [
+  'Sonntag',
+  'Montag',
+  'Dienstag',
+  'Mittwoch',
+  'Donnerstag',
+  'Freitag',
+  'Samstag',
+];
+
+/** Kalendertag mit Wochentag, etwa „Montag, 18.01.2027“. */
+export function formatWeekdayDate(isoDate: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
+  if (!match) return isoDate;
+  const [, year, month, day] = match;
+  const weekday = WEEKDAY_NAMES[new Date(`${isoDate}T00:00:00Z`).getUTCDay()];
+  return weekday ? `${weekday}, ${day}.${month}.${year}` : isoDate;
+}
+
+/** Kopfzeile des Kalenders: in der Tagesansicht der gewählte Tag, sonst die Woche. */
+export function calendarCaption(
+  view: 'week' | 'day',
+  week: number,
+  monday: string | null,
+  sunday: string | null,
+  day: string | null,
+): string {
+  if (view === 'day' && day) return formatWeekdayDate(day);
+  const german = (isoDate: string) => isoDate.split('-').reverse().join('.');
+  return monday && sunday ? `KW ${week} · ${german(monday)}–${german(sunday)}` : `KW ${week}`;
+}
+
+export function formatAppointmentTimeRange(startsAt: string, endsAt: string): string {
+  return `${formatBerlinTime(startsAt)}–${formatBerlinTime(endsAt)}`;
+}
+
 export function formatAppointmentRange(startsAt: string, endsAt: string): string {
   return `${formatBerlinDateTime(startsAt)}–${formatBerlinTime(endsAt)}`;
 }
@@ -83,7 +119,7 @@ export function auditLines(event: AppointmentAuditChange): string[] {
   return lines;
 }
 
-function formatBerlinTime(iso: string): string {
+export function formatBerlinTime(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   return new Intl.DateTimeFormat('de-DE', {

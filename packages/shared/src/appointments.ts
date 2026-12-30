@@ -322,6 +322,11 @@ export interface AppointmentTaskItem {
   createdAt: string;
 }
 
+/** Nur die Anzahl offener Kalenderkonflikte, ohne Patientendaten. */
+export interface AppointmentTaskCount {
+  count: number;
+}
+
 export interface AppointmentTaskListResponse {
   items: AppointmentTaskItem[];
   total: number;

@@ -11,9 +11,11 @@ import {
   type ListDefaults,
 } from './list-state';
 
+const UNSORTED: ListSortConfig<string> = { keys: [], fallback: { key: '', direction: 'asc' } };
+
 /** Hält Filter, Sortierung und Seite in der Adresse, ohne neue Einträge im Verlauf. */
 export function useListParams<K extends string>(
-  config: ListSortConfig<K>,
+  config: ListSortConfig<K> = UNSORTED as ListSortConfig<K>,
   defaults?: ListDefaults,
 ) {
   const [params, setParams] = useSearchParams();

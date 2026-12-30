@@ -32,6 +32,10 @@ describe('Seitentitel', () => {
     assert.equal(pageTitle('/patienten/7/xyz'), NOT_FOUND_TITLE);
   });
 
+  it('nennt /aufgaben Kalenderkonflikte', () => {
+    assert.equal(pageTitle('/aufgaben'), 'Kalenderkonflikte');
+  });
+
   it('benennt Administration und Hauptnavigation verschieden', () => {
     assert.notEqual(pageTitle('/administration/termine'), pageTitle('/termine'));
     assert.equal(pageTitle('/administration/rechnung'), 'Rechnungseinstellungen');

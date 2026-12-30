@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { PATIENT_SORT, type PatientListResponse, type PatientSortKey } from '@hp/shared';
 import { Link } from 'react-router';
 import { ApiError, api } from '../api';
+import { EmptyState } from '../components/empty-state';
 import { CardSort, LinkRow, ListLoading, Pager, SortHeader } from '../components/list-controls';
 import { countLabel, fallbackPage, withSort, type SortOption } from '../components/list-state';
 import { useListParams, useParamInput } from '../components/use-list-params';
@@ -62,6 +63,9 @@ export function PatientListPage() {
   const total = data?.total ?? 0;
   const pageSize = data?.pageSize ?? 30;
 
+  const empty = !error && data?.items.length === 0;
+  const searching = query.trim() !== '';
+
   return (
     <section className="page">
       <header className="page-head">
@@ -69,9 +73,11 @@ export function PatientListPage() {
           <h1>Patienten</h1>
           {data ? <p className="muted">{countLabel(total, 'Patient', 'Patienten')}</p> : null}
         </div>
-        <Link className="button" to="/patienten/neu">
-          Patient anlegen
-        </Link>
+        {empty && !searching ? null : (
+          <Link className="button" to="/patienten/neu">
+            Patient anlegen
+          </Link>
+        )}
       </header>
       <div className="toolbar">
         <input
@@ -95,7 +101,38 @@ export function PatientListPage() {
       </div>
       {error ? <p className="banner error">{error}</p> : null}
       {loading && !data ? <ListLoading>Liste wird geladen …</ListLoading> : null}
-      {!data ? null : (
+      {empty && searching ? (
+        <EmptyState
+          title="Keine Patienten gefunden"
+          actions={
+            <button
+              type="button"
+              className="button ghost"
+              onClick={() => {
+                search.reset();
+                update({ q: '' });
+              }}
+            >
+              Filter zurücksetzen
+            </button>
+          }
+        >
+          Die Suche trifft einen Teil des Namens oder der E-Mail-Adresse.
+        </EmptyState>
+      ) : null}
+      {empty && !searching ? (
+        <EmptyState
+          title="Noch keine Patienten"
+          actions={
+            <Link className="button" to="/patienten/neu">
+              Patient anlegen
+            </Link>
+          }
+        >
+          Hier stehen die Patienten der Praxis. Ein Klick auf einen Eintrag öffnet die Akte.
+        </EmptyState>
+      ) : null}
+      {!data || data.items.length === 0 ? null : (
         <div className="table-wrap cards">
           <table className="data cards list">
             <thead>
@@ -133,13 +170,6 @@ export function PatientListPage() {
                   </td>
                 </LinkRow>
               ))}
-              {!loading && !error && data?.items.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="muted">
-                    Keine Patienten.
-                  </td>
-                </tr>
-              ) : null}
             </tbody>
           </table>
         </div>

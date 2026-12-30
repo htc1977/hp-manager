@@ -9,6 +9,8 @@ import {
   type PurgeResult,
 } from '@hp/shared';
 import { ApiError, api } from '../api';
+import { EmptyState, focusField } from '../components/empty-state';
+import { ListLoading } from '../components/list-controls';
 import { useUnsavedChanges } from '../components/unsaved-changes';
 import { useAuth } from '../auth/auth-context';
 import { useConfirm } from '../components/confirm-dialog';
@@ -38,6 +40,7 @@ export function PrivacyPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [dueCount, setDueCount] = useState(0);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -66,10 +69,12 @@ export function PrivacyPage() {
         ),
       );
     }
-    Promise.all(loads).catch((caught: unknown) => {
-      if (caught instanceof DOMException && caught.name === 'AbortError') return;
-      setError(caught instanceof ApiError ? caught.message : 'Datenschutz ist nicht erreichbar.');
-    });
+    Promise.all(loads)
+      .then(() => setLoaded(true))
+      .catch((caught: unknown) => {
+        if (caught instanceof DOMException && caught.name === 'AbortError') return;
+        setError(caught instanceof ApiError ? caught.message : 'Datenschutz ist nicht erreichbar.');
+      });
     return () => controller.abort();
   }, [admin, canErase]);
 
@@ -263,8 +268,15 @@ export function PrivacyPage() {
         ) : null}
         <section className="panel stack">
           <h2>Löschprotokoll</h2>
-          {protocols.length === 0 ? (
-            <p className="muted">Noch keine endgültige Löschung.</p>
+          {!loaded ? (
+            error ? null : (
+              <ListLoading>Protokoll wird geladen …</ListLoading>
+            )
+          ) : protocols.length === 0 ? (
+            <EmptyState title="Noch keine endgültige Löschung">
+              Ein Eintrag entsteht, sobald ein Löschlauf die Akte eines vorgemerkten Patienten nach
+              Ablauf der Aufbewahrungsfrist entfernt.
+            </EmptyState>
           ) : (
             <div className="table-wrap">
               <table className="data">
@@ -294,7 +306,7 @@ export function PrivacyPage() {
             </div>
           )}
         </section>
-        <section className="panel stack">
+        <section className="panel stack" id="processors">
           <h2>Auftragsverarbeitung</h2>
           {admin ? (
             <ValidatedForm className="stack" onSubmit={saveProcessor}>
@@ -358,8 +370,28 @@ export function PrivacyPage() {
               </div>
             </ValidatedForm>
           ) : null}
-          {processors.length === 0 ? (
-            <p className="muted">Noch kein Verarbeiter.</p>
+          {!loaded ? (
+            error ? null : (
+              <ListLoading>Verarbeiter werden geladen …</ListLoading>
+            )
+          ) : processors.length === 0 ? (
+            <EmptyState
+              title="Noch kein Verarbeiter"
+              actions={
+                admin ? (
+                  <button
+                    type="button"
+                    className="button ghost"
+                    onClick={() => focusField('#processors input[name="name"]')}
+                  >
+                    Zum Formular
+                  </button>
+                ) : null
+              }
+            >
+              Hier werden Dienstleister geführt, die im Auftrag der Praxis personenbezogene Daten
+              verarbeiten.{admin ? '' : ' Die Liste pflegt die Administration.'}
+            </EmptyState>
           ) : (
             <div className="table-wrap">
               <table className="data">

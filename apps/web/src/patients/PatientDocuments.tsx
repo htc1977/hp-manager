@@ -7,6 +7,7 @@ import {
   type PracticeRecord,
 } from '@hp/shared';
 import { ApiError, api } from '../api';
+import { EmptyState } from '../components/empty-state';
 import { DropZone } from '../components/drop-zone';
 import { PdfPreview } from '../documents/PdfPreview';
 import { practiceUnkept, previewTemplate } from '../template-preview';
@@ -165,7 +166,11 @@ export function PatientDocuments({
           onRemoved={(id) => setItems((current) => current?.filter((row) => row.id !== id) ?? null)}
           onError={setError}
         />
-        {items && documents.length === 0 ? <p className="muted">Noch keine Dokumente.</p> : null}
+        {items && documents.length === 0 ? (
+          <EmptyState title="Noch keine Dokumente">
+            Dokumente aus Vorlagen und hochgeladene Dateien dieses Patienten erscheinen hier.
+          </EmptyState>
+        ) : null}
       </div>
       <div className="panel stack">
         <h2>Aus Vorlage</h2>

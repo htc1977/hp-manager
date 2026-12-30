@@ -644,6 +644,10 @@ async function openTasks(cookie: string, appointmentId: number) {
     headers: { cookie: pair(cookie) },
   });
   const body = (await response.json()) as AppointmentTaskListResponse;
+  const counted = await fetch(`${base}/api/appointment-tasks/count`, {
+    headers: { cookie: pair(cookie) },
+  });
+  assert.deepEqual(await counted.json(), { count: body.items.length });
   return body.items.filter((item) => item.appointmentId === appointmentId);
 }
 

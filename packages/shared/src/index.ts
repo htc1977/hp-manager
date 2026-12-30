@@ -355,6 +355,7 @@ export {
   type AppointmentStatus,
   type AppointmentTaskItem,
   type AppointmentTaskKind,
+  type AppointmentTaskCount,
   type AppointmentTaskListResponse,
   type AppointmentWrite,
   type CaldavJobOverview,

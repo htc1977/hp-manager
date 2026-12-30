@@ -94,6 +94,11 @@ export class AppointmentsController {
     return this.appointments.tasks({ status: parsed, page: pageNumber(page) });
   }
 
+  @Get('appointment-tasks/count')
+  taskCount() {
+    return this.appointments.openTaskCount();
+  }
+
   @Get('appointments/:id')
   detail(@Param('id', appointmentId) id: number) {
     return this.appointments.detail(id);

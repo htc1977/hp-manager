@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { AppointmentListResponse } from '@hp/shared';
 import { Link } from 'react-router';
 import { ApiError, api } from '../api';
+import { EmptyState } from '../components/empty-state';
 import { StatusPill } from './AppointmentListPage';
 import { formatAppointmentRange } from './format';
 
@@ -41,7 +42,9 @@ export function PatientAppointments({ patientId }: { patientId: number }) {
       {error ? <p className="banner error">{error}</p> : null}
       {loading && !data ? <p>Termine werden geladen …</p> : null}
       {!loading && !error && data?.items.length === 0 ? (
-        <p className="muted">Keine kommenden Termine.</p>
+        <EmptyState title="Keine kommenden Termine">
+          Für diesen Patienten ist ab heute kein Termin eingetragen.
+        </EmptyState>
       ) : null}
       {(data?.items.length ?? 0) > 0 ? (
         <div className="table-wrap">

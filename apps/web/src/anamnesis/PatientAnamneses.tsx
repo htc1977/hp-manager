@@ -7,6 +7,8 @@ import {
 } from '@hp/shared';
 import { Link } from 'react-router';
 import { ApiError, api } from '../api';
+import { EmptyState } from '../components/empty-state';
+import { ListLoading } from '../components/list-controls';
 import { formatGermanDate, formatGermanTimestamp } from '../patients/format';
 
 export function PatientAnamneses({ patientId }: { patientId: number }) {
@@ -79,18 +81,23 @@ export function PatientAnamneses({ patientId }: { patientId: number }) {
     }
   }
 
+  const empty = !error && items?.length === 0;
+  const actions = (
+    <>
+      <button type="button" className="button ghost" onClick={openAssign}>
+        Anamnese zuweisen
+      </button>
+      <Link className="button" to={`/patienten/${patientId}/anamnesen/neu`}>
+        Anamnese ausfüllen
+      </Link>
+    </>
+  );
+
   return (
     <section id="anamnesen">
       <div className="page-head">
         <h2>Anamnesen</h2>
-        <div className="head-actions">
-          <button type="button" className="button ghost" onClick={openAssign}>
-            Anamnese zuweisen
-          </button>
-          <Link className="button" to={`/patienten/${patientId}/anamnesen/neu`}>
-            Anamnese ausfüllen
-          </Link>
-        </div>
+        {empty ? null : <div className="head-actions">{actions}</div>}
       </div>
       {notice ? <p className="banner note">{notice}</p> : null}
       {error ? <p className="banner error">{error}</p> : null}
@@ -136,57 +143,59 @@ export function PatientAnamneses({ patientId }: { patientId: number }) {
           </div>
         </div>
       ) : null}
-      <div className="table-wrap">
-        <table className="data">
-          <thead>
-            <tr>
-              <th>Datum</th>
-              <th>Vorlage</th>
-              <th>Status</th>
-              <th>Auszug</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(items ?? []).map((item) => (
-              <tr key={item.id}>
-                <td>
-                  <Link className="row-link" to={`/patienten/${patientId}/anamnesen/${item.id}`}>
-                    {formatGermanDate(item.date)}
-                  </Link>
-                </td>
-                <td>
-                  {item.templateName}
-                  {item.portal ? <span className="muted"> · Portal</span> : null}
-                </td>
-                <td>
-                  {anamnesisFillStatusLabel(
-                    item.fillStatus,
-                    item.completedAt ? formatGermanTimestamp(item.completedAt) : null,
-                  )}
-                  {item.portal && (item.fillStatus === 'open' || item.fillStatus === 'started') ? (
-                    <span className="muted">
-                      {' '}
-                      · zugewiesen {formatGermanDate(item.date)}
-                      {item.linkExpiresAt
-                        ? ` · Link bis ${formatGermanTimestamp(item.linkExpiresAt)}`
-                        : ''}
-                    </span>
-                  ) : null}
-                </td>
-                <td>{item.excerpt || '—'}</td>
-              </tr>
-            ))}
-            {!loading && !error && items?.length === 0 ? (
+      {loading && !items ? <ListLoading>Anamnesen werden geladen …</ListLoading> : null}
+      {empty ? (
+        <EmptyState title="Noch keine Anamnese" actions={actions}>
+          Ein Bogen lässt sich hier in der Praxis ausfüllen oder dem Patienten zum Ausfüllen im
+          Portal zuweisen.
+        </EmptyState>
+      ) : null}
+      {items && items.length > 0 ? (
+        <div className="table-wrap">
+          <table className="data">
+            <thead>
               <tr>
-                <td colSpan={4} className="muted">
-                  Noch keine Anamnese.
-                </td>
+                <th>Datum</th>
+                <th>Vorlage</th>
+                <th>Status</th>
+                <th>Auszug</th>
               </tr>
-            ) : null}
-          </tbody>
-        </table>
-      </div>
-      {loading && !items ? <p className="muted">Anamnesen werden geladen …</p> : null}
+            </thead>
+            <tbody>
+              {(items ?? []).map((item) => (
+                <tr key={item.id}>
+                  <td>
+                    <Link className="row-link" to={`/patienten/${patientId}/anamnesen/${item.id}`}>
+                      {formatGermanDate(item.date)}
+                    </Link>
+                  </td>
+                  <td>
+                    {item.templateName}
+                    {item.portal ? <span className="muted"> · Portal</span> : null}
+                  </td>
+                  <td>
+                    {anamnesisFillStatusLabel(
+                      item.fillStatus,
+                      item.completedAt ? formatGermanTimestamp(item.completedAt) : null,
+                    )}
+                    {item.portal &&
+                    (item.fillStatus === 'open' || item.fillStatus === 'started') ? (
+                      <span className="muted">
+                        {' '}
+                        · zugewiesen {formatGermanDate(item.date)}
+                        {item.linkExpiresAt
+                          ? ` · Link bis ${formatGermanTimestamp(item.linkExpiresAt)}`
+                          : ''}
+                      </span>
+                    ) : null}
+                  </td>
+                  <td>{item.excerpt || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
     </section>
   );
 }

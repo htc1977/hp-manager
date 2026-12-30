@@ -28,13 +28,30 @@ export function tabScrollLeft(
   margin = 24,
 ): number {
   const max = Math.max(0, bar.scrollWidth - bar.clientWidth);
+  // Breite Tabs teilen sich den übrigen Platz auf beide Seiten.
+  margin = Math.max(0, Math.min(margin, (bar.clientWidth - tab.width) / 2));
   let next = bar.scrollLeft;
-  if (tab.width + 2 * margin > bar.clientWidth || tab.left - margin < next) {
+  if (tab.width > bar.clientWidth || tab.left - margin < next) {
     next = tab.left - margin;
   } else if (tab.left + tab.width + margin > next + bar.clientWidth) {
     next = tab.left + tab.width + margin - bar.clientWidth;
   }
   return Math.min(max, Math.max(0, next));
+}
+
+/** Breite des Verlaufs an beiden Rändern. Der aktive Tab wird nicht ausgeblendet. */
+export function tabFades(
+  bar: { scrollLeft: number; clientWidth: number },
+  tab: { left: number; width: number },
+  size = 24,
+): { before: number; after: number } {
+  const clamp = (value: number) => Math.round(Math.min(size, Math.max(0, value)));
+  const before = tab.left - bar.scrollLeft;
+  const after = bar.scrollLeft + bar.clientWidth - (tab.left + tab.width);
+  return {
+    before: before + tab.width <= 0 ? size : clamp(before),
+    after: after + tab.width <= 0 ? size : clamp(after),
+  };
 }
 
 export function tabScrollEdges(bar: {

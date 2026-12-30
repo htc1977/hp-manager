@@ -2562,11 +2562,11 @@ a.kpi-link {
 }
 
 .patient-tabs.has-before {
-  --fade-before: var(--space-6);
+  --fade-before: var(--fade-before-max, var(--space-6));
 }
 
 .patient-tabs.has-after {
-  --fade-after: var(--space-6);
+  --fade-after: var(--fade-after-max, var(--space-6));
 }
 
 .patient-tabs:is(.has-before, .has-after) {
@@ -3570,6 +3570,16 @@ html:has(.sticky-actions) {
 }
 
 @media (max-width: 640px) {
+  /* Mehr Platz für lange Tab-Beschriftungen. */
+  .tab-bar > .icon-button {
+    width: 1.5rem;
+  }
+
+  .patient-tabs button {
+    padding-inline: var(--space-2);
+    font-size: 0.95rem;
+  }
+
   .week-toolbar {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

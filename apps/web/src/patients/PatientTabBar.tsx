@@ -7,7 +7,7 @@ import {
   useState,
   type KeyboardEvent,
 } from 'react';
-import { PATIENT_TABS, tabScrollEdges, tabScrollLeft, type PatientTab } from './tabs';
+import { PATIENT_TABS, tabFades, tabScrollEdges, tabScrollLeft, type PatientTab } from './tabs';
 
 /** Einzeilige Tab-Leiste. Auswahl und Tastaturbedienung bleiben bei der Seite. */
 export function PatientTabBar({
@@ -33,6 +33,12 @@ export function PatientTabBar({
       0,
     );
     setOverflow(content > outer.clientWidth + 1);
+    const tab = bar.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (tab) {
+      const fades = tabFades(bar, { left: tab.offsetLeft, width: tab.offsetWidth });
+      bar.style.setProperty('--fade-before-max', `${fades.before}px`);
+      bar.style.setProperty('--fade-after-max', `${fades.after}px`);
+    }
     const next = tabScrollEdges(bar);
     setEdges((old) => (old.before === next.before && old.after === next.after ? old : next));
   }, []);

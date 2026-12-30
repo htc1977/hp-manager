@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { PATIENT_TABS, documentTab, patientTabPath, tabScrollEdges, tabScrollLeft } from './tabs';
+import {
+  PATIENT_TABS,
+  documentTab,
+  patientTabPath,
+  tabFades,
+  tabScrollEdges,
+  tabScrollLeft,
+} from './tabs';
 
 describe('Patienten-Tabs', () => {
   it('behält Auswahl und Reihenfolge', () => {
@@ -37,7 +44,14 @@ describe('Scrollen der Tab-Leiste', () => {
     assert.equal(tabScrollLeft(bar, { left: 400, width: 100 }), 224);
     assert.equal(tabScrollLeft(bar, { left: 900, width: 100 }), 700);
     assert.equal(tabScrollLeft({ ...bar, scrollLeft: 600 }, { left: 200, width: 100 }), 176);
-    assert.equal(tabScrollLeft(bar, { left: 300, width: 400 }), 276);
+    assert.equal(tabScrollLeft(bar, { left: 300, width: 280 }), 290);
+    assert.equal(tabScrollLeft(bar, { left: 300, width: 400 }), 300);
+  });
+
+  it('blendet den aktiven Tab nicht aus', () => {
+    assert.deepEqual(tabFades(bar, { left: 100, width: 100 }), { before: 24, after: 24 });
+    assert.deepEqual(tabFades(bar, { left: 10, width: 280 }), { before: 10, after: 10 });
+    assert.deepEqual(tabFades(bar, { left: 500, width: 100 }), { before: 24, after: 24 });
   });
 
   it('meldet weitere Tabs an beiden Rändern', () => {

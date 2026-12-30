@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { StatisticsReport } from '@hp/shared';
 import { Link } from 'react-router';
+import { ListLoading } from '../components/list-controls';
 import { ApiError, api } from '../api';
 import { formatMoney } from '../invoices/format';
 import { MonthChart, TreatmentChart } from './Charts';
@@ -29,26 +30,29 @@ export function Dashboard() {
 
   const selected = report?.year ?? '';
   return (
-    <div>
-      <div className="toolbar">
-        <label className="field">
-          Jahr
-          <select
-            aria-label="Jahr"
-            value={year || String(selected)}
-            disabled={!report}
-            onChange={(event) => setYear(event.target.value)}
-          >
-            {(report?.years ?? []).map((entry) => (
-              <option key={entry} value={entry}>
-                {entry}
-              </option>
-            ))}
-          </select>
-        </label>
+    <section className="stack" aria-labelledby="statistics-title">
+      <div className="section-head">
+        <h2 id="statistics-title">Statistik</h2>
+        <div className="toolbar">
+          <label className="checkline">
+            Jahr
+            <select
+              aria-label="Jahr"
+              value={year || String(selected)}
+              disabled={!report}
+              onChange={(event) => setYear(event.target.value)}
+            >
+              {(report?.years ?? []).map((entry) => (
+                <option key={entry} value={entry}>
+                  {entry}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
       </div>
       {error ? <p className="banner error">{error}</p> : null}
-      {!report && !error ? <p>Kennzahlen werden geladen …</p> : null}
+      {!report && !error ? <ListLoading>Kennzahlen werden geladen …</ListLoading> : null}
       {report ? (
         <>
           <div className="kpi-grid">
@@ -80,6 +84,7 @@ export function Dashboard() {
               color="var(--color-chart-revenue)"
               format={(value) => formatMoney(value.toFixed(2))}
               formatShort={formatShortMoney}
+              formatTick={formatTickMoney}
             />
             <MonthChart
               title={`Auslastung ${report.year}`}
@@ -87,12 +92,13 @@ export function Dashboard() {
               color="var(--color-chart-util)"
               format={formatPercent}
               formatShort={formatPercent}
+              formatTick={(value) => `${formatTickNumber(value)}\u00a0%`}
             />
           </div>
           <TreatmentChart title={`Häufige Behandlungen ${report.year}`} items={report.treatments} />
         </>
       ) : null}
-    </div>
+    </section>
   );
 }
 
@@ -109,4 +115,14 @@ function formatShortMoney(value: number): string {
   if (value < 999.5) return `${short(value, 0)}\u00a0€`;
   if (value < 999_500) return `${short(value / 1000, value < 99_950 ? 1 : 0)}\u00a0T€`;
   return `${short(value / 1_000_000, 1)}\u00a0Mio€`;
+}
+
+function formatTickNumber(value: number): string {
+  return new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 }).format(value);
+}
+
+function formatTickMoney(value: number): string {
+  if (value < 10_000) return `${formatTickNumber(value)}\u00a0€`;
+  if (value < 1_000_000) return `${formatTickNumber(value / 1000)}\u00a0T€`;
+  return `${formatTickNumber(value / 1_000_000)}\u00a0Mio€`;
 }

@@ -5,7 +5,9 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
+  PATIENT_OPEN_ANAMNESES_SHOWN,
   PATIENT_PAGE_SIZE,
+  type PatientAppointmentRef,
   PATIENT_SORT,
   type ListSort,
   type PatientSortKey,
@@ -142,23 +144,46 @@ export class PatientsService {
         .sort(newestFirst)[0];
       const appointments = await this.prisma.appointment.findMany({
         where: { patientId: id, status: { notIn: ['externally_deleted', 'cancelled'] } },
-        select: { startsAt: true, proposedStartsAt: true, status: true },
+        select: { id: true, title: true, startsAt: true, proposedStartsAt: true, status: true },
       });
+      const { next, previous } = neighbouringAppointments(appointments);
+      const open = await this.prisma.invoice.aggregate({
+        where: {
+          patientId: id,
+          paymentStatus: 'open',
+          cancelsInvoiceId: null,
+          cancelledBy: { is: null },
+        },
+        _sum: { grossAmount: true },
+        _count: { _all: true },
+      });
+      const openForms: Prisma.AnamnesisWhereInput = {
+        patientId: id,
+        portal: true,
+        versions: { none: {} },
+      };
+      const [openAnamneses, openAnamnesisItems] = await Promise.all([
+        this.prisma.anamnesis.count({ where: openForms }),
+        this.prisma.anamnesis.findMany({
+          where: openForms,
+          select: { id: true, templateName: true },
+          orderBy: [{ recordedOn: 'desc' }, { id: 'desc' }],
+          take: PATIENT_OPEN_ANAMNESES_SHOWN,
+        }),
+      ]);
       return {
         ...toRecord(row),
         audit: audit.map(toAudit),
         deletion: toDeletion(row),
         indicators: {
-          openInvoices: await this.prisma.invoice.count({
-            where: {
-              patientId: id,
-              paymentStatus: 'open',
-              cancelsInvoiceId: null,
-              cancelledBy: { is: null },
-            },
-          }),
+          openInvoices: open._count._all,
+          openInvoiceAmount: (open._sum.grossAmount ?? new Prisma.Decimal(0)).toFixed(2),
           lastSession: latest?.date ?? null,
-          nextAppointment: nextAppointmentAt(appointments),
+          nextAppointment: next?.startsAt ?? null,
+          upcomingAppointment: next,
+          previousAppointment: previous,
+          openAnamneses,
+          openAnamnesisItems,
         },
       };
     });
@@ -459,18 +484,28 @@ function emptyToNull(value: string): string | null {
   return value.length === 0 ? null : value;
 }
 
-function nextAppointmentAt(
-  rows: { startsAt: Date; proposedStartsAt: Date | null; status: string }[],
-): string | null {
+function neighbouringAppointments(
+  rows: {
+    id: number;
+    title: string;
+    startsAt: Date;
+    proposedStartsAt: Date | null;
+    status: string;
+  }[],
+): { next: PatientAppointmentRef | null; previous: PatientAppointmentRef | null } {
   const now = Date.now();
-  let best: Date | null = null;
+  let next: { at: number; ref: PatientAppointmentRef } | null = null;
+  let previous: { at: number; ref: PatientAppointmentRef } | null = null;
   for (const row of rows) {
     const when =
       row.status === 'externally_changed' && row.proposedStartsAt
         ? row.proposedStartsAt
         : row.startsAt;
-    if (when.getTime() < now) continue;
-    if (!best || when.getTime() < best.getTime()) best = when;
+    const at = when.getTime();
+    const entry = { at, ref: { id: row.id, title: row.title, startsAt: when.toISOString() } };
+    if (at >= now) {
+      if (!next || at < next.at) next = entry;
+    } else if (!previous || at > previous.at) previous = entry;
   }
-  return best ? best.toISOString() : null;
+  return { next: next?.ref ?? null, previous: previous?.ref ?? null };
 }

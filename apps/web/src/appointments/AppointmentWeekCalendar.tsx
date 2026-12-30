@@ -18,6 +18,7 @@ import {
 } from '@hp/shared';
 import { ApiError, api } from '../api';
 import { isCompleteDate } from '../date-filter';
+import { calendarCaption } from './format';
 
 const SLOT_MINUTES = 30;
 const DEFAULT_START_HOUR = 7;
@@ -185,9 +186,11 @@ export function AppointmentWeekCalendar({
         <button type="button" className="button ghost" onClick={() => shift(1)}>
           {view === 'day' ? 'Nächster Tag' : 'Nächste Woche'}
         </button>
-        <p className="muted week-caption">
-          KW {week.week}
-          {monday && sunday ? ` · ${formatDay(monday)}–${formatDay(sunday)}` : ''}
+        <p
+          className={view === 'day' ? 'week-caption is-day' : 'muted week-caption'}
+          aria-live="polite"
+        >
+          {calendarCaption(view, week.week, monday, sunday, days[dayIndex] ?? null)}
         </p>
       </div>
       {error ? <p className="banner error">{error}</p> : null}
@@ -334,7 +337,7 @@ function DayColumn({
             <button
               key={local}
               type="button"
-              className={slotMuted(minute, hoursOfDay, closed) ? 'week-slot muted' : 'week-slot'}
+              className={`${slotMuted(minute, hoursOfDay, closed) ? 'week-slot muted' : 'week-slot'}${minute % 60 === 0 ? ' half' : ''}`}
               style={{ height: SLOT_MINUTES * PX_PER_MINUTE }}
               aria-label={`Beginn ${formatShort(date)} ${formatMinute(minute)}`}
               onClick={() => onPick(local)}
@@ -416,6 +419,7 @@ function EventBlock({
   const time = formatRange(item.startsAt, item.endsAt);
   const label = `${item.patientName}: ${item.title}, ${time}${
     item.status === 'externally_changed' ? ', extern geändert' : ''
+  }${item.status === 'cancelled' ? ', abgesagt' : ''}
   }${box.hint ? `, ${box.hint}` : ''}`;
   const body = box.compact ? (
     <CompactLabel
@@ -929,11 +933,6 @@ function localStamp(date: string, minute: number): string {
 
 function formatMinute(minute: number): string {
   return `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
-}
-
-function formatDay(isoDate: string): string {
-  const [year, month, day] = isoDate.split('-');
-  return `${day}.${month}.${year}`;
 }
 
 function formatShort(isoDate: string): string {

@@ -14,6 +14,7 @@ import {
 } from '@hp/shared';
 import { Link } from 'react-router';
 import { ApiError, api } from '../api';
+import { EmptyState } from '../components/empty-state';
 import { useAuth } from '../auth/auth-context';
 import { CardSort, LinkRow, ListLoading, Pager, SortHeader } from '../components/list-controls';
 import { fallbackPage, readChoice, withSort, type SortOption } from '../components/list-state';
@@ -108,7 +109,7 @@ export function InvoiceListPage() {
           <h1>Rechnungen</h1>
           <p className="muted">Ausstellung, Zahlung und Zahlungserinnerung.</p>
         </div>
-        {canIssue ? (
+        {canIssue && !(data?.items.length === 0 && !filtered) ? (
           <Link className="button" to="/rechnungen/neu">
             Rechnung erstellen
           </Link>
@@ -163,7 +164,7 @@ export function InvoiceListPage() {
           />
         </label>
         <CardSort options={[BY_DATE, BY_NUMBER, BY_AMOUNT]} sort={sort} onSort={setSort} />
-        {filtered ? (
+        {filtered && data?.items.length !== 0 ? (
           <button type="button" className="button ghost" onClick={resetFilters}>
             Filter zurücksetzen
           </button>
@@ -172,7 +173,31 @@ export function InvoiceListPage() {
       {error ? <p className="banner error">{error}</p> : null}
       {!data && !error ? <ListLoading>Rechnungen werden geladen …</ListLoading> : null}
       {!error && data && data.items.length === 0 ? (
-        <p className="muted">Keine Rechnungen in dieser Auswahl.</p>
+        filtered ? (
+          <EmptyState
+            title="Keine Rechnungen in dieser Auswahl"
+            actions={
+              <button type="button" className="button ghost" onClick={resetFilters}>
+                Filter zurücksetzen
+              </button>
+            }
+          >
+            Zu den gewählten Filtern gibt es keine Rechnungen.
+          </EmptyState>
+        ) : (
+          <EmptyState
+            title="Noch keine Rechnungen"
+            actions={
+              canIssue ? (
+                <Link className="button" to="/rechnungen/neu">
+                  Rechnung erstellen
+                </Link>
+              ) : null
+            }
+          >
+            Hier erscheinen ausgestellte Rechnungen mit Betrag, Fälligkeit und Zahlungsstatus.
+          </EmptyState>
+        )
       ) : null}
       {data && summary && data.items.length > 0 ? (
         <div className="stack">

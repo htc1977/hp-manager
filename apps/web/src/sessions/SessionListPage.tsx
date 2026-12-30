@@ -7,6 +7,7 @@ import {
 } from '@hp/shared';
 import { Link } from 'react-router';
 import { ApiError, api } from '../api';
+import { EmptyState } from '../components/empty-state';
 import { useAuth } from '../auth/auth-context';
 import { CardSort, LinkRow, ListLoading, Pager, SortHeader } from '../components/list-controls';
 import {
@@ -104,6 +105,14 @@ export function SessionListPage() {
   const pageSize = data?.pageSize ?? 30;
   const mixed = mixedPatients(data?.items ?? [], selected);
 
+  const filtered = Boolean(from || to) || patientId !== null || billing !== 'unbilled';
+
+  function resetFilters() {
+    fromField.reset();
+    toField.reset();
+    update({ from: '', to: '', patientId: '', billing: '' });
+  }
+
   return (
     <section className="page">
       <header className="page-head">
@@ -161,7 +170,36 @@ export function SessionListPage() {
       </div>
       {error ? <p className="banner error">{error}</p> : null}
       {loading && !data ? <ListLoading>Liste wird geladen …</ListLoading> : null}
-      {!data ? null : (
+      {!error && data?.items.length === 0 ? (
+        filtered ? (
+          <EmptyState
+            title="Keine Sitzungen in dieser Auswahl"
+            actions={
+              <button type="button" className="button ghost" onClick={resetFilters}>
+                Filter zurücksetzen
+              </button>
+            }
+          >
+            Zu den gewählten Filtern gibt es keine Sitzungen.
+          </EmptyState>
+        ) : (
+          <EmptyState
+            title="Keine offenen Sitzungen"
+            actions={
+              <button
+                type="button"
+                className="button ghost"
+                onClick={() => update({ billing: 'all' })}
+              >
+                Alle Sitzungen anzeigen
+              </button>
+            }
+          >
+            Alle Sitzungen sind abgerechnet. Neue Sitzungen werden in der Patientenakte angelegt.
+          </EmptyState>
+        )
+      ) : null}
+      {!data || data.items.length === 0 ? null : (
         <div className="table-wrap cards">
           <table className="data cards list session-list">
             <thead>
@@ -224,13 +262,6 @@ export function SessionListPage() {
                   </td>
                 </LinkRow>
               ))}
-              {!loading && !error && data?.items.length === 0 ? (
-                <tr>
-                  <td colSpan={canIssue ? 6 : 5} className="muted">
-                    Keine Sitzungen in dieser Auswahl.
-                  </td>
-                </tr>
-              ) : null}
             </tbody>
           </table>
         </div>

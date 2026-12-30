@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { canIssueInvoices, type SessionListItem } from '@hp/shared';
 import { Link } from 'react-router';
 import { ApiError, api } from '../api';
+import { EmptyState } from '../components/empty-state';
 import { useAuth } from '../auth/auth-context';
 import { formatGermanDate } from '../patients/format';
 import { LinkRow, ListLoading } from '../components/list-controls';
@@ -40,24 +41,40 @@ export function PatientSessions({ patientId }: { patientId: number }) {
     .filter((item) => item.billingStatus === 'unbilled' && selected.includes(item.id))
     .map((item) => item.id);
 
+  const empty = !error && items?.length === 0;
+
   return (
     <section id="sitzungen">
       <div className="page-head">
         <h2>Sitzungen</h2>
-        <div className="form-actions">
-          {canIssue ? (
-            <CreateInvoiceAction
-              href={chosen.length === 0 ? null : newInvoicePath(patientId, chosen)}
-            />
-          ) : null}
-          <Link className="button" to={`/patienten/${patientId}/sitzungen/neu`}>
-            Sitzung anlegen
-          </Link>
-        </div>
+        {empty ? null : (
+          <div className="form-actions">
+            {canIssue ? (
+              <CreateInvoiceAction
+                href={chosen.length === 0 ? null : newInvoicePath(patientId, chosen)}
+              />
+            ) : null}
+            <Link className="button" to={`/patienten/${patientId}/sitzungen/neu`}>
+              Sitzung anlegen
+            </Link>
+          </div>
+        )}
       </div>
       {error ? <p className="banner error">{error}</p> : null}
       {loading && !items ? <ListLoading>Sitzungen werden geladen …</ListLoading> : null}
-      {items ? (
+      {empty ? (
+        <EmptyState
+          title="Noch keine Sitzungen"
+          actions={
+            <Link className="button" to={`/patienten/${patientId}/sitzungen/neu`}>
+              Sitzung anlegen
+            </Link>
+          }
+        >
+          Hier stehen die Sitzungsnotizen dieses Patienten mit Datum, Dauer und Abrechnungsstand.
+        </EmptyState>
+      ) : null}
+      {items && items.length > 0 ? (
         <div className="table-wrap">
           <table className="data list session-list">
             <thead>
@@ -109,13 +126,6 @@ export function PatientSessions({ patientId }: { patientId: number }) {
                   </td>
                 </LinkRow>
               ))}
-              {!loading && !error && items?.length === 0 ? (
-                <tr>
-                  <td colSpan={canIssue ? 5 : 4} className="muted">
-                    Noch keine Sitzungen.
-                  </td>
-                </tr>
-              ) : null}
             </tbody>
           </table>
         </div>

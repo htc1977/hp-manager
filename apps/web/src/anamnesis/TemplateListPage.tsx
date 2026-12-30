@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import type { AnamnesisTemplateListItem } from '@hp/shared';
 import { Link } from 'react-router';
 import { ApiError, api } from '../api';
+import { EmptyState } from '../components/empty-state';
+import { ListLoading } from '../components/list-controls';
 import { TemplateActiveSwitch } from './TemplateActiveSwitch';
 
 export function TemplateListPage() {
@@ -35,6 +37,8 @@ export function TemplateListPage() {
     );
   }
 
+  const empty = !error && items?.length === 0;
+
   return (
     <section className="page">
       <header className="page-head">
@@ -42,51 +46,61 @@ export function TemplateListPage() {
           <h1>Anamnese-Vorlagen</h1>
           <p className="muted">Felder für Bögen, die danach bei Patienten ausgefüllt werden.</p>
         </div>
-        <Link className="button" to="/administration/anamnese-vorlagen/neu">
-          Vorlage anlegen
-        </Link>
+        {empty ? null : (
+          <Link className="button" to="/administration/anamnese-vorlagen/neu">
+            Vorlage anlegen
+          </Link>
+        )}
       </header>
       {error ? <p className="banner error">{error}</p> : null}
-      <div className="table-wrap">
-        <table className="data">
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Felder</th>
-              <th>Aktiv</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(items ?? []).map((item) => (
-              <tr key={item.id}>
-                <td>
-                  <Link className="row-link" to={`/administration/anamnese-vorlagen/${item.id}`}>
-                    {item.name}
-                  </Link>
-                </td>
-                <td>{item.fieldCount}</td>
-                <td>
-                  <TemplateActiveSwitch
-                    id={item.id}
-                    name={item.name}
-                    active={item.active}
-                    onChanged={(active) => onActive(item.id, active)}
-                    onError={setError}
-                  />
-                </td>
-              </tr>
-            ))}
-            {!loading && !error && items?.length === 0 ? (
+      {loading && !items ? <ListLoading>Vorlagen werden geladen …</ListLoading> : null}
+      {empty ? (
+        <EmptyState
+          title="Noch keine Anamnese-Vorlage"
+          actions={
+            <Link className="button" to="/administration/anamnese-vorlagen/neu">
+              Vorlage anlegen
+            </Link>
+          }
+        >
+          Eine Vorlage legt die Fragen eines Anamnese-Bogens fest, der danach bei Patienten
+          ausgefüllt wird.
+        </EmptyState>
+      ) : null}
+      {items && items.length > 0 ? (
+        <div className="table-wrap">
+          <table className="data">
+            <thead>
               <tr>
-                <td colSpan={3} className="muted">
-                  Noch keine Vorlage.
-                </td>
+                <th>Name</th>
+                <th>Felder</th>
+                <th>Aktiv</th>
               </tr>
-            ) : null}
-          </tbody>
-        </table>
-      </div>
-      {loading && !items ? <p className="muted">Vorlagen werden geladen …</p> : null}
+            </thead>
+            <tbody>
+              {(items ?? []).map((item) => (
+                <tr key={item.id}>
+                  <td>
+                    <Link className="row-link" to={`/administration/anamnese-vorlagen/${item.id}`}>
+                      {item.name}
+                    </Link>
+                  </td>
+                  <td>{item.fieldCount}</td>
+                  <td>
+                    <TemplateActiveSwitch
+                      id={item.id}
+                      name={item.name}
+                      active={item.active}
+                      onChanged={(active) => onActive(item.id, active)}
+                      onError={setError}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
     </section>
   );
 }

@@ -275,6 +275,7 @@ describe('Rechnungen', { concurrency: 1 }, () => {
       await fetch(`${base}/api/patients/${patient.id}`, { headers: { cookie: pair(cookie) } })
     ).json()) as PatientDetail;
     assert.equal(detail.indicators.openInvoices, 1);
+    assert.equal(detail.indicators.openInvoiceAmount, '123.80');
   });
 
   it('fängt im Debugmodus Mail und Dateien ab', async () => {

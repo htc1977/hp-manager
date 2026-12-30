@@ -305,13 +305,35 @@ export interface PatientDeletion {
   requestedBy: string;
 }
 
-/** Rechnungen, deren Zahlungserinnerung nicht erledigt ist. */
+export interface PatientAppointmentRef {
+  id: number;
+  title: string;
+  /** ISO-Zeitpunkt des maßgeblichen Beginns. */
+  startsAt: string;
+}
+
+export interface PatientAnamnesisRef {
+  id: number;
+  templateName: string;
+}
+
+/** So viele offene Anamnesen nennt die Übersicht einzeln. */
+export const PATIENT_OPEN_ANAMNESES_SHOWN = 3;
+
+/** Kennzahlen der Patientenakte. */
 export interface PatientIndicators {
   openInvoices: number;
+  /** Bruttosumme der offenen Rechnungen. */
+  openInvoiceAmount: string;
   /** ISO-Datum der neuesten Sitzung. Leer, solange keine Sitzung existiert. */
   lastSession: string | null;
   /** ISO-Zeitpunkt. Leer, wenn kein relevanter Termin ab jetzt existiert. */
   nextAppointment: string | null;
+  upcomingAppointment: PatientAppointmentRef | null;
+  /** Spätester relevanter Termin vor jetzt. */
+  previousAppointment: PatientAppointmentRef | null;
+  openAnamneses: number;
+  openAnamnesisItems: PatientAnamnesisRef[];
 }
 
 export {
@@ -355,6 +377,7 @@ export {
   type AppointmentStatus,
   type AppointmentTaskItem,
   type AppointmentTaskKind,
+  type AppointmentTaskCount,
   type AppointmentTaskListResponse,
   type AppointmentWrite,
   type CaldavJobOverview,
@@ -665,6 +688,8 @@ export {
   STATISTICS_TREATMENT_LIMIT,
   type StatisticsMonth,
   type StatisticsReport,
+  type TodayAppointment,
+  type TodayOverview,
   type TreatmentCount,
 } from './statistics';
 export {

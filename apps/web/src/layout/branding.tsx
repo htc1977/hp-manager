@@ -71,6 +71,11 @@ export function applyBrandingColors(colors: BrandingColors) {
   root.style.setProperty('--color-check', derived.check);
   root.style.setProperty('--color-disabled', derived.disabled);
   root.style.setProperty('--color-on-disabled', derived.onDisabled);
+  root.style.setProperty('--color-week-off', derived.weekOff);
+  root.style.setProperty('--color-week-line', derived.weekLine);
+  root.style.setProperty('--color-week-half-line', derived.weekHalfLine);
+  root.style.setProperty('--color-cancelled-line', derived.cancelledLine);
+  root.style.setProperty('--color-cancelled-text', derived.cancelledText);
 }
 
 const storage = () => window.localStorage;

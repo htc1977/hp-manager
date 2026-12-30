@@ -6,6 +6,7 @@ import {
   type ConsentRecord,
 } from '@hp/shared';
 import { ApiError, api } from '../api';
+import { EmptyState } from '../components/empty-state';
 import { useAuth } from '../auth/auth-context';
 import { useConfirm } from '../components/confirm-dialog';
 import { formatGermanTimestamp } from '../patients/format';
@@ -134,7 +135,10 @@ export function PatientConsents({ patientId, locked }: { patientId: number; lock
           <p className="muted">Einwilligungen werden geladen …</p>
         )
       ) : rows.length === 0 ? (
-        <p className="muted">Noch keine Einwilligung.</p>
+        <EmptyState title="Noch keine Einwilligung">
+          Erfasste Einwilligungen und Widerrufe dieses Patienten stehen hier mit Version und
+          Zeitpunkt.
+        </EmptyState>
       ) : (
         <div className="table-wrap">
           <table className="data">

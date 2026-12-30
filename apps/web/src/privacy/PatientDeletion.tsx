@@ -60,9 +60,19 @@ export function PatientDeletionPanel({
   if (!deletion) {
     if (noticeOnly) return null;
     return (
-      <button type="button" className="button danger-ghost" onClick={request}>
-        Löschung vormerken
-      </button>
+      <section className="panel stack danger-zone">
+        <h2>Löschung</h2>
+        <p>
+          Mit der Vormerkung wird der Patient inaktiv und die Akte gesperrt. Die Daten bleiben bis
+          zum Ende der Aufbewahrungsfrist lesbar und werden danach endgültig gelöscht. Bis dahin
+          lässt sich die Vormerkung aufheben.
+        </p>
+        <div className="head-actions">
+          <button type="button" className="button danger" onClick={request}>
+            Löschung vormerken
+          </button>
+        </div>
+      </section>
     );
   }
 

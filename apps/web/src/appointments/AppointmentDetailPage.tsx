@@ -8,6 +8,7 @@ import {
 } from '@hp/shared';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ApiError, api } from '../api';
+import { publishTasksChanged } from './task-count';
 import { toast } from 'sonner';
 import { BackButton } from '../components/back-button';
 import { useConfirm } from '../components/confirm-dialog';
@@ -61,6 +62,7 @@ export function AppointmentDetailPage() {
         method: 'POST',
         body: JSON.stringify({ action, ...extra }),
       });
+      publishTasksChanged();
       setNotice(saved.syncWarning);
       setReloadKey((value) => value + 1);
     } catch (caught: unknown) {

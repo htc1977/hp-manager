@@ -4,6 +4,7 @@ import {
   defaultLayoutFor,
   isInvoicePageSize,
   layoutError,
+  layoutRanges,
   pageSizeMm,
   reusesFirstLetterhead,
   type InvoiceLayout,
@@ -106,6 +107,7 @@ export function InvoiceLayoutEditor({
   const problem = readable(layoutError(layout));
   const shown = KEYS.every((key) => Number.isFinite(layout[key])) ? layout : view.layout;
   const size = pageSizeMm(shown.pageSize);
+  const ranges = layoutRanges(pageSize);
 
   function apply(next: InvoiceLayout) {
     setPageSize(next.pageSize);
@@ -187,6 +189,7 @@ export function InvoiceLayoutEditor({
                 key={key}
                 label={label}
                 value={draft[key]}
+                range={ranges[key]}
                 describedBy={key === 'pageNumberYMm' ? helpId : undefined}
                 onChange={(value) => {
                   setError(null);

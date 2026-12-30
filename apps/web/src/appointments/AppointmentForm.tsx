@@ -13,6 +13,8 @@ import { ApiError, api } from '../api';
 import { useFormGuard } from '../components/unsaved-changes';
 import { useConfirm } from '../components/confirm-dialog';
 import { AppointmentWeekCalendar } from './AppointmentWeekCalendar';
+import { FieldLabel, ValidatedForm } from '../components/validated-form';
+import { endError } from '../components/validation';
 
 export function AppointmentForm({
   initial,
@@ -151,13 +153,13 @@ export function AppointmentForm({
   }
 
   return (
-    <form onSubmit={onFormSubmit} className="appointment-compose">
+    <ValidatedForm onSubmit={onFormSubmit} className="appointment-compose">
       {error ? <p className="banner error">{error}</p> : null}
       <div className="appointment-compose-grid">
         <div className="appointment-fields">
-          <div className="form-grid flat sized">
-            <label className="field-long">
-              Patient
+          <div className="form-grid flat sized form-rows">
+            <label className="field-full">
+              <FieldLabel>Patient</FieldLabel>
               <select
                 name="patientId"
                 required
@@ -174,8 +176,8 @@ export function AppointmentForm({
                 ))}
               </select>
             </label>
-            <label className="field-long">
-              Titel
+            <label className="field-full">
+              <FieldLabel>Titel</FieldLabel>
               <input
                 name="title"
                 required
@@ -184,32 +186,35 @@ export function AppointmentForm({
                 onChange={(event) => setTitle(event.target.value)}
               />
             </label>
-            <label className="field-medium">
-              Beginn
-              <input
-                name="startsAt"
-                type="datetime-local"
-                required
-                value={startsAt}
-                onChange={(event) => {
-                  const next = event.target.value;
-                  if (creating) applyStart(next);
-                  else setStartsAt(next);
-                }}
-              />
-            </label>
-            <label className="field-medium">
-              Ende
-              <input
-                name="endsAt"
-                type="datetime-local"
-                required
-                value={endsAt}
-                onChange={(event) => setEndsAt(event.target.value)}
-              />
-            </label>
+            <div className="form-row">
+              <label className="field-grow">
+                <FieldLabel>Beginn</FieldLabel>
+                <input
+                  name="startsAt"
+                  type="datetime-local"
+                  required
+                  value={startsAt}
+                  onChange={(event) => {
+                    const next = event.target.value;
+                    if (creating) applyStart(next);
+                    else setStartsAt(next);
+                  }}
+                />
+              </label>
+              <label className="field-grow">
+                <FieldLabel>Ende</FieldLabel>
+                <input
+                  name="endsAt"
+                  type="datetime-local"
+                  required
+                  value={endsAt}
+                  data-error={endError(startsAt, endsAt)}
+                  onChange={(event) => setEndsAt(event.target.value)}
+                />
+              </label>
+            </div>
             <label className="field-long">
-              Ort
+              <FieldLabel>Ort</FieldLabel>
               <input
                 name="location"
                 maxLength={200}
@@ -218,7 +223,7 @@ export function AppointmentForm({
               />
             </label>
             <label className="field-full">
-              Notiz
+              <FieldLabel>Notiz</FieldLabel>
               <textarea
                 name="notes"
                 maxLength={4000}
@@ -254,7 +259,7 @@ export function AppointmentForm({
           ) : null}
         </div>
       </div>
-    </form>
+    </ValidatedForm>
   );
 }
 

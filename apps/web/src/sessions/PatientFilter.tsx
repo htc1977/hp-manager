@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type KeyboardEvent } from 'react';
 import type { PatientListResponse } from '@hp/shared';
 import { api } from '../api';
+import { FieldLabel } from '../components/validated-form';
 
 export type PatientChoice = { id: number; name: string };
 
@@ -9,14 +10,18 @@ export function PatientFilter({
   onSelect,
   activeOnly = false,
   changeLabel,
+  required = false,
 }: {
   selected: PatientChoice | null;
   onSelect: (patient: PatientChoice | null) => void;
   activeOnly?: boolean;
   /** Stellt den Button zum Wechseln neben die Anzeige. */
   changeLabel?: string;
+  /** Kennzeichnet die Auswahl als Pflicht. Die Meldung trägt das Formular. */
+  required?: boolean;
 }) {
   const listId = useId();
+  const caption = required ? <FieldLabel required>Patient</FieldLabel> : 'Patient';
   const [searchInput, setSearchInput] = useState('');
   const [query, setQuery] = useState('');
   const [matches, setMatches] = useState<PatientChoice[]>([]);
@@ -91,7 +96,7 @@ export function PatientFilter({
     return (
       <div className="picker-row" role="group" aria-labelledby={listId}>
         <span id={listId} className="editor-label">
-          Patient
+          {caption}
         </span>
         <div className="picker-row-control">
           <span className="picker-chosen">
@@ -121,7 +126,7 @@ export function PatientFilter({
 
   return (
     <label className="field picker">
-      Patient
+      {caption}
       <input
         type="search"
         name="patient"

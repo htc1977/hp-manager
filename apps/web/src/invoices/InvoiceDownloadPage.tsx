@@ -3,6 +3,7 @@ import type { CancellationStatus } from '@hp/shared';
 import { useParams } from 'react-router';
 import { ApiError, api } from '../api';
 import { formatMoney } from './format';
+import { FieldLabel, ValidatedForm, RequiredHint } from '../components/validated-form';
 
 type CodeResult = { sent: boolean; message: string };
 type SessionView = {
@@ -120,9 +121,9 @@ export function InvoiceDownloadPage() {
         {session && !session.ready && (autoRequested || !error) ? (
           <>
             {message ? null : <p>Wir senden einen Code an die E-Mail-Adresse der Rechnung.</p>}
-            <form onSubmit={onVerify} className="form-grid flat">
+            <ValidatedForm onSubmit={onVerify} className="form-grid flat">
               <label>
-                Code
+                <FieldLabel>Code</FieldLabel>
                 <input
                   inputMode="numeric"
                   autoComplete="one-time-code"
@@ -134,7 +135,8 @@ export function InvoiceDownloadPage() {
               <button className="button" type="submit" disabled={pending}>
                 Code prüfen
               </button>
-            </form>
+              <RequiredHint />
+            </ValidatedForm>
             <p className="download-resend">
               <button
                 type="button"

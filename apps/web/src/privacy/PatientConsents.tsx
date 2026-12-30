@@ -9,6 +9,7 @@ import { ApiError, api } from '../api';
 import { useAuth } from '../auth/auth-context';
 import { useConfirm } from '../components/confirm-dialog';
 import { formatGermanTimestamp } from '../patients/format';
+import { FieldLabel, ValidatedForm } from '../components/validated-form';
 
 export function PatientConsents({ patientId, locked }: { patientId: number; locked: boolean }) {
   const { user } = useAuth();
@@ -84,10 +85,10 @@ export function PatientConsents({ patientId, locked }: { patientId: number; lock
           Solange eine Löschung vorgemerkt ist, kommt keine neue Einwilligung dazu.
         </p>
       ) : (
-        <form className="stack" onSubmit={onSubmit}>
+        <ValidatedForm className="stack" onSubmit={onSubmit}>
           <div className="form-grid flat">
             <label>
-              Betreff
+              <FieldLabel>Betreff</FieldLabel>
               <input
                 name="subject"
                 required
@@ -97,7 +98,7 @@ export function PatientConsents({ patientId, locked }: { patientId: number; lock
               />
             </label>
             <label>
-              Version
+              <FieldLabel>Version</FieldLabel>
               <input
                 name="version"
                 required
@@ -107,7 +108,7 @@ export function PatientConsents({ patientId, locked }: { patientId: number; lock
               />
             </label>
             <label>
-              Entscheidung
+              <FieldLabel>Entscheidung</FieldLabel>
               <select
                 name="decision"
                 value={decision}
@@ -126,7 +127,7 @@ export function PatientConsents({ patientId, locked }: { patientId: number; lock
               {saving ? 'Speichert …' : 'Einwilligung erfassen'}
             </button>
           </div>
-        </form>
+        </ValidatedForm>
       )}
       {rows === null ? (
         error ? null : (

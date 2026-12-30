@@ -8,6 +8,8 @@ import {
 import { ApiError } from '../api';
 import { useFormGuard } from '../components/unsaved-changes';
 import { MarkdownEditor } from '../editor/MarkdownEditor';
+import { FieldLabel, ValidatedForm, UnitInput } from '../components/validated-form';
+import { endError, pastDateError } from '../components/validation';
 
 type TimingMode = 'duration' | 'clock';
 
@@ -74,14 +76,17 @@ export function SessionForm({
   const hinted = mode === 'clock' ? minutesBetween(startsAt, endsAt) : null;
 
   return (
-    <form onSubmit={onFormSubmit}>
+    <ValidatedForm onSubmit={onFormSubmit}>
       {error ? <p className="banner error">{error}</p> : null}
       <div className="form-grid flat sized">
         <label className="field-medium">
-          Datum
+          <FieldLabel>Datum</FieldLabel>
           <input
             name="date"
             type="date"
+            required
+            min="1900-01-01"
+            data-error={pastDateError(date, todayInBerlin(), 'Das Datum') ?? undefined}
             value={date}
             onChange={(event) => setDate(event.target.value)}
           />
@@ -111,34 +116,40 @@ export function SessionForm({
         </fieldset>
         <div className="field-full timing-fields" hidden={mode !== 'duration'}>
           <label className="field-short">
-            Dauer
-            <input
-              name="durationMinutes"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={SESSION_DURATION_MAX}
-              step={1}
-              value={duration}
-              onChange={(event) => setDuration(event.target.value)}
-            />
+            <FieldLabel>Dauer</FieldLabel>
+            <UnitInput unit="Min.">
+              <input
+                name="durationMinutes"
+                required
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={SESSION_DURATION_MAX}
+                step={1}
+                value={duration}
+                onChange={(event) => setDuration(event.target.value)}
+              />
+            </UnitInput>
           </label>
         </div>
         <div className="field-full timing-fields" hidden={mode !== 'clock'}>
           <label className="field-short">
-            Start
+            <FieldLabel>Start</FieldLabel>
             <input
               name="startsAt"
               type="time"
+              required
               value={startsAt}
               onChange={(event) => setStartsAt(event.target.value)}
             />
           </label>
           <label className="field-short">
-            Ende
+            <FieldLabel>Ende</FieldLabel>
             <input
               name="endsAt"
               type="time"
+              required
+              data-error={endError(startsAt, endsAt, 'Die Endzeit liegt nicht nach der Startzeit.')}
               value={endsAt}
               onChange={(event) => setEndsAt(event.target.value)}
             />
@@ -151,6 +162,7 @@ export function SessionForm({
           area="sitzungen"
           className="field-full"
           initial={initial?.content}
+          content={content}
           maxLength={SESSION_CONTENT_MAX}
         />
       </div>
@@ -169,7 +181,7 @@ export function SessionForm({
           {saving ? 'Speichert …' : submitLabel}
         </button>
       </div>
-    </form>
+    </ValidatedForm>
   );
 }
 

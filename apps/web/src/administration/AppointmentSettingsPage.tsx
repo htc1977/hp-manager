@@ -23,6 +23,7 @@ import { ApiError, api } from '../api';
 import { Switch } from '../components/switch';
 import { TimeField } from '../components/time-field';
 import { useUnsavedChanges } from '../components/unsaved-changes';
+import { FieldLabel, ValidatedForm, UnitInput } from '../components/validated-form';
 
 const EMPTY: AppointmentSettings = {
   defaultDurationMinutes: APPOINTMENT_DEFAULT_DURATION_MINUTES,
@@ -146,6 +147,7 @@ export function AppointmentSettingsPage() {
     const next = withCalendarHoursDraft(settings, hours);
     if (!next) {
       setHoursError('Bitte die markierten Kalenderzeiten korrigieren.');
+      event.currentTarget.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
       return;
     }
     setSaving(true);
@@ -202,46 +204,59 @@ export function AppointmentSettingsPage() {
       {!ready ? <p className="muted">Termineinstellungen werden geladen …</p> : null}
       {privacy ? (
         <>
-          <form className="panel" noValidate onSubmit={(event) => void saveDefaults(event)}>
+          <ValidatedForm
+            className="panel"
+            noValidate
+            onSubmit={(event) => void saveDefaults(event)}
+          >
             <div className="form-grid flat sized">
-              <label className="field-short">
-                Standardlänge neuer Termine in Minuten
-                <input
-                  name="defaultDurationMinutes"
-                  type="number"
-                  min={APPOINTMENT_DURATION_MIN}
-                  max={APPOINTMENT_DURATION_MAX}
-                  step={1}
-                  disabled={!ready || saving}
-                  value={durationText}
-                  onChange={(event) => setDurationText(event.target.value)}
-                />
+              <label className="field-medium">
+                <FieldLabel>Standardlänge neuer Termine</FieldLabel>
+                <UnitInput unit="Min.">
+                  <input
+                    name="defaultDurationMinutes"
+                    required
+                    type="number"
+                    min={APPOINTMENT_DURATION_MIN}
+                    max={APPOINTMENT_DURATION_MAX}
+                    step={1}
+                    disabled={!ready || saving}
+                    value={durationText}
+                    onChange={(event) => setDurationText(event.target.value)}
+                  />
+                </UnitInput>
               </label>
-              <label className="field-short">
-                Terminerinnerung in Tagen vor dem Termin
-                <input
-                  name="reminderDays"
-                  type="number"
-                  min={APPOINTMENT_REMINDER_DAYS_MIN}
-                  max={APPOINTMENT_REMINDER_DAYS_MAX}
-                  step={1}
-                  disabled={!ready || saving}
-                  value={reminderText}
-                  onChange={(event) => setReminderText(event.target.value)}
-                />
+              <label className="field-medium">
+                <FieldLabel>Terminerinnerung vor dem Termin</FieldLabel>
+                <UnitInput unit="Tage">
+                  <input
+                    name="reminderDays"
+                    required
+                    type="number"
+                    min={APPOINTMENT_REMINDER_DAYS_MIN}
+                    max={APPOINTMENT_REMINDER_DAYS_MAX}
+                    step={1}
+                    disabled={!ready || saving}
+                    value={reminderText}
+                    onChange={(event) => setReminderText(event.target.value)}
+                  />
+                </UnitInput>
               </label>
-              <label className="field-short">
-                Wochenkapazität in Minuten
-                <input
-                  name="weeklyCapacityMinutes"
-                  type="number"
-                  min={60}
-                  max={10080}
-                  step={1}
-                  disabled={!ready || saving || !privacy}
-                  value={capacityText}
-                  onChange={(event) => setCapacityText(event.target.value)}
-                />
+              <label className="field-medium">
+                <FieldLabel>Wochenkapazität</FieldLabel>
+                <UnitInput unit="Min.">
+                  <input
+                    name="weeklyCapacityMinutes"
+                    required
+                    type="number"
+                    min={60}
+                    max={10080}
+                    step={1}
+                    disabled={!ready || saving || !privacy}
+                    value={capacityText}
+                    onChange={(event) => setCapacityText(event.target.value)}
+                  />
+                </UnitInput>
               </label>
             </div>
             <div className="form-actions">
@@ -249,9 +264,9 @@ export function AppointmentSettingsPage() {
                 {saving ? 'Speichert …' : 'Speichern'}
               </button>
             </div>
-          </form>
+          </ValidatedForm>
           <h2>Kalenderzeiten</h2>
-          <form className="panel" noValidate onSubmit={(event) => void saveHours(event)}>
+          <ValidatedForm className="panel" noValidate onSubmit={(event) => void saveHours(event)}>
             <p className="muted">
               Beginn und Ende je Wochentag. Geschlossene Tage erscheinen gedämpft.
             </p>
@@ -306,7 +321,7 @@ export function AppointmentSettingsPage() {
                 {saving ? 'Speichert …' : 'Speichern'}
               </button>
             </div>
-          </form>
+          </ValidatedForm>
         </>
       ) : null}
       <h2>Erinnerungen</h2>

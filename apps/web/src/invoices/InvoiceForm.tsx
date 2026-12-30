@@ -23,6 +23,8 @@ import { MarkdownEditor } from '../editor/MarkdownEditor';
 import { formatMoney } from './format';
 import { InvoiceIssueDialog } from './InvoiceIssueDialog';
 import { lineTextError, priceUnit, roundingHint } from './line-text';
+import { FieldLabel, ValidatedForm, FieldProxy, UnitInput } from '../components/validated-form';
+import { CHOICE_MESSAGE } from '../components/validation';
 
 export type DraftLine = {
   key: string;
@@ -240,7 +242,7 @@ export function InvoiceForm({
   const available = sessions.filter((session) => !taken.has(session.id));
 
   return (
-    <form className="invoice-form" onSubmit={onFormSubmit}>
+    <ValidatedForm className="invoice-form" onSubmit={onFormSubmit}>
       {error ? <p className="banner error">{error}</p> : null}
       {!practiceReady ? (
         <p className="banner error">
@@ -261,8 +263,10 @@ export function InvoiceForm({
       )}
       <h2>Rechnung</h2>
       <div className="form-grid flat sized">
-        <div className="field-long">
+        <div className="field-long" data-field="">
+          <FieldProxy error={patientId === '' ? CHOICE_MESSAGE : null} />
           <PatientFilter
+            required
             selected={patient}
             activeOnly
             changeLabel="Patient wechseln"
@@ -274,7 +278,7 @@ export function InvoiceForm({
           />
         </div>
         <label className="field-long">
-          Titel
+          <FieldLabel>Titel</FieldLabel>
           <input value={title} onChange={(event) => setTitle(event.target.value)} required />
         </label>
       </div>
@@ -365,6 +369,7 @@ export function InvoiceForm({
                 accessibleLabel={`Text der Position ${index + 1}`}
                 compact
                 initial={line.text}
+                content={line.text}
                 acceptedProposal={line.proposal}
                 maxLength={INVOICE_LINE_TEXT_MAX}
                 onChange={(text) => updateLine(line.key, { text })}
@@ -393,16 +398,19 @@ export function InvoiceForm({
                 </fieldset>
               ) : null}
               <label className="field-short">
-                Menge
+                <FieldLabel>Menge</FieldLabel>
                 <input
                   value={line.quantity}
+                  data-error={
+                    parseDecimal(line.quantity) === null ? 'Bitte eine Zahl eingeben.' : undefined
+                  }
                   onChange={(event) => updateLine(line.key, { quantity: event.target.value })}
                   required
                   readOnly={line.sessionNoteId !== null}
                 />
               </label>
               <label className="field-short">
-                Einheit
+                <FieldLabel>Einheit</FieldLabel>
                 <input
                   value={line.unit}
                   onChange={(event) => updateLine(line.key, { unit: event.target.value })}
@@ -411,20 +419,26 @@ export function InvoiceForm({
                 />
               </label>
               <label className="field-medium">
-                {line.billingMode === 'time'
-                  ? 'Stundensatz (netto)'
-                  : line.billingMode === 'flat'
-                    ? 'Preis je Sitzung (netto)'
-                    : 'Einzelpreis netto'}
-                <span className={line.billingMode === 'time' ? 'unit-input wide' : 'unit-input'}>
+                <FieldLabel>
+                  {line.billingMode === 'time'
+                    ? 'Stundensatz (netto)'
+                    : line.billingMode === 'flat'
+                      ? 'Preis je Sitzung (netto)'
+                      : 'Einzelpreis netto'}
+                </FieldLabel>
+                <UnitInput unit={priceUnit(line.billingMode)}>
                   <input
                     value={line.unitPrice}
                     onChange={(event) => updateLine(line.key, { unitPrice: event.target.value })}
                     inputMode="decimal"
                     required
+                    data-error={
+                      parseDecimal(line.unitPrice) === null
+                        ? 'Bitte einen Betrag wie 80,00 eingeben.'
+                        : undefined
+                    }
                   />
-                  <span>{priceUnit(line.billingMode)}</span>
-                </span>
+                </UnitInput>
               </label>
               <p className="muted field-short">Betrag {lineAmount(line)}</p>
               <div className="field-short">
@@ -514,7 +528,7 @@ export function InvoiceForm({
           onIssue={(send) => issue(patient.id, send)}
         />
       ) : null}
-    </form>
+    </ValidatedForm>
   );
 }
 

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { ApiError, api } from '../api';
 import { useAuth } from '../auth/auth-context';
 import { Button } from '../components/ui/button';
+import { FieldLabel, RequiredHint, ValidatedForm } from '../components/validated-form';
 
 export function ResetPasswordPage() {
   const { logout } = useAuth();
@@ -36,7 +37,7 @@ export function ResetPasswordPage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-paper px-4 py-10">
-      <form
+      <ValidatedForm
         className="w-full max-w-md rounded-lg border border-line bg-card p-8 shadow-sm"
         onSubmit={onSubmit}
       >
@@ -54,32 +55,37 @@ export function ResetPasswordPage() {
               <p className="mt-4 text-sm text-red-800">Der Link ist ungültig oder abgelaufen.</p>
             ) : null}
             {error ? <p className="mt-4 text-sm text-red-800">{error}</p> : null}
-            <label className="mt-6 block text-sm font-semibold" htmlFor="password">
-              Neues Passwort
-            </label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="new-password"
-              required
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              className="mt-1 w-full rounded-md border border-input-line bg-input text-on-input px-3 py-1"
-            />
-            <label className="mt-4 block text-sm font-semibold" htmlFor="passwordRepeat">
-              Passwort wiederholen
-            </label>
-            <input
-              id="passwordRepeat"
-              name="passwordRepeat"
-              type="password"
-              autoComplete="new-password"
-              required
-              value={passwordRepeat}
-              onChange={(event) => setPasswordRepeat(event.target.value)}
-              className="mt-1 w-full rounded-md border border-input-line bg-input text-on-input px-3 py-1"
-            />
+            <div data-field="">
+              <label className="mt-6 block text-sm font-semibold" htmlFor="password">
+                <FieldLabel>Neues Passwort</FieldLabel>
+              </label>
+              <input
+                id="password"
+                name="password"
+                type="password"
+                autoComplete="new-password"
+                required
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                className="mt-1 w-full rounded-md border border-input-line bg-input text-on-input px-3 py-1"
+              />
+            </div>
+            <div data-field="">
+              <label className="mt-4 block text-sm font-semibold" htmlFor="passwordRepeat">
+                <FieldLabel>Passwort wiederholen</FieldLabel>
+              </label>
+              <input
+                id="passwordRepeat"
+                name="passwordRepeat"
+                type="password"
+                autoComplete="new-password"
+                required
+                value={passwordRepeat}
+                onChange={(event) => setPasswordRepeat(event.target.value)}
+                className="mt-1 w-full rounded-md border border-input-line bg-input text-on-input px-3 py-1"
+              />
+            </div>
+            <RequiredHint />
             <Button className="mt-6 w-full" type="submit" disabled={pending || token.length === 0}>
               {pending ? 'Wird gespeichert …' : 'Passwort setzen'}
             </Button>
@@ -90,7 +96,7 @@ export function ResetPasswordPage() {
             Zur Anmeldung
           </Link>
         </p>
-      </form>
+      </ValidatedForm>
     </main>
   );
 }

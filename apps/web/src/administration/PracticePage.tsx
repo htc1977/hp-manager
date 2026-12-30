@@ -3,6 +3,7 @@ import type { PracticeRecord } from '@hp/shared';
 import { toast } from 'sonner';
 import { ApiError, api } from '../api';
 import { useSavedBaseline } from '../components/unsaved-changes';
+import { FieldLabel, ValidatedForm } from '../components/validated-form';
 
 const empty: PracticeRecord = {
   name: '',
@@ -71,62 +72,66 @@ export function PracticePage() {
         </div>
       </header>
       {error ? <p className="banner error">{error}</p> : null}
-      <form className="panel" onSubmit={onSubmit}>
-        <div className="form-grid flat sized">
-          <label className="field-long">
-            Name
+      <ValidatedForm className="panel" onSubmit={onSubmit}>
+        <div className="form-grid flat sized form-rows narrow">
+          <label className="field-grow">
+            <FieldLabel>Name</FieldLabel>
             <input
               required
               value={practice.name}
               onChange={(event) => setPractice({ ...practice, name: event.target.value })}
             />
           </label>
-          <label className="field-long">
-            Straße
+          <label className="field-grow">
+            <FieldLabel>Straße</FieldLabel>
             <input
               required
               value={practice.street}
               onChange={(event) => setPractice({ ...practice, street: event.target.value })}
             />
           </label>
-          <label className="field-short">
-            PLZ
-            <input
-              required
-              value={practice.postalCode}
-              onChange={(event) => setPractice({ ...practice, postalCode: event.target.value })}
-            />
-          </label>
-          <label className="field-long">
-            Ort
-            <input
-              required
-              value={practice.city}
-              onChange={(event) => setPractice({ ...practice, city: event.target.value })}
-            />
-          </label>
-          <label className="field-long">
-            E-Mail
-            <input
-              type="email"
-              value={practice.email}
-              onChange={(event) => setPractice({ ...practice, email: event.target.value })}
-            />
-          </label>
-          <label className="field-medium">
-            Telefon
-            <input
-              value={practice.phone}
-              onChange={(event) => setPractice({ ...practice, phone: event.target.value })}
-            />
-          </label>
+          <div className="form-row keep-row">
+            <label className="field-short">
+              <FieldLabel>PLZ</FieldLabel>
+              <input
+                required
+                value={practice.postalCode}
+                onChange={(event) => setPractice({ ...practice, postalCode: event.target.value })}
+              />
+            </label>
+            <label className="field-grow">
+              <FieldLabel>Ort</FieldLabel>
+              <input
+                required
+                value={practice.city}
+                onChange={(event) => setPractice({ ...practice, city: event.target.value })}
+              />
+            </label>
+          </div>
+          <div className="form-row">
+            <label className="field-grow">
+              <FieldLabel>E-Mail</FieldLabel>
+              <input
+                type="email"
+                value={practice.email}
+                onChange={(event) => setPractice({ ...practice, email: event.target.value })}
+              />
+            </label>
+            <label className="field-medium">
+              <FieldLabel>Telefon</FieldLabel>
+              <input
+                value={practice.phone}
+                onChange={(event) => setPractice({ ...practice, phone: event.target.value })}
+              />
+            </label>
+          </div>
         </div>
         <div className="form-actions">
           <button className="button" type="submit" disabled={!ready || saving}>
             {saving ? 'Speichert …' : 'Speichern'}
           </button>
         </div>
-      </form>
+      </ValidatedForm>
     </section>
   );
 }

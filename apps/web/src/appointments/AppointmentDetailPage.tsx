@@ -14,6 +14,7 @@ import { useConfirm } from '../components/confirm-dialog';
 import { AppointmentForm } from './AppointmentForm';
 import { StatusPill } from './AppointmentListPage';
 import { auditLines, formatAppointmentRange, formatBerlinDateTime, toBerlinInput } from './format';
+import { FieldLabel, ValidatedForm } from '../components/validated-form';
 
 export function AppointmentDetailPage() {
   const { id } = useParams();
@@ -174,11 +175,11 @@ export function AppointmentDetailPage() {
                 />
               </div>
               {cancelling ? (
-                <form className="panel" onSubmit={(event) => void onCancel(event)}>
+                <ValidatedForm className="panel" onSubmit={(event) => void onCancel(event)}>
                   <h2>Termin absagen</h2>
                   <div className="form-grid flat sized">
                     <label className="field-medium">
-                      Abgesagt
+                      <FieldLabel>Abgesagt</FieldLabel>
                       <select
                         value={cancelledBy}
                         onChange={(event) =>
@@ -193,7 +194,7 @@ export function AppointmentDetailPage() {
                       </select>
                     </label>
                     <label className="field-full">
-                      Grund
+                      <FieldLabel>Grund</FieldLabel>
                       <textarea
                         maxLength={500}
                         value={cancelReason}
@@ -213,7 +214,7 @@ export function AppointmentDetailPage() {
                       Absagen
                     </button>
                   </div>
-                </form>
+                </ValidatedForm>
               ) : (
                 <div className="form-actions">
                   <button
@@ -339,14 +340,14 @@ function ChangedPanel({
           Ablehnen
         </button>
       </div>
-      <form onSubmit={onAdjust}>
+      <ValidatedForm onSubmit={onAdjust}>
         <div className="form-grid flat sized">
           <label className="field-medium">
-            Beginn
+            <FieldLabel>Beginn</FieldLabel>
             <input name="startsAt" type="datetime-local" required defaultValue={proposedStart} />
           </label>
           <label className="field-medium">
-            Ende
+            <FieldLabel>Ende</FieldLabel>
             <input name="endsAt" type="datetime-local" required defaultValue={proposedEnd} />
           </label>
         </div>
@@ -355,7 +356,7 @@ function ChangedPanel({
             Manuell anpassen
           </button>
         </div>
-      </form>
+      </ValidatedForm>
     </div>
   );
 }

@@ -222,30 +222,50 @@ export function contentHeightMm(layout: InvoiceLayout, page: number): number {
   return Math.max(30, pageSizeMm(layout.pageSize).heightMm - top - bottom);
 }
 
+/** Zulässige Spanne eines Maßes in Millimetern. */
+export type MeasureRange = { min: number; max: number };
+
+type LayoutKey = Exclude<keyof InvoiceLayout, 'pageSize'>;
+
+function layoutFields(size: InvoicePageSize): Array<[LayoutKey, string, number, number]> {
+  const { widthMm: width, heightMm: height } = pageSizeMm(size);
+  const sx = (value: number) => Math.round((value / PAGE_WIDTH_MM) * width * 100) / 100;
+  const sy = (value: number) => Math.round((value / PAGE_HEIGHT_MM) * height * 100) / 100;
+  return [
+    ['addressXMm', 'Adressfeld, links', 0, sx(160)],
+    ['addressYMm', 'Adressfeld, oben', 0, sy(220)],
+    ['addressWidthMm', 'Adressfeld, Breite', 30, Math.min(120, width - 8)],
+    ['addressHeightMm', 'Adressfeld, Höhe', 15, 80],
+    ['metaRightMm', 'Datenblock, Abstand rechts', 0, Math.max(0, width - 44)],
+    ['metaYMm', 'Datenblock, oben', 0, sy(220)],
+    ['contentTopFirstMm', 'Inhaltsbeginn, erste Seite', 40, sy(220)],
+    ['contentTopFollowMm', 'Inhaltsbeginn, Folgeseiten', 10, Math.min(160, sy(160))],
+    ['bottomGapFirstMm', 'Abstand zum Seitenende, erste Seite', 8, 80],
+    ['bottomGapFollowMm', 'Abstand zum Seitenende, Folgeseiten', 8, 80],
+    ['pageNumberXMm', 'Seite x, links', 0, Math.min(sx(190), width - 8)],
+    ['pageNumberYMm', 'Seite x, oben', 0, Math.min(sy(280), height - 8)],
+    ['qrSizeMm', 'GiroCode', 15, 70],
+    ['contentRightMm', 'Rechte Kante', Math.min(150, sx(150)), Math.min(sx(205), width - 4)],
+    ['rowPaddingMm', 'Innenabstand der Zeilen', 0, 6],
+  ];
+}
+
+/** Dieselben Spannen, die `layoutError` prüft. */
+export function layoutRanges(size: InvoicePageSize): Record<LayoutKey, MeasureRange> {
+  return Object.fromEntries(
+    layoutFields(size).map(([key, , min, max]) => [key, { min, max }]),
+  ) as Record<LayoutKey, MeasureRange>;
+}
+
 export function layoutError(layout: InvoiceLayout): string | null {
   if (!isInvoicePageSize(layout.pageSize)) return 'Die Formatgröße ist ungültig.';
   const page = pageSizeMm(layout.pageSize);
   const width = page.widthMm;
   const height = page.heightMm;
-  const sx = (value: number) => Math.round((value / PAGE_WIDTH_MM) * width * 100) / 100;
   const sy = (value: number) => Math.round((value / PAGE_HEIGHT_MM) * height * 100) / 100;
-  const fields: Array<[string, number, number, number]> = [
-    ['Adressfeld, links', layout.addressXMm, 0, sx(160)],
-    ['Adressfeld, oben', layout.addressYMm, 0, sy(220)],
-    ['Adressfeld, Breite', layout.addressWidthMm, 30, Math.min(120, width - 8)],
-    ['Adressfeld, Höhe', layout.addressHeightMm, 15, 80],
-    ['Datenblock, Abstand rechts', layout.metaRightMm, 0, Math.max(0, width - 44)],
-    ['Datenblock, oben', layout.metaYMm, 0, sy(220)],
-    ['Inhaltsbeginn, erste Seite', layout.contentTopFirstMm, 40, sy(220)],
-    ['Inhaltsbeginn, Folgeseiten', layout.contentTopFollowMm, 10, Math.min(160, sy(160))],
-    ['Abstand zum Seitenende, erste Seite', layout.bottomGapFirstMm, 8, 80],
-    ['Abstand zum Seitenende, Folgeseiten', layout.bottomGapFollowMm, 8, 80],
-    ['Seite x, links', layout.pageNumberXMm, 0, Math.min(sx(190), width - 8)],
-    ['Seite x, oben', layout.pageNumberYMm, 0, Math.min(sy(280), height - 8)],
-    ['GiroCode', layout.qrSizeMm, 15, 70],
-    ['Rechte Kante', layout.contentRightMm, Math.min(150, sx(150)), Math.min(sx(205), width - 4)],
-    ['Innenabstand der Zeilen', layout.rowPaddingMm, 0, 6],
-  ];
+  const fields = layoutFields(layout.pageSize).map(
+    ([key, label, min, max]) => [label, layout[key], min, max] as const,
+  );
   for (const [label, value, min, max] of fields) {
     if (!Number.isFinite(value)) return `${label} ist keine Zahl.`;
     const rounded = Math.round(value * 100) / 100;

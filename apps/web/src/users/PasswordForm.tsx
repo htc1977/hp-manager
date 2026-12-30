@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { ApiError, api } from '../api';
+import { FieldLabel, ValidatedForm } from '../components/validated-form';
 
 export function PasswordForm({ onSaved, onCancel }: { onSaved: () => void; onCancel: () => void }) {
   const [currentPassword, setCurrentPassword] = useState('');
@@ -28,11 +29,11 @@ export function PasswordForm({ onSaved, onCancel }: { onSaved: () => void; onCan
   }
 
   return (
-    <form className="stack" onSubmit={onSubmit}>
+    <ValidatedForm className="stack" onSubmit={onSubmit}>
       {error ? <p className="banner error">{error}</p> : null}
       <div className="form-grid flat">
         <label className="span-2">
-          Bisheriges Passwort
+          <FieldLabel>Bisheriges Passwort</FieldLabel>
           <input
             name="currentPassword"
             type="password"
@@ -43,7 +44,7 @@ export function PasswordForm({ onSaved, onCancel }: { onSaved: () => void; onCan
           />
         </label>
         <label className="span-2">
-          Neues Passwort
+          <FieldLabel>Neues Passwort</FieldLabel>
           <input
             name="password"
             type="password"
@@ -54,7 +55,7 @@ export function PasswordForm({ onSaved, onCancel }: { onSaved: () => void; onCan
           />
         </label>
         <label className="span-2">
-          Neues Passwort wiederholen
+          <FieldLabel>Neues Passwort wiederholen</FieldLabel>
           <input
             name="passwordRepeat"
             type="password"
@@ -73,6 +74,6 @@ export function PasswordForm({ onSaved, onCancel }: { onSaved: () => void; onCan
           {saving ? 'Speichert …' : 'Passwort ändern'}
         </button>
       </div>
-    </form>
+    </ValidatedForm>
   );
 }

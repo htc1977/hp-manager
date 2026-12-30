@@ -7,6 +7,7 @@ import { useAuth } from '../auth/auth-context';
 import { safeReturnPath } from '../auth/return-path';
 import { Button } from '../components/ui/button';
 import { logoSrc, useBranding } from '../layout/branding';
+import { FieldLabel, RequiredHint, ValidatedForm } from '../components/validated-form';
 
 export function LoginPage() {
   const { status, user, expired, login, confirmOtp } = useAuth();
@@ -55,7 +56,7 @@ export function LoginPage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-paper px-4 py-10">
-      <form
+      <ValidatedForm
         className="w-full max-w-xl rounded-lg border border-line bg-card p-8 shadow-sm"
         onSubmit={onSubmit}
       >
@@ -82,51 +83,58 @@ export function LoginPage() {
                 ? 'Ein Code wurde an die hinterlegte E-Mail gesendet.'
                 : 'Geben Sie den Code aus der Authenticator-App ein.'}
             </p>
-            <label className="mt-4 block text-sm font-semibold" htmlFor="otp">
-              Einmalpasswort-Code
-            </label>
-            <input
-              id="otp"
-              name="otp"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              required
-              maxLength={6}
-              size={6}
-              value={otpCode}
-              onChange={(event) => setOtpCode(event.target.value)}
-              className="otp-input mt-1 rounded-md border border-input-line bg-input text-on-input px-3 py-1"
-            />
+            <div data-field="">
+              <label className="mt-4 block text-sm font-semibold" htmlFor="otp">
+                <FieldLabel>Einmalpasswort-Code</FieldLabel>
+              </label>
+              <input
+                id="otp"
+                name="otp"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                required
+                maxLength={6}
+                size={6}
+                value={otpCode}
+                onChange={(event) => setOtpCode(event.target.value)}
+                className="otp-input mt-1 rounded-md border border-input-line bg-input text-on-input px-3 py-1"
+              />
+            </div>
           </>
         ) : (
           <>
-            <label className="mt-6 block text-sm font-semibold" htmlFor="username">
-              Benutzername
-            </label>
-            <input
-              id="username"
-              name="username"
-              autoComplete="username"
-              required
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              className="mt-1 w-full rounded-md border border-input-line bg-input text-on-input px-3 py-1"
-            />
-            <label className="mt-4 block text-sm font-semibold" htmlFor="password">
-              Passwort
-            </label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              className="mt-1 w-full rounded-md border border-input-line bg-input text-on-input px-3 py-1"
-            />
+            <div data-field="">
+              <label className="mt-6 block text-sm font-semibold" htmlFor="username">
+                <FieldLabel>Benutzername</FieldLabel>
+              </label>
+              <input
+                id="username"
+                name="username"
+                autoComplete="username"
+                required
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
+                className="mt-1 w-full rounded-md border border-input-line bg-input text-on-input px-3 py-1"
+              />
+            </div>
+            <div data-field="">
+              <label className="mt-4 block text-sm font-semibold" htmlFor="password">
+                <FieldLabel>Passwort</FieldLabel>
+              </label>
+              <input
+                id="password"
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                className="mt-1 w-full rounded-md border border-input-line bg-input text-on-input px-3 py-1"
+              />
+            </div>
           </>
         )}
+        <RequiredHint />
         <Button className="mt-6 w-full" type="submit" disabled={pending}>
           {pending ? 'Wird angemeldet …' : otpMethod ? 'Code bestätigen' : 'Anmelden'}
         </Button>
@@ -135,7 +143,7 @@ export function LoginPage() {
             Passwort vergessen
           </Link>
         </p>
-      </form>
+      </ValidatedForm>
     </main>
   );
 }

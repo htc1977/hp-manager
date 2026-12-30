@@ -12,6 +12,7 @@ import { useUnsavedChanges } from '../components/unsaved-changes';
 import { DocumentThumb } from '../documents/DocumentThumb';
 import { downloadPortalFile } from '../portal/download';
 import { formatGermanTimestamp } from './format';
+import { FieldLabel, ValidatedForm } from '../components/validated-form';
 
 export function DocumentRows({
   patientId,
@@ -148,7 +149,7 @@ function DocumentCard({
         />
       )}
       <div className="document-meta">
-        <form
+        <ValidatedForm
           className="document-title"
           onSubmit={(event) => {
             event.preventDefault();
@@ -156,7 +157,7 @@ function DocumentCard({
           }}
         >
           <label>
-            Titel
+            <FieldLabel>Titel</FieldLabel>
             <input
               value={title}
               maxLength={200}
@@ -169,7 +170,7 @@ function DocumentCard({
               {saving ? 'Speichert …' : 'Speichern'}
             </button>
           ) : null}
-        </form>
+        </ValidatedForm>
         {item.kind ? (
           <span className="pill document-kind">{documentTemplateKindLabel(item.kind)}</span>
         ) : null}

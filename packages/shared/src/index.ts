@@ -691,6 +691,8 @@ export {
   invoicePageSizeLabel,
   isInvoicePageSize,
   layoutError,
+  layoutRanges,
+  type MeasureRange,
   metaColumnOriginMm,
   metaRightEdgeMm,
   mmToPt,

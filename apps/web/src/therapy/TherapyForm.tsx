@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import {
+  ANAMNESIS_DATE_MIN,
   THERAPY_CONTENT_MAX,
   THERAPY_TITLE_MAX,
   todayInBerlin,
@@ -8,6 +9,8 @@ import {
 import { ApiError } from '../api';
 import { useFormGuard } from '../components/unsaved-changes';
 import { MarkdownEditor } from '../editor/MarkdownEditor';
+import { FieldLabel, ValidatedForm } from '../components/validated-form';
+import { pastDateError } from '../components/validation';
 
 export function TherapyForm({
   initial,
@@ -58,23 +61,27 @@ export function TherapyForm({
   }
 
   return (
-    <form onSubmit={onFormSubmit}>
+    <ValidatedForm onSubmit={onFormSubmit}>
       {error ? <p className="banner error">{error}</p> : null}
       <div className="form-grid flat">
         <label className="span-2">
-          Titel
+          <FieldLabel>Titel</FieldLabel>
           <input
             name="title"
+            required
             maxLength={THERAPY_TITLE_MAX}
             value={title}
             onChange={(event) => setTitle(event.target.value)}
           />
         </label>
         <label>
-          Datum
+          <FieldLabel>Datum</FieldLabel>
           <input
             name="date"
             type="date"
+            required
+            min={ANAMNESIS_DATE_MIN}
+            data-error={pastDateError(date, todayInBerlin(), 'Das Datum') ?? undefined}
             value={date}
             onChange={(event) => setDate(event.target.value)}
           />
@@ -85,6 +92,7 @@ export function TherapyForm({
           area="therapieplaene"
           className="span-2"
           initial={initial?.content}
+          content={content}
           maxLength={THERAPY_CONTENT_MAX}
         />
       </div>
@@ -103,7 +111,7 @@ export function TherapyForm({
           {saving ? 'Speichert …' : submitLabel}
         </button>
       </div>
-    </form>
+    </ValidatedForm>
   );
 }
 

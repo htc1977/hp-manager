@@ -18,6 +18,7 @@ import { DangerAction } from '../components/danger-action';
 import { applyAppIcon } from '../layout/app-icon';
 import { applySavedBrandingColors, logoSrc, useBranding } from '../layout/branding';
 import { FieldLabel, ValidatedForm } from '../components/validated-form';
+import { FormActions, PageHead, Panel } from '../components/page-layout';
 
 const COLOR_FIELDS: Array<{ key: keyof BrandingColors; label: string }> = [
   { key: 'paper', label: 'Hintergrund' },
@@ -44,7 +45,8 @@ export function BrandingPage() {
   const [iconVersion, setIconVersion] = useState<string | null>(null);
   const [iconFromLogo, setIconFromLogo] = useState(false);
   const [colors, setColors] = useState<BrandingColors>({ ...DEFAULT_BRANDING_COLORS });
-  const markSaved = useSavedBaseline({ appTitle, colors });
+  const titleBase = useSavedBaseline(appTitle);
+  const colorsBase = useSavedBaseline(colors);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -73,7 +75,8 @@ export function BrandingPage() {
     setIconVersion(row.iconVersion);
     setIconFromLogo(row.iconFromLogo);
     setColors(row.colors ?? { ...DEFAULT_BRANDING_COLORS });
-    markSaved({ appTitle: row.appTitle, colors: row.colors ?? { ...DEFAULT_BRANDING_COLORS } });
+    titleBase.markSaved(row.appTitle);
+    colorsBase.markSaved(row.colors ?? { ...DEFAULT_BRANDING_COLORS });
     applyAppIcon(iconInfo(row));
     applySavedBrandingColors(row.colors ?? { ...DEFAULT_BRANDING_COLORS });
     branding.refresh();
@@ -195,20 +198,17 @@ export function BrandingPage() {
 
   return (
     <section className="page">
-      <header className="page-head">
-        <div>
-          <h1>Erscheinungsbild</h1>
-          <p className="muted">Anwendungsname, Praxis-Logo, App-Icon und Farben.</p>
-        </div>
-      </header>
+      <PageHead
+        title="Erscheinungsbild"
+        subtitle="Anwendungsname, Praxis-Logo, App-Icon und Farben."
+      />
       {error ? <p className="banner error">{error}</p> : null}
       {loading ? <p className="muted">Einstellungen werden geladen …</p> : null}
       <div className="sections">
-        <section className="panel stack">
-          <h2>Name, Logo und App-Icon</h2>
-          <ValidatedForm className="inline-form" onSubmit={onSubmit}>
-            <div className="form-grid flat sized">
-              <label className="field-grow">
+        <Panel title="Name, Logo und App-Icon">
+          <ValidatedForm className="stack" onSubmit={onSubmit}>
+            <div className="form-grid flat even">
+              <label>
                 <FieldLabel>Anwendungsname</FieldLabel>
                 <input
                   value={appTitle}
@@ -218,11 +218,7 @@ export function BrandingPage() {
                 />
               </label>
             </div>
-            <div className="form-actions">
-              <button type="submit" className="button" disabled={saving || loading}>
-                {saving ? 'Speichert …' : 'Speichern'}
-              </button>
-            </div>
+            <FormActions mode="edit" saving={saving} dirty={titleBase.dirty} disabled={loading} />
           </ValidatedForm>
           <DropZone
             label="Praxis-Logo"
@@ -277,9 +273,8 @@ export function BrandingPage() {
               ) : null,
             }}
           />
-        </section>
-        <section className="panel stack">
-          <h2>Farben</h2>
+        </Panel>
+        <Panel title="Farben">
           <div className="form-grid flat color-grid">
             {COLOR_FIELDS.map((field) => (
               <label key={field.key}>
@@ -341,7 +336,13 @@ export function BrandingPage() {
               style={{ width: '8rem', background: colors.chartTreatment }}
             />
           </div>
-          <div className="form-actions">
+          <FormActions
+            mode="edit"
+            saving={saving}
+            dirty={colorsBase.dirty}
+            disabled={loading}
+            onSave={() => void saveColors(colors)}
+          >
             <DangerAction
               label="Auf Standard zurücksetzen"
               disabled={saving || loading}
@@ -353,16 +354,8 @@ export function BrandingPage() {
               }}
               onConfirm={() => saveColors({ ...DEFAULT_BRANDING_COLORS })}
             />
-            <button
-              type="button"
-              className="button"
-              disabled={saving || loading}
-              onClick={() => void saveColors(colors)}
-            >
-              Farben speichern
-            </button>
-          </div>
-        </section>
+          </FormActions>
+        </Panel>
       </div>
     </section>
   );

@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import type { TherapyPlanDetail, TherapyPlanWrite } from '@hp/shared';
-import { Link, Navigate, useParams } from 'react-router';
+import { Navigate, useParams } from 'react-router';
 import { ApiError, api } from '../api';
 import { toast } from 'sonner';
-import { BackButton } from '../components/back-button';
-import { patientTabPath } from '../patients/tabs';
 import { formatGermanDate, formatGermanTimestamp } from '../patients/format';
 import { SessionMarkdown } from '../sessions/SessionMarkdown';
 import { TherapyForm } from './TherapyForm';
 import { therapyAuditLines } from './format';
+import { AuditPanel, PageHead, RecordPanel } from '../components/page-layout';
+import { routeId, useRecordTrail } from '../patients/record-trail';
 
 export function TherapyDetailPage() {
   const { id, planId } = useParams();
@@ -17,6 +17,11 @@ export function TherapyDetailPage() {
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const trail = useRecordTrail({
+    patientId: routeId(id),
+    patientName: plan?.patientName,
+    tab: 'therapieplaene',
+  });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -53,53 +58,28 @@ export function TherapyDetailPage() {
 
   return (
     <section className="page">
-      <header className="page-head">
-        <div className="page-title">
-          <BackButton
-            fallback={plan ? patientTabPath(plan.patientId, 'therapieplaene') : '/patienten'}
-          />
-          <div>
-            <p className="crumb">
-              <Link to="/patienten">Patienten</Link>
-              {plan ? (
-                <>
-                  {' / '}
-                  <Link to={patientTabPath(plan.patientId, 'therapieplaene')}>
-                    {plan.patientName}
-                  </Link>
-                </>
-              ) : null}
-            </p>
-            <h1>{plan?.title ?? 'Therapieplan'}</h1>
-            {plan ? <p className="muted">{formatGermanDate(plan.date)}</p> : null}
-          </div>
-        </div>
-      </header>
+      <PageHead
+        title={plan?.title ?? 'Therapieplan'}
+        back={trail.back}
+        crumbs={trail.crumbs}
+        subtitle={plan ? formatGermanDate(plan.date) : null}
+      />
       {error ? <p className="banner error">{error}</p> : null}
       {loading && !plan ? <p>Therapieplan wird geladen …</p> : null}
-      {plan && editing ? (
-        <div className="panel">
-          <TherapyForm
-            initial={plan}
-            submitLabel="Speichern"
-            onSubmit={onSubmit}
-            onCancel={() => setEditing(false)}
-          />
-        </div>
-      ) : null}
-      {plan && !editing ? (
-        <>
-          <SessionMarkdown content={plan.content} keepBreaks />
-          <div className="form-actions">
-            <button type="button" className="button" onClick={() => setEditing(true)}>
-              Bearbeiten
-            </button>
-          </div>
-          <h2>Änderungen</h2>
-          {plan.audit.length === 0 ? (
-            <p className="muted">Noch keine Änderungen.</p>
-          ) : (
-            <ul className="audit">
+      {plan ? (
+        <div className="sections">
+          <RecordPanel
+            title="Therapieplan"
+            editing={editing}
+            onEdit={() => setEditing(true)}
+            form={
+              <TherapyForm initial={plan} onSubmit={onSubmit} onCancel={() => setEditing(false)} />
+            }
+          >
+            <SessionMarkdown content={plan.content} keepBreaks />
+          </RecordPanel>
+          {editing ? null : (
+            <AuditPanel empty={plan.audit.length === 0}>
               {plan.audit.map((event) => (
                 <li key={event.id}>
                   <p>
@@ -111,9 +91,9 @@ export function TherapyDetailPage() {
                   ))}
                 </li>
               ))}
-            </ul>
+            </AuditPanel>
           )}
-        </>
+        </div>
       ) : null}
     </section>
   );

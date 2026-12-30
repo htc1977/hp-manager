@@ -30,6 +30,7 @@ import {
   listSummary,
   reminderBadge,
 } from './invoice-status';
+import { CreateAction, PageHead } from '../components/page-layout';
 
 const DEFAULTS = { payment: 'all', reminder: 'all' };
 const REMINDERS: readonly (ReminderStatus | 'all')[] = [
@@ -104,17 +105,11 @@ export function InvoiceListPage() {
 
   return (
     <section className="page">
-      <header className="page-head">
-        <div>
-          <h1>Rechnungen</h1>
-          <p className="muted">Ausstellung, Zahlung und Zahlungserinnerung.</p>
-        </div>
-        {canIssue && !(data?.items.length === 0 && !filtered) ? (
-          <Link className="button" to="/rechnungen/neu">
-            Rechnung erstellen
-          </Link>
-        ) : null}
-      </header>
+      <PageHead
+        title="Rechnungen"
+        subtitle="Ausstellung, Zahlung und Zahlungserinnerung."
+        actions={canIssue ? <CreateAction kind="invoice" to="/rechnungen/neu" /> : null}
+      />
       <div className="toolbar compact">
         <label className="field toolbar-search">
           Suche
@@ -185,16 +180,7 @@ export function InvoiceListPage() {
             Zu den gewählten Filtern gibt es keine Rechnungen.
           </EmptyState>
         ) : (
-          <EmptyState
-            title="Noch keine Rechnungen"
-            actions={
-              canIssue ? (
-                <Link className="button" to="/rechnungen/neu">
-                  Rechnung erstellen
-                </Link>
-              ) : null
-            }
-          >
+          <EmptyState title="Noch keine Rechnungen">
             Hier erscheinen ausgestellte Rechnungen mit Betrag, Fälligkeit und Zahlungsstatus.
           </EmptyState>
         )

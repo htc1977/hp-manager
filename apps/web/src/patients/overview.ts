@@ -5,6 +5,7 @@ import {
   type PatientAuditChange,
   type PatientDetail,
 } from '@hp/shared';
+import { CREATE_LABELS } from '../components/labels';
 
 export type QuickAction = { label: string; to: string; disabled: boolean };
 
@@ -16,11 +17,11 @@ export function quickActions(
   if (patient.deletion) return [];
   const actions: QuickAction[] = [
     {
-      label: 'Neuer Termin',
+      label: CREATE_LABELS.appointment,
       to: `/termine/neu?patientId=${patient.id}`,
       disabled: !patient.active,
     },
-    { label: 'Neue Sitzung', to: `/patienten/${patient.id}/sitzungen/neu`, disabled: false },
+    { label: CREATE_LABELS.session, to: `/patienten/${patient.id}/sitzungen/neu`, disabled: false },
   ];
   const invoice = invoiceAction(patient, role);
   if (invoice) actions.push(invoice);
@@ -33,7 +34,7 @@ export function invoiceAction(
 ): QuickAction | null {
   if (patient.deletion || !role || !canIssueInvoices(role)) return null;
   return {
-    label: 'Neue Rechnung',
+    label: CREATE_LABELS.invoice,
     to: `/rechnungen/neu?patientId=${patient.id}`,
     disabled: !patient.active,
   };

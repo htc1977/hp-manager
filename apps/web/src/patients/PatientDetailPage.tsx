@@ -1,9 +1,11 @@
 import { useEffect, useState, type KeyboardEvent } from 'react';
 import type { PatientDetail, PatientWrite } from '@hp/shared';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 import { ApiError, api } from '../api';
 import { toast } from 'sonner';
-import { BackButton } from '../components/back-button';
+import { PageHead } from '../components/page-layout';
+import { OriginProvider } from '../components/origin';
+import { patientOrigin } from './record-trail';
 import { PatientAppointments } from '../appointments/PatientAppointments';
 import { PatientInvoices } from '../invoices/PatientInvoices';
 import { PatientAudit } from './PatientAudit';
@@ -79,30 +81,26 @@ export function PatientDetailPage() {
 
   return (
     <section className="page">
-      <header className="page-head">
-        <div className="page-title">
-          <BackButton fallback="/patienten" />
-          <div>
-            <p className="crumb">
-              <Link to="/patienten">Patienten</Link>
-            </p>
-            <h1>{patient?.name ?? 'Patient'}</h1>
-          </div>
-        </div>
-        {patient ? (
-          <div className="head-actions">
-            <PatientActiveSwitch
-              id={patient.id}
-              name={patient.name}
-              active={patient.active}
-              caption="Aktiv"
-              disabled={patient.deletion !== null}
-              onChanged={() => setReloadKey((current) => current + 1)}
-              onError={setError}
-            />
-          </div>
-        ) : null}
-      </header>
+      <PageHead
+        title={patient?.name ?? 'Patient'}
+        back="/patienten"
+        crumbs={[{ label: 'Patienten', to: '/patienten' }]}
+        actions={
+          patient ? (
+            <div className="head-actions">
+              <PatientActiveSwitch
+                id={patient.id}
+                name={patient.name}
+                active={patient.active}
+                caption="Aktiv"
+                disabled={patient.deletion !== null}
+                onChanged={() => setReloadKey((current) => current + 1)}
+                onError={setError}
+              />
+            </div>
+          ) : null
+        }
+      />
       {error ? <p className="banner error">{error}</p> : null}
       {loading && !patient ? <p>Patient wird geladen …</p> : null}
       {patient ? (
@@ -119,34 +117,36 @@ export function PatientDetailPage() {
           ) : null}
           <PatientTabBar active={tab} onSelect={selectTab} onKeyDown={onTabKey} />
           <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
-            {tab === 'stammdaten' ? (
-              <PatientOverview key={patient.id} patient={patient} onSubmit={onSubmit} />
-            ) : null}
-            {tab === 'termine' ? <PatientAppointments patientId={patient.id} /> : null}
-            {tab === 'sitzungen' ? <PatientSessions patientId={patient.id} /> : null}
-            {tab === 'rechnungen' ? <PatientInvoices patient={patient} /> : null}
-            {tab === 'anamnesen' ? <PatientAnamneses patientId={patient.id} /> : null}
-            {tab === 'therapieplaene' ? <PatientTherapyPlans patientId={patient.id} /> : null}
-            {tab === 'rezepte' ? (
-              <PatientPrescriptions patientId={patient.id} locked={patient.deletion !== null} />
-            ) : null}
-            {tab === 'dokumente' ? (
-              <PatientDocuments patientId={patient.id} locked={patient.deletion !== null} />
-            ) : null}
-            {tab === 'einwilligungen' ? (
-              <div className="sections">
-                <PatientConsents patientId={patient.id} locked={patient.deletion !== null} />
-                <PatientPortalAccess patientId={patient.id} />
-                <PatientDeletionPanel
-                  patientId={patient.id}
-                  patientName={patient.name}
-                  deletion={patient.deletion}
-                  onChanged={() => setReloadKey((current) => current + 1)}
-                  onError={setError}
-                />
-              </div>
-            ) : null}
-            {tab === 'aenderungen' ? <PatientAudit events={patient.audit} /> : null}
+            <OriginProvider origin={patientOrigin(patient.id, tab)}>
+              {tab === 'stammdaten' ? (
+                <PatientOverview key={patient.id} patient={patient} onSubmit={onSubmit} />
+              ) : null}
+              {tab === 'termine' ? <PatientAppointments patientId={patient.id} /> : null}
+              {tab === 'sitzungen' ? <PatientSessions patientId={patient.id} /> : null}
+              {tab === 'rechnungen' ? <PatientInvoices patient={patient} /> : null}
+              {tab === 'anamnesen' ? <PatientAnamneses patientId={patient.id} /> : null}
+              {tab === 'therapieplaene' ? <PatientTherapyPlans patientId={patient.id} /> : null}
+              {tab === 'rezepte' ? (
+                <PatientPrescriptions patientId={patient.id} locked={patient.deletion !== null} />
+              ) : null}
+              {tab === 'dokumente' ? (
+                <PatientDocuments patientId={patient.id} locked={patient.deletion !== null} />
+              ) : null}
+              {tab === 'einwilligungen' ? (
+                <div className="sections">
+                  <PatientConsents patientId={patient.id} locked={patient.deletion !== null} />
+                  <PatientPortalAccess patientId={patient.id} />
+                  <PatientDeletionPanel
+                    patientId={patient.id}
+                    patientName={patient.name}
+                    deletion={patient.deletion}
+                    onChanged={() => setReloadKey((current) => current + 1)}
+                    onError={setError}
+                  />
+                </div>
+              ) : null}
+              {tab === 'aenderungen' ? <PatientAudit events={patient.audit} /> : null}
+            </OriginProvider>
           </div>
         </>
       ) : null}

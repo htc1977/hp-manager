@@ -1,13 +1,14 @@
+import { CREATE_LABELS } from '../components/labels';
 import { canIssueInvoices, type TodayOverview } from '@hp/shared';
 import { TASKS_PATH } from '../appointments/task-count';
 
 export function homeActions(role: string | undefined): { label: string; to: string }[] {
-  const actions = [
-    { label: 'Termin anlegen', to: '/termine/neu' },
-    { label: 'Patient anlegen', to: '/patienten/neu' },
+  const actions: { label: string; to: string }[] = [
+    { label: CREATE_LABELS.appointment, to: '/termine/neu' },
+    { label: CREATE_LABELS.patient, to: '/patienten/neu' },
   ];
   if (role && canIssueInvoices(role)) {
-    actions.push({ label: 'Rechnung erstellen', to: '/rechnungen/neu' });
+    actions.push({ label: CREATE_LABELS.invoice, to: '/rechnungen/neu' });
   }
   return actions;
 }

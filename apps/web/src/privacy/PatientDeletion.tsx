@@ -4,6 +4,7 @@ import { useAuth } from '../auth/auth-context';
 import { useConfirm } from '../components/confirm-dialog';
 import { DangerAction } from '../components/danger-action';
 import { formatGermanDate, formatGermanTimestamp } from '../patients/format';
+import { Panel } from '../components/page-layout';
 
 export function PatientDeletionPanel({
   patientId,
@@ -54,14 +55,13 @@ export function PatientDeletionPanel({
   if (!deletion) {
     if (noticeOnly) return null;
     return (
-      <section className="panel stack danger-zone">
-        <h2>Löschung</h2>
+      <Panel title="Löschung" className="danger-zone">
         <p>
           Mit der Vormerkung wird der Patient inaktiv und die Akte gesperrt. Die Daten bleiben bis
           zum Ende der Aufbewahrungsfrist lesbar und werden danach endgültig gelöscht. Bis dahin
           lässt sich die Vormerkung aufheben.
         </p>
-        <div className="head-actions">
+        <div className="form-actions">
           <DangerAction
             label="Löschung vormerken"
             filled
@@ -73,7 +73,7 @@ export function PatientDeletionPanel({
             onConfirm={request}
           />
         </div>
-      </section>
+      </Panel>
     );
   }
 

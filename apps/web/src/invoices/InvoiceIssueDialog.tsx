@@ -73,7 +73,7 @@ export function InvoiceIssueDialog({
         </button>
       </header>
       <form className="record-form" onSubmit={onSubmit}>
-        <div className="form-grid flat sized">
+        <div className="form-grid flat even">
           <p className="field-full">
             Die Rechnung für {patientName} wird mit {formatMoney(amount)} ausgestellt und erhält
             eine eigene Rechnungsnummer.

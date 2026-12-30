@@ -1,9 +1,10 @@
 import { useId } from 'react';
 import type { SessionListItem } from '@hp/shared';
-import { Link } from 'react-router';
+import { OriginLink as Link } from '../components/origin';
 import { formatGermanDate } from '../patients/format';
 import { SessionBillingSwitch } from './SessionBillingSwitch';
 import { SELECTION_HINT } from './format';
+import { CREATE_LABELS } from '../components/labels';
 
 /** „Rechnung erstellen“ über einer Liste. Ohne Auswahl erklärt ein Hinweis die Sperre. */
 export function CreateInvoiceAction({
@@ -33,7 +34,7 @@ export function CreateInvoiceAction({
           if (!href) event.preventDefault();
         }}
       >
-        Rechnung erstellen
+        {CREATE_LABELS.invoice}
       </Link>
     </div>
   );

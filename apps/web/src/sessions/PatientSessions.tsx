@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { canIssueInvoices, type SessionListItem } from '@hp/shared';
-import { Link } from 'react-router';
+import { OriginLink as Link } from '../components/origin';
 import { ApiError, api } from '../api';
 import { EmptyState } from '../components/empty-state';
 import { useAuth } from '../auth/auth-context';
@@ -8,6 +8,7 @@ import { formatGermanDate } from '../patients/format';
 import { LinkRow, ListLoading } from '../components/list-controls';
 import { CreateInvoiceAction, SessionBillingCell, SessionExcerpt } from './SessionListParts';
 import { formatSessionTiming, newInvoicePath } from './format';
+import { CreateAction, ListTable, OpenAction, Panel, RowActions } from '../components/page-layout';
 
 export function PatientSessions({ patientId }: { patientId: number }) {
   const [items, setItems] = useState<SessionListItem[] | null>(null);
@@ -44,92 +45,76 @@ export function PatientSessions({ patientId }: { patientId: number }) {
   const empty = !error && items?.length === 0;
 
   return (
-    <section id="sitzungen">
-      <div className="page-head">
-        <h2>Sitzungen</h2>
-        {empty ? null : (
-          <div className="form-actions">
-            {canIssue ? (
-              <CreateInvoiceAction
-                href={chosen.length === 0 ? null : newInvoicePath(patientId, chosen)}
-              />
-            ) : null}
-            <Link className="button" to={`/patienten/${patientId}/sitzungen/neu`}>
-              Sitzung anlegen
-            </Link>
-          </div>
-        )}
-      </div>
+    <Panel
+      id="sitzungen"
+      title="Sitzungen"
+      actions={
+        <>
+          {canIssue && !empty ? (
+            <CreateInvoiceAction
+              href={chosen.length === 0 ? null : newInvoicePath(patientId, chosen)}
+            />
+          ) : null}
+          <CreateAction kind="session" to={`/patienten/${patientId}/sitzungen/neu`} />
+        </>
+      }
+    >
       {error ? <p className="banner error">{error}</p> : null}
       {loading && !items ? <ListLoading>Sitzungen werden geladen …</ListLoading> : null}
       {empty ? (
-        <EmptyState
-          title="Noch keine Sitzungen"
-          actions={
-            <Link className="button" to={`/patienten/${patientId}/sitzungen/neu`}>
-              Sitzung anlegen
-            </Link>
-          }
-        >
+        <EmptyState title="Noch keine Sitzungen">
           Hier stehen die Sitzungsnotizen dieses Patienten mit Datum, Dauer und Abrechnungsstand.
         </EmptyState>
       ) : null}
       {items && items.length > 0 ? (
-        <div className="table-wrap">
-          <table className="data list session-list">
-            <thead>
-              <tr>
-                {canIssue ? <th>Auswahl</th> : null}
-                <th>Datum</th>
-                <th>Zeit</th>
-                <th>Inhalt</th>
-                <th>Abrechnung</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(items ?? []).map((session) => (
-                <LinkRow key={session.id} to={`/patienten/${patientId}/sitzungen/${session.id}`}>
-                  {canIssue ? (
-                    <td className="row-control">
-                      {session.billingStatus === 'unbilled' ? (
-                        <input
-                          type="checkbox"
-                          checked={selected.includes(session.id)}
-                          aria-label={`Sitzung vom ${formatGermanDate(session.date)} auswählen`}
-                          onChange={(event) =>
-                            setSelected((current) =>
-                              event.target.checked
-                                ? [...current, session.id]
-                                : current.filter((id) => id !== session.id),
-                            )
-                          }
-                        />
-                      ) : null}
-                    </td>
-                  ) : null}
-                  <td>
-                    <Link
-                      className="row-link"
-                      to={`/patienten/${patientId}/sitzungen/${session.id}`}
-                    >
-                      {formatGermanDate(session.date)}
-                    </Link>
-                  </td>
-                  <td>{formatSessionTiming(session)}</td>
-                  <SessionExcerpt text={session.excerpt} />
-                  <td className="row-control">
-                    <SessionBillingCell
-                      session={session}
-                      onChanged={() => setReloadKey((value) => value + 1)}
-                      onError={setError}
+        <ListTable
+          className="session-list"
+          columns={[canIssue ? 'Auswahl' : null, 'Datum', 'Zeit', 'Inhalt', 'Abrechnung']}
+        >
+          {(items ?? []).map((session) => (
+            <LinkRow key={session.id} to={`/patienten/${patientId}/sitzungen/${session.id}`}>
+              {canIssue ? (
+                <td className="row-control card-select" data-label="Auswahl">
+                  {session.billingStatus === 'unbilled' ? (
+                    <input
+                      type="checkbox"
+                      checked={selected.includes(session.id)}
+                      aria-label={`Sitzung vom ${formatGermanDate(session.date)} auswählen`}
+                      onChange={(event) =>
+                        setSelected((current) =>
+                          event.target.checked
+                            ? [...current, session.id]
+                            : current.filter((id) => id !== session.id),
+                        )
+                      }
                     />
-                  </td>
-                </LinkRow>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                  ) : null}
+                </td>
+              ) : null}
+              <td className="card-title">
+                <Link className="row-link" to={`/patienten/${patientId}/sitzungen/${session.id}`}>
+                  {formatGermanDate(session.date)}
+                </Link>
+              </td>
+              <td data-label="Zeit">{formatSessionTiming(session)}</td>
+              <SessionExcerpt text={session.excerpt} />
+              <td className="row-control" data-label="Abrechnung">
+                <SessionBillingCell
+                  session={session}
+                  onChanged={() => setReloadKey((value) => value + 1)}
+                  onError={setError}
+                />
+              </td>
+              <RowActions>
+                <OpenAction
+                  name={`Sitzung vom ${formatGermanDate(session.date)}`}
+                  to={`/patienten/${patientId}/sitzungen/${session.id}`}
+                />
+              </RowActions>
+            </LinkRow>
+          ))}
+        </ListTable>
       ) : null}
-    </section>
+    </Panel>
   );
 }

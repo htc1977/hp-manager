@@ -34,7 +34,7 @@ describe('Schnellaktionen der Patientenakte', () => {
   it('bieten Rechnungen nur berechtigten Rollen an', () => {
     assert.deepEqual(
       quickActions(active, ASSISTENT_ROLE).map((action) => action.label),
-      ['Neuer Termin', 'Neue Sitzung'],
+      ['Termin anlegen', 'Sitzung anlegen'],
     );
     assert.equal(invoiceAction(active, ASSISTENT_ROLE), null);
     assert.equal(invoiceAction(active, undefined), null);
@@ -46,7 +46,7 @@ describe('Schnellaktionen der Patientenakte', () => {
       actions.map((action) => action.disabled),
       [true, false, true],
     );
-    assert.match(inactiveHint(actions) ?? '', /„Neuer Termin“ und „Neue Rechnung“ sind/);
+    assert.match(inactiveHint(actions) ?? '', /„Termin anlegen“ und „Rechnung erstellen“ sind/);
   });
 
   it('entfallen bei vorgemerkter Löschung', () => {

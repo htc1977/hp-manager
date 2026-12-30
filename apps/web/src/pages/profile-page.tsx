@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 import { ApiError, api } from '../api';
 import { PasswordForm } from '../users/PasswordForm';
 import { FieldLabel, ValidatedForm } from '../components/validated-form';
+import { PageHead, Panel } from '../components/page-layout';
 
 export function ProfilePage() {
   const [status, setStatus] = useState<StaffOtpStatus | null>(null);
@@ -127,8 +128,7 @@ export function ProfilePage() {
 
   return (
     <section className="page">
-      <h1>Profil</h1>
-      <p className="lead">Passwort und Einmalpasswort (OTP) für das eigene Konto.</p>
+      <PageHead title="Profil" subtitle="Passwort und Einmalpasswort (OTP) für das eigene Konto." />
       {error ? <p className="banner error">{error}</p> : null}
       {status?.globallyDisabled ? (
         <p className="banner note">
@@ -138,29 +138,28 @@ export function ProfilePage() {
       ) : null}
 
       <div className="sections">
-        <section className="panel stack">
+        <Panel title="Passwort">
           {changingPassword ? (
-            <>
-              <h2>Passwort</h2>
-              <PasswordForm
-                onCancel={() => setChangingPassword(false)}
-                onSaved={() => {
-                  setChangingPassword(false);
-                  toast.success('Passwort geändert.');
-                }}
-              />
-            </>
+            <PasswordForm
+              onCancel={() => setChangingPassword(false)}
+              onSaved={() => {
+                setChangingPassword(false);
+                toast.success('Passwort geändert.');
+              }}
+            />
           ) : (
-            <div className="panel-head">
-              <h2>Passwort</h2>
-              <button type="button" className="button" onClick={() => setChangingPassword(true)}>
+            <div className="form-actions">
+              <button
+                type="button"
+                className="button ghost"
+                onClick={() => setChangingPassword(true)}
+              >
                 Passwort ändern
               </button>
             </div>
           )}
-        </section>
-        <section className="panel stack">
-          <h2>Zwei-Faktor-Anmeldung mit Einmalpasswort (OTP)</h2>
+        </Panel>
+        <Panel title="Zwei-Faktor-Anmeldung mit Einmalpasswort (OTP)">
           <p className="muted">
             Mit einem Einmalpasswort (OTP, engl. „One-Time Password“) wird die Anmeldung zusätzlich
             zum Passwort durch einen sechsstelligen Code geschützt. Der Code ist nur kurze Zeit
@@ -332,7 +331,7 @@ export function ProfilePage() {
               ) : null}
             </>
           )}
-        </section>
+        </Panel>
       </div>
     </section>
   );

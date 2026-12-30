@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react';
 import type { AnamnesisDetail } from '@hp/shared';
-import { Link, Navigate, useParams } from 'react-router';
+import { Navigate, useParams } from 'react-router';
 import { ApiError, api } from '../api';
-import { BackButton } from '../components/back-button';
-import { patientTabPath } from '../patients/tabs';
 import { formatGermanDate, formatGermanTimestamp } from '../patients/format';
 import { AnamnesisAnswersView } from './AnamnesisAnswers';
 import { AnamnesisForm } from './AnamnesisForm';
 import { AnamnesisStatus } from './AnamnesisStatus';
 import { AnamnesisVersions } from './AnamnesisVersions';
 import { anamnesisAuditLines } from './format';
+import { AuditPanel, PageHead, RecordPanel } from '../components/page-layout';
+import { routeId, useRecordTrail } from '../patients/record-trail';
 
 export function AnamnesisDetailPage() {
   const { id, anamnesisId } = useParams();
@@ -18,6 +18,11 @@ export function AnamnesisDetailPage() {
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const trail = useRecordTrail({
+    patientId: routeId(id),
+    patientName: anamnesis?.patientName,
+    tab: 'anamnesen',
+  });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -53,82 +58,56 @@ export function AnamnesisDetailPage() {
 
   return (
     <section className="page">
-      <header className="page-head">
-        <div className="page-title">
-          <BackButton
-            fallback={anamnesis ? patientTabPath(anamnesis.patientId, 'anamnesen') : '/patienten'}
-          />
-          <div>
-            <p className="crumb">
-              <Link to="/patienten">Patienten</Link>
-              {anamnesis ? (
-                <>
-                  {' / '}
-                  <Link to={patientTabPath(anamnesis.patientId, 'anamnesen')}>
-                    {anamnesis.patientName}
-                  </Link>
-                </>
-              ) : null}
-            </p>
-            <h1>{anamnesis?.templateName ?? 'Anamnese'}</h1>
-            {anamnesis ? <p className="muted">{formatGermanDate(anamnesis.date)}</p> : null}
-          </div>
-        </div>
-      </header>
+      <PageHead
+        title={anamnesis?.templateName ?? 'Anamnese'}
+        back={trail.back}
+        crumbs={trail.crumbs}
+        subtitle={anamnesis ? formatGermanDate(anamnesis.date) : null}
+      />
       {error ? <p className="banner error">{error}</p> : null}
       {loading && !anamnesis ? <p>Anamnese wird geladen …</p> : null}
-      {anamnesis && editing ? (
-        <div className="panel">
-          <AnamnesisForm
-            locked={{ templateName: anamnesis.templateName, fields: anamnesis.fields }}
-            initial={{
-              date: anamnesis.date,
-              templateId: anamnesis.templateId,
-              answers: anamnesis.answers,
-            }}
-            submitLabel="Speichern"
-            onSubmit={onSubmit}
-            onCancel={() => setEditing(false)}
-          />
-        </div>
-      ) : null}
-      {anamnesis && !editing ? (
+      {anamnesis ? (
         <div className="sections">
-          <AnamnesisStatus key={anamnesis.id} anamnesis={anamnesis} onChanged={setAnamnesis} />
-          <section className="panel stack">
-            <div className="panel-head">
-              <h2>Antworten</h2>
-              {anamnesis.portal ? null : (
-                <button type="button" className="button" onClick={() => setEditing(true)}>
-                  Bearbeiten
-                </button>
-              )}
-            </div>
+          {editing ? null : (
+            <AnamnesisStatus key={anamnesis.id} anamnesis={anamnesis} onChanged={setAnamnesis} />
+          )}
+          <RecordPanel
+            title="Antworten"
+            editing={editing}
+            onEdit={anamnesis.portal ? null : () => setEditing(true)}
+            form={
+              <AnamnesisForm
+                locked={{ templateName: anamnesis.templateName, fields: anamnesis.fields }}
+                initial={{
+                  date: anamnesis.date,
+                  templateId: anamnesis.templateId,
+                  answers: anamnesis.answers,
+                }}
+                onSubmit={onSubmit}
+                onCancel={() => setEditing(false)}
+              />
+            }
+          >
             <AnamnesisAnswersView fields={anamnesis.fields} answers={anamnesis.answers} />
-          </section>
+          </RecordPanel>
           {anamnesis.portal ? (
             <AnamnesisVersions key={anamnesis.versions.length} anamnesis={anamnesis} />
           ) : null}
-          <section className="panel stack">
-            <h2>Änderungen</h2>
-            {anamnesis.audit.length === 0 ? (
-              <p className="muted">Noch keine Änderungen.</p>
-            ) : (
-              <ul className="audit">
-                {anamnesis.audit.map((event) => (
-                  <li key={event.id}>
-                    <p>
-                      <strong>{event.actor}</strong>
-                      <span className="muted"> · {formatGermanTimestamp(event.at)}</span>
-                    </p>
-                    {anamnesisAuditLines(event, anamnesis.fields).map((line, index) => (
-                      <p key={`${event.id}-${index}`}>{line}</p>
-                    ))}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+          {editing ? null : (
+            <AuditPanel empty={anamnesis.audit.length === 0}>
+              {anamnesis.audit.map((event) => (
+                <li key={event.id}>
+                  <p>
+                    <strong>{event.actor}</strong>
+                    <span className="muted"> · {formatGermanTimestamp(event.at)}</span>
+                  </p>
+                  {anamnesisAuditLines(event, anamnesis.fields).map((line, index) => (
+                    <p key={`${event.id}-${index}`}>{line}</p>
+                  ))}
+                </li>
+              ))}
+            </AuditPanel>
+          )}
         </div>
       ) : null}
     </section>

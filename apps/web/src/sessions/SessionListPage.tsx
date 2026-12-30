@@ -5,7 +5,7 @@ import {
   type SessionListResponse,
   type SessionSortKey,
 } from '@hp/shared';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { ApiError, api } from '../api';
 import { EmptyState } from '../components/empty-state';
 import { useAuth } from '../auth/auth-context';
@@ -24,6 +24,7 @@ import { formatGermanDate } from '../patients/format';
 import { PatientFilter, type PatientChoice } from './PatientFilter';
 import { CreateInvoiceAction, SessionBillingCell, SessionExcerpt } from './SessionListParts';
 import { formatSessionTiming, newInvoicePath } from './format';
+import { OriginProvider } from '../components/origin';
 
 type BillingFilter = 'unbilled' | 'billed' | 'all';
 
@@ -55,6 +56,7 @@ export function SessionListPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const [selected, setSelected] = useState<number[]>([]);
   const { user } = useAuth();
+  const location = useLocation();
   const canIssue = user ? canIssueInvoices(user.role) : false;
 
   const request = withSort(new URLSearchParams({ billing, page: String(page) }), sort);
@@ -121,7 +123,15 @@ export function SessionListPage() {
           {data ? <p className="muted">{countLabel(total, 'Sitzung', 'Sitzungen')}</p> : null}
         </div>
         {canIssue ? (
-          <CreateInvoiceAction href={invoiceHref(data?.items ?? [], selected)} hint={!mixed} />
+          <OriginProvider
+            origin={{
+              kind: 'list',
+              path: `${location.pathname}${location.search}`,
+              label: 'Sitzungen',
+            }}
+          >
+            <CreateInvoiceAction href={invoiceHref(data?.items ?? [], selected)} hint={!mixed} />
+          </OriginProvider>
         ) : null}
       </header>
       {mixed ? <p className="banner note">Bitte nur Sitzungen eines Patienten auswählen.</p> : null}

@@ -5,11 +5,12 @@ import {
   type AnamnesisRecord,
   type AnamnesisTemplateOption,
 } from '@hp/shared';
-import { Link } from 'react-router';
+import { OriginLink as Link } from '../components/origin';
 import { ApiError, api } from '../api';
 import { EmptyState } from '../components/empty-state';
-import { ListLoading } from '../components/list-controls';
+import { LinkRow, ListLoading } from '../components/list-controls';
 import { formatGermanDate, formatGermanTimestamp } from '../patients/format';
+import { CreateAction, ListTable, OpenAction, Panel, RowActions } from '../components/page-layout';
 
 export function PatientAnamneses({ patientId }: { patientId: number }) {
   const [items, setItems] = useState<AnamnesisListItem[] | null>(null);
@@ -87,22 +88,17 @@ export function PatientAnamneses({ patientId }: { patientId: number }) {
       <button type="button" className="button ghost" onClick={openAssign}>
         Anamnese zuweisen
       </button>
-      <Link className="button" to={`/patienten/${patientId}/anamnesen/neu`}>
-        Anamnese ausfüllen
-      </Link>
+      <CreateAction kind="anamnesis" to={`/patienten/${patientId}/anamnesen/neu`} />
     </>
   );
 
   return (
-    <section id="anamnesen">
-      <div className="page-head">
-        <h2>Anamnesen</h2>
-        {empty ? null : <div className="head-actions">{actions}</div>}
-      </div>
+    <Panel id="anamnesen" title="Anamnesen" actions={actions}>
       {notice ? <p className="banner note">{notice}</p> : null}
       {error ? <p className="banner error">{error}</p> : null}
       {assigning ? (
-        <div className="panel assign-panel">
+        <div className="stack assign-form">
+          <h3>Anamnese zuweisen</h3>
           {templates && templates.length === 0 ? (
             <p className="muted">Es gibt keine aktive Anamnese-Vorlage.</p>
           ) : (
@@ -145,57 +141,54 @@ export function PatientAnamneses({ patientId }: { patientId: number }) {
       ) : null}
       {loading && !items ? <ListLoading>Anamnesen werden geladen …</ListLoading> : null}
       {empty ? (
-        <EmptyState title="Noch keine Anamnese" actions={actions}>
+        <EmptyState title="Noch keine Anamnese">
           Ein Bogen lässt sich hier in der Praxis ausfüllen oder dem Patienten zum Ausfüllen im
           Portal zuweisen.
         </EmptyState>
       ) : null}
       {items && items.length > 0 ? (
-        <div className="table-wrap">
-          <table className="data">
-            <thead>
-              <tr>
-                <th>Datum</th>
-                <th>Vorlage</th>
-                <th>Status</th>
-                <th>Auszug</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(items ?? []).map((item) => (
-                <tr key={item.id}>
-                  <td>
-                    <Link className="row-link" to={`/patienten/${patientId}/anamnesen/${item.id}`}>
-                      {formatGermanDate(item.date)}
-                    </Link>
-                  </td>
-                  <td>
-                    {item.templateName}
-                    {item.portal ? <span className="muted"> · Portal</span> : null}
-                  </td>
-                  <td>
-                    {anamnesisFillStatusLabel(
-                      item.fillStatus,
-                      item.completedAt ? formatGermanTimestamp(item.completedAt) : null,
-                    )}
-                    {item.portal &&
-                    (item.fillStatus === 'open' || item.fillStatus === 'started') ? (
-                      <span className="muted">
-                        {' '}
-                        · zugewiesen {formatGermanDate(item.date)}
-                        {item.linkExpiresAt
-                          ? ` · Link bis ${formatGermanTimestamp(item.linkExpiresAt)}`
-                          : ''}
-                      </span>
-                    ) : null}
-                  </td>
-                  <td>{item.excerpt || '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ListTable columns={['Datum', 'Vorlage', 'Status', 'Auszug']}>
+          {(items ?? []).map((item) => (
+            <LinkRow key={item.id} to={`/patienten/${patientId}/anamnesen/${item.id}`}>
+              <td className="card-title">
+                <Link className="row-link" to={`/patienten/${patientId}/anamnesen/${item.id}`}>
+                  {formatGermanDate(item.date)}
+                </Link>
+              </td>
+              <td data-label="Vorlage">
+                <span>
+                  {item.templateName}
+                  {item.portal ? <span className="muted"> · Portal</span> : null}
+                </span>
+              </td>
+              <td data-label="Status">
+                <span>
+                  {anamnesisFillStatusLabel(
+                    item.fillStatus,
+                    item.completedAt ? formatGermanTimestamp(item.completedAt) : null,
+                  )}
+                  {item.portal && (item.fillStatus === 'open' || item.fillStatus === 'started') ? (
+                    <span className="muted">
+                      {' '}
+                      · zugewiesen {formatGermanDate(item.date)}
+                      {item.linkExpiresAt
+                        ? ` · Link bis ${formatGermanTimestamp(item.linkExpiresAt)}`
+                        : ''}
+                    </span>
+                  ) : null}
+                </span>
+              </td>
+              <td data-label="Auszug">{item.excerpt || '—'}</td>
+              <RowActions>
+                <OpenAction
+                  name={`Anamnese ${item.templateName}`}
+                  to={`/patienten/${patientId}/anamnesen/${item.id}`}
+                />
+              </RowActions>
+            </LinkRow>
+          ))}
+        </ListTable>
       ) : null}
-    </section>
+    </Panel>
   );
 }

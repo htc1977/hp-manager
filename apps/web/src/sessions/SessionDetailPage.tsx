@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react';
 import { canIssueInvoices, type SessionDetail, type SessionWrite } from '@hp/shared';
-import { Link, Navigate, useNavigate, useParams } from 'react-router';
+import { Navigate, useNavigate, useParams } from 'react-router';
 import { ApiError, api } from '../api';
 import { toast } from 'sonner';
 import { useAuth } from '../auth/auth-context';
-import { BackButton } from '../components/back-button';
-import { patientTabPath } from '../patients/tabs';
 import { DangerAction } from '../components/danger-action';
 import { formatGermanDate, formatGermanTimestamp } from '../patients/format';
 import { SessionBillingSwitch } from './SessionBillingSwitch';
 import { SessionForm } from './SessionForm';
 import { SessionMarkdown } from './SessionMarkdown';
 import { formatSessionTiming, sessionAuditLines, sessionInvoicePath } from './format';
+import { AuditPanel, PageHead, RecordPanel } from '../components/page-layout';
+import { routeId, useRecordTrail } from '../patients/record-trail';
+import { OriginLink as Link, OriginProvider } from '../components/origin';
+import { CREATE_LABELS } from '../components/labels';
 
 export function SessionDetailPage() {
   const { id, sessionId } = useParams();
@@ -22,6 +24,11 @@ export function SessionDetailPage() {
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const trail = useRecordTrail({
+    patientId: routeId(id),
+    patientName: session?.patientName,
+    tab: 'sitzungen',
+  });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -54,7 +61,7 @@ export function SessionDetailPage() {
     if (!session) return;
     try {
       await api(`/api/sessions/${session.id}`, { method: 'DELETE' });
-      navigate(patientTabPath(session.patientId, 'sitzungen'), { replace: true });
+      navigate(trail.back, { replace: true });
     } catch (caught: unknown) {
       setError(caught instanceof ApiError ? caught.message : 'Die Sitzung wurde nicht gelöscht.');
     }
@@ -69,106 +76,94 @@ export function SessionDetailPage() {
     : null;
 
   return (
-    <section className="page">
-      <header className="page-head">
-        <div className="page-title">
-          <BackButton
-            fallback={session ? patientTabPath(session.patientId, 'sitzungen') : '/patienten'}
-          />
-          <div>
+    <OriginProvider origin={trail.origin}>
+      <section className="page">
+        <PageHead
+          title={session ? formatGermanDate(session.date) : 'Sitzung'}
+          back={trail.back}
+          crumbs={trail.crumbs}
+          subtitle={session ? formatSessionTiming(session) : null}
+          actions={
+            session ? (
+              <SessionBillingSwitch
+                id={session.id}
+                billed={session.billingStatus === 'billed'}
+                onChanged={() => setReloadKey((current) => current + 1)}
+                onError={setError}
+              />
+            ) : null
+          }
+        >
+          {session?.invoice ? (
             <p className="crumb">
-              <Link to="/patienten">Patienten</Link>
-              {session ? (
-                <>
-                  {' / '}
-                  <Link to={patientTabPath(session.patientId, 'sitzungen')}>
-                    {session.patientName}
-                  </Link>
-                </>
-              ) : null}
+              Rechnung{' '}
+              <Link to={`/rechnungen/${session.invoice.id}`}>{session.invoice.number}</Link>
             </p>
-            <h1>{session ? formatGermanDate(session.date) : 'Sitzung'}</h1>
-            {session ? <p className="muted">{formatSessionTiming(session)}</p> : null}
-            {session?.invoice ? (
-              <p className="crumb">
-                Rechnung{' '}
-                <Link to={`/rechnungen/${session.invoice.id}`}>{session.invoice.number}</Link>
-              </p>
-            ) : null}
-          </div>
-        </div>
+          ) : null}
+        </PageHead>
+        {error ? <p className="banner error">{error}</p> : null}
+        {loading && !session ? <p>Sitzung wird geladen …</p> : null}
         {session ? (
-          <SessionBillingSwitch
-            id={session.id}
-            billed={session.billingStatus === 'billed'}
-            onChanged={() => setReloadKey((current) => current + 1)}
-            onError={setError}
-          />
-        ) : null}
-      </header>
-      {error ? <p className="banner error">{error}</p> : null}
-      {loading && !session ? <p>Sitzung wird geladen …</p> : null}
-      {session && editing ? (
-        <div className="panel">
-          <SessionForm
-            initial={session}
-            submitLabel="Speichern"
-            onSubmit={onSubmit}
-            onCancel={() => setEditing(false)}
-          />
-        </div>
-      ) : null}
-      {session && !editing ? (
-        <>
-          <SessionMarkdown content={session.content} keepBreaks />
-          <div className="form-actions">
-            <DangerAction
-              kind="delete"
-              confirm={{
-                title: 'Sitzung löschen?',
-                description: `Die Sitzung von ${session.patientName} am ${formatGermanDate(session.date)} wird endgültig gelöscht. Das bleibt im Änderungsprotokoll.`,
-              }}
-              onConfirm={onDelete}
-            />
-            {invoicePath ? (
-              <Link className="button ghost" to={invoicePath}>
-                Rechnung erstellen
-              </Link>
-            ) : null}
-            <button type="button" className="button" onClick={() => setEditing(true)}>
-              Bearbeiten
-            </button>
-          </div>
-          <h2>Änderungen</h2>
-          {session.audit.length === 0 ? (
-            <p className="muted">Noch keine Änderungen.</p>
-          ) : (
-            <ul className="audit">
-              {session.audit.map((event) => (
-                <li key={event.id}>
-                  <p>
-                    <strong>{event.actor}</strong>
-                    <span className="muted"> · {formatGermanTimestamp(event.at)}</span>
-                  </p>
-                  {sessionAuditLines(event).map((line, index) => (
-                    <p key={`${event.id}-${index}`}>
-                      {line.text}
-                      {line.invoice ? (
-                        line.invoice.id === null ? (
-                          line.invoice.number
-                        ) : (
-                          <Link to={`/rechnungen/${line.invoice.id}`}>{line.invoice.number}</Link>
-                        )
-                      ) : null}
-                      {line.suffix}
+          <div className="sections">
+            <RecordPanel
+              title="Sitzung"
+              editing={editing}
+              onEdit={() => setEditing(true)}
+              form={
+                <SessionForm
+                  initial={session}
+                  onSubmit={onSubmit}
+                  onCancel={() => setEditing(false)}
+                />
+              }
+              actions={
+                <>
+                  <DangerAction
+                    kind="delete"
+                    confirm={{
+                      title: 'Sitzung löschen?',
+                      description: `Die Sitzung von ${session.patientName} am ${formatGermanDate(session.date)} wird endgültig gelöscht. Das bleibt im Änderungsprotokoll.`,
+                    }}
+                    onConfirm={onDelete}
+                  />
+                  {invoicePath ? (
+                    <Link className="button ghost" to={invoicePath}>
+                      {CREATE_LABELS.invoice}
+                    </Link>
+                  ) : null}
+                </>
+              }
+            >
+              <SessionMarkdown content={session.content} keepBreaks />
+            </RecordPanel>
+            {editing ? null : (
+              <AuditPanel empty={session.audit.length === 0}>
+                {session.audit.map((event) => (
+                  <li key={event.id}>
+                    <p>
+                      <strong>{event.actor}</strong>
+                      <span className="muted"> · {formatGermanTimestamp(event.at)}</span>
                     </p>
-                  ))}
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
-      ) : null}
-    </section>
+                    {sessionAuditLines(event).map((line, index) => (
+                      <p key={`${event.id}-${index}`}>
+                        {line.text}
+                        {line.invoice ? (
+                          line.invoice.id === null ? (
+                            line.invoice.number
+                          ) : (
+                            <Link to={`/rechnungen/${line.invoice.id}`}>{line.invoice.number}</Link>
+                          )
+                        ) : null}
+                        {line.suffix}
+                      </p>
+                    ))}
+                  </li>
+                ))}
+              </AuditPanel>
+            )}
+          </div>
+        ) : null}
+      </section>
+    </OriginProvider>
   );
 }

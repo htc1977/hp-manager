@@ -6,6 +6,7 @@ import { countLabel } from '../components/list-state';
 import { useListParams, useParamInput } from '../components/use-list-params';
 import { auditLines } from './format';
 import { AUDIT_PAGE_SIZE, auditPage } from './overview';
+import { Panel } from '../components/page-layout';
 
 export function PatientAudit({ events }: { events: PatientAuditChange[] }) {
   const { params, update, page, setPage } = useListParams();
@@ -17,9 +18,9 @@ export function PatientAudit({ events }: { events: PatientAuditChange[] }) {
   const result = auditPage(events, showAccess, page);
 
   return (
-    <section className="panel stack">
-      <div className="panel-head">
-        <h2>Änderungen und Aktenzugriff</h2>
+    <Panel
+      title="Änderungen und Aktenzugriff"
+      actions={
         <label className="checkline">
           <input
             type="checkbox"
@@ -28,7 +29,8 @@ export function PatientAudit({ events }: { events: PatientAuditChange[] }) {
           />
           Zugriffe anzeigen ({accesses})
         </label>
-      </div>
+      }
+    >
       {result.total === 0 ? (
         <EmptyState title="Noch keine Änderungen">
           Änderungen an den Stammdaten dieses Patienten erscheinen hier.
@@ -60,6 +62,6 @@ export function PatientAudit({ events }: { events: PatientAuditChange[] }) {
         </div>
       ))}
       <Pager page={result.page} total={result.total} pageSize={AUDIT_PAGE_SIZE} onPage={setPage} />
-    </section>
+    </Panel>
   );
 }

@@ -368,8 +368,16 @@ table.data td.pre {
   gap: var(--space-2);
 }
 
-.assign-panel {
-  margin-bottom: var(--section-gap);
+.assign-form {
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: 0.5rem;
+}
+
+.assign-form h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
 }
 
 .icon-action,
@@ -429,6 +437,16 @@ table.data .actions {
   vertical-align: middle;
 }
 
+table.data .row-actions > .icon-action {
+  flex: none;
+  width: var(--control-height);
+  height: var(--control-height);
+}
+
+table.data td.actions {
+  padding-block: var(--space-1);
+}
+
 .row-actions-spacer {
   width: var(--control-height);
 }
@@ -442,7 +460,7 @@ table.data .actions {
 
 .form-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
   padding: 0.9rem 1.1rem 0;
 }
@@ -537,13 +555,6 @@ table.data .actions {
 
 .form-grid textarea.tall {
   min-height: 14rem;
-}
-
-.choice-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-4);
 }
 
 .form-grid.flat {
@@ -707,7 +718,8 @@ a.button {
 }
 
 .crumb a,
-a.row-link {
+a.row-link,
+button.row-link {
   color: inherit;
   font-weight: 650;
   text-decoration: none;
@@ -716,6 +728,16 @@ a.row-link {
 .crumb a {
   color: var(--color-accent-text);
   font-weight: 600;
+}
+
+button.row-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 a.row-link:hover,
@@ -895,8 +917,8 @@ a.row-link:hover,
 }
 
 .timing-fields {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: flex-end;
   gap: var(--space-3) var(--space-4);
 }
@@ -1335,29 +1357,6 @@ fieldset.choice legend {
   margin: 0.15rem 0;
 }
 
-.segmented {
-  display: inline-flex;
-  flex-wrap: wrap;
-  max-width: 100%;
-  border: 1px solid var(--color-line);
-  border-radius: 0.45rem;
-  overflow: hidden;
-  background: var(--color-card);
-  margin-bottom: var(--space-3);
-}
-
-.segmented button {
-  border: 0;
-  background: transparent;
-  padding: 0.4rem 0.8rem;
-  cursor: pointer;
-}
-
-.segmented button.is-selected {
-  background: #241c16;
-  color: #fff;
-}
-
 .layout-admin {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -1561,7 +1560,7 @@ fieldset.choice legend {
 
 @media (max-width: 720px) {
   .form-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .form-grid .span-2 {
@@ -2145,10 +2144,6 @@ aside .brand-logo-frame.is-small .brand-logo {
   margin-top: var(--section-gap);
 }
 
-.invoice-form > h2:first-child {
-  margin-top: 0;
-}
-
 .invoice-form .field-stack,
 .invoice-practice {
   margin-top: var(--space-4);
@@ -2296,55 +2291,8 @@ td.excerpt {
   }
 }
 
-.document-card .document-meta {
-  gap: var(--space-2);
-}
-
-/* Nur nebeneinander wachsen, untereinander bestimmt der Inhalt die Höhe. */
-@media (min-width: 720px) {
-  .document-card .document-meta {
-    flex: 1 1 12rem;
-  }
-}
-
-.document-card .switch-field {
-  flex-direction: row;
-  gap: var(--space-2);
-}
-
-.document-card .document-meta input {
-  width: 100%;
-  border: 1px solid var(--color-input-line);
-  border-radius: 0.35rem;
-  padding: var(--space-1) var(--space-2);
-  font: inherit;
-  background: var(--color-input);
-  color: var(--color-on-input);
-}
-
-.document-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-2);
-}
-
-.document-title label {
-  flex: 1 1 10rem;
-  min-width: 0;
-}
-
 .calendar-hours + .banner {
   margin: 1rem 0 0;
-}
-
-.document-card .document-actions,
-.document-actions {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  justify-content: flex-end;
 }
 
 .field-card-actions {
@@ -2681,7 +2629,8 @@ a.kpi-link {
   );
 }
 
-.patient-tabs button {
+.patient-tabs button,
+.choice-group button {
   flex: none;
   min-height: var(--control-height);
   padding: var(--space-2) var(--space-3);
@@ -2695,19 +2644,29 @@ a.kpi-link {
   cursor: pointer;
 }
 
-.patient-tabs button:hover {
+:is(.patient-tabs, .choice-group) button:hover {
   color: var(--color-text);
   border-bottom-color: var(--color-input-line);
 }
 
-.patient-tabs button[aria-selected='true'] {
+.patient-tabs button[aria-selected='true'],
+.choice-group button:is([aria-pressed='true'], [aria-selected='true']) {
   color: var(--color-accent-text);
   border-bottom-color: var(--color-accent-text);
 }
 
-.patient-tabs button:focus-visible {
+:is(.patient-tabs, .choice-group) button:focus-visible {
   outline: 2px solid var(--color-accent-text);
   outline-offset: -4px;
+}
+
+/* Auswahlgruppen im Stil der Tabs. */
+.choice-group {
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  margin: 0 0 var(--space-4);
+  box-shadow: inset 0 -1px 0 var(--color-line);
 }
 
 .week-event strong,
@@ -2840,7 +2799,7 @@ div[data-field] > input + .field-error {
   grid-column: 1 / -1;
 }
 
-.page-head .head-actions {
+:is(.page-head, .panel-head) .head-actions {
   align-items: center;
 }
 
@@ -2963,163 +2922,106 @@ div[data-field] > input + .field-error {
   margin-top: var(--stack-gap);
 }
 
-/* Gemeinsame Feldbreiten. Kurze Felder lassen langen Beschriftungen etwas mehr Platz. */
+/* Maße für einzelne Bedienelemente außerhalb von Formularzeilen. */
 :root {
   --field-short: 7rem;
   --field-medium: 13rem;
-  --field-long: 22rem;
 }
 
-.form-grid.sized {
-  display: flex;
-  flex-wrap: wrap;
+/* Felder einer Zeile sind gleich breit und bündig. */
+.form-grid.even {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: end;
   gap: var(--space-3) var(--space-4);
 }
 
-.field-short {
-  --field-width: var(--field-short);
-  width: min-content;
-  min-width: min(var(--field-short), 100%);
-  max-width: 100%;
+.form-grid.even.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.field-medium {
-  --field-width: var(--field-medium);
-  width: var(--field-medium);
-  max-width: 100%;
+.form-grid.even.compact {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
 }
 
-.field-long {
-  --field-width: var(--field-long);
-  width: var(--field-long);
-  max-width: 100%;
-}
-
-.field-full {
-  --field-width: 100%;
-  width: 100%;
+.form-grid.even > *,
+.form-row > * {
   min-width: 0;
 }
 
-.form-grid.sized :is(.field-short, .field-medium, .field-long, .field-full) {
-  flex: none;
+.field-full {
+  grid-column: 1 / -1;
+  min-width: 0;
 }
 
-.form-grid.sized .field-short {
-  width: fit-content;
-  max-width: min(var(--field-medium), 100%);
-}
-
-.form-grid.sized > .field-help {
+.form-grid.even > .field-help {
   align-self: flex-start;
 }
 
 /* Ausgleich für Hinweise und Meldungen unter Nachbarfeldern derselben Zeile. */
-:is(.form-grid.sized, .timing-fields, .form-row) > [data-below] {
+:is(.form-grid.even, .timing-fields, .form-row) > [data-below] {
   margin-bottom: var(--field-below);
 }
 
-/* Meldungen verbreitern kurze Felder nicht. */
-.form-grid.sized .field-short > :is(.field-error, .field-help) {
-  contain: inline-size;
-}
-
-/* `.field-grow` wächst nur in die Breite. In Spalten bestimmt der Inhalt die Höhe. */
-.field-grow {
-  --field-width: 100%;
-  flex: none;
-  min-width: 0;
-}
-
-:where(.form-grid.sized:not(.form-rows), .form-row, .timing-fields) > .field-grow {
-  flex: 1 1 var(--field-medium);
-}
-
-.form-grid.sized .field-grow :is(input:not([type='radio']):not([type='checkbox']), select) {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-}
-
-/* Feste Zeilen. `keep-row` bleibt auch auf schmalen Displays nebeneinander. */
-.form-grid.sized.form-rows {
-  flex-direction: column;
-  flex-wrap: nowrap;
+/* Feste Zeilen. */
+.form-grid.even.form-rows {
+  grid-template-columns: minmax(0, 1fr);
   align-items: stretch;
 }
 
 .form-rows.narrow {
-  max-width: calc(var(--field-long) + var(--field-medium) + var(--space-4));
+  max-width: 40rem;
 }
 
 .form-row {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: end;
   gap: var(--space-3) var(--space-4);
   min-width: 0;
 }
 
-.form-row.keep-row {
-  flex-wrap: nowrap;
-}
-
-.form-row.keep-row > .field-grow {
-  flex-basis: 0;
-}
-
-.form-grid.sized
-  :is(.field-short, .field-medium, .field-long, .field-full)
+.form-grid.even
   :is(input:not([type='radio']):not([type='checkbox']):not([type='color']), select, textarea) {
   box-sizing: border-box;
-  width: var(--field-width);
+  width: 100%;
   min-width: 0;
   max-width: 100%;
 }
 
-.form-grid.sized .picker {
+.form-grid.even .picker {
   display: flex;
   width: 100%;
+  min-width: 0;
 }
 
-.form-grid.sized p.field-short {
+.form-grid.even .field-note {
   margin: 0;
   padding-bottom: 0.4rem;
 }
 
-.form-grid.sized div.field-short {
+.form-grid.even .field-switch {
   display: flex;
   flex-direction: column-reverse;
   gap: var(--space-1);
   padding-bottom: 0.45rem;
 }
 
-.form-grid.sized div.field-short .field-help {
+.form-grid.even .field-switch .field-help {
   margin: 0;
 }
 
-@media (max-width: 640px) {
-  .form-grid.sized,
+@media (max-width: 900px) {
+  .form-grid.even.three {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .form-grid.even,
+  .form-grid.even:is(.three, .compact),
   .timing-fields,
-  .form-row:not(.keep-row) {
-    flex-direction: column;
-    flex-wrap: nowrap;
-    align-items: stretch;
-  }
-
-  :is(.form-grid.sized, .timing-fields, .form-row:not(.keep-row)) > .field-grow {
-    flex: none;
-  }
-
-  .form-grid.sized .form-row.keep-row > .field-short {
-    flex: 0 0 var(--field-short);
-    width: var(--field-short);
-  }
-
-  .form-grid.sized :is(.field-short, .field-medium, .field-long) {
-    width: 100%;
-    max-width: 100%;
+  .form-row {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -3147,7 +3049,7 @@ div[data-field] > input + .field-error {
 }
 
 /* Briefpapier und Schriften. */
-.toolbar > .segmented,
+.toolbar > .choice-group,
 .panel-head > .toolbar {
   margin: 0;
 }
@@ -3194,24 +3096,6 @@ div[data-field] > input + .field-error {
 
 .drop-zone.compact > .button {
   margin-left: auto;
-}
-
-/* Einzelnes Feld mit „Speichern“ in derselben Zeile. */
-.inline-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-3) var(--space-4);
-}
-
-.inline-form > .form-grid {
-  flex: 1 1 20rem;
-  min-width: 0;
-}
-
-.inline-form > .form-actions {
-  margin-left: auto;
-  padding: 0;
 }
 
 /* Ablagefläche als Zeile mit Vorschau. */
@@ -3365,19 +3249,6 @@ div[data-field] > input + .field-error {
 .unit-input {
   position: relative;
   display: block;
-}
-
-.form-grid.sized :is(.field-short, .field-medium, .field-long, .field-full) > .unit-input {
-  align-self: flex-start;
-  width: var(--field-width);
-  max-width: 100%;
-}
-
-.form-grid.sized
-  :is(.field-short, .field-medium, .field-long, .field-full)
-  > .unit-input
-  > input:not([type='radio']):not([type='checkbox']):not([type='color']) {
-  width: 100%;
 }
 
 .form-grid .unit-input input:not([type='radio']):not([type='checkbox']):not([type='color']) {
@@ -3846,11 +3717,9 @@ html:has(.sticky-actions) {
   .calendar-page > .page-head {
     align-items: center;
     gap: var(--space-2);
-    margin-bottom: var(--space-3);
   }
 
-  .toolbar.calendar-views {
-    gap: var(--space-2);
+  .choice-group.calendar-views {
     margin-bottom: var(--space-2);
   }
 
@@ -3906,7 +3775,7 @@ html:has(.sticky-actions) {
     width: 1.5rem;
   }
 
-  .patient-tabs button {
+  :is(.patient-tabs, .choice-group) button {
     padding-inline: var(--space-2);
     font-size: 0.95rem;
   }
@@ -3957,7 +3826,7 @@ fieldset.choice[aria-invalid='true'] {
 }
 
 /* Listen der Patienten, Sitzungen und Rechnungen. */
-table.data.list a.row-link,
+table.data.list .row-link,
 .audit a {
   color: var(--color-accent-text);
   text-decoration: underline;
@@ -3965,7 +3834,7 @@ table.data.list a.row-link,
   text-underline-offset: 0.18em;
 }
 
-table.data.list a.row-link:hover,
+table.data.list .row-link:hover,
 .audit a:hover {
   text-decoration-thickness: 2px;
 }
@@ -4113,12 +3982,12 @@ tr.link-row > td.row-control {
     text-align: left;
   }
 
-  .form-actions > .hinted-action {
+  :is(.form-actions, .head-actions) > .hinted-action {
     flex-direction: column-reverse;
     align-items: flex-end;
   }
 
-  .form-actions > .hinted-action > .field-help {
+  :is(.form-actions, .head-actions) > .hinted-action > .field-help {
     text-align: right;
   }
 }
@@ -4289,10 +4158,6 @@ table.data.ruled tbody tr:last-child > td {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
   gap: var(--stack-gap);
-}
-
-.today-grid > .panel {
-  margin-top: 0;
 }
 
 .today-grid h3 {
@@ -4501,14 +4366,6 @@ form.stack > .sticky-actions {
   }
 }
 
-.after-list {
-  margin-top: var(--section-gap);
-}
-
-table.data td.wide-only {
-  overflow-wrap: anywhere;
-}
-
 dialog.modal.mail-preview {
   width: min(44rem, calc(100vw - 2rem));
 }
@@ -4517,7 +4374,7 @@ dialog.modal.mail-preview {
   overflow-wrap: anywhere;
 }
 
-.mail-preview .segmented {
+.mail-preview .choice-group {
   align-self: flex-start;
 }
 
@@ -4532,12 +4389,6 @@ dialog.modal.mail-preview {
   overflow-wrap: anywhere;
   padding: var(--space-4);
   border: 1px solid var(--color-line);
-}
-
-@media (max-width: 640px) {
-  .wide-only {
-    display: none;
-  }
 }
 
 .editor-insert {

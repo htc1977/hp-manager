@@ -101,7 +101,7 @@ function mark(target: HTMLElement, id: string, on: boolean) {
   describedBy(target, id, on);
 }
 
-const ROWS = '.form-grid.sized, .timing-fields, .form-row';
+const ROWS = '.form-grid.even, .timing-fields, .form-row';
 
 /** Platz unter dem Eingabefeld, den Hinweise und Meldungen einnehmen. */
 function spaceBelow(item: HTMLElement): number {

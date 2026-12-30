@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { TherapyPlanListItem } from '@hp/shared';
-import { Link } from 'react-router';
+import { OriginLink as Link } from '../components/origin';
 import { ApiError, api } from '../api';
 import { EmptyState } from '../components/empty-state';
-import { ListLoading } from '../components/list-controls';
+import { LinkRow, ListLoading } from '../components/list-controls';
 import { formatGermanDate } from '../patients/format';
+import { CreateAction, ListTable, OpenAction, Panel, RowActions } from '../components/page-layout';
 
 export function PatientTherapyPlans({ patientId }: { patientId: number }) {
   const [items, setItems] = useState<TherapyPlanListItem[] | null>(null);
@@ -34,58 +35,39 @@ export function PatientTherapyPlans({ patientId }: { patientId: number }) {
   const empty = !error && items?.length === 0;
 
   return (
-    <section id="therapieplaene">
-      <div className="page-head">
-        <h2>Therapiepläne</h2>
-        {empty ? null : (
-          <Link className="button" to={`/patienten/${patientId}/therapieplaene/neu`}>
-            Therapieplan anlegen
-          </Link>
-        )}
-      </div>
+    <Panel
+      id="therapieplaene"
+      title="Therapiepläne"
+      actions={<CreateAction kind="therapy" to={`/patienten/${patientId}/therapieplaene/neu`} />}
+    >
       {error ? <p className="banner error">{error}</p> : null}
       {loading && !items ? <ListLoading>Therapiepläne werden geladen …</ListLoading> : null}
       {empty ? (
-        <EmptyState
-          title="Noch kein Therapieplan"
-          actions={
-            <Link className="button" to={`/patienten/${patientId}/therapieplaene/neu`}>
-              Therapieplan anlegen
-            </Link>
-          }
-        >
+        <EmptyState title="Noch kein Therapieplan">
           Therapiepläne halten Ziele und das geplante Vorgehen für diesen Patienten fest.
         </EmptyState>
       ) : null}
       {items && items.length > 0 ? (
-        <div className="table-wrap">
-          <table className="data">
-            <thead>
-              <tr>
-                <th>Datum</th>
-                <th>Titel</th>
-                <th>Inhalt</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(items ?? []).map((item) => (
-                <tr key={item.id}>
-                  <td>
-                    <Link
-                      className="row-link"
-                      to={`/patienten/${patientId}/therapieplaene/${item.id}`}
-                    >
-                      {formatGermanDate(item.date)}
-                    </Link>
-                  </td>
-                  <td>{item.title}</td>
-                  <td className="excerpt-lines">{item.excerpt}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ListTable columns={['Datum', 'Titel', 'Inhalt']}>
+          {items.map((item) => {
+            const to = `/patienten/${patientId}/therapieplaene/${item.id}`;
+            return (
+              <LinkRow key={item.id} to={to}>
+                <td data-label="Datum">{formatGermanDate(item.date)}</td>
+                <td className="card-title">
+                  <Link className="row-link" to={to}>
+                    {item.title}
+                  </Link>
+                </td>
+                <td className="excerpt-lines">{item.excerpt}</td>
+                <RowActions>
+                  <OpenAction name={item.title} to={to} />
+                </RowActions>
+              </LinkRow>
+            );
+          })}
+        </ListTable>
       ) : null}
-    </section>
+    </Panel>
   );
 }

@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { ApiError, api } from '../api';
 import { useSavedBaseline } from '../components/unsaved-changes';
 import { FieldLabel, ValidatedForm } from '../components/validated-form';
+import { FormActions, PageHead, Panel } from '../components/page-layout';
 
 const empty: PracticeRecord = {
   name: '',
@@ -16,7 +17,7 @@ const empty: PracticeRecord = {
 
 export function PracticePage() {
   const [practice, setPractice] = useState<PracticeRecord>(empty);
-  const markSaved = useSavedBaseline(practice);
+  const { dirty, markSaved } = useSavedBaseline(practice);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [ready, setReady] = useState(false);
@@ -63,75 +64,69 @@ export function PracticePage() {
 
   return (
     <section className="page">
-      <header className="page-head">
-        <div>
-          <h1>Praxisdaten</h1>
-          <p className="muted">
-            Name, Anschrift und Kontakt der Praxis für Rechnungen und Dokumente.
-          </p>
-        </div>
-      </header>
+      <PageHead
+        title="Praxisdaten"
+        subtitle="Name, Anschrift und Kontakt der Praxis für Rechnungen und Dokumente."
+      />
       {error ? <p className="banner error">{error}</p> : null}
-      <ValidatedForm className="panel" onSubmit={onSubmit}>
-        <div className="form-grid flat sized form-rows narrow">
-          <label className="field-grow">
-            <FieldLabel>Name</FieldLabel>
-            <input
-              required
-              value={practice.name}
-              onChange={(event) => setPractice({ ...practice, name: event.target.value })}
-            />
-          </label>
-          <label className="field-grow">
-            <FieldLabel>Straße</FieldLabel>
-            <input
-              required
-              value={practice.street}
-              onChange={(event) => setPractice({ ...practice, street: event.target.value })}
-            />
-          </label>
-          <div className="form-row keep-row">
-            <label className="field-short">
-              <FieldLabel>PLZ</FieldLabel>
+      <Panel title="Anschrift und Kontakt">
+        <ValidatedForm className="stack" onSubmit={onSubmit}>
+          <div className="form-grid flat even form-rows narrow">
+            <label>
+              <FieldLabel>Name</FieldLabel>
               <input
                 required
-                value={practice.postalCode}
-                onChange={(event) => setPractice({ ...practice, postalCode: event.target.value })}
+                value={practice.name}
+                onChange={(event) => setPractice({ ...practice, name: event.target.value })}
               />
             </label>
-            <label className="field-grow">
-              <FieldLabel>Ort</FieldLabel>
+            <label>
+              <FieldLabel>Straße</FieldLabel>
               <input
                 required
-                value={practice.city}
-                onChange={(event) => setPractice({ ...practice, city: event.target.value })}
+                value={practice.street}
+                onChange={(event) => setPractice({ ...practice, street: event.target.value })}
               />
             </label>
+            <div className="form-row">
+              <label>
+                <FieldLabel>PLZ</FieldLabel>
+                <input
+                  required
+                  value={practice.postalCode}
+                  onChange={(event) => setPractice({ ...practice, postalCode: event.target.value })}
+                />
+              </label>
+              <label>
+                <FieldLabel>Ort</FieldLabel>
+                <input
+                  required
+                  value={practice.city}
+                  onChange={(event) => setPractice({ ...practice, city: event.target.value })}
+                />
+              </label>
+            </div>
+            <div className="form-row">
+              <label>
+                <FieldLabel>E-Mail</FieldLabel>
+                <input
+                  type="email"
+                  value={practice.email}
+                  onChange={(event) => setPractice({ ...practice, email: event.target.value })}
+                />
+              </label>
+              <label>
+                <FieldLabel>Telefon</FieldLabel>
+                <input
+                  value={practice.phone}
+                  onChange={(event) => setPractice({ ...practice, phone: event.target.value })}
+                />
+              </label>
+            </div>
           </div>
-          <div className="form-row">
-            <label className="field-grow">
-              <FieldLabel>E-Mail</FieldLabel>
-              <input
-                type="email"
-                value={practice.email}
-                onChange={(event) => setPractice({ ...practice, email: event.target.value })}
-              />
-            </label>
-            <label className="field-medium">
-              <FieldLabel>Telefon</FieldLabel>
-              <input
-                value={practice.phone}
-                onChange={(event) => setPractice({ ...practice, phone: event.target.value })}
-              />
-            </label>
-          </div>
-        </div>
-        <div className="form-actions">
-          <button className="button" type="submit" disabled={!ready || saving}>
-            {saving ? 'Speichert …' : 'Speichern'}
-          </button>
-        </div>
-      </ValidatedForm>
+          <FormActions mode="edit" saving={saving} dirty={dirty} disabled={!ready} />
+        </ValidatedForm>
+      </Panel>
     </section>
   );
 }

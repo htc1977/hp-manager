@@ -6,6 +6,7 @@ import { formatAppointmentTimeRange, formatWeekdayDate } from '../appointments/f
 import { EmptyState } from '../components/empty-state';
 import { ListLoading } from '../components/list-controls';
 import { openPoints } from './dashboard-state';
+import { Panel } from '../components/page-layout';
 
 export function TodayPanel() {
   const [day, setDay] = useState<TodayOverview | null>(null);
@@ -25,16 +26,15 @@ export function TodayPanel() {
   }, []);
 
   return (
-    <section className="stack" aria-labelledby="today-title">
-      <div className="section-head">
-        <h2 id="today-title">Heute in der Praxis</h2>
-        {day ? <p className="muted">{formatWeekdayDate(day.date)}</p> : null}
-      </div>
+    <Panel
+      title="Heute in der Praxis"
+      actions={day ? <p className="muted">{formatWeekdayDate(day.date)}</p> : null}
+    >
       {error ? <p className="banner error">{error}</p> : null}
       {!day && !error ? <ListLoading>Tagesbereich wird geladen …</ListLoading> : null}
       {day ? (
         <div className="today-grid">
-          <section className="panel stack">
+          <section className="stack">
             <h3>Heutige Termine</h3>
             {day.appointments.length === 0 ? (
               <EmptyState
@@ -71,7 +71,7 @@ export function TodayPanel() {
               </ul>
             )}
           </section>
-          <section className="panel stack">
+          <section className="stack">
             <h3>Offene Punkte</h3>
             <ul className="today-list">
               {openPoints(day).map((point) => (
@@ -86,6 +86,6 @@ export function TodayPanel() {
           </section>
         </div>
       ) : null}
-    </section>
+    </Panel>
   );
 }

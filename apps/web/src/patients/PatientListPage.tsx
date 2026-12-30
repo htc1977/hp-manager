@@ -8,6 +8,7 @@ import { countLabel, fallbackPage, withSort, type SortOption } from '../componen
 import { useListParams, useParamInput } from '../components/use-list-params';
 import { PatientActiveSwitch } from './PatientActiveSwitch';
 import { formatGermanDate } from './format';
+import { CreateAction, PageHead } from '../components/page-layout';
 
 const DEFAULTS = { activeOnly: 'true' };
 
@@ -68,17 +69,11 @@ export function PatientListPage() {
 
   return (
     <section className="page">
-      <header className="page-head">
-        <div>
-          <h1>Patienten</h1>
-          {data ? <p className="muted">{countLabel(total, 'Patient', 'Patienten')}</p> : null}
-        </div>
-        {empty && !searching ? null : (
-          <Link className="button" to="/patienten/neu">
-            Patient anlegen
-          </Link>
-        )}
-      </header>
+      <PageHead
+        title="Patienten"
+        subtitle={data ? countLabel(total, 'Patient', 'Patienten') : null}
+        actions={<CreateAction kind="patient" to="/patienten/neu" />}
+      />
       <div className="toolbar">
         <input
           type="search"
@@ -121,14 +116,7 @@ export function PatientListPage() {
         </EmptyState>
       ) : null}
       {empty && !searching ? (
-        <EmptyState
-          title="Noch keine Patienten"
-          actions={
-            <Link className="button" to="/patienten/neu">
-              Patient anlegen
-            </Link>
-          }
-        >
+        <EmptyState title="Noch keine Patienten">
           Hier stehen die Patienten der Praxis. Ein Klick auf einen Eintrag öffnet die Akte.
         </EmptyState>
       ) : null}

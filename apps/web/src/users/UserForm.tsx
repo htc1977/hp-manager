@@ -2,6 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { RoleItem, UserListItem } from '@hp/shared';
 import { ApiError, api } from '../api';
 import { FieldLabel, ValidatedForm } from '../components/validated-form';
+import { FormActions } from '../components/page-layout';
+import { useHasChanges } from '../components/unsaved-changes';
 
 export function UserForm({
   user,
@@ -22,6 +24,7 @@ export function UserForm({
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const dirty = useHasChanges({ displayName, email, roleId });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -80,8 +83,8 @@ export function UserForm({
   return (
     <ValidatedForm className="record-form" onSubmit={onSubmit}>
       {error ? <p className="banner error">{error}</p> : null}
-      <div className="form-grid flat sized">
-        <label className="field-long">
+      <div className="form-grid flat even">
+        <label>
           <FieldLabel>Benutzername</FieldLabel>
           <input
             name="username"
@@ -92,7 +95,7 @@ export function UserForm({
             onChange={(event) => setUsername(event.target.value)}
           />
         </label>
-        <label className="field-long">
+        <label>
           <FieldLabel>Anzeigename</FieldLabel>
           <input
             name="displayName"
@@ -102,7 +105,7 @@ export function UserForm({
             onChange={(event) => setDisplayName(event.target.value)}
           />
         </label>
-        <label className="field-long">
+        <label>
           <FieldLabel>E-Mail-Adresse</FieldLabel>
           <input
             name="email"
@@ -114,7 +117,7 @@ export function UserForm({
             onChange={(event) => setEmail(event.target.value)}
           />
         </label>
-        <label className="field-medium">
+        <label>
           <FieldLabel>Rolle</FieldLabel>
           <select
             name="roleId"
@@ -133,7 +136,7 @@ export function UserForm({
           <p className="field-full muted">Das Passwort ändert der Benutzer selbst.</p>
         ) : (
           <>
-            <label className="field-long">
+            <label>
               <FieldLabel>Erstes Passwort</FieldLabel>
               <input
                 name="password"
@@ -144,7 +147,7 @@ export function UserForm({
                 onChange={(event) => setPassword(event.target.value)}
               />
             </label>
-            <label className="field-long">
+            <label>
               <FieldLabel>Passwort wiederholen</FieldLabel>
               <input
                 name="passwordRepeat"
@@ -158,14 +161,13 @@ export function UserForm({
           </>
         )}
       </div>
-      <div className="form-actions">
-        <button type="button" className="button ghost" onClick={onCancel} disabled={saving}>
-          Abbrechen
-        </button>
-        <button type="submit" className="button" disabled={saving || roles.length === 0}>
-          {saving ? 'Speichert …' : 'Speichern'}
-        </button>
-      </div>
+      <FormActions
+        mode={user ? 'edit' : 'create'}
+        saving={saving}
+        dirty={dirty}
+        disabled={roles.length === 0}
+        onCancel={onCancel}
+      />
     </ValidatedForm>
   );
 }

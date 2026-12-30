@@ -11,6 +11,8 @@ import { useAuth } from '../auth/auth-context';
 import { DangerAction } from '../components/danger-action';
 import { formatGermanTimestamp } from '../patients/format';
 import { FieldLabel, ValidatedForm } from '../components/validated-form';
+import { CreateAction, FormActions, ListTable, Panel, RowActions } from '../components/page-layout';
+import { CREATE_LABELS } from '../components/labels';
 
 export function PatientConsents({ patientId, locked }: { patientId: number; locked: boolean }) {
   const { user } = useAuth();
@@ -35,6 +37,12 @@ export function PatientConsents({ patientId, locked }: { patientId: number; lock
     return () => controller.abort();
   }, [patientId]);
 
+  function clear() {
+    setSubject('');
+    setVersion('');
+    setDecision('granted');
+  }
+
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
@@ -45,9 +53,7 @@ export function PatientConsents({ patientId, locked }: { patientId: number; lock
         body: JSON.stringify({ subject, version, decision }),
       });
       setRows((current) => [saved, ...(current ?? [])]);
-      setSubject('');
-      setVersion('');
-      setDecision('granted');
+      clear();
     } catch (caught: unknown) {
       setError(
         caught instanceof ApiError ? caught.message : 'Die Einwilligung wurde nicht gespeichert.',
@@ -70,109 +76,98 @@ export function PatientConsents({ patientId, locked }: { patientId: number; lock
   }
 
   return (
-    <section className="panel stack">
-      <h2>Einwilligungen</h2>
-      {error ? <p className="banner error">{error}</p> : null}
-      {locked ? (
-        <p className="muted">
-          Solange eine Löschung vorgemerkt ist, kommt keine neue Einwilligung dazu.
-        </p>
-      ) : (
-        <ValidatedForm className="stack" onSubmit={onSubmit}>
-          <div className="form-grid flat">
-            <label>
-              <FieldLabel>Betreff</FieldLabel>
-              <input
-                name="subject"
-                required
-                maxLength={200}
-                value={subject}
-                onChange={(event) => setSubject(event.target.value)}
-              />
-            </label>
-            <label>
-              <FieldLabel>Version</FieldLabel>
-              <input
-                name="version"
-                required
-                maxLength={40}
-                value={version}
-                onChange={(event) => setVersion(event.target.value)}
-              />
-            </label>
-            <label>
-              <FieldLabel>Entscheidung</FieldLabel>
-              <select
-                name="decision"
-                value={decision}
-                onChange={(event) => setDecision(event.target.value)}
-              >
-                {CONSENT_DECISIONS.map((item) => (
-                  <option key={item.key} value={item.key}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <div className="form-actions">
-            <button type="submit" className="button" disabled={saving}>
-              {saving ? 'Speichert …' : 'Einwilligung erfassen'}
-            </button>
-          </div>
-        </ValidatedForm>
-      )}
-      {rows === null ? (
-        error ? null : (
-          <p className="muted">Einwilligungen werden geladen …</p>
-        )
-      ) : rows.length === 0 ? (
-        <EmptyState title="Noch keine Einwilligung">
-          Erfasste Einwilligungen und Widerrufe dieses Patienten stehen hier mit Version und
-          Zeitpunkt.
-        </EmptyState>
-      ) : (
-        <div className="table-wrap">
-          <table className="data">
-            <thead>
-              <tr>
-                <th>Betreff</th>
-                <th>Version</th>
-                <th>Entscheidung</th>
-                <th>Zeitpunkt</th>
-                <th>Akteur</th>
-                {canDelete && !locked ? <th className="actions">Aktionen</th> : null}
+    <>
+      <Panel
+        title="Einwilligungen"
+        actions={locked ? null : <CreateAction kind="consent" jumpTo="consent-create" />}
+      >
+        {error ? <p className="banner error">{error}</p> : null}
+        {rows === null ? (
+          error ? null : (
+            <p className="muted">Einwilligungen werden geladen …</p>
+          )
+        ) : rows.length === 0 ? (
+          <EmptyState title="Noch keine Einwilligung">
+            Erfasste Einwilligungen und Widerrufe dieses Patienten stehen hier mit Version und
+            Zeitpunkt.
+          </EmptyState>
+        ) : (
+          <ListTable
+            columns={['Betreff', 'Version', 'Entscheidung', 'Zeitpunkt', 'Akteur']}
+            actions={canDelete && !locked}
+          >
+            {rows.map((row) => (
+              <tr key={row.id}>
+                <td className="card-title">{row.subject}</td>
+                <td data-label="Version">{row.version}</td>
+                <td data-label="Entscheidung">{consentDecisionLabel(row.decision)}</td>
+                <td data-label="Zeitpunkt">{formatGermanTimestamp(row.recordedAt)}</td>
+                <td data-label="Akteur">{row.actor}</td>
+                {canDelete && !locked ? (
+                  <RowActions>
+                    <DangerAction
+                      kind="delete"
+                      iconFor={row.subject}
+                      confirm={{
+                        title: 'Einwilligung löschen?',
+                        description: `Die Einwilligung „${row.subject}“ (Version ${row.version}) wird endgültig aus der Akte gelöscht.`,
+                      }}
+                      onConfirm={() => remove(row)}
+                    />
+                  </RowActions>
+                ) : null}
               </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.id}>
-                  <td>{row.subject}</td>
-                  <td>{row.version}</td>
-                  <td>{consentDecisionLabel(row.decision)}</td>
-                  <td>{formatGermanTimestamp(row.recordedAt)}</td>
-                  <td>{row.actor}</td>
-                  {canDelete && !locked ? (
-                    <td className="actions">
-                      <div className="row-actions">
-                        <DangerAction
-                          kind="delete"
-                          iconFor={row.subject}
-                          confirm={{
-                            title: 'Einwilligung löschen?',
-                            description: `Die Einwilligung „${row.subject}“ (Version ${row.version}) wird endgültig aus der Akte gelöscht.`,
-                          }}
-                          onConfirm={() => remove(row)}
-                        />
-                      </div>
-                    </td>
-                  ) : null}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
+            ))}
+          </ListTable>
+        )}
+      </Panel>
+      <Panel id="consent-create" title={CREATE_LABELS.consent}>
+        {locked ? (
+          <p className="muted">
+            Solange eine Löschung vorgemerkt ist, kommt keine neue Einwilligung dazu.
+          </p>
+        ) : (
+          <ValidatedForm className="stack" onSubmit={onSubmit}>
+            <div className="form-grid flat">
+              <label>
+                <FieldLabel>Betreff</FieldLabel>
+                <input
+                  name="subject"
+                  required
+                  maxLength={200}
+                  value={subject}
+                  onChange={(event) => setSubject(event.target.value)}
+                />
+              </label>
+              <label>
+                <FieldLabel>Version</FieldLabel>
+                <input
+                  name="version"
+                  required
+                  maxLength={40}
+                  value={version}
+                  onChange={(event) => setVersion(event.target.value)}
+                />
+              </label>
+              <label>
+                <FieldLabel>Entscheidung</FieldLabel>
+                <select
+                  name="decision"
+                  value={decision}
+                  onChange={(event) => setDecision(event.target.value)}
+                >
+                  {CONSENT_DECISIONS.map((item) => (
+                    <option key={item.key} value={item.key}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <FormActions mode="create" saving={saving} onCancel={clear} />
+          </ValidatedForm>
+        )}
+      </Panel>
+    </>
   );
 }

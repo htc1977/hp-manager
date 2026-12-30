@@ -10,19 +10,18 @@ import { useFormGuard } from '../components/unsaved-changes';
 import { MarkdownEditor } from '../editor/MarkdownEditor';
 import { FieldLabel, ValidatedForm, UnitInput } from '../components/validated-form';
 import { endError, pastDateError } from '../components/validation';
+import { FormActions } from '../components/page-layout';
 
 type TimingMode = 'duration' | 'clock';
 
 export function SessionForm({
   initial,
-  submitLabel,
   onSubmit,
   onCancel,
 }: {
   initial?: Partial<SessionWrite> & { startsAt?: string | null; endsAt?: string | null };
-  submitLabel: string;
   onSubmit: (value: SessionWrite) => Promise<void>;
-  onCancel?: () => void;
+  onCancel: () => void;
 }) {
   const timed = Boolean(initial?.startsAt && initial?.endsAt);
   const [mode, setMode] = useState<TimingMode>(timed ? 'clock' : 'duration');
@@ -76,10 +75,10 @@ export function SessionForm({
   const hinted = mode === 'clock' ? minutesBetween(startsAt, endsAt) : null;
 
   return (
-    <ValidatedForm onSubmit={onFormSubmit}>
+    <ValidatedForm className="stack" onSubmit={onFormSubmit}>
       {error ? <p className="banner error">{error}</p> : null}
-      <div className="form-grid flat sized">
-        <label className="field-medium">
+      <div className="form-grid flat even">
+        <label>
           <FieldLabel>Datum</FieldLabel>
           <input
             name="date"
@@ -115,7 +114,7 @@ export function SessionForm({
           </label>
         </fieldset>
         <div className="field-full timing-fields" hidden={mode !== 'duration'}>
-          <label className="field-short">
+          <label>
             <FieldLabel>Dauer</FieldLabel>
             <UnitInput unit="Min.">
               <input
@@ -133,7 +132,7 @@ export function SessionForm({
           </label>
         </div>
         <div className="field-full timing-fields" hidden={mode !== 'clock'}>
-          <label className="field-short">
+          <label>
             <FieldLabel>Start</FieldLabel>
             <input
               name="startsAt"
@@ -143,7 +142,7 @@ export function SessionForm({
               onChange={(event) => setStartsAt(event.target.value)}
             />
           </label>
-          <label className="field-short">
+          <label>
             <FieldLabel>Ende</FieldLabel>
             <input
               name="endsAt"
@@ -166,21 +165,12 @@ export function SessionForm({
           maxLength={SESSION_CONTENT_MAX}
         />
       </div>
-      <div className="form-actions">
-        {onCancel ? (
-          <button
-            type="button"
-            className="button ghost"
-            onClick={() => void guard.cancel(onCancel)}
-            disabled={saving}
-          >
-            Abbrechen
-          </button>
-        ) : null}
-        <button type="submit" className="button" disabled={saving}>
-          {saving ? 'Speichert …' : submitLabel}
-        </button>
-      </div>
+      <FormActions
+        mode={initial ? 'edit' : 'create'}
+        saving={saving}
+        dirty={guard.dirty}
+        onCancel={() => void guard.cancel(onCancel)}
+      />
     </ValidatedForm>
   );
 }

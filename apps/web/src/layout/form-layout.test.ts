@@ -18,43 +18,42 @@ function body(selector: string): string {
 }
 
 describe('Anordnung der Formularfelder', () => {
-  it('lässt Felder in Spalten nur so hoch wie ihren Inhalt', () => {
-    assert.match(body('.field-grow'), /flex: none;/);
-    assert.match(body('.form-grid.sized.form-rows'), /flex-direction: column;/);
+  it('teilt Zeilen in gleich breite Spalten', () => {
+    for (const selector of ['.form-grid', '.form-grid.even', '.form-row', '.timing-fields']) {
+      assert.match(body(selector), /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+    }
+    assert.match(body('.form-grid.even.three'), /repeat\(3, minmax\(0, 1fr\)\)/);
+    assert.doesNotMatch(css, /\.field-(short|medium|long|grow)|\.keep-row/);
   });
 
-  it('gibt `.field-grow` eine Breitenbasis nur in Zeilen', () => {
-    const growing = rules.filter(
-      (rule) => rule.selector.endsWith('.field-grow') && /flex: 1 /.test(rule.body),
-    );
-    assert.deepEqual(
-      growing.map((rule) => rule.selector),
-      [':where(.form-grid.sized:not(.form-rows), .form-row, .timing-fields) > .field-grow'],
-    );
-    assert.match(growing[0]!.body, /flex: 1 1 var\(--field-medium\);/);
-    assert.match(body('.form-row.keep-row > .field-grow'), /flex-basis: 0;/);
-  });
-
-  it('nimmt die Breitenbasis zurück, sobald Zeilen auf schmalen Displays untereinander stehen', () => {
+  it('stellt auf schmalen Displays alle Felder gleich breit untereinander', () => {
     assert.match(
-      body(':is(.form-grid.sized, .timing-fields, .form-row:not(.keep-row)) > .field-grow'),
-      /flex: none;/,
-    );
-  });
-
-  it('lässt Dokumentkarten untereinander nur so hoch wie ihren Inhalt', () => {
-    assert.doesNotMatch(
-      body('.document-card .document-meta').split('gap: var(--space-2);')[0]!,
-      /flex/,
-    );
-    assert.match(
-      css,
-      /@media \(min-width: 720px\) \{\s*\.document-card \.document-meta \{\s*flex: 1 1 12rem;/,
+      body('.form-grid.even, .form-grid.even:is(.three, .compact), .timing-fields, .form-row'),
+      /grid-template-columns: minmax\(0, 1fr\);/,
     );
   });
 
   it('hält 12 px zwischen den Zeilen', () => {
     assert.match(css, /--space-3: 12px;/);
-    assert.match(body('.form-grid.sized'), /gap: var\(--space-3\) var\(--space-4\);/);
+    assert.match(body('.form-grid.even'), /gap: var\(--space-3\) var\(--space-4\);/);
+  });
+});
+
+describe('Seitenaufbau', () => {
+  it('hält 20 px unter jedem Seitenkopf', () => {
+    assert.match(css, /--space-5: 20px;/);
+    assert.match(css, /--section-gap: var\(--space-5\);/);
+    assert.match(body('.page-head'), /margin-bottom: var\(--section-gap\);/);
+    assert.doesNotMatch(body('.calendar-page > .page-head'), /margin-bottom/);
+  });
+
+  it('zeichnet Auswahlgruppen wie Tabs aus', () => {
+    assert.match(
+      body(
+        ".patient-tabs button[aria-selected='true'], .choice-group button:is([aria-pressed='true'], [aria-selected='true'])",
+      ),
+      /border-bottom-color: var\(--color-accent-text\);/,
+    );
+    assert.doesNotMatch(css, /\.segmented|\.choice-row/);
   });
 });

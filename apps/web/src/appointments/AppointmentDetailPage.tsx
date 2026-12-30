@@ -6,21 +6,22 @@ import {
   type AppointmentRecord,
   type AppointmentWrite,
 } from '@hp/shared';
-import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { useLocation, useParams } from 'react-router';
 import { ApiError, api } from '../api';
 import { publishTasksChanged } from './task-count';
 import { toast } from 'sonner';
-import { BackButton } from '../components/back-button';
 import { DangerButton, useDangerConfirm } from '../components/danger-action';
 import { AppointmentForm } from './AppointmentForm';
 import { StatusPill } from './AppointmentListPage';
 import { auditLines, formatAppointmentRange, formatBerlinDateTime, toBerlinInput } from './format';
 import { FieldLabel, ValidatedForm } from '../components/validated-form';
+import { AuditPanel, Fact, PageHead, RecordPanel } from '../components/page-layout';
+import { useRecordTrail } from '../patients/record-trail';
 
 export function AppointmentDetailPage() {
   const { id } = useParams();
   const location = useLocation();
-  const navigate = useNavigate();
+  const [editing, setEditing] = useState(false);
   const confirm = useDangerConfirm();
   const flashed = (location.state as { syncWarning?: string | null } | null)?.syncWarning ?? null;
   const [appointment, setAppointment] = useState<AppointmentDetail | null>(null);
@@ -32,6 +33,13 @@ export function AppointmentDetailPage() {
   const [cancelling, setCancelling] = useState(false);
   const [cancelledBy, setCancelledBy] = useState<'patient' | 'practice'>('patient');
   const [cancelReason, setCancelReason] = useState('');
+  const trail = useRecordTrail({
+    patientId: appointment?.patientId ?? null,
+    patientName: appointment?.patientName,
+    tab: 'termine',
+    list: { label: 'Termine', to: '/termine' },
+    loading: !appointment && !error,
+  });
   const history = (appointment?.audit ?? [])
     .map((event) => ({ event, lines: auditLines(event) }))
     .filter(({ lines }) => lines.length > 0);
@@ -74,14 +82,6 @@ export function AppointmentDetailPage() {
     }
   }
 
-  function discardEdits() {
-    if (location.key === 'default') {
-      navigate('/termine');
-      return;
-    }
-    navigate(-1);
-  }
-
   async function onSave(value: AppointmentWrite) {
     const saved = await api<AppointmentRecord>(`/api/appointments/${id}`, {
       method: 'PATCH',
@@ -89,6 +89,7 @@ export function AppointmentDetailPage() {
     });
     toast.success('Termin gespeichert.');
     setNotice(saved.syncWarning);
+    setEditing(false);
     setReloadKey((valueKey) => valueKey + 1);
   }
 
@@ -120,24 +121,18 @@ export function AppointmentDetailPage() {
 
   return (
     <section className="page">
-      <header className="page-head">
-        <div className="page-title">
-          <BackButton fallback="/termine" />
-          <div>
-            <p className="crumb">
-              <Link to="/termine">Termine</Link>
-            </p>
-            <h1>{appointment?.title ?? 'Termin'}</h1>
-            {appointment ? <p className="muted">{appointment.patientName}</p> : null}
-          </div>
-        </div>
-        {appointment ? <StatusPill status={appointment.status} /> : null}
-      </header>
+      <PageHead
+        title={appointment?.title ?? 'Termin'}
+        back={trail.back}
+        crumbs={trail.crumbs}
+        subtitle={appointment && !trail.origin ? appointment.patientName : null}
+        actions={appointment ? <StatusPill status={appointment.status} /> : null}
+      />
       {error ? <p className="banner error">{error}</p> : null}
       {notice ? <p className="banner debug">{notice}</p> : null}
       {loading && !appointment ? <p>Termin wird geladen …</p> : null}
       {appointment ? (
-        <>
+        <div className="sections">
           {appointment.pendingSync &&
           appointment.status === 'confirmed' &&
           appointment.caldavConfigured ? (
@@ -154,74 +149,42 @@ export function AppointmentDetailPage() {
           {appointment.status === 'externally_deleted' ? (
             <DeletedPanel busy={busy} hasTask={appointment.openTask !== null} onDecide={decide} />
           ) : null}
-          {appointment.status === 'confirmed' ? (
-            <>
-              <h2>Termin</h2>
-              <div className="panel">
-                <AppointmentForm
-                  key={reloadKey}
-                  initial={{
-                    patientId: appointment.patientId,
-                    title: appointment.title,
-                    startsAt: toBerlinInput(appointment.startsAt),
-                    endsAt: toBerlinInput(appointment.endsAt),
-                    location: appointment.location,
-                    notes: appointment.notes,
-                  }}
-                  patientName={appointment.patientName}
-                  excludeId={appointment.id}
-                  submitLabel="Speichern"
-                  onSubmit={onSave}
-                  onCancel={discardEdits}
-                />
-              </div>
-              {cancelling ? (
-                <ValidatedForm className="panel" onSubmit={(event) => void onCancel(event)}>
-                  <h2>Termin absagen</h2>
-                  <div className="form-grid flat sized">
-                    <label className="field-medium">
-                      <FieldLabel>Abgesagt</FieldLabel>
-                      <select
-                        value={cancelledBy}
-                        onChange={(event) =>
-                          setCancelledBy(event.target.value as 'patient' | 'practice')
-                        }
-                      >
-                        {APPOINTMENT_CANCEL_BY.map((item) => (
-                          <option key={item.key} value={item.key}>
-                            {item.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="field-full">
-                      <FieldLabel>Grund</FieldLabel>
-                      <textarea
-                        maxLength={500}
-                        value={cancelReason}
-                        onChange={(event) => setCancelReason(event.target.value)}
-                      />
-                    </label>
-                  </div>
-                  <div className="form-actions">
-                    <button
-                      type="button"
-                      className="button ghost"
-                      onClick={() => setCancelling(false)}
-                    >
-                      Abbrechen
-                    </button>
-                    <DangerButton type="submit" label="Absagen" disabled={busy} />
-                  </div>
-                </ValidatedForm>
-              ) : (
-                <div className="form-actions">
-                  <DangerButton label="Termin absagen" onClick={() => setCancelling(true)} />
-                </div>
-              )}
-            </>
-          ) : (
-            <dl className="facts">
+          <RecordPanel
+            title="Termin"
+            editing={editing && appointment.status === 'confirmed'}
+            onEdit={
+              appointment.status === 'confirmed'
+                ? () => {
+                    setCancelling(false);
+                    setEditing(true);
+                  }
+                : null
+            }
+            form={
+              <AppointmentForm
+                key={reloadKey}
+                initial={{
+                  patientId: appointment.patientId,
+                  title: appointment.title,
+                  startsAt: toBerlinInput(appointment.startsAt),
+                  endsAt: toBerlinInput(appointment.endsAt),
+                  location: appointment.location,
+                  notes: appointment.notes,
+                }}
+                patientName={appointment.patientName}
+                excludeId={appointment.id}
+                onSubmit={onSave}
+                onCancel={() => setEditing(false)}
+              />
+            }
+            actions={
+              appointment.status === 'confirmed' && !cancelling ? (
+                <DangerButton label="Termin absagen" onClick={() => setCancelling(true)} />
+              ) : null
+            }
+          >
+            <dl className="facts columns">
+              <Fact label="Patient">{appointment.patientName}</Fact>
               <div>
                 <dt>Zeit</dt>
                 <dd>{formatAppointmentRange(appointment.startsAt, appointment.endsAt)}</dd>
@@ -235,7 +198,7 @@ export function AppointmentDetailPage() {
               {appointment.notes ? (
                 <div>
                   <dt>Notiz</dt>
-                  <dd>{appointment.notes}</dd>
+                  <dd className="pre">{appointment.notes}</dd>
                 </div>
               ) : null}
               {appointment.status === 'cancelled' ? (
@@ -257,26 +220,57 @@ export function AppointmentDetailPage() {
                 </>
               ) : null}
             </dl>
-          )}
-          <h2>Änderungen</h2>
-          {history.length === 0 ? (
-            <p className="muted">Noch keine Änderungen.</p>
-          ) : (
-            <ul className="audit">
-              {history.map(({ event, lines }) => (
-                <li key={event.id}>
-                  <p>
-                    <strong>{event.actor}</strong>
-                    <span className="muted"> · {formatBerlinDateTime(event.at)}</span>
-                  </p>
-                  {lines.map((line, index) => (
-                    <p key={`${event.id}-${index}`}>{line}</p>
-                  ))}
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
+          </RecordPanel>
+          {cancelling && !editing && appointment.status === 'confirmed' ? (
+            <ValidatedForm className="panel" onSubmit={(event) => void onCancel(event)}>
+              <h2>Termin absagen</h2>
+              <div className="form-grid flat even">
+                <label>
+                  <FieldLabel>Abgesagt</FieldLabel>
+                  <select
+                    value={cancelledBy}
+                    onChange={(event) =>
+                      setCancelledBy(event.target.value as 'patient' | 'practice')
+                    }
+                  >
+                    {APPOINTMENT_CANCEL_BY.map((item) => (
+                      <option key={item.key} value={item.key}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field-full">
+                  <FieldLabel>Grund</FieldLabel>
+                  <textarea
+                    maxLength={500}
+                    value={cancelReason}
+                    onChange={(event) => setCancelReason(event.target.value)}
+                  />
+                </label>
+              </div>
+              <div className="form-actions">
+                <button type="button" className="button ghost" onClick={() => setCancelling(false)}>
+                  Abbrechen
+                </button>
+                <DangerButton type="submit" label="Absagen" disabled={busy} />
+              </div>
+            </ValidatedForm>
+          ) : null}
+          <AuditPanel empty={history.length === 0}>
+            {history.map(({ event, lines }) => (
+              <li key={event.id}>
+                <p>
+                  <strong>{event.actor}</strong>
+                  <span className="muted"> · {formatBerlinDateTime(event.at)}</span>
+                </p>
+                {lines.map((line, index) => (
+                  <p key={`${event.id}-${index}`}>{line}</p>
+                ))}
+              </li>
+            ))}
+          </AuditPanel>
+        </div>
       ) : null}
     </section>
   );
@@ -334,12 +328,12 @@ function ChangedPanel({
         </button>
       </div>
       <ValidatedForm onSubmit={onAdjust}>
-        <div className="form-grid flat sized">
-          <label className="field-medium">
+        <div className="form-grid flat even">
+          <label>
             <FieldLabel>Beginn</FieldLabel>
             <input name="startsAt" type="datetime-local" required defaultValue={proposedStart} />
           </label>
-          <label className="field-medium">
+          <label>
             <FieldLabel>Ende</FieldLabel>
             <input name="endsAt" type="datetime-local" required defaultValue={proposedEnd} />
           </label>

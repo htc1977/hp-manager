@@ -4,18 +4,20 @@ import type {
   AnamnesisTemplateRecord,
   AnamnesisTemplateWrite,
 } from '@hp/shared';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ApiError, api } from '../api';
-import { BackButton } from '../components/back-button';
 import { formatGermanTimestamp } from '../patients/format';
 import { TemplateActiveSwitch } from './TemplateActiveSwitch';
 import { TemplateForm } from './TemplateForm';
 import { anamnesisAuditLines } from './format';
+import { CREATE_LABELS } from '../components/labels';
+import { AuditPanel, PageHead, Panel, useCancelTo } from '../components/page-layout';
 
 export function TemplateFormPage() {
   const { templateId } = useParams();
   const navigate = useNavigate();
+  const cancel = useCancelTo('/administration/anamnese-vorlagen');
   const isNew = templateId === undefined;
   const [template, setTemplate] = useState<AnamnesisTemplateDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -65,64 +67,48 @@ export function TemplateFormPage() {
 
   return (
     <section className="page">
-      <header className="page-head">
-        <div className="page-title">
-          <BackButton fallback="/administration/anamnese-vorlagen" />
-          <div>
-            <p className="crumb">
-              <Link to="/administration/anamnese-vorlagen">Anamnese-Vorlagen</Link>
-            </p>
-            <h1>{isNew ? 'Vorlage anlegen' : (template?.name ?? 'Vorlage')}</h1>
-          </div>
-        </div>
-        {template ? (
-          <TemplateActiveSwitch
-            id={template.id}
-            name={template.name}
-            active={template.active}
-            onChanged={() => setFormKey((current) => current + 1)}
-            onError={setError}
-          />
-        ) : null}
-      </header>
+      <PageHead
+        title={isNew ? CREATE_LABELS.template : (template?.name ?? 'Vorlage')}
+        back="/administration/anamnese-vorlagen"
+        crumbs={[{ label: 'Anamnese-Vorlagen', to: '/administration/anamnese-vorlagen' }]}
+        actions={
+          template ? (
+            <TemplateActiveSwitch
+              id={template.id}
+              name={template.name}
+              active={template.active}
+              onChanged={() => setFormKey((current) => current + 1)}
+              onError={setError}
+            />
+          ) : null
+        }
+      />
       {error ? <p className="banner error">{error}</p> : null}
       {loading && !template ? <p className="muted">Vorlage wird geladen …</p> : null}
       {isNew ? (
-        <div className="panel">
-          <TemplateForm submitLabel="Anlegen" onSubmit={onCreate} />
-        </div>
+        <Panel title="Vorlage">
+          <TemplateForm onSubmit={onCreate} onCancel={cancel} />
+        </Panel>
       ) : null}
       {template ? (
-        <div className="panel">
-          <TemplateForm
-            key={formKey}
-            initial={template}
-            submitLabel="Speichern"
-            onSubmit={onUpdate}
-          />
+        <div className="sections">
+          <Panel title="Vorlage">
+            <TemplateForm key={formKey} initial={template} onSubmit={onUpdate} />
+          </Panel>
+          <AuditPanel empty={template.audit.length === 0}>
+            {template.audit.map((event) => (
+              <li key={event.id}>
+                <p>
+                  <strong>{event.actor}</strong>
+                  <span className="muted"> · {formatGermanTimestamp(event.at)}</span>
+                </p>
+                {anamnesisAuditLines(event).map((line, index) => (
+                  <p key={`${event.id}-${index}`}>{line}</p>
+                ))}
+              </li>
+            ))}
+          </AuditPanel>
         </div>
-      ) : null}
-      {template ? (
-        <>
-          <h2>Änderungen</h2>
-          {template.audit.length === 0 ? (
-            <p className="muted">Noch keine Änderungen.</p>
-          ) : (
-            <ul className="audit">
-              {template.audit.map((event) => (
-                <li key={event.id}>
-                  <p>
-                    <strong>{event.actor}</strong>
-                    <span className="muted"> · {formatGermanTimestamp(event.at)}</span>
-                  </p>
-                  {anamnesisAuditLines(event).map((line, index) => (
-                    <p key={`${event.id}-${index}`}>{line}</p>
-                  ))}
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
       ) : null}
     </section>
   );

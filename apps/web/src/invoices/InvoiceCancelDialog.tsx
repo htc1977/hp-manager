@@ -71,7 +71,7 @@ export function InvoiceCancelDialog({
         </button>
       </header>
       <form className="record-form" onSubmit={onSubmit}>
-        <div className="form-grid flat sized">
+        <div className="form-grid flat even">
           <p className="field-full">
             Die Rechnung über {formatMoney(invoice.totals.grossAmount)} wird vollständig storniert.
             Es entsteht eine Stornorechnung mit eigener Nummer. Das lässt sich nicht rückgängig

@@ -8,11 +8,20 @@ import {
 import { Link } from 'react-router';
 import { ApiError, api } from '../api';
 import { EmptyState } from '../components/empty-state';
-import { ListLoading } from '../components/list-controls';
+import { LinkRow, ListLoading } from '../components/list-controls';
 import { readChoice } from '../components/list-state';
 import { useListParams } from '../components/use-list-params';
 import { MailTemplateList } from './MailTemplateList';
 import { TemplateActiveSwitch } from './TemplateActiveSwitch';
+import {
+  ChoiceGroup,
+  CreateAction,
+  PageHead,
+  ListTable,
+  OpenAction,
+  Panel,
+  RowActions,
+} from '../components/page-layout';
 
 const filters: Array<{ key: '' | DocumentTemplateKind; label: string }> = [
   { key: '', label: 'Alle' },
@@ -61,76 +70,46 @@ export function TemplateListPage() {
 
   return (
     <section className="page">
-      <header className="page-head">
-        <div>
-          <h1>Vorlagen</h1>
-          <p className="muted">Briefe, Atteste, Einverständnisse, Rezepte und E-Mails.</p>
-        </div>
-        {empty ? null : (
-          <Link className="button" to="/administration/vorlagen/neu">
-            Vorlage anlegen
-          </Link>
-        )}
-      </header>
-      {error ? <p className="banner error">{error}</p> : null}
-      <div className="choice-row">
-        {filters.map((filter) => (
-          <button
-            key={filter.key || 'alle'}
-            type="button"
-            aria-pressed={kind === filter.key}
-            className={kind === filter.key ? 'button' : 'button ghost'}
-            onClick={() => setKind(filter.key)}
-          >
-            {filter.label}
-          </button>
-        ))}
-      </div>
-      {loading && !items ? <ListLoading>Vorlagen werden geladen …</ListLoading> : null}
-      {empty ? (
-        <EmptyState
-          title={
-            kind
-              ? `Keine Vorlage der Art „${documentTemplateKindLabel(kind)}“`
-              : 'Noch keine Vorlagen'
-          }
-          actions={
-            <>
-              {kind ? (
-                <button type="button" className="button ghost" onClick={() => setKind('')}>
-                  Filter zurücksetzen
-                </button>
-              ) : null}
-              <Link className="button" to="/administration/vorlagen/neu">
-                Vorlage anlegen
-              </Link>
-            </>
-          }
-        >
-          Aus aktiven Vorlagen entstehen in der Patientenakte Briefe, Atteste, Einverständnisse und
-          Rezepte.
-        </EmptyState>
-      ) : null}
-      {visible.length > 0 ? (
-        <div className="table-wrap">
-          <table className="data">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Art</th>
-                <th>Aktiv</th>
-              </tr>
-            </thead>
-            <tbody>
+      <PageHead
+        title="Vorlagen"
+        subtitle="Briefe, Atteste, Einverständnisse, Rezepte und E-Mails."
+        actions={<CreateAction kind="template" to="/administration/vorlagen/neu" />}
+      />
+      <div className="sections">
+        <Panel title="Dokumentvorlagen">
+          {error ? <p className="banner error">{error}</p> : null}
+          <ChoiceGroup label="Art" options={filters} value={kind} onChange={setKind} />
+          {loading && !items ? <ListLoading>Vorlagen werden geladen …</ListLoading> : null}
+          {empty ? (
+            <EmptyState
+              title={
+                kind
+                  ? `Keine Vorlage der Art „${documentTemplateKindLabel(kind)}“`
+                  : 'Noch keine Vorlagen'
+              }
+              actions={
+                kind ? (
+                  <button type="button" className="button ghost" onClick={() => setKind('')}>
+                    Filter zurücksetzen
+                  </button>
+                ) : null
+              }
+            >
+              Aus aktiven Vorlagen entstehen in der Patientenakte Briefe, Atteste, Einverständnisse
+              und Rezepte.
+            </EmptyState>
+          ) : null}
+          {visible.length > 0 ? (
+            <ListTable columns={['Name', 'Art', 'Aktiv']}>
               {visible.map((item) => (
-                <tr key={item.id}>
-                  <td>
+                <LinkRow key={item.id} to={`/administration/vorlagen/${item.id}`}>
+                  <td className="card-title">
                     <Link className="row-link" to={`/administration/vorlagen/${item.id}`}>
                       {item.name}
                     </Link>
                   </td>
-                  <td>{documentTemplateKindLabel(item.kind)}</td>
-                  <td>
+                  <td data-label="Art">{documentTemplateKindLabel(item.kind)}</td>
+                  <td className="row-control" data-label="Aktiv">
                     <TemplateActiveSwitch
                       id={item.id}
                       name={item.name}
@@ -140,13 +119,14 @@ export function TemplateListPage() {
                       onError={setError}
                     />
                   </td>
-                </tr>
+                  <RowActions>
+                    <OpenAction name={item.name} to={`/administration/vorlagen/${item.id}`} />
+                  </RowActions>
+                </LinkRow>
               ))}
-            </tbody>
-          </table>
-        </div>
-      ) : null}
-      <div className="sections after-list">
+            </ListTable>
+          ) : null}
+        </Panel>
         <MailTemplateList />
       </div>
     </section>

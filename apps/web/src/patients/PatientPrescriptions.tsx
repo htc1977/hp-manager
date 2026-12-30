@@ -16,6 +16,8 @@ import { EmptyState } from '../components/empty-state';
 import { PdfPreview } from '../documents/PdfPreview';
 import { DocumentRows } from './DocumentRows';
 import { FieldLabel, ValidatedForm } from '../components/validated-form';
+import { CreateAction, FormActions, Panel } from '../components/page-layout';
+import { CREATE_LABELS } from '../components/labels';
 
 export function PatientPrescriptions({
   patientId,
@@ -76,6 +78,13 @@ export function PatientPrescriptions({
 
   const body = { templateId: templateId ? Number(templateId) : null, title, text };
 
+  function clear() {
+    setTemplateId('');
+    setTitle('');
+    setText('');
+    setEditorKey((key) => key + 1);
+  }
+
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPending(true);
@@ -85,10 +94,8 @@ export function PatientPrescriptions({
         method: 'POST',
         body: JSON.stringify(body),
       });
-      setTitle('');
-      setText('');
-      setEditorKey((key) => key + 1);
-      guard.markSaved({ templateId, title: '', text: '' });
+      clear();
+      guard.markSaved({ templateId: '', title: '', text: '' });
       toast.success('Rezept erstellt.');
       setReloadKey((current) => current + 1);
     } catch (caught: unknown) {
@@ -100,8 +107,10 @@ export function PatientPrescriptions({
 
   return (
     <section className="sections">
-      <div className="panel stack">
-        <h2>Rezepte</h2>
+      <Panel
+        title="Rezepte"
+        actions={locked ? null : <CreateAction kind="prescription" jumpTo="prescription-create" />}
+      >
         {prescriptions.length > 0 ? (
           <p className="muted">Die Freigabe für das Portal speichert sofort.</p>
         ) : null}
@@ -115,11 +124,6 @@ export function PatientPrescriptions({
               (current) => current?.map((row) => (row.id === saved.id ? saved : row)) ?? null,
             )
           }
-          onTitled={(saved) =>
-            setItems(
-              (current) => current?.map((row) => (row.id === saved.id ? saved : row)) ?? null,
-            )
-          }
           onRemoved={(id) => setItems((current) => current?.filter((row) => row.id !== id) ?? null)}
           onError={setError}
         />
@@ -128,9 +132,8 @@ export function PatientPrescriptions({
             Erstellte Rezepte dieses Patienten erscheinen hier als PDF.
           </EmptyState>
         ) : null}
-      </div>
-      <div className="panel stack">
-        <h2>Neues Rezept</h2>
+      </Panel>
+      <Panel id="prescription-create" title={CREATE_LABELS.prescription}>
         {locked ? (
           <p className="muted">Solange eine Löschung vorgemerkt ist, entsteht kein neues Rezept.</p>
         ) : (
@@ -185,21 +188,24 @@ export function PatientPrescriptions({
                   ? 'Der Text ersetzt {{text}} oder wird an die Vorlage angehängt.'
                   : 'Ohne Vorlage ist der Text der Inhalt. Platzhalter für Patient und Praxis bleiben möglich.'}
               </p>
-              <div className="span-2 form-actions">
+              <FormActions
+                className="span-2"
+                mode="create"
+                saving={pending}
+                savingLabel="Wird erzeugt …"
+                onCancel={() => void guard.cancel(clear)}
+              >
                 <PdfPreview
                   path={`/api/patients/${patientId}/prescriptions/preview`}
                   title="Vorschau des Rezepts"
                   disabled={pending}
                   body={() => body}
                 />
-                <button className="button" type="submit" disabled={pending}>
-                  {pending ? 'Wird erzeugt …' : 'Rezept erstellen'}
-                </button>
-              </div>
+              </FormActions>
             </ValidatedForm>
           </>
         )}
-      </div>
+      </Panel>
     </section>
   );
 }

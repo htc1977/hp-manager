@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { AnamnesisRecord, AnamnesisTemplateOption, PatientDetail } from '@hp/shared';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { ApiError, api } from '../api';
-import { BackButton } from '../components/back-button';
-import { patientTabPath } from '../patients/tabs';
 import { AnamnesisForm } from './AnamnesisForm';
+import { PageHead, Panel, useCancelTo } from '../components/page-layout';
+import { routeId, useRecordTrail } from '../patients/record-trail';
+import { CREATE_LABELS } from '../components/labels';
 
 export function AnamnesisFormPage() {
   const { id } = useParams();
@@ -12,6 +13,12 @@ export function AnamnesisFormPage() {
   const [patient, setPatient] = useState<{ id: number; name: string } | null>(null);
   const [templates, setTemplates] = useState<AnamnesisTemplateOption[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const trail = useRecordTrail({
+    patientId: routeId(id),
+    patientName: patient?.name,
+    tab: 'anamnesen',
+  });
+  const cancel = useCancelTo(trail.back);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -43,34 +50,18 @@ export function AnamnesisFormPage() {
       method: 'POST',
       body: JSON.stringify(value),
     });
-    navigate(`/patienten/${id}/anamnesen/${created.id}`, { replace: true });
+    navigate(`/patienten/${id}/anamnesen/${created.id}`, { replace: true, state: trail.state() });
   }
 
   return (
     <section className="page">
-      <header className="page-head">
-        <div className="page-title">
-          <BackButton fallback={id ? patientTabPath(id, 'anamnesen') : '/patienten'} />
-          <div>
-            <p className="crumb">
-              <Link to="/patienten">Patienten</Link>
-              {patient ? (
-                <>
-                  {' / '}
-                  <Link to={patientTabPath(patient.id, 'anamnesen')}>{patient.name}</Link>
-                </>
-              ) : null}
-            </p>
-            <h1>Anamnese ausfüllen</h1>
-          </div>
-        </div>
-      </header>
+      <PageHead title={CREATE_LABELS.anamnesis} back={trail.back} crumbs={trail.crumbs} />
       {error ? <p className="banner error">{error}</p> : null}
       {!patient || !templates ? <p className="muted">Wird geladen …</p> : null}
       {patient && templates ? (
-        <div className="panel">
-          <AnamnesisForm templates={templates} submitLabel="Speichern" onSubmit={onSubmit} />
-        </div>
+        <Panel title="Anamnese">
+          <AnamnesisForm templates={templates} onSubmit={onSubmit} onCancel={cancel} />
+        </Panel>
       ) : null}
     </section>
   );

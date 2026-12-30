@@ -1,6 +1,6 @@
-import { ArrowLeft, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import {
   fontFamilyOptions,
   fontStyleLabel,
@@ -14,6 +14,7 @@ import { DropZone } from '../components/drop-zone';
 import { DangerAction } from '../components/danger-action';
 import { useUnsavedChanges } from '../components/unsaved-changes';
 import { parseKindTab } from './letterhead-form';
+import { FormActions, PageHead } from '../components/page-layout';
 
 const SAMPLE = 'Praxis für Naturheilkunde 0123456789';
 const faceFamily = (id: number) => `hp-font-${id}`;
@@ -143,28 +144,12 @@ export function FontsPage() {
 
   return (
     <section className="page">
-      <header className="page-head">
-        <div className="page-title">
-          <Link
-            className="icon-button back-button"
-            to={back}
-            aria-label="Zurück zum Briefpapier"
-            title="Zurück zum Briefpapier"
-          >
-            <ArrowLeft className="size-5" aria-hidden />
-          </Link>
-          <div>
-            <p className="crumb">
-              <Link to={back}>Briefpapier</Link>
-            </p>
-            <h1>Schriften</h1>
-            <p className="muted">
-              Die gewählte Schrift gilt für alle Dokumente: Rechnungen, Briefe, Atteste,
-              Einverständnisse und Rezepte.
-            </p>
-          </div>
-        </div>
-      </header>
+      <PageHead
+        title="Schriften"
+        back={back}
+        crumbs={[{ label: 'Briefpapier', to: back }]}
+        subtitle="Die gewählte Schrift gilt für alle Dokumente: Rechnungen, Briefe, Atteste, Einverständnisse und Rezepte."
+      />
       {error ? (
         <p className="banner error" role="alert">
           {error}
@@ -234,11 +219,7 @@ export function FontsPage() {
                 );
               })}
             </ul>
-            <div className="form-actions">
-              <button type="submit" className="button" disabled={!dirty || busy}>
-                Speichern
-              </button>
-            </div>
+            <FormActions mode="edit" dirty={dirty} disabled={busy} />
           </form>
           <section className="panel stack">
             <h2>Schriften hochladen</h2>

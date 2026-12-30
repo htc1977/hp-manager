@@ -6,6 +6,7 @@ import { useSavedBaseline } from '../components/unsaved-changes';
 import { hasChanged, snapshot } from '../components/unsaved-guard';
 import { smtpTestHint } from './smtp-hint';
 import { FieldLabel, ValidatedForm } from '../components/validated-form';
+import { FormActions, PageHead, Panel } from '../components/page-layout';
 
 type Encryption = 'starttls' | 'tls' | 'none';
 
@@ -24,7 +25,7 @@ export function SmtpPage() {
   const [settings, setSettings] = useState<SmtpSettingsView>(empty);
   const [stored, setStored] = useState<SmtpSettingsView>(empty);
   const [password, setPassword] = useState('');
-  const markSaved = useSavedBaseline({ settings, password });
+  const { dirty, markSaved } = useSavedBaseline({ settings, password });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [ready, setReady] = useState(false);
@@ -108,126 +109,120 @@ export function SmtpPage() {
 
   return (
     <section className="page">
-      <header className="page-head">
-        <div>
-          <h1>SMTP-Versand</h1>
-          <p className="muted">
-            Das Passwort wird verschlüsselt gespeichert und nicht wieder angezeigt.
-            {settings.passwordSet ? ' Ein leeres Feld lässt es unverändert.' : ''}
-          </p>
-        </div>
-      </header>
+      <PageHead
+        title="SMTP-Versand"
+        subtitle={`Das Passwort wird verschlüsselt gespeichert und nicht wieder angezeigt.${settings.passwordSet ? ' Ein leeres Feld lässt es unverändert.' : ''}`}
+      />
       {error ? <p className="banner error">{error}</p> : null}
-      <ValidatedForm className="panel" onSubmit={onSubmit}>
-        <div className="form-grid flat sized">
-          <label className="field-long">
-            <FieldLabel>Host</FieldLabel>
-            <input
-              name="host"
-              required
-              value={settings.host}
-              onChange={(event) =>
-                setSettings((current) => ({ ...current, host: event.target.value }))
-              }
-            />
-          </label>
-          <label className="field-short">
-            <FieldLabel>Port</FieldLabel>
-            <select
-              name="port"
-              value={settings.port ?? 587}
-              onChange={(event) => setPort(Number(event.target.value))}
+      <Panel title="Mailserver">
+        <ValidatedForm className="stack" onSubmit={onSubmit}>
+          <div className="form-grid flat even">
+            <label>
+              <FieldLabel>Host</FieldLabel>
+              <input
+                name="host"
+                required
+                value={settings.host}
+                onChange={(event) =>
+                  setSettings((current) => ({ ...current, host: event.target.value }))
+                }
+              />
+            </label>
+            <label>
+              <FieldLabel>Port</FieldLabel>
+              <select
+                name="port"
+                value={settings.port ?? 587}
+                onChange={(event) => setPort(Number(event.target.value))}
+              >
+                {SMTP_PORTS.map((port) => (
+                  <option key={port} value={port}>
+                    {port}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <FieldLabel>Verschlüsselung</FieldLabel>
+              <select
+                name="encryption"
+                value={encryption}
+                onChange={(event) => setEncryption(event.target.value as Encryption)}
+              >
+                <option value="starttls">STARTTLS</option>
+                <option value="tls">SSL/TLS</option>
+                <option value="none">Keine Verschlüsselung</option>
+              </select>
+            </label>
+            <label>
+              <FieldLabel>Benutzer</FieldLabel>
+              <input
+                name="user"
+                autoComplete="off"
+                required
+                value={settings.user}
+                onChange={(event) =>
+                  setSettings((current) => ({ ...current, user: event.target.value }))
+                }
+              />
+            </label>
+            <label>
+              <FieldLabel>Passwort</FieldLabel>
+              <input
+                name="password"
+                type="password"
+                autoComplete="new-password"
+                value={password}
+                placeholder={settings.passwordSet ? 'Gesetzt, unverändert lassen' : ''}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </label>
+            <label>
+              <FieldLabel>Absenderadresse</FieldLabel>
+              <input
+                name="fromAddress"
+                type="email"
+                value={settings.fromAddress}
+                onChange={(event) =>
+                  setSettings((current) => ({ ...current, fromAddress: event.target.value }))
+                }
+              />
+            </label>
+            <label>
+              <FieldLabel>Absendername</FieldLabel>
+              <input
+                name="fromName"
+                value={settings.fromName}
+                onChange={(event) =>
+                  setSettings((current) => ({ ...current, fromName: event.target.value }))
+                }
+              />
+            </label>
+          </div>
+          <p id="smtp-test-hint" className="field-help">
+            {smtpTestHint(stored, hasChanged(settings, snapshot(stored)) || password.length > 0)}
+          </p>
+          <FormActions mode="edit" saving={saving} dirty={dirty} disabled={!ready}>
+            <button
+              type="button"
+              className="button ghost"
+              disabled={!ready || testing}
+              onClick={() => void runTest('/api/admin/smtp/test', 'Verbindung in Ordnung.')}
             >
-              {SMTP_PORTS.map((port) => (
-                <option key={port} value={port}>
-                  {port}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field-medium">
-            <FieldLabel>Verschlüsselung</FieldLabel>
-            <select
-              name="encryption"
-              value={encryption}
-              onChange={(event) => setEncryption(event.target.value as Encryption)}
+              Verbindung prüfen
+            </button>
+            <button
+              type="button"
+              className="button ghost"
+              disabled={!ready || testing}
+              aria-describedby="smtp-test-hint"
+              onClick={() => void runTest('/api/admin/smtp/test-mail', 'Testmail gesendet.')}
             >
-              <option value="starttls">STARTTLS</option>
-              <option value="tls">SSL/TLS</option>
-              <option value="none">Keine Verschlüsselung</option>
-            </select>
-          </label>
-          <label className="field-long">
-            <FieldLabel>Benutzer</FieldLabel>
-            <input
-              name="user"
-              autoComplete="off"
-              required
-              value={settings.user}
-              onChange={(event) =>
-                setSettings((current) => ({ ...current, user: event.target.value }))
-              }
-            />
-          </label>
-          <label className="field-long">
-            <FieldLabel>Passwort</FieldLabel>
-            <input
-              name="password"
-              type="password"
-              autoComplete="new-password"
-              value={password}
-              placeholder={settings.passwordSet ? 'Gesetzt, unverändert lassen' : ''}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          </label>
-          <label className="field-long">
-            <FieldLabel>Absenderadresse</FieldLabel>
-            <input
-              name="fromAddress"
-              type="email"
-              value={settings.fromAddress}
-              onChange={(event) =>
-                setSettings((current) => ({ ...current, fromAddress: event.target.value }))
-              }
-            />
-          </label>
-          <label className="field-long">
-            <FieldLabel>Absendername</FieldLabel>
-            <input
-              name="fromName"
-              value={settings.fromName}
-              onChange={(event) =>
-                setSettings((current) => ({ ...current, fromName: event.target.value }))
-              }
-            />
-          </label>
-        </div>
-        <p id="smtp-test-hint" className="field-help">
-          {smtpTestHint(stored, hasChanged(settings, snapshot(stored)) || password.length > 0)}
-        </p>
-        <div className="form-actions">
-          <button
-            type="button"
-            className="button ghost"
-            disabled={!ready || testing}
-            onClick={() => void runTest('/api/admin/smtp/test', 'Verbindung in Ordnung.')}
-          >
-            Verbindung prüfen
-          </button>
-          <button
-            type="button"
-            className="button ghost"
-            disabled={!ready || testing}
-            aria-describedby="smtp-test-hint"
-            onClick={() => void runTest('/api/admin/smtp/test-mail', 'Testmail gesendet.')}
-          >
-            Testmail senden
-          </button>
-          <button type="submit" className="button" disabled={saving || !ready}>
-            {saving ? 'Speichert …' : 'Speichern'}
-          </button>
-        </div>
-      </ValidatedForm>
+              Testmail senden
+            </button>
+          </FormActions>
+        </ValidatedForm>
+      </Panel>
     </section>
   );
 }

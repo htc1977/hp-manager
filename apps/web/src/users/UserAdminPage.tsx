@@ -1,12 +1,20 @@
 import { useEffect, useState } from 'react';
 import type { UserListItem } from '@hp/shared';
-import { Pencil } from 'lucide-react';
 import { ApiError, api } from '../api';
 import { useAuth } from '../auth/auth-context';
-import { IconAction } from '../components/icon-action';
+import { LinkRow } from '../components/list-controls';
+import { CREATE_LABELS } from '../components/labels';
 import { DangerAction } from '../components/danger-action';
 import { useModal } from '../layout/Modal';
 import { UserForm } from './UserForm';
+import {
+  CreateAction,
+  ListTable,
+  OpenAction,
+  PageHead,
+  Panel,
+  RowActions,
+} from '../components/page-layout';
 
 export function UserAdminPage() {
   const { user: sessionUser } = useAuth();
@@ -40,7 +48,7 @@ export function UserAdminPage() {
 
   function openCreate() {
     openModal({
-      title: 'Benutzer anlegen',
+      title: CREATE_LABELS.user,
       render: (close) => (
         <UserForm
           onCancel={close}
@@ -55,7 +63,7 @@ export function UserAdminPage() {
 
   function openEdit(user: UserListItem) {
     openModal({
-      title: 'Benutzer ändern',
+      title: 'Benutzer bearbeiten',
       render: (close) => (
         <UserForm
           user={user}
@@ -82,63 +90,50 @@ export function UserAdminPage() {
 
   return (
     <section className="page">
-      <header className="page-head">
-        <div>
-          <h1>Benutzer</h1>
-          {error && !users ? null : (
-            <p className="muted">
-              {loading && !users ? 'Liste wird geladen …' : `${users?.length ?? 0} Benutzer`}
-            </p>
-          )}
-        </div>
-        <button type="button" className="button" onClick={openCreate}>
-          Benutzer anlegen
-        </button>
-      </header>
+      <PageHead
+        title="Benutzer"
+        subtitle={
+          error && !users
+            ? null
+            : loading && !users
+              ? 'Liste wird geladen …'
+              : `${users?.length ?? 0} Benutzer`
+        }
+        actions={<CreateAction kind="user" onClick={openCreate} />}
+      />
       {error ? <p className="banner error">{error}</p> : null}
-      <div className="table-wrap">
-        <table className="data">
-          <thead>
-            <tr>
-              <th>Benutzername</th>
-              <th>Anzeigename</th>
-              <th>E-Mail</th>
-              <th>Rolle</th>
-              <th className="actions">Aktionen</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(users ?? []).map((user) => (
-              <tr key={user.id}>
-                <td>{user.username}</td>
-                <td>{user.displayName}</td>
-                <td>{user.email ?? '—'}</td>
-                <td>{user.role.label}</td>
-                <td className="actions">
-                  <div className="row-actions">
-                    <IconAction label="Ändern" onClick={() => openEdit(user)}>
-                      <Pencil aria-hidden className="size-4" />
-                    </IconAction>
-                    {user.id === sessionUser?.id ? (
-                      <span className="row-actions-spacer" aria-hidden />
-                    ) : (
-                      <DangerAction
-                        kind="delete"
-                        iconFor={user.displayName}
-                        confirm={{
-                          title: 'Benutzer löschen?',
-                          description: `${user.displayName} (${user.username}) wird gelöscht. Das Konto kann sich danach nicht mehr anmelden.`,
-                        }}
-                        onConfirm={() => remove(user)}
-                      />
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Panel title="Benutzerkonten">
+        <ListTable columns={['Benutzername', 'Anzeigename', 'E-Mail', 'Rolle']}>
+          {(users ?? []).map((user) => (
+            <LinkRow key={user.id} onOpen={() => openEdit(user)}>
+              <td className="card-title">
+                <button type="button" className="row-link" onClick={() => openEdit(user)}>
+                  {user.username}
+                </button>
+              </td>
+              <td data-label="Anzeigename">{user.displayName}</td>
+              <td data-label="E-Mail">{user.email ?? '—'}</td>
+              <td data-label="Rolle">{user.role.label}</td>
+              <RowActions>
+                <OpenAction name={user.displayName} onClick={() => openEdit(user)} />
+                {user.id === sessionUser?.id ? (
+                  <span className="row-actions-spacer" aria-hidden />
+                ) : (
+                  <DangerAction
+                    kind="delete"
+                    iconFor={user.displayName}
+                    confirm={{
+                      title: 'Benutzer löschen?',
+                      description: `${user.displayName} (${user.username}) wird gelöscht. Das Konto kann sich danach nicht mehr anmelden.`,
+                    }}
+                    onConfirm={() => remove(user)}
+                  />
+                )}
+              </RowActions>
+            </LinkRow>
+          ))}
+        </ListTable>
+      </Panel>
     </section>
   );
 }

@@ -24,6 +24,7 @@ import { Switch } from '../components/switch';
 import { TimeField } from '../components/time-field';
 import { useUnsavedChanges } from '../components/unsaved-changes';
 import { FieldLabel, ValidatedForm, UnitInput } from '../components/validated-form';
+import { FormActions, PageHead, Panel } from '../components/page-layout';
 
 const EMPTY: AppointmentSettings = {
   defaultDurationMinutes: APPOINTMENT_DEFAULT_DURATION_MINUTES,
@@ -191,155 +192,158 @@ export function AppointmentSettingsPage() {
 
   return (
     <section className="page">
-      <header className="page-head">
-        <div>
-          <h1>Termineinstellungen</h1>
-          <p className="muted">
-            Jeder Abschnitt wird mit „Speichern“ übernommen. Die Standardlänge gilt nur für neue
-            Termine.
-          </p>
-        </div>
-      </header>
+      <PageHead
+        title="Termineinstellungen"
+        subtitle="Jeder Abschnitt wird mit „Speichern“ übernommen. Die Standardlänge gilt nur für neue Termine."
+      />
       {error ? <p className="banner error">{error}</p> : null}
       {!ready ? <p className="muted">Termineinstellungen werden geladen …</p> : null}
-      {privacy ? (
-        <>
-          <ValidatedForm
-            className="panel"
-            noValidate
-            onSubmit={(event) => void saveDefaults(event)}
-          >
-            <div className="form-grid flat sized">
-              <label className="field-medium">
-                <FieldLabel>Standardlänge neuer Termine</FieldLabel>
-                <UnitInput unit="Min.">
-                  <input
-                    name="defaultDurationMinutes"
-                    required
-                    type="number"
-                    min={APPOINTMENT_DURATION_MIN}
-                    max={APPOINTMENT_DURATION_MAX}
-                    step={1}
-                    disabled={!ready || saving}
-                    value={durationText}
-                    onChange={(event) => setDurationText(event.target.value)}
-                  />
-                </UnitInput>
-              </label>
-              <label className="field-medium">
-                <FieldLabel>Terminerinnerung vor dem Termin</FieldLabel>
-                <UnitInput unit="Tage">
-                  <input
-                    name="reminderDays"
-                    required
-                    type="number"
-                    min={APPOINTMENT_REMINDER_DAYS_MIN}
-                    max={APPOINTMENT_REMINDER_DAYS_MAX}
-                    step={1}
-                    disabled={!ready || saving}
-                    value={reminderText}
-                    onChange={(event) => setReminderText(event.target.value)}
-                  />
-                </UnitInput>
-              </label>
-              <label className="field-medium">
-                <FieldLabel>Wochenkapazität</FieldLabel>
-                <UnitInput unit="Min.">
-                  <input
-                    name="weeklyCapacityMinutes"
-                    required
-                    type="number"
-                    min={60}
-                    max={10080}
-                    step={1}
-                    disabled={!ready || saving || !privacy}
-                    value={capacityText}
-                    onChange={(event) => setCapacityText(event.target.value)}
-                  />
-                </UnitInput>
-              </label>
-            </div>
-            <div className="form-actions">
-              <button type="submit" className="button" disabled={saving}>
-                {saving ? 'Speichert …' : 'Speichern'}
-              </button>
-            </div>
-          </ValidatedForm>
-          <h2>Kalenderzeiten</h2>
-          <ValidatedForm className="panel" noValidate onSubmit={(event) => void saveHours(event)}>
-            <p className="muted">
-              Beginn und Ende je Wochentag. Geschlossene Tage erscheinen gedämpft.
-            </p>
-            <div className="calendar-hours">
-              <div className="calendar-hours-row calendar-hours-head muted" aria-hidden>
-                <span>Tag</span>
-                <span>Geöffnet</span>
-                <span>Beginn</span>
-                <span>Ende</span>
-              </div>
-              {hours.map((day, index) => {
-                const errors = calendarDayDraftErrors(day);
-                return (
-                  <div
-                    key={day.weekday}
-                    className="calendar-hours-row"
-                    role="group"
-                    aria-label={WEEKDAYS[index]}
-                  >
-                    <span>{WEEKDAYS[index]}</span>
-                    <Switch
-                      checked={!day.closed}
-                      label={`${WEEKDAYS[index]} geöffnet`}
-                      disabled={!ready || saving}
-                      onChange={(isOpen) => changeDay(day.weekday, { closed: !isOpen })}
-                    />
-                    <TimeField
-                      label={`${WEEKDAYS[index]} Beginn`}
-                      value={day.start}
-                      disabled={!ready || saving || day.closed}
-                      error={errors.start}
-                      onChange={(start) => changeDay(day.weekday, { start })}
-                    />
-                    <TimeField
-                      label={`${WEEKDAYS[index]} Ende`}
-                      value={day.end}
-                      disabled={!ready || saving || day.closed}
-                      error={errors.end}
-                      onChange={(end) => changeDay(day.weekday, { end })}
-                    />
+      <div className="sections">
+        {privacy ? (
+          <>
+            <Panel title="Vorgaben und Kapazität">
+              <ValidatedForm
+                className="stack"
+                noValidate
+                onSubmit={(event) => void saveDefaults(event)}
+              >
+                <div className="form-grid flat even three">
+                  <label>
+                    <FieldLabel>Standardlänge neuer Termine</FieldLabel>
+                    <UnitInput unit="Min.">
+                      <input
+                        name="defaultDurationMinutes"
+                        required
+                        type="number"
+                        min={APPOINTMENT_DURATION_MIN}
+                        max={APPOINTMENT_DURATION_MAX}
+                        step={1}
+                        disabled={!ready || saving}
+                        value={durationText}
+                        onChange={(event) => setDurationText(event.target.value)}
+                      />
+                    </UnitInput>
+                  </label>
+                  <label>
+                    <FieldLabel>Terminerinnerung vor dem Termin</FieldLabel>
+                    <UnitInput unit="Tage">
+                      <input
+                        name="reminderDays"
+                        required
+                        type="number"
+                        min={APPOINTMENT_REMINDER_DAYS_MIN}
+                        max={APPOINTMENT_REMINDER_DAYS_MAX}
+                        step={1}
+                        disabled={!ready || saving}
+                        value={reminderText}
+                        onChange={(event) => setReminderText(event.target.value)}
+                      />
+                    </UnitInput>
+                  </label>
+                  <label>
+                    <FieldLabel>Wochenkapazität</FieldLabel>
+                    <UnitInput unit="Min.">
+                      <input
+                        name="weeklyCapacityMinutes"
+                        required
+                        type="number"
+                        min={60}
+                        max={10080}
+                        step={1}
+                        disabled={!ready || saving || !privacy}
+                        value={capacityText}
+                        onChange={(event) => setCapacityText(event.target.value)}
+                      />
+                    </UnitInput>
+                  </label>
+                </div>
+                <FormActions
+                  mode="edit"
+                  saving={saving}
+                  dirty={defaultsChanged || capacityChanged}
+                />
+              </ValidatedForm>
+            </Panel>
+            <Panel title="Kalenderzeiten">
+              <ValidatedForm
+                className="stack"
+                noValidate
+                onSubmit={(event) => void saveHours(event)}
+              >
+                <p className="muted">
+                  Beginn und Ende je Wochentag. Geschlossene Tage erscheinen gedämpft.
+                </p>
+                <div className="calendar-hours">
+                  <div className="calendar-hours-row calendar-hours-head muted" aria-hidden>
+                    <span>Tag</span>
+                    <span>Geöffnet</span>
+                    <span>Beginn</span>
+                    <span>Ende</span>
                   </div>
-                );
-              })}
-            </div>
-            {hoursError ? (
-              <p className="banner error" role="alert">
-                {hoursError}
-              </p>
-            ) : null}
-            <div className="form-actions">
-              <button type="submit" className="button" disabled={saving}>
-                {saving ? 'Speichert …' : 'Speichern'}
-              </button>
-            </div>
-          </ValidatedForm>
-        </>
-      ) : null}
-      <h2>Erinnerungen</h2>
-      <div className="panel">
-        <p className="muted">
-          Der Job prüft {APPOINTMENT_REMINDER_SCHEDULE_LABEL} in Europe/Berlin und versendet
-          Erinnerungen an bestätigte Termine.
-        </p>
-        <div className="form-actions">
-          <button
-            type="button"
-            className="button"
-            disabled={!ready || running}
-            onClick={() => void onRun()}
-          >
-            {running ? 'läuft …' : 'Jetzt ausführen'}
-          </button>
-        </div>
+                  {hours.map((day, index) => {
+                    const errors = calendarDayDraftErrors(day);
+                    return (
+                      <div
+                        key={day.weekday}
+                        className="calendar-hours-row"
+                        role="group"
+                        aria-label={WEEKDAYS[index]}
+                      >
+                        <span>{WEEKDAYS[index]}</span>
+                        <Switch
+                          checked={!day.closed}
+                          label={`${WEEKDAYS[index]} geöffnet`}
+                          disabled={!ready || saving}
+                          onChange={(isOpen) => changeDay(day.weekday, { closed: !isOpen })}
+                        />
+                        <TimeField
+                          label={`${WEEKDAYS[index]} Beginn`}
+                          value={day.start}
+                          disabled={!ready || saving || day.closed}
+                          error={errors.start}
+                          onChange={(start) => changeDay(day.weekday, { start })}
+                        />
+                        <TimeField
+                          label={`${WEEKDAYS[index]} Ende`}
+                          value={day.end}
+                          disabled={!ready || saving || day.closed}
+                          error={errors.end}
+                          onChange={(end) => changeDay(day.weekday, { end })}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+                {hoursError ? (
+                  <p className="banner error" role="alert">
+                    {hoursError}
+                  </p>
+                ) : null}
+                <FormActions
+                  mode="edit"
+                  saving={saving}
+                  dirty={calendarHoursChanged(settings.calendarHours, hours)}
+                />
+              </ValidatedForm>
+            </Panel>
+          </>
+        ) : null}
+        <Panel title="Erinnerungen">
+          <p className="muted">
+            Der Job prüft {APPOINTMENT_REMINDER_SCHEDULE_LABEL} in Europe/Berlin und versendet
+            Erinnerungen an bestätigte Termine.
+          </p>
+          <div className="form-actions">
+            <button
+              type="button"
+              className="button"
+              disabled={!ready || running}
+              onClick={() => void onRun()}
+            >
+              {running ? 'läuft …' : 'Jetzt ausführen'}
+            </button>
+          </div>
+        </Panel>
       </div>
     </section>
   );

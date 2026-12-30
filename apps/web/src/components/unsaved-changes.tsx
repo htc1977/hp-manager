@@ -93,10 +93,20 @@ export function useUnsavedChanges(dirty: boolean, discard?: () => void) {
 }
 
 /** Vergleicht einen Entwurf mit dem zuletzt geladenen oder gespeicherten Stand. */
-export function useSavedBaseline<T>(current: T): (saved: T) => void {
+export function useSavedBaseline<T>(current: T): {
+  dirty: boolean;
+  markSaved: (saved: T) => void;
+} {
   const [baseline, setBaseline] = useState(() => snapshot(current));
-  useUnsavedChanges(hasChanged(current, baseline));
-  return (saved) => setBaseline(snapshot(saved));
+  const dirty = hasChanged(current, baseline);
+  useUnsavedChanges(dirty);
+  return { dirty, markSaved: (saved) => setBaseline(snapshot(saved)) };
+}
+
+/** Ob sich ein Entwurf geändert hat, ohne ihn für die Rückfrage anzumelden. */
+export function useHasChanges<T>(current: T): boolean {
+  const [baseline] = useState(() => snapshot(current));
+  return hasChanged(current, baseline);
 }
 
 /** Schutz für ein Kernformular. `reset` stellt beim Verwerfen den Ausgangsstand wieder her. */
@@ -107,6 +117,7 @@ export function useFormGuard<T extends object>(current: T, reset: (saved: T) => 
   const confirmLeave = useConfirmLeave();
 
   return {
+    dirty,
     markSaved: (saved: T = current) => setBaseline(snapshot(saved)),
     adoptDefaults: (defaults: Partial<T>) =>
       setBaseline((saved) => withDefaults<T>(saved, defaults)),

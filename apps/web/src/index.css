@@ -3019,10 +3019,15 @@ div[data-field] > input + .field-error {
   contain: inline-size;
 }
 
+/* `.field-grow` wächst nur in die Breite. In Spalten bestimmt der Inhalt die Höhe. */
 .field-grow {
   --field-width: 100%;
-  flex: 1 1 var(--field-medium);
+  flex: none;
   min-width: 0;
+}
+
+:where(.form-grid.sized:not(.form-rows), .form-row, .timing-fields) > .field-grow {
+  flex: 1 1 var(--field-medium);
 }
 
 .form-grid.sized .field-grow :is(input:not([type='radio']):not([type='checkbox']), select) {
@@ -3097,7 +3102,7 @@ div[data-field] > input + .field-error {
     align-items: stretch;
   }
 
-  .form-row:not(.keep-row) > .field-grow {
+  :is(.form-grid.sized, .timing-fields, .form-row:not(.keep-row)) > .field-grow {
     flex: none;
   }
 

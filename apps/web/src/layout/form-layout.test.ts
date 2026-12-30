@@ -42,6 +42,17 @@ describe('Anordnung der Formularfelder', () => {
     );
   });
 
+  it('lässt Dokumentkarten untereinander nur so hoch wie ihren Inhalt', () => {
+    assert.doesNotMatch(
+      body('.document-card .document-meta').split('gap: var(--space-2);')[0]!,
+      /flex/,
+    );
+    assert.match(
+      css,
+      /@media \(min-width: 720px\) \{\s*\.document-card \.document-meta \{\s*flex: 1 1 12rem;/,
+    );
+  });
+
   it('hält 12 px zwischen den Zeilen', () => {
     assert.match(css, /--space-3: 12px;/);
     assert.match(body('.form-grid.sized'), /gap: var\(--space-3\) var\(--space-4\);/);

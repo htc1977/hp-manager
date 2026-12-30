@@ -52,6 +52,10 @@ export function TimeField({
       return;
     }
     setText(parsed);
+    if (parsed === value && !error) {
+      setLocalError(null);
+      return;
+    }
     const problem = onCommit(parsed);
     setLocalError(problem);
   }

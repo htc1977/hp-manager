@@ -284,14 +284,14 @@ export function InvoiceForm({
           {available.length === 0 ? <p className="muted">Keine Sitzung zur Übernahme.</p> : null}
           {available.length > 0 ? (
             <>
-              <label>
+              <label className="checkline session-pick-all">
                 <input
                   type="checkbox"
                   checked={selected.length === available.length}
                   onChange={(event) =>
                     setSelected(event.target.checked ? available.map((session) => session.id) : [])
                   }
-                />{' '}
+                />
                 Alle auswählen
               </label>
               <ul className="session-pick">

@@ -2069,6 +2069,10 @@ aside .brand-logo-frame.is-small .brand-logo {
   gap: var(--space-2);
 }
 
+.checkline.session-pick-all {
+  font-size: inherit;
+}
+
 .session-pick label {
   display: flex;
   align-items: center;
@@ -2174,8 +2178,8 @@ table.data.dense :is(th, td):last-child {
   padding-right: var(--space-3);
 }
 
-table.data td.nowrap-fit {
-  min-width: 8.5rem;
+table.data td.wrap-long {
+  min-width: 7rem;
   overflow-wrap: anywhere;
 }
 

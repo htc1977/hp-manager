@@ -213,7 +213,7 @@ export function InvoiceListPage() {
                   const reminded = reminderBadge(item);
                   return (
                     <tr key={item.id} className={overdue ? 'is-overdue' : undefined}>
-                      <td className="nowrap-fit">
+                      <td className={item.number.length > 16 ? 'wrap-long' : 'nowrap'}>
                         <Link to={`/rechnungen/${item.id}`}>{item.number}</Link>
                       </td>
                       <td className="nowrap">{formatGermanDate(item.issuedOn)}</td>

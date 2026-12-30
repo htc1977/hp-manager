@@ -45,7 +45,16 @@ export function PatientTabBar({
     measure();
   }, [measure]);
 
-  useLayoutEffect(() => reveal(), [active, overflow, reveal]);
+  useLayoutEffect(() => {
+    const bar = list.current;
+    // Der Fokus folgt der Auswahl, damit er nicht auf einem weggescrollten Tab bleibt.
+    if (bar?.contains(document.activeElement)) {
+      bar.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true });
+    }
+    reveal();
+  }, [active, reveal]);
+
+  useLayoutEffect(() => reveal(), [overflow, reveal]);
 
   useEffect(() => {
     if (!frame.current) return;
@@ -100,6 +109,7 @@ export function PatientTabBar({
           </button>
         ))}
       </div>
+      {overflow ? arrow(1) : null}
     </div>
   );
 }

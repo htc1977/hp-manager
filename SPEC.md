@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.38 (Stand: 30. Dezember 2026)
+SPEC Version: 0.39 (Stand: 30. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -85,7 +85,13 @@ Für die Anrede bietet das Formular „Keine Angabe“, „Frau“, „Herr“ u
 
 Die Liste filtert standardmäßig auf aktive Patienten. Die Suche trifft einen Teil des Namens oder der E-Mail, ohne Groß- und Kleinschreibung. Eine Seite enthält 30 Zeilen. Voreingestellt ist die Sortierung nach Name aufsteigend. Sortieren lässt sich auf- und absteigend nach Name, E-Mail, Ort und Geburtsdatum, bei Gleichstand nach Name und Id. Die Zählzeile lautet bei einem Treffer „1 Patient“. Für Adresse, Bedienung und den Aktiv-Schalter in der Liste gilt Abschnitt 3.16.
 
-Die Detailseite zeigt Kopfzeile mit Name, Aktiv-Schalter und den Hinweis zur vorgemerkten Löschung. Darunter stehen Tabs in dieser Reihenfolge: Stammdaten und Kennzahlen, Termine, Sitzungen, Anamnesen, Therapiepläne, Rezepte, Dokumente, Einwilligungen und Patientenportal, Änderungen und Aktenzugriff. Die Tabs stehen in einer einzigen, bei Platzmangel waagerecht verschiebbaren Leiste; der aktive Tab ist immer sichtbar. Der aktive Tab steht in der URL. Der Anker `#sitzungen` öffnet den Tab Sitzungen. Unterseiten eines Patienten zeigen in der Pfadnavigation seinen Namen und führen zurück in den passenden Tab: Sitzungen, Anamnesen, Therapiepläne, Dokumente, bei Rezepten Rezepte und beim Anlegen eines Termins aus der Akte Termine. Im Tab Dokumente stehen zuerst die vorhandenen Dokumente, darunter die Erstellung aus einer Vorlage und darunter der Upload. Die Kennzahlen sind: offene Rechnungen, letzte Sitzung, nächster Termin. Offene Rechnungen zählen Rechnungen dieses Patienten mit Zahlungsstatus offen. Ohne solche Rechnung ist der Wert 0. Die letzte Sitzung ist das Datum der neuesten Sitzungsnotiz und bleibt leer, solange keine Sitzung existiert. Der nächste Termin ist der früheste Beginn ab jetzt. Bei einem extern geänderten Termin zählt die vorgeschlagene Zeit, sonst der bestätigte Beginn. Extern gelöschte und abgesagte Termine zählen nicht. Die Kennzahl bleibt leer, wenn kein solcher Termin existiert.
+Die Detailseite zeigt Kopfzeile mit Name, Aktiv-Schalter und den Hinweis zur vorgemerkten Löschung. Darunter stehen Tabs in dieser Reihenfolge: Übersicht, Termine, Sitzungen, Rechnungen, Anamnesen, Therapiepläne, Rezepte, Dokumente, Einwilligungen und Patientenportal, Änderungen und Aktenzugriff. Die Tabs stehen in einer einzigen, bei Platzmangel waagerecht verschiebbaren Leiste; der aktive Tab ist immer sichtbar. Der aktive Tab steht in der URL. Ohne Angabe öffnet sich die Übersicht. Bisherige Links gelten weiter, `?tab=stammdaten` öffnet die Übersicht. Der Anker `#sitzungen` öffnet den Tab Sitzungen. Unterseiten eines Patienten zeigen in der Pfadnavigation seinen Namen und führen zurück in den passenden Tab: Sitzungen, Anamnesen, Therapiepläne, Dokumente, bei Rezepten Rezepte und beim Anlegen eines Termins aus der Akte Termine. Im Tab Dokumente stehen zuerst die vorhandenen Dokumente, darunter die Erstellung aus einer Vorlage und darunter der Upload. Im Tab Rezepte stehen ebenso zuerst die vorhandenen Rezepte und darunter die Erstellung.
+
+Der Tab Übersicht zeigt Schnellaktionen, Karten mit Kennzahlen und die Stammdaten in einer Leseansicht ohne Eingabefelder. „Bearbeiten“ öffnet das Formular an derselben Stelle. Speichern und „Abbrechen“ führen zurück in die Leseansicht; für ungespeicherte Änderungen gilt Abschnitt 3.15. Bei vorgemerkter Löschung entfällt „Bearbeiten“. Die Schnellaktionen sind „Neuer Termin“, „Neue Sitzung“ und „Neue Rechnung“ und wählen diesen Patienten vor. „Neue Rechnung“ sehen nur Rollen, die Rechnungen ausstellen dürfen. Bei einem inaktiven Patienten sind „Neuer Termin“ und „Neue Rechnung“ gesperrt und ein Hinweis nennt den Grund. Bei vorgemerkter Löschung entfallen die Schnellaktionen.
+
+Der Tab Rechnungen zeigt die Rechnungen dieses Patienten mit Nummer, Datum, Fälligkeit, Titel, Betrag, Zahlungsstatus und einem Link auf die PDF. Filter nach Zahlungsstatus, Sortierung, Blättern, Trefferzahl, Summe und Hervorhebung folgen der Rechnungsliste aus Abschnitt 3.4. „Neue Rechnung“ steht wie in der Übersicht zur Verfügung.
+
+Die Kennzahlen sind: nächster Termin, letzter Termin, letzte Sitzung, offene Rechnungen und offene Anamnesen. Sie kommen mit demselben Abruf wie die Akte, der als Zugriff protokolliert wird. Jede Karte führt in den passenden Tab, die offenen Rechnungen mit dem Filter Zahlungsstatus offen. Offene Rechnungen zählen Rechnungen dieses Patienten mit Zahlungsstatus offen und nennen deren Bruttosumme. Ohne solche Rechnung ist der Wert 0. Offene Anamnesen sind zugewiesene Bögen mit Status „offen“ oder „begonnen“, also ohne abgeschlossene Version. Die Karte nennt ihre Anzahl und bis zu drei Bögen. Die letzte Sitzung ist das Datum der neuesten Sitzungsnotiz und bleibt leer, solange keine Sitzung existiert. Der nächste Termin ist der früheste Beginn ab jetzt, der letzte Termin der späteste Beginn davor. Beide nennen den Titel und öffnen den Termin. Bei einem extern geänderten Termin zählt die vorgeschlagene Zeit, sonst der bestätigte Beginn. Extern gelöschte und abgesagte Termine zählen nicht. Die Kennzahl bleibt leer, wenn kein solcher Termin existiert.
 
 Jede Änderung schreibt ein AuditEvent mit dem Anzeigenamen der Sitzung als Akteur und dem Zeitpunkt. Der Verlauf steht auf der Detailseite.
 
@@ -239,11 +245,13 @@ Status:
 - `externally_deleted` (extern gelöscht)
 - `cancelled` (abgesagt)
 
-Die Übersicht zeigt Termine ab heute in Europe/Berlin, 30 Zeilen, Beginn aufsteigend. Filter sind Zeitraum, Patient, Status und die Schnellwahl Kommende, Vergangene oder Alle. Ohne Datumsfilter und bei Kommende lautet die Zählzeile „Termine ab heute“. Bei einem Datumsfilter lautet sie „Termine im gewählten Zeitraum“. Die Liste lädt erst, wenn Von und Bis leer oder vollständige Kalendertage ab 1900 sind. Die Übersicht schaltet zwischen Woche, Tag und Liste. Die letzte Wahl bleibt im Browser. Die Tagesansicht blättert mit „Vorheriger Tag“ und „Nächster Tag“ um einen Tag und bietet eine Datumsauswahl. Ein Klick auf einen Termin öffnet ihn. Ein Klick auf eine freie Zeit öffnet „Termin anlegen“ mit diesem Beginn. Ein extern geänderter Termin steht in Liste und Kalender zur letzten bestätigten Zeit, bis die Änderung übernommen oder abgelehnt ist. „Heute“ steht neben der Kalenderwochen-Wahl, auch beim Anlegen und Ändern. Die Patientenseite zeigt die kommenden Termine dieses Patienten.
+Die Übersicht zeigt Termine ab heute in Europe/Berlin, 30 Zeilen, Beginn aufsteigend. Filter sind Zeitraum, Patient, Status und die Schnellwahl Kommende, Vergangene oder Alle. Ohne Datumsfilter und bei Kommende lautet die Zählzeile „Termine ab heute“. Bei einem Datumsfilter lautet sie „Termine im gewählten Zeitraum“. Die Liste lädt erst, wenn Von und Bis leer oder vollständige Kalendertage ab 1900 sind. Die Übersicht schaltet zwischen Woche, Tag und Liste. Die letzte Wahl bleibt im Browser. Die Tagesansicht blättert mit „Vorheriger Tag“ und „Nächster Tag“ um einen Tag, bietet eine Datumsauswahl und nennt in der Kopfzeile den gewählten Tag mit Wochentag, etwa „Montag, 18.01.2027“. Die Reihenfolge der Navigation bleibt: zurück, „Heute“, Auswahl, vor. Ein Klick auf einen Termin öffnet ihn. Ein Klick auf eine freie Zeit öffnet „Termin anlegen“ mit diesem Beginn. Ein extern geänderter Termin steht in Liste und Kalender zur letzten bestätigten Zeit, bis die Änderung übernommen oder abgelehnt ist. „Heute“ steht neben der Kalenderwochen-Wahl, auch beim Anlegen und Ändern. Der Tab Termine der Patientenseite schaltet zwischen „Kommende“, „Vergangene“ und „Alle“. Voreingestellt ist „Kommende“ mit den Terminen ab heute in Europe/Berlin, Beginn aufsteigend. „Vergangene“ zeigt die Termine vor heute, „Alle“ beide, jeweils den spätesten Beginn zuerst. Auswahl und Seite stehen in der Adresse.
+
+Wochen- und Tageskalender zeigen durchgezogene Stundenlinien und Trennlinien zwischen den Tagen. Ihre Farbe wird aus dem Erscheinungsbild abgeleitet und hebt sich innerhalb und außerhalb der Kalenderzeiten ab.
 
 Ist kein CalDAV-Kalender eingerichtet, erscheint kein Hinweis, der Termin sei noch nicht im Kalender. Ist einer eingerichtet und der bestätigte Termin noch nicht geschrieben, lautet der Hinweis „Noch nicht mit dem externen Kalender abgeglichen.“ und nennt den letzten erfolgreichen Abgleich, soweit einer vorliegt.
 
-Ein bestätigter Termin lässt sich absagen, getrennt vom Löschen. Der Status wird `cancelled` (abgesagt). Pflicht ist die Angabe, ob der Patient oder die Praxis absagt. Der Grund ist optional und hat höchstens 500 Zeichen. Abgesagte Termine erscheinen in Liste und Wochenkalender abgesetzt, zählen nicht als Überschneidung, erzeugen keine Erinnerung und sind nicht der nächste Termin. Das Portal zeigt sie nicht. Beim Absagen entfernt die Anwendung den Eintrag aus dem CalDAV-Kalender, soweit er dort steht. Der Abgleich schreibt einen abgesagten Termin nicht erneut und legt dafür keine Aufgabe an. Ein abgesagter Termin lässt sich nicht ändern.
+Ein bestätigter Termin lässt sich absagen, getrennt vom Löschen. Der Status wird `cancelled` (abgesagt). Pflicht ist die Angabe, ob der Patient oder die Praxis absagt. Der Grund ist optional und hat höchstens 500 Zeichen. Abgesagte Termine erscheinen in Liste und Kalender abgesetzt, im Kalender mit gestricheltem Rahmen, durchgestrichenem Titel und gut lesbarer Schrift, zählen nicht als Überschneidung, erzeugen keine Erinnerung und sind nicht der nächste Termin. Das Portal zeigt sie nicht. Beim Absagen entfernt die Anwendung den Eintrag aus dem CalDAV-Kalender, soweit er dort steht. Der Abgleich schreibt einen abgesagten Termin nicht erneut und legt dafür keine Aufgabe an. Ein abgesagter Termin lässt sich nicht ändern.
 
 „Termin anlegen“ auf der Patientenseite öffnet das Formular mit diesem Patienten vorausgewählt. Der Patient bleibt änderbar. Ohne diesen Einstieg bleibt die Auswahl leer.
 
@@ -278,6 +286,8 @@ Erkennung, sobald der Termin schon einmal im Kalender stand:
 Eine zweite Ausführung legt weder einen weiteren Termin noch eine zweite offene Aufgabe an. Liegt schon eine offene Aufgabe, wird sie bei einer erneuten Verschiebung aktualisiert. Ein extern gelöschter Termin wird nicht erneut in den Kalender geschrieben.
 
 **Entscheidung**
+
+Offene Aufgaben stehen unter „Kalenderkonflikte“. Die Adresse bleibt `/aufgaben`. Der Eintrag in der Navigation zeigt die Anzahl offener Einträge, sobald mindestens einer offen ist. Die Seite nennt die Anzahl ebenfalls und erklärt ohne Einträge, dass sie entstehen, wenn ein Termin im externen Kalender verschoben oder gelöscht wird.
 
 Solange der Status nicht bestätigt ist, gilt der Termin nicht als bestätigt.
 
@@ -446,11 +456,11 @@ Eine Einwilligung gehört zu genau einem Patienten. Pflicht sind ein Betreff von
 
 **Audit**
 
-Jede Änderung an den Stammdaten schreibt ein AuditEvent mit Akteur, Zeitpunkt und dem Stand davor und danach. Das Öffnen der Patientenakte schreibt ein AuditEvent der Art Zugriff, mit Akteur und Zeitpunkt und ohne Feldwerte. Die Detailseite zeigt Änderungen und Zugriffe, neueste zuerst. Ein Zugriff erscheint als „Akte geöffnet“. Zugriffe stehen hinter dem Filter „Zugriffe anzeigen“. Aufeinanderfolgende Zugriffe derselben Person erscheinen zusammengefasst. Zunächst sind die letzten Einträge sichtbar, weitere über „Mehr anzeigen“. Die endgültige Löschung entfernt diese Einträge, weil sie personenbezogene Inhalte tragen können. Das Löschprotokoll bleibt.
+Jede Änderung an den Stammdaten schreibt ein AuditEvent mit Akteur, Zeitpunkt und dem Stand davor und danach. Das Öffnen der Patientenakte schreibt ein AuditEvent der Art Zugriff, mit Akteur und Zeitpunkt und ohne Feldwerte. Die Detailseite zeigt Änderungen und Zugriffe, neueste zuerst. Ein Zugriff erscheint als „Akte geöffnet“. Zugriffe stehen hinter dem Filter „Zugriffe anzeigen“. Eine Seite zeigt 20 Einträge, gruppiert nach dem Kalendertag in Europe/Berlin. Filter und Seite stehen in der Adresse. Die endgültige Löschung entfernt diese Einträge, weil sie personenbezogene Inhalte tragen können. Das Löschprotokoll bleibt.
 
 **Löschkonzept**
 
-Deaktivieren bleibt wie in Abschnitt 3.1. Zusätzlich kann eine Löschung vorgemerkt werden. Die Vormerkung setzt den Patienten inaktiv und speichert den Zeitpunkt, den Akteur und das Fristende. Das Fristende ist der heutige Tag in Europe/Berlin plus die Aufbewahrung in ganzen Tagen. Die Voreinstellung sind 3650 Tage. Der Administrator stellt 1 bis 36500 Tage ein. Am Feld steht die gerundete Entsprechung in Jahren (365 Tage je Jahr, eine Nachkommastelle, etwa „3650 Tage ≈ 10 Jahre“) und ein Satz dazu, wofür die Frist gilt. Die Wochenkapazität für die Auslastung liegt unter Termineinstellungen, nicht auf der Datenschutzseite. Administrator und Heilpraktiker merken vor. Eine zweite Vormerkung wird abgelehnt. Der Assistent wird abgelehnt.
+Deaktivieren bleibt wie in Abschnitt 3.1. Zusätzlich kann eine Löschung vorgemerkt werden. Die Vormerkung setzt den Patienten inaktiv und speichert den Zeitpunkt, den Akteur und das Fristende. Das Fristende ist der heutige Tag in Europe/Berlin plus die Aufbewahrung in ganzen Tagen. Die Voreinstellung sind 3650 Tage. Der Administrator stellt 1 bis 36500 Tage ein. Am Feld steht die gerundete Entsprechung in Jahren (365 Tage je Jahr, eine Nachkommastelle, etwa „3650 Tage ≈ 10 Jahre“) und ein Satz dazu, wofür die Frist gilt. Die Wochenkapazität für die Auslastung liegt unter Termineinstellungen, nicht auf der Datenschutzseite. Administrator und Heilpraktiker merken vor. Eine zweite Vormerkung wird abgelehnt. Der Assistent wird abgelehnt. „Löschung vormerken“ steht in einem abgesetzten Bereich am Ende des Tabs „Einwilligungen und Patientenportal“. Der Hinweis auf eine vorgemerkte Löschung mit dem Widerruf steht über den Tabs.
 
 Solange die Löschung vorgemerkt ist, bleiben die Daten lesbar. Stammdaten und der Aktiv-Schalter sind gesperrt. Neue Sitzungen, Termine, Anamnesen, Therapiepläne, Dokumente, Rezepte, Rechnungen und Einwilligungen werden abgelehnt. Das Löschen einer Einwilligung wird ebenfalls abgelehnt. Der Widerruf hebt nur die Vormerkung auf. Der Patient bleibt inaktiv. Vormerkung und Widerruf schreiben ein AuditEvent.
 
@@ -501,7 +511,7 @@ Deaktivieren des Patienten lässt die Dokumente bestehen. Neue Dokumente sind we
 
 **Rezept**
 
-Ein Rezept ist ein Dokument der Art Rezept. Es entsteht aus einer aktiven Rezeptvorlage oder ohne Vorlage aus Titel und Text. Ohne Vorlage ist der Text Pflicht, hat 1 bis 20 000 Zeichen und ist der Inhalt. Platzhalter außer `{{text}}` werden auch dann ersetzt. Mit Vorlage ist der Text der Zusatztext und darf leer sein. Die PDF und die Zuordnung folgen den Regeln oben, einschließlich Briefpapier und Format der Art Rezept. Das Rezept steht in der Patientenakte. Ist es freigegeben, erscheint es im Portal unter den Dokumenten und lässt sich herunterladen. Ein nicht freigegebenes Rezept erscheint dort nicht.
+Ein Rezept ist ein Dokument der Art Rezept. Es entsteht aus einer aktiven Rezeptvorlage oder ohne Vorlage aus Titel und Text. Ohne Vorlage ist der Text Pflicht, hat 1 bis 20 000 Zeichen und ist der Inhalt. Platzhalter außer `{{text}}` werden auch dann ersetzt. Mit Vorlage ist der Text der Zusatztext und darf leer sein. Die PDF und die Zuordnung folgen den Regeln oben, einschließlich Briefpapier und Format der Art Rezept. Gibt es keine aktive Rezeptvorlage, erklärt ein Hinweis am Formular, dass sich das Rezept ohne Vorlage erstellen lässt. Der Administrator erhält dort einen Link zur Vorlagenverwaltung. Das Rezept steht in der Patientenakte. Ist es freigegeben, erscheint es im Portal unter den Dokumenten und lässt sich herunterladen. Ein nicht freigegebenes Rezept erscheint dort nicht.
 
 **PDF-Vorschau**
 
@@ -511,6 +521,15 @@ Rechnungspositionsvorlagen, die GebüH-Automatik und die Lagerverwaltung gehöre
 
 ### 3.10 Statistiken
 
+**Heute in der Praxis**
+
+Über den Kennzahlen zeigt die Übersicht jedem angemeldeten Mitarbeiter den Tagesbereich „Heute in der Praxis“. Im Kopf der Seite stehen die Schnellaktionen „Termin anlegen“, „Patient anlegen“ und „Rechnung erstellen“, letztere nur für Rollen, die Rechnungen ausstellen dürfen.
+
+- Heutige Termine: bestätigte und extern geänderte Termine, deren Beginn auf den heutigen Tag in Europe/Berlin fällt, aufsteigend mit Uhrzeit, Patient und Titel. Es gilt wie im Kalender die letzte bestätigte Zeit. Der Patient führt in die Akte, Uhrzeit und Titel führen zum Termin. Abgesagte und extern gelöschte Termine sowie externe Kalendereinträge erscheinen nicht. Ohne Termine steht ein Hinweis mit einem Link zum Kalender.
+- Offene Punkte: die Anzahl nicht abgerechneter Sitzungen mit Link auf die entsprechend gefilterte Sitzungsübersicht, die Anzahl offener Kalenderkonflikte mit Link auf `/aufgaben` und die Anzahl offener Rechnungen mit Link auf die gefilterte Rechnungsliste. Die Anzahlen entsprechen den Treffern dieser Listen.
+
+**Kennzahlen**
+
 Die Übersicht zeigt jedem angemeldeten Mitarbeiter die Kennzahlen und drei Grafiken. Der Filter ist das Kalenderjahr. Voreinstellung ist das heutige Jahr in Europe/Berlin. Ein ungültiges Jahr wird abgelehnt.
 
 - Umsatz des gewählten Jahres und Umsatz gesamt. Beides ist die Summe der Bruttobeträge ausgestellter Rechnungen. Das Jahr ist das Rechnungsdatum. Der Gesamtumsatz hängt nicht am Filter. Stornierte Rechnungen und Stornorechnungen zählen nicht mit, auch nicht im Umsatz je Monat. Die Stornorechnung wird nicht zusätzlich abgezogen.
@@ -518,7 +537,7 @@ Die Übersicht zeigt jedem angemeldeten Mitarbeiter die Kennzahlen und drei Graf
 - Auslastung des gewählten Jahres in Prozent mit einer Nachkommastelle. Gebuchte Minuten geteilt durch die Kapazität. Ein Termin zählt mit der Dauer von Beginn bis Ende. Die Dauer zählt im Monat des Beginns. Extern gelöschte und abgesagte Termine zählen nicht. Bei einem extern geänderten Termin zählt die vorgeschlagene Zeit, sonst die bestätigte. Die Kapazität ist die Wochenkapazität in Minuten mal die Tage des Zeitraums, geteilt durch 7. Die Voreinstellung sind 2400 Minuten je Woche. Der Administrator stellt 60 bis 10080 Minuten ein. Ohne gebuchte Minuten ist die Auslastung 0.
 - Häufige Behandlungen: die Titel der Termine im gewählten Jahr, ohne Groß- und Kleinschreibung zusammengefasst, die acht häufigsten. Bei gleicher Anzahl entscheidet der Titel. Extern gelöschte und abgesagte Termine zählen nicht. Ein leerer Titel zählt nicht.
 
-Die Grafiken zeigen den Umsatz je Monat, die Auslastung je Monat und die häufigen Behandlungen des gewählten Jahres. Ein Monat ohne Daten steht bei 0. Die Monatsauslastung rechnet mit den Tagen dieses Monats. Die Grafiken wechseln mit dem Jahr. Die Monatsgrafiken zeigen den Wert direkt am Monat und den vollständigen Wert im Tooltip.
+Die Grafiken zeigen den Umsatz je Monat, die Auslastung je Monat und die häufigen Behandlungen des gewählten Jahres. Ein Monat ohne Daten steht bei 0. Die Monatsauslastung rechnet mit den Tagen dieses Monats. Die Grafiken wechseln mit dem Jahr. Die Monatsgrafiken zeigen den Wert direkt am Monat und den vollständigen Wert im Tooltip. Eine Skala am linken Rand und dezente waagerechte Hilfslinien geben Orientierung.
 
 ### 3.11 Logo, App-Icon, Anwendungsname und Farben
 
@@ -690,7 +709,7 @@ Eine unbekannte Adresse in der Mitarbeiterverwaltung zeigt „Seite nicht gefund
 
 Drop-Flächen haben einen eigenen Button für die Dateiauswahl. Fehlermeldungen an Uhrzeitfeldern werden Hilfstechniken gemeldet und sind mit dem Feld verknüpft.
 
-Ab 1024 Pixel Breite steht die Sidebar mit 260 Pixel Breite links. Darunter ist sie eingeklappt und öffnet sich über einen Menü-Button. Bei 768 Pixel und darunter erscheinen die Listen der Patienten, Sitzungen und Rechnungen als Karten; Filter und Aktionen bleiben erreichbar. Auf schmalen Ansichten rücken Steuerleiste und Legende des Kalenders enger zusammen, die Reihenfolge der Wochennavigation bleibt.
+Ab 1024 Pixel Breite steht die Sidebar mit 260 Pixel Breite links. Darunter ist sie eingeklappt und öffnet sich über einen Menü-Button. Bei 768 Pixel und darunter erscheinen die Listen der Patienten, Sitzungen und Rechnungen als Karten; Filter und Aktionen bleiben erreichbar. Auf schmalen Ansichten rücken Steuerleiste und Legende des Kalenders enger zusammen, die Reihenfolge der Wochennavigation bleibt. Auf sehr breiten Bildschirmen ist der Hauptinhalt auf 1360 Pixel begrenzt und steht mittig.
 
 **Formulare**
 
@@ -699,6 +718,8 @@ Pflichtfelder tragen ein `*` an der Beschriftung. Das Formular erklärt es mit �
 **Listen**
 
 In den Listen der Patienten, Sitzungen und Rechnungen stehen Suche, Filter, Sortierung und Seite in der Adresse. Eine Änderung ersetzt den aktuellen Eintrag im Verlauf. „Zurück“, Neuladen und weitergegebene Links zeigen denselben Stand. Bisherige Links mit Filterparametern gelten weiter. Sortiert wird über den gesamten Datenbestand, danach wird geblättert. In der Tabelle sortiert ein Klick auf die Spaltenüberschrift, in der Kartenansicht ein Auswahlfeld. Die Hauptspalte ist als Link erkennbar. Ein Klick auf die übrige Zeile öffnet den Eintrag ebenfalls, außer in Zellen mit Schaltern oder Kontrollkästchen und auf anderen Links. Während des ersten Ladens steht ein Ladehinweis anstelle einer leeren Tabelle. Die Status-Schalter in der Patientenliste und in den Sitzungslisten speichern sofort und ohne Rückfrage. Danach bietet ein Hinweis „Rückgängig“ an, das den vorherigen Stand wiederherstellt.
+
+Leere Listen zeigen anstelle eines leeren Tabellenkopfs einen einheitlichen Leerzustand mit kurzer Erklärung. Wo es passt, bietet er die nächste Aktion an, etwa das Anlegen eines Eintrags oder „Filter zurücksetzen“. Aktionen folgen den Rechten der Rolle.
 
 ---
 
@@ -725,6 +746,13 @@ In den Listen der Patienten, Sitzungen und Rechnungen stehen Suche, Filter, Sort
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.39 – 30. Dezember 2026
+
+- Der Kalender zeigt deutlichere Stunden- und Tageslinien, lesbare abgesagte Termine und in der Tagesansicht den gewählten Tag. `/aufgaben` heißt „Kalenderkonflikte“ und zeigt die Anzahl offener Einträge. Leere Listen haben einen einheitlichen Leerzustand.
+- Der erste Tab der Patientenakte ist eine Übersicht mit Leseansicht, Schnellaktionen und Kennzahlen. Nach „Sitzungen“ folgt der Tab „Rechnungen“. Der Tab Termine zeigt auch vergangene Termine.
+- „Löschung vormerken“ steht abgesetzt unter „Einwilligungen und Patientenportal“. Das Protokoll der Akte ist nach Tagen gruppiert und blättert mit 20 Einträgen. Bei Rezepten steht die Liste über der Erstellung.
+- Die Startseite beginnt mit „Heute in der Praxis“ und Schnellaktionen. Monatsgrafiken haben eine Skala, der Hauptinhalt ist in der Breite begrenzt.
 
 ### 0.38 – 30. Dezember 2026
 

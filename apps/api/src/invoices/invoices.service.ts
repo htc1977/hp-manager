@@ -13,6 +13,7 @@ import {
   INVOICE_PAGE_SIZE,
   formatInvoiceNumber,
   invoiceNumberUsesYear,
+  invoiceRecipient,
   type AppConfig,
   type BillableSession,
   type CancellationStatus,
@@ -49,9 +50,11 @@ import {
   formatQuantity,
   giroCodeText,
   LINE_TEXT_MAX,
+  lastSentAt,
   negateInvoice,
   practiceError,
   priceInvoice,
+  billableExcerpt,
   sessionLineDraft,
   sessionPositionText,
   taxNote,
@@ -127,6 +130,7 @@ export class InvoicesService {
           id: row.id,
           date,
           durationMinutes: row.durationMinutes,
+          excerpt: billableExcerpt(row.content),
           text: sessionPositionText(
             { date, durationMinutes: row.durationMinutes, content: row.content },
             this.config.editor.rechnungen,
@@ -151,14 +155,18 @@ export class InvoicesService {
       const where: Prisma.InvoiceWhereInput = {};
       if (query.patientId !== null) where.patientId = query.patientId;
       if (query.reminder !== 'all') {
-        where.reminderStatus = query.reminder;
-        where.AND = [ACTIVE_INVOICE];
+        // Wie `shownReminderStatus`: Bei bezahlten Rechnungen gilt die Erinnerung als erledigt.
+        const shown: Prisma.InvoiceWhereInput =
+          query.reminder === 'done'
+            ? { OR: [{ reminderStatus: 'done' }, { paymentStatus: 'paid' }] }
+            : { reminderStatus: query.reminder, paymentStatus: { not: 'paid' } };
+        where.AND = [ACTIVE_INVOICE, shown];
       }
       if (query.payment === 'cancelled') where.cancelledBy = { isNot: null };
       else if (query.payment === 'cancellation') where.cancelsInvoiceId = { not: null };
       else if (query.payment !== 'all') {
         where.paymentStatus = query.payment;
-        where.AND = [ACTIVE_INVOICE];
+        where.AND = [...(Array.isArray(where.AND) ? where.AND : []), ACTIVE_INVOICE];
       }
       if (query.q.trim().length > 0) {
         const term = query.q.trim();
@@ -173,8 +181,13 @@ export class InvoicesService {
         if (query.from) where.issuedOn.gte = parseDateOnly(query.from);
         if (query.to) where.issuedOn.lte = parseDateOnly(query.to);
       }
-      const [total, rows] = await Promise.all([
+      const [total, counted, rows] = await Promise.all([
         this.prisma.invoice.count({ where }),
+        this.prisma.invoice.aggregate({
+          where: { AND: [where, ACTIVE_INVOICE] },
+          _sum: { grossAmount: true },
+          _count: { _all: true },
+        }),
         this.prisma.invoice.findMany({
           where,
           include: {
@@ -202,6 +215,8 @@ export class InvoicesService {
           cancellationStatus: cancellationStatusOf(row),
         })),
         total,
+        sumAmount: (counted._sum.grossAmount ?? new Prisma.Decimal(0)).toFixed(2),
+        excludedCount: total - counted._count._all,
         page: query.page,
         pageSize: INVOICE_PAGE_SIZE,
       };
@@ -244,9 +259,11 @@ export class InvoicesService {
   }
 
   async create(input: InvoiceCreateDto, actor: string, pageBase: string): Promise<InvoiceDetail> {
+    const send = input.send !== false;
     const { practice, settings, title, debug, issuedOn, dueOn, prepared } = await this.prepareIssue(
       input,
       pageBase,
+      send,
     );
     const issued = await this.persist({
       actor,
@@ -273,19 +290,21 @@ export class InvoicesService {
         settings,
         debug,
       });
-      const message = invoiceMail({
-        patientName: prepared.parties.patient.name,
-        number: issued.number,
-        issuedOn,
-        dueOn,
-        title,
-        grossAmount: prepared.priced.grossAmount,
-        url,
-      });
-      await this.mailer.sendOutgoing(
-        { to: prepared.parties.patient.email, ...message },
-        'rechnung',
-      );
+      if (send) {
+        const message = invoiceMail({
+          patientName: prepared.parties.patient.name,
+          number: issued.number,
+          issuedOn,
+          dueOn,
+          title,
+          grossAmount: prepared.priced.grossAmount,
+          url,
+        });
+        await this.mailer.sendOutgoing(
+          { to: prepared.parties.patient.email, ...message },
+          'rechnung',
+        );
+      }
     } catch (error) {
       await this.revert(issued, prepared.previousPractice);
       throw new UnprocessableEntityException(
@@ -299,6 +318,7 @@ export class InvoicesService {
       patientId: input.patientId,
       title,
       gross: prepared.priced.grossAmount,
+      sent: send,
       sessionIds: prepared.sessionIds,
       practiceId: prepared.practiceId,
       beforePractice: prepared.previousPractice,
@@ -309,7 +329,12 @@ export class InvoicesService {
 
   /** Erzeugt die PDF nur zur Anzeige. Verbraucht keine Nummer, speichert und versendet nichts. */
   async preview(input: InvoiceCreateDto, pageBase: string): Promise<StreamableFile> {
-    const { settings, title, issuedOn, dueOn, prepared } = await this.prepareIssue(input, pageBase);
+    // Der Versand wird erst nach der Vorschau gewählt, deshalb prüft sie SMTP nicht.
+    const { settings, title, issuedOn, dueOn, prepared } = await this.prepareIssue(
+      input,
+      pageBase,
+      false,
+    );
     const sequenceYear = invoiceNumberUsesYear(settings.numberPattern) ? todayYear(issuedOn) : 0;
     const current = await withDatabase(() =>
       this.prisma.invoiceYearSequence.findUnique({ where: { year: sequenceYear } }),
@@ -335,7 +360,7 @@ export class InvoicesService {
   }
 
   /** Gemeinsame Prüfungen und Aufbereitung für Ausstellung und Vorschau. */
-  private async prepareIssue(input: InvoiceCreateDto, pageBase: string) {
+  private async prepareIssue(input: InvoiceCreateDto, pageBase: string, send: boolean) {
     if (!/^https?:\/\/[^/\s]+(?::\d+)?$/i.test(pageBase)) {
       throw new UnprocessableEntityException('Die Adresse für den Download-Link fehlt.');
     }
@@ -385,7 +410,7 @@ export class InvoicesService {
     const priced = priceInvoice(draft, settings);
     if (typeof priced === 'string') throw new UnprocessableEntityException(priced);
     const debug = await this.mailer.debugEnabled();
-    if (!debug) {
+    if (send && !debug) {
       try {
         await this.mailer.assertConfigured();
       } catch (error) {
@@ -1206,6 +1231,7 @@ export class InvoicesService {
     patientId: number;
     title: string;
     gross: string;
+    sent: boolean;
     sessionIds: number[];
     practiceId: number;
     beforePractice: InvoicePractice;
@@ -1225,6 +1251,7 @@ export class InvoicesService {
               patientId: String(input.patientId),
               title: input.title,
               grossAmount: input.gross,
+              sent: input.sent,
             },
           },
         });
@@ -1267,7 +1294,7 @@ export class InvoicesService {
     const row = await db.invoice.findUnique({
       where: { id },
       include: {
-        patient: { select: { name: true } },
+        patient: { select: { name: true, email: true } },
         lines: { orderBy: { position: 'asc' } },
         cancelsInvoice: { select: { id: true, number: true, issuedOn: true } },
         cancelledBy: {
@@ -1276,6 +1303,11 @@ export class InvoicesService {
       },
     });
     if (!row) throw new NotFoundException('Rechnung nicht gefunden.');
+    const events = await db.auditEvent.findMany({
+      where: { entityType: INVOICE_ENTITY, entityId: String(id) },
+      select: { at: true, after: true },
+      orderBy: [{ at: 'desc' }, { id: 'desc' }],
+    });
     const parties = readParties(row.parties);
     const linked = row.cancelsInvoice ?? row.cancelledBy;
     const lines: InvoiceLineRecord[] = row.lines.map((line) => ({
@@ -1322,6 +1354,8 @@ export class InvoicesService {
       },
       smallBusiness: row.smallBusiness,
       taxNote: taxNote(row.smallBusiness, exemptNet !== '0.00', taxableNet !== '0.00'),
+      recipientEmail: invoiceRecipient(row.patient.email),
+      lastSentAt: lastSentAt(events)?.toISOString() ?? null,
       downloadPath: `/rechnung/${row.downloadToken}`,
       downloadUrl: this.downloadUrl(row.downloadToken),
     };

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { documentCanPreview } from '@hp/shared';
 import { ApiError, sessionFetch } from '../api';
 import { SessionMarkdown } from '../sessions/SessionMarkdown';
+import { pdfEmbedUrl } from './pdf-embed';
 
 export function DocumentViewer({
   fileUrl,
@@ -31,6 +32,12 @@ export function DocumentViewer({
         }
         if (mime === 'text/plain' || mime === 'text/markdown') {
           setText(await response.text());
+          return;
+        }
+        if (mime === 'application/pdf') {
+          // Die direkte Adresse behält den Dateinamen vom Server. Der Abruf davor meldet Fehler.
+          await response.body?.cancel();
+          if (!controller.signal.aborted) setObjectUrl(pdfEmbedUrl(fileUrl));
           return;
         }
         const blob = await response.blob();

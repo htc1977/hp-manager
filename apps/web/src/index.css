@@ -218,6 +218,8 @@ input[type='radio']:disabled {
 }
 
 .table-wrap {
+  /* Hält absolut positionierte Inhalte wie `.sr-only` im Scrollbereich. */
+  position: relative;
   overflow-x: auto;
   background: var(--color-card);
   border: 1px solid var(--color-line);
@@ -701,6 +703,23 @@ a.row-link:hover,
   min-width: 12rem;
 }
 
+.toolbar.compact {
+  gap: var(--space-3);
+}
+
+.toolbar > .toolbar-search {
+  flex: 1 1 10rem;
+  min-width: 10rem;
+}
+
+.list-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+  font-variant-numeric: tabular-nums;
+}
+
 .toolbar label.field {
   display: flex;
   flex-direction: column;
@@ -732,6 +751,35 @@ a.row-link:hover,
 .picker-chosen .button {
   min-height: calc(var(--control-height) - var(--space-2));
   padding: 0 var(--space-2);
+}
+
+.picker-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.picker-row-control {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.picker-row-control .picker-chosen {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 var(--space-2);
+  font-size: 0.85rem;
+}
+
+.picker-row-control .picker-chosen > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.picker-row-control .button {
+  flex: none;
 }
 
 .picker input[type='search'] {
@@ -967,6 +1015,16 @@ a.text-link {
   color: #6a4b16;
 }
 
+.pill.good {
+  background: #e1efe6;
+  color: #1f5239;
+}
+
+.pill.info {
+  background: #dfe9f3;
+  color: #23486b;
+}
+
 .pill.bad {
   background: #f8ece8;
   color: #8d3b32;
@@ -991,6 +1049,20 @@ a.text-link {
 
 .facts dd {
   margin: 0.15rem 0 0;
+}
+
+/* Höchstens drei Spalten, je nach Platz zwei oder eine. */
+.facts.columns {
+  --facts-gap: var(--space-6);
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, max(11rem, calc((100% - 2 * var(--facts-gap)) / 3))), 1fr)
+  );
+  gap: var(--space-3) var(--facts-gap);
+}
+
+.facts.columns dd {
+  overflow-wrap: anywhere;
 }
 
 .facts dd.pre {
@@ -1993,8 +2065,44 @@ aside .brand-logo-frame.is-small .brand-logo {
   margin-top: 0;
 }
 
-.invoice-lines {
-  margin-top: 1.2rem;
+.session-pick {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.checkline.session-pick-all {
+  font-size: inherit;
+}
+
+.session-pick label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.session-pick-excerpt {
+  min-width: 0;
+  margin-left: var(--space-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .session-pick label {
+    flex-wrap: wrap;
+  }
+}
+
+.mail-recipient {
+  display: block;
+}
+
+.invoice-lines table.data .num {
+  width: 1%;
+  padding-left: var(--space-6);
 }
 
 .invoice-lines tr:has(> td.line-text) > td {
@@ -2025,9 +2133,9 @@ aside .brand-logo-frame.is-small .brand-logo {
   padding-top: 0.4rem;
 }
 
-.invoice-note,
-.invoice-link {
-  margin-top: 1rem;
+.stack > .invoice-totals {
+  align-self: flex-end;
+  width: 100%;
 }
 
 .invoice-link a {
@@ -2056,6 +2164,25 @@ table.data td.truncate {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Breite Tabellen: schmalere Abstände, lange Kennungen dürfen umbrechen. */
+table.data.dense :is(th, td) {
+  padding-left: var(--space-2);
+  padding-right: var(--space-2);
+}
+
+table.data.dense :is(th, td):first-child {
+  padding-left: var(--space-3);
+}
+
+table.data.dense :is(th, td):last-child {
+  padding-right: var(--space-3);
+}
+
+table.data td.wrap-long {
+  min-width: 7rem;
+  overflow-wrap: anywhere;
 }
 
 td.excerpt-lines {
@@ -2847,6 +2974,10 @@ a.kpi-link {
   width: 100%;
   min-width: 0;
   padding-right: calc(var(--space-8) + var(--space-1));
+}
+
+.form-grid .unit-input.wide input:not([type='radio']):not([type='checkbox']):not([type='color']) {
+  padding-right: calc(var(--space-8) + var(--space-6));
 }
 
 .unit-input > span {

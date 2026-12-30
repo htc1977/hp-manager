@@ -8,6 +8,7 @@ import {
 } from '@hp/shared';
 import { markdownToPlainText, restrictMarkdown } from '../markdown/markdown';
 import { formatDateOnly, parseDateOnly } from '../patients/patient-rules';
+import { stripMarkdown } from '../sessions/session-rules';
 
 export const LINE_TEXT_MAX = INVOICE_LINE_TEXT_MAX;
 export const LINE_COUNT_MAX = 40;
@@ -385,4 +386,32 @@ function parseMoney(value: string): { cents: bigint } | null {
   const whole = match[1] ?? '0';
   const fraction = (match[2] ?? '').padEnd(2, '0');
   return { cents: BigInt(whole) * 100n + BigInt(fraction) };
+}
+
+/**
+ * Letzter Versand einer Rechnung aus ihren AuditEvents, neueste zuerst.
+ * Ausstellungen ohne Angabe `sent` stammen aus der Zeit, in der immer versendet wurde.
+ */
+export function lastSentAt(events: readonly { at: Date; after: unknown }[]): Date | null {
+  for (const event of events) {
+    if (!event.after || typeof event.after !== 'object') continue;
+    const after = event.after as Record<string, unknown>;
+    if (after.resent === true || after.sent === true) return event.at;
+    if (typeof after.number === 'string' && after.sent === undefined && !after.cancelsNumber) {
+      return event.at;
+    }
+  }
+  return null;
+}
+
+const BILLABLE_EXCERPT_LENGTH = 80;
+
+/** Einzeiliger Auszug für die Sitzungsauswahl. */
+export function billableExcerpt(content: string): string {
+  const chars = Array.from(stripMarkdown(content, '· ').replace(/\s+/g, ' ').trim());
+  if (chars.length <= BILLABLE_EXCERPT_LENGTH) return chars.join('');
+  return `${chars
+    .slice(0, BILLABLE_EXCERPT_LENGTH - 1)
+    .join('')
+    .trimEnd()}…`;
 }

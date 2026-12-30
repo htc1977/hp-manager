@@ -59,6 +59,21 @@ export function inlineDisposition(fileName: string): string {
   return contentDisposition('inline', fileName);
 }
 
+/** Dateiname für die eingebettete PDF-Ansicht aus dem Dokumenttitel. */
+export function inlinePdfName(title: string): string {
+  const base = Array.from(
+    title
+      .replace(/[\p{Cc}"\\/:*?<>|]/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/\.pdf$/i, ''),
+  )
+    .slice(0, 150)
+    .join('')
+    .trim();
+  return `${base || 'dokument'}.pdf`;
+}
+
 /** True, wenn die Datei im Dokumentenverzeichnis liegt. */
 export function pathInside(root: string, target: string): boolean {
   const base = root.endsWith(sep) ? root : `${root}${sep}`;

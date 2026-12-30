@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { ApiError, apiBlob } from '../api';
 import { DocumentViewer } from './DocumentViewer';
+import { formError } from './pdf-embed';
 
 /** Button „Vorschau“ mit PDF-Dialog. Steht in den Aktionen eines Formulars. */
 export function PdfPreview({
@@ -22,9 +23,38 @@ export function PdfPreview({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pdf, setPdf] = useState<Blob | null>(null);
+  const [checkedForm, setCheckedForm] = useState<HTMLFormElement | null>(null);
+
+  // Die Meldung folgt den Eingaben und verschwindet, sobald die Felder gültig sind.
+  useEffect(() => {
+    if (!checkedForm) return;
+    let timer = 0;
+    // Erst nach dem Rendern prüfen, weil eine Auswahl weitere Pflichtfelder umschalten kann.
+    const update = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        const next = formError(checkedForm);
+        setError(next);
+        if (!next) setCheckedForm(null);
+      });
+    };
+    checkedForm.addEventListener('input', update);
+    checkedForm.addEventListener('change', update);
+    return () => {
+      window.clearTimeout(timer);
+      checkedForm.removeEventListener('input', update);
+      checkedForm.removeEventListener('change', update);
+    };
+  }, [checkedForm]);
 
   async function open(event: MouseEvent<HTMLButtonElement>) {
-    if (event.currentTarget.form?.reportValidity() === false) return;
+    const form = event.currentTarget.form;
+    const invalid = form ? formError(form) : null;
+    setCheckedForm(invalid ? form : null);
+    if (invalid) {
+      setError(invalid);
+      return;
+    }
     if (validate && !validate()) {
       setError(null);
       return;

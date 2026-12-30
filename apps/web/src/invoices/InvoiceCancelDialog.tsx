@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { INVOICE_CANCELLATION_REASON_MAX, type InvoiceDetail } from '@hp/shared';
 import { ApiError, api } from '../api';
 import { formatMoney } from './format';
+import { MailChoice } from './MailChoice';
 
 export function InvoiceCancelDialog({
   invoice,
@@ -96,15 +97,13 @@ export function InvoiceCancelDialog({
               onChange={(event) => setReason(event.target.value)}
             />
           </label>
-          <label className="checkline field-full">
-            <input
-              type="checkbox"
-              checked={send}
-              disabled={pending}
-              onChange={(event) => setSend(event.target.checked)}
-            />
-            Stornorechnung an den Patienten senden
-          </label>
+          <MailChoice
+            label="Stornorechnung an den Patienten senden"
+            recipient={invoice.recipientEmail}
+            checked={send}
+            disabled={pending}
+            onChange={setSend}
+          />
         </div>
         <div className="form-actions">
           <button type="button" className="button ghost" disabled={pending} onClick={close}>

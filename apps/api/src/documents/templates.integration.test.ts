@@ -323,6 +323,20 @@ describe('Vorlagen, Dokumente und Rezepte', { concurrency: 1 }, () => {
     assert.equal(download.status, 200);
     assert.match(download.headers.get('content-disposition') ?? '', /^attachment;/);
     assert.equal(await download.text(), 'Nur ein Hinweis.');
+
+    const pdf = await uploadNamed(cookie, patient.id, 'Befund Labor', 'scan01.pdf', '%PDF-1.4');
+    const pdfPath = `${base}/api/patients/${patient.id}/documents/${pdf.id}/file`;
+    const headers = { cookie: pair(cookie) };
+    const shown = await fetch(`${pdfPath}?inline=1`, { headers });
+    assert.match(
+      shown.headers.get('content-disposition') ?? '',
+      /^inline; filename="Befund Labor.pdf"/,
+    );
+    const saved = await fetch(pdfPath, { headers });
+    assert.match(
+      saved.headers.get('content-disposition') ?? '',
+      /^attachment; filename="scan01.pdf"/,
+    );
   });
 
   it('lässt die Assistenz erzeugen und sperrt die Vorlagenpflege', async () => {

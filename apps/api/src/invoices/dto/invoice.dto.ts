@@ -108,6 +108,11 @@ export class InvoiceCreateDto {
   @ValidateNested({ each: true })
   @Type(() => InvoiceLineDto)
   lines!: InvoiceLineDto[];
+
+  /** Fehlt die Angabe, wird versendet. */
+  @IsOptional()
+  @IsBoolean()
+  send?: boolean;
 }
 
 export class InvoiceSettingsDto {

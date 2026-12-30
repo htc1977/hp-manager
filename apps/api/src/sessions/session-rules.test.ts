@@ -108,11 +108,46 @@ describe('Sitzungsfelder', () => {
     assert.equal(sessionFieldError(input({ billingStatus: 'billed' }), today), null);
   });
 
+  it('wandelt die Ausgabe des Editors in reinen Text', () => {
+    // Ausgabe des Editors.
+    const cases: [string, string][] = [
+      [String.raw`\*Stern\* und \_Unterstrich\_`, '*Stern* und _Unterstrich_'],
+      [String.raw`\# Titel`, '# Titel'],
+      [String.raw`\- liste`, '- liste'],
+      [String.raw`1\. liste`, '1. liste'],
+      [String.raw`\> zitat`, '> zitat'],
+      [String.raw`\---`, '---'],
+      [String.raw`2 \* 3 = 6 & a < b`, '2 * 3 = 6 & a < b'],
+      [String.raw`Wert \[offen] \<b>`, 'Wert [offen] <b>'],
+      [String.raw`C:\Pfad und \\\*`, String.raw`C:\Pfad und \*`],
+      [String.raw`\~~weg~~ \[x]\(javascript:alert(1))`, '~~weg~~ [x](javascript:alert(1))'],
+      [
+        String.raw`\*\*fett\*\* *kursiv* \[L]\(https://example.org)`,
+        '**fett** kursiv [L](https://example.org)',
+      ],
+      [String.raw`\`code\` [Link](https://example.org)`, '`code` Link'],
+      ['Wor&#x74;**(fett)**&#x65;nde', 'Wort(fett)ende'],
+      ['Mehr **eins**', 'Mehr eins'],
+      ['**zwei _drei_**', 'zwei drei'],
+      ['**zwei**_drei_', 'zweidrei'],
+      ['Siehe <https://example.org/a?b=1&c=2>', 'Siehe https://example.org/a?b=1&c=2'],
+      [String.raw`x\![L](https://a.de/x_\(y\))`, 'x!L'],
+      ['[L](<https://a.de/a b>)', 'L'],
+    ];
+    for (const [markdown, plain] of cases) assert.equal(sessionExcerpt(markdown), plain, markdown);
+    assert.equal(
+      sessionExcerpt('# Befund\n\nErste Zeile\nzweite **fett**\n\n- Punkt\n  weiter'),
+      'Befund\nErste Zeile\nzweite fett\n· Punkt\nweiter',
+    );
+    assert.equal(sessionExcerpt('Start\n1\\. Mai\n\\# kein Titel'), 'Start\n1. Mai\n# kein Titel');
+    assert.equal(sessionExcerpt('**eins\nzwei**'), 'eins\nzwei');
+  });
+
   it('kürzt den Auszug und sortiert neueste zuerst', () => {
-    assert.equal(sessionExcerpt('Zeile\n\nweiter'), 'Zeile weiter');
-    assert.equal(sessionExcerpt('## Befund\n\n- **ruhig** und *warm*'), 'Befund · ruhig und warm');
+    assert.equal(sessionExcerpt('Zeile\n\nweiter'), 'Zeile\nweiter');
+    assert.equal(sessionExcerpt('## Befund\n\n- **ruhig** und *warm*'), 'Befund\n· ruhig und warm');
     assert.equal(sessionExcerpt('Testsitzung #106 Rundung'), 'Testsitzung #106 Rundung');
-    assert.equal(sessionExcerpt('# Überschrift\n_kursiv_ in a_b'), 'Überschrift kursiv in a_b');
+    assert.equal(sessionExcerpt('# Überschrift\n_kursiv_ in a_b'), 'Überschrift\nkursiv in a_b');
     assert.equal(sessionExcerpt('a'.repeat(180)).length, 140);
     assert.equal(sessionExcerpt('a'.repeat(180)).endsWith('…'), true);
 

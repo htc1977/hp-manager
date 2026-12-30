@@ -36,6 +36,37 @@ describe('Konfiguration', () => {
     assert.equal(config.database.password, 'geheim');
   });
 
+  it('erlaubt ohne Editor-Abschnitt alle Standardformate', () => {
+    const all = ['ueberschriften', 'listen', 'fett', 'kursiv', 'links'];
+    const expected = { sitzungen: all, therapieplaene: all };
+    assert.deepEqual(parseConfigYaml(sample, 'test').editor, expected);
+    assert.deepEqual(parseConfigYaml(`${sample}editor:\n`, 'test').editor, expected);
+    assert.deepEqual(parseConfigYaml(`${sample}editor:\n  sitzungen:\n`, 'test').editor, expected);
+    const examplePath = resolve(__dirname, '../../../../config/config.example.yaml');
+    const example = readFileSync(examplePath, 'utf8');
+    assert.match(example, /^editor:/m);
+    assert.deepEqual(parseConfigYaml(example, examplePath).editor, expected);
+  });
+
+  it('liest die Editor-Formate je Bereich getrennt', () => {
+    const config = parseConfigYaml(
+      `${sample}editor:\n  sitzungen: [kursiv, fett, fett]\n  therapieplaene: []\n`,
+      'test',
+    );
+    assert.deepEqual(config.editor, { sitzungen: ['fett', 'kursiv'], therapieplaene: [] });
+    const partial = parseConfigYaml(`${sample}editor:\n  therapieplaene: [listen]\n`, 'test');
+    assert.equal(partial.editor.sitzungen.length, 5);
+    assert.deepEqual(partial.editor.therapieplaene, ['listen']);
+  });
+
+  it('lehnt unbekannte Editor-Formate und -Bereiche ab', () => {
+    const parse = (yaml: string) => () => parseConfigYaml(`${sample}${yaml}`, 'test');
+    assert.throws(parse('editor:\n  sitzungen: [tabellen]\n'), /editor.sitzungen 'tabellen'/);
+    assert.throws(parse('editor:\n  therapieplaene: fett\n'), /editor.therapieplaene/);
+    assert.throws(parse('editor:\n  sitzung: [fett]\n'), /editor.sitzung/);
+    assert.throws(parse('editor: fett\n'), /editor muss ein Objekt sein/);
+  });
+
   it('lehnt ein kurzes Session-Geheimnis ab', () => {
     assert.throws(
       () => parseConfigYaml(sample.replace('test-session-secret-value', 'kurz'), 'test'),

@@ -299,6 +299,24 @@ td.actions {
   color: #4e463e;
 }
 
+.editor-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  align-self: flex-start;
+}
+
+.editor-label {
+  font-size: 0.85rem;
+  color: #4e463e;
+}
+
+.editor-loading {
+  margin: 0;
+  min-height: 16rem;
+}
+
 .form-grid .span-2 {
   grid-column: span 2;
 }
@@ -1809,6 +1827,10 @@ table.data td.truncate {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+td.excerpt-lines {
+  white-space: pre-line;
 }
 
 td.excerpt {

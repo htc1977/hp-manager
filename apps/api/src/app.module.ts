@@ -4,6 +4,7 @@ import { AdminModule } from './admin/admin.module';
 import { AnamnesisModule } from './anamnesis/anamnesis.module';
 import { SessionAuthGuard } from './auth/session-auth.guard';
 import { CaldavModule } from './caldav/caldav.module';
+import { EditorConfigController } from './config/editor-config.controller';
 import { CoreModule } from './core.module';
 import { HealthController } from './health/health.controller';
 import { DocumentsModule } from './documents/documents.module';
@@ -36,7 +37,7 @@ import { UsersModule } from './users/users.module';
     PrivacyModule,
     StatisticsModule,
   ],
-  controllers: [HealthController],
+  controllers: [HealthController, EditorConfigController],
   providers: [
     {
       provide: APP_GUARD,

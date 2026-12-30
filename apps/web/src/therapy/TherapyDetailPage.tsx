@@ -82,7 +82,7 @@ export function TherapyDetailPage() {
       ) : null}
       {plan && !editing ? (
         <>
-          <SessionMarkdown content={plan.content} />
+          <SessionMarkdown content={plan.content} keepBreaks />
           <div className="form-actions">
             <button type="button" className="button" onClick={() => setEditing(true)}>
               Bearbeiten

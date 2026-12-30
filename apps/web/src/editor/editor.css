@@ -1,0 +1,79 @@
+/* Farben aus dem Erscheinungsbild. Gilt auch für die Auswahllisten außerhalb des Formulars. */
+.hp-editor.hp-editor {
+  --font-body: var(--font-sans);
+  --basePageBg: var(--color-input);
+  --baseBase: var(--color-input);
+  --baseBgSubtle: color-mix(in srgb, var(--color-on-input) 3%, var(--color-input));
+  --baseBg: var(--color-secondary);
+  --baseBgHover: color-mix(in srgb, var(--color-on-input) 10%, var(--color-secondary));
+  --baseBgActive: color-mix(in srgb, var(--color-on-input) 16%, var(--color-secondary));
+  --baseLine: var(--color-line);
+  --baseBorder: var(--color-input-line);
+  --baseBorderHover: color-mix(in srgb, var(--color-on-input) 40%, var(--color-input));
+  --baseSolid: color-mix(in srgb, var(--color-on-input) 60%, var(--color-input));
+  --baseSolidHover: color-mix(in srgb, var(--color-on-input) 70%, var(--color-input));
+  --baseText: color-mix(in srgb, var(--color-on-input) 85%, var(--color-input));
+  --baseTextContrast: var(--color-on-input);
+  --accentBase: var(--color-input);
+  --accentBgSubtle: color-mix(in srgb, var(--color-accent) 8%, var(--color-input));
+  --accentBg: color-mix(in srgb, var(--color-accent) 14%, var(--color-input));
+  --accentBgHover: color-mix(in srgb, var(--color-accent) 20%, var(--color-input));
+  --accentBgActive: color-mix(in srgb, var(--color-accent) 26%, var(--color-input));
+  --accentLine: color-mix(in srgb, var(--color-accent) 40%, var(--color-input));
+  --accentBorder: color-mix(in srgb, var(--color-accent) 55%, var(--color-input));
+  --accentBorderHover: color-mix(in srgb, var(--color-accent) 75%, var(--color-input));
+  --accentSolid: var(--color-accent);
+  --accentSolidHover: color-mix(in srgb, var(--color-accent) 88%, black);
+  --accentText: var(--color-accent);
+  --accentTextContrast: var(--color-on-input);
+  --error-color: var(--color-danger);
+}
+
+.editor-frame {
+  min-height: 16rem;
+  border: 1px solid var(--color-input-line);
+  border-radius: 0.35rem;
+  background: var(--color-input);
+  color: var(--color-on-input);
+}
+
+.editor-frame:focus-within {
+  border-color: var(--color-accent);
+}
+
+.hp-editor [role='toolbar'] {
+  --baseTextContrast: var(--color-on-secondary);
+  flex-wrap: wrap;
+  border-radius: 0.3rem 0.3rem 0 0;
+  border-bottom: 1px solid var(--color-line);
+  color: var(--color-on-secondary);
+}
+
+.hp-editor .markdown.editor-content {
+  min-height: 14rem;
+  padding: 0.4rem 0.8rem 0.9rem;
+  border: 0;
+  background: var(--color-input);
+  color: var(--color-on-input);
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.hp-editor .editor-content :is(h4, h5, h6) {
+  font-weight: 700;
+  margin: 0.6rem 0 0.3rem;
+}
+
+.hp-editor .editor-content a {
+  text-decoration: underline;
+}
+
+.hp-editor form button[type='submit'] {
+  color: #fff;
+}
+
+.hp-editor form button[type='reset'] {
+  border-color: var(--color-line);
+  background-color: var(--color-secondary);
+  color: var(--color-on-secondary);
+}

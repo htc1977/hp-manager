@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.31 (Stand: 30. Dezember 2026)
+SPEC Version: 0.32 (Stand: 30. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -116,7 +116,7 @@ Listen:
 
 Darstellung und Protokoll:
 
-- Die Ansicht rendert den Inhalt als Markdown: Überschriften, Listen, fett, kursiv und Links. HTML im Inhalt wird nicht ausgeführt. Bilder werden nicht geladen.
+- Die Ansicht rendert den Inhalt als Markdown: Überschriften, Listen, fett, kursiv und Links. HTML im Inhalt wird nicht ausgeführt. Bilder werden nicht geladen. Bearbeitet wird der Inhalt im Editor (siehe „Editor für Sitzungsnotizen und Therapiepläne“).
 - Anlegen, Ändern, der Statuswechsel und Löschen schreiben ein AuditEvent mit Akteur, Zeitpunkt und dem Stand davor und danach. Löschen entfernt die Sitzung. Das AuditEvent bleibt.
 - Jeder angemeldete Mitarbeiter darf Sitzungen anlegen, ändern, als abgerechnet markieren und löschen. Das Patientenportal zeigt sie in dieser Fassung nicht.
 
@@ -182,11 +182,23 @@ Pflichtfelder:
 - Datum: Kalendertag, nicht vor dem 1. Januar 1900 und nicht nach dem heutigen Tag in Europe/Berlin.
 - Inhalt: Freitext, mindestens ein Zeichen, höchstens 20 000 Zeichen.
 
-Die Ansicht rendert den Inhalt als Markdown wie bei der Sitzungsnotiz. HTML wird nicht ausgeführt. Bilder werden nicht geladen.
+Die Ansicht rendert den Inhalt als Markdown wie bei der Sitzungsnotiz. HTML wird nicht ausgeführt. Bilder werden nicht geladen. Bearbeitet wird der Inhalt im selben Editor.
 
 Die Patientenseite zeigt alle Therapiepläne dieses Patienten, neueste zuerst: Datum absteigend, am selben Tag die höhere Id zuerst.
 
 Anlegen und Ändern schreiben ein AuditEvent mit Akteur, Zeitpunkt und dem Stand davor und danach. Eine unveränderte Speicherung schreibt keins. Jeder angemeldete Mitarbeiter darf Therapiepläne anlegen und ändern. Das Patientenportal zeigt sie in dieser Fassung nicht. Hartes Löschen gibt es in dieser Fassung nicht.
+
+#### Editor für Sitzungsnotizen und Therapiepläne
+
+Der Inhalt von Sitzungsnotizen und Therapieplänen wird in einem gemeinsamen Editor bearbeitet. Die Formatierung ist beim Schreiben sichtbar und wird über eine Werkzeugleiste gesetzt. Der Editor ist deutschsprachig, übernimmt die Farben aus dem Erscheinungsbild und wird erst geladen, wenn ein Formular ihn zeigt. Gespeichert wird weiterhin Markdown. Terminnotizen bleiben reiner Text.
+
+- Erlaubte Formate stehen in `/config/config.yaml`, getrennt unter `editor.sitzungen` und `editor.therapieplaene`. Wählbar sind `ueberschriften`, `listen` (Aufzählung und nummerierte Liste), `fett`, `kursiv` und `links`. Fehlt der Abschnitt oder der Eintrag eines Bereichs, gelten alle fünf. Eine leere Liste erlaubt keine Formatierung. Ein unbekannter Wert verhindert den Start.
+- Die Oberfläche erhält die Formate nur nach Anmeldung als Mitarbeiter.
+- Nur die erlaubten Formate stehen in der Werkzeugleiste und über Kürzel zur Verfügung. Bilder, Tabellen, Code und HTML bietet der Editor nicht an.
+- Wird ein Inhalt ohne Änderung gespeichert, bleibt der gespeicherte Text Zeichen für Zeichen gleich. Vorhandene Überschriften, Listen, fette und kursive Stellen und Links bleiben auch dann erhalten, wenn das Format inzwischen abgeschaltet ist.
+- Enthält ein bestehender Inhalt Markdown, das der Editor nicht darstellen kann (z. B. Zitate, Code, Trennlinien, Bilder oder HTML), öffnet er sich als Markdown-Textfeld, damit nichts verloren geht.
+- Einfache Zeilenumbrüche innerhalb eines Absatzes bleiben im Editor, in der Ansicht und in den Auszügen der Listen sichtbar. Leerzeilen erscheinen im Auszug als ein Umbruch.
+- Auszüge in den Listen und der übernommene Rechnungstext entfernen nur Markdown-Syntax. Maskierte Zeichen wie `\*` erscheinen als das Zeichen selbst, ohne Backslash.
 
 ### 3.3 Termine & CalDAV
 
@@ -290,7 +302,7 @@ Eine Position hat Text, Menge, Einheit und Einzelpreis. Der Einzelpreis ist nett
 
 Eine Position kann eine nicht abgerechnete Sitzung desselben Patienten übernehmen. Mehrere Sitzungen desselben Patienten dürfen auf einer Rechnung stehen; jede Sitzung ist eine eigene Position mit eigener Abrechnungsart. Das Formular zeigt die offenen Sitzungen mit Kontrollkästchen und „Alle auswählen“. „Ausgewählte übernehmen“ legt je gewählter Sitzung eine Position an. Die Sitzungsliste am Patienten und die Übersicht nicht abgerechneter Sitzungen können ausgewählte Sitzungen eines Patienten an die Rechnungserstellung übergeben. Sitzungen verschiedener Patienten lassen sich dort nicht gemeinsam abrechnen.
 
-Beim Übernehmen wählt der Anwender je Position „Pauschal“ oder „Nach Zeit“. Pauschal: Menge 1, Einheit „Sitzung“, Preis je Sitzung. Nach Zeit: Einheit „Std.“, Menge aus der Dauer in Stunden, Preis als Stundensatz. Die Menge bleibt gesperrt. Die Stundenmenge wird kaufmännisch auf zwei Nachkommastellen gerundet (Minuten geteilt durch 60) und so gespeichert. Die Dauer in Minuten bleibt in der Beschreibung. Der Betrag ist die gerundete Menge mal Stundensatz, auf Cent gerundet, damit Menge mal Einzelpreis den Betrag ergibt. Beispiel: 50 Minuten bei 80,00 € je Stunde ergeben 0,83 Std. und 66,40 €. Formular und PDF zeigen dieselben Werte, die Menge mit deutschem Dezimalkomma. Auch vorbelegte Preise stehen im Formular mit Komma. Der vorgeschlagene Text lautet „Behandlung am TT.MM.JJJJ (N Min.)“ und darf den Inhalt nennen. Dabei entfällt nur Markdown-Syntax; Zeichen wie „#“ im Text bleiben erhalten. Der Text und der Preis bleiben änderbar. Das Formular zeigt den Betrag neben dem Preis. „Entfernen“ steht auch bei nur einer Position. Unter Administration → Rechnung stellt der Administrator die Standard-Abrechnungsart und optional einen Standardpreis je Sitzung sowie einen Standard-Stundensatz ein.
+Beim Übernehmen wählt der Anwender je Position „Pauschal“ oder „Nach Zeit“. Pauschal: Menge 1, Einheit „Sitzung“, Preis je Sitzung. Nach Zeit: Einheit „Std.“, Menge aus der Dauer in Stunden, Preis als Stundensatz. Die Menge bleibt gesperrt. Die Stundenmenge wird kaufmännisch auf zwei Nachkommastellen gerundet (Minuten geteilt durch 60) und so gespeichert. Die Dauer in Minuten bleibt in der Beschreibung. Der Betrag ist die gerundete Menge mal Stundensatz, auf Cent gerundet, damit Menge mal Einzelpreis den Betrag ergibt. Beispiel: 50 Minuten bei 80,00 € je Stunde ergeben 0,83 Std. und 66,40 €. Formular und PDF zeigen dieselben Werte, die Menge mit deutschem Dezimalkomma. Auch vorbelegte Preise stehen im Formular mit Komma. Der vorgeschlagene Text lautet „Behandlung am TT.MM.JJJJ (N Min.)“ und darf den Inhalt nennen. Dabei entfällt nur Markdown-Syntax; Zeichen wie „#“ im Text bleiben erhalten, maskierte Zeichen erscheinen ohne Backslash. Der Text und der Preis bleiben änderbar. Das Formular zeigt den Betrag neben dem Preis. „Entfernen“ steht auch bei nur einer Position. Unter Administration → Rechnung stellt der Administrator die Standard-Abrechnungsart und optional einen Standardpreis je Sitzung sowie einen Standard-Stundensatz ein.
 
 Mit der Ausstellung wird jede übernommene Sitzung abgerechnet. Ist sie schon abgerechnet oder schon einer Rechnung zugeordnet, lehnt die Anwendung die Übernahme ab. Bereits ausgestellte Rechnungen und ihre PDF bleiben unverändert.
 
@@ -613,6 +625,12 @@ Der Anamnese-Bogen bleibt unverändert: Im Portal wird jede Änderung sofort ges
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.32 – 30. Dezember 2026
+
+- Sitzungsnotizen und Therapiepläne werden in einem gemeinsamen Editor mit Werkzeugleiste bearbeitet. Die erlaubten Formate stehen je Bereich in `/config/config.yaml`.
+- Unveränderter Inhalt bleibt beim Speichern unverändert. Einfache Zeilenumbrüche bleiben in Editor, Ansicht und Auszügen sichtbar.
+- Auszüge und übernommene Rechnungstexte zeigen maskierte Zeichen ohne Backslash.
 
 ### 0.31 – 30. Dezember 2026
 

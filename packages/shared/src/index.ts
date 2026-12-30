@@ -1,5 +1,15 @@
 export const SERVICE_NAME = 'hp';
+import type { EditorConfig } from './editor';
+
 export { APP_VERSION } from './app-version';
+export {
+  DEFAULT_EDITOR_FORMATS,
+  EDITOR_AREAS,
+  EDITOR_FORMATS,
+  type EditorArea,
+  type EditorConfig,
+  type EditorFormat,
+} from './editor';
 export const DEFAULT_APP_TITLE = 'Praxisverwaltung';
 
 export interface HealthResponse {
@@ -147,6 +157,7 @@ export interface AppConfig {
   secrets: SecretsConfig;
   auth: AuthConfig;
   paths: PathsConfig;
+  editor: EditorConfig;
 }
 
 /** SMTP aus der Administration. Das Passwort steht hier nicht. */

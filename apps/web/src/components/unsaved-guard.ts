@@ -13,6 +13,22 @@ export class UnsavedGuard {
     return this.dirty.size > 0;
   }
 
+  /**
+   * Fragt nur bei Änderungen nach. Mit `id` betrifft das Verwerfen nur diesen Abschnitt,
+   * etwa beim Abbrechen eines von mehreren Formularen auf derselben Seite.
+   */
+  async leave(ask: () => Promise<boolean>, id?: string): Promise<boolean> {
+    if (!(id === undefined ? this.hasChanges : this.dirty.has(id))) return true;
+    if (!(await ask())) return false;
+    if (id === undefined) this.discard();
+    else {
+      const callback = this.dirty.get(id);
+      this.dirty.delete(id);
+      callback?.();
+    }
+    return true;
+  }
+
   /** Die Anmeldeseite bleibt frei erreichbar, etwa nach Ablauf der Anmeldung. */
   shouldBlock(current: Target, next: Target): boolean {
     return (

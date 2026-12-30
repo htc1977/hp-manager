@@ -5,7 +5,9 @@ import {
   CONSENT_DECISIONS,
   type ConsentRecord,
 } from '@hp/shared';
+import { toast } from 'sonner';
 import { ApiError, api } from '../api';
+import { useFormGuard } from '../components/unsaved-changes';
 import { EmptyState } from '../components/empty-state';
 import { useAuth } from '../auth/auth-context';
 import { DangerAction } from '../components/danger-action';
@@ -23,6 +25,11 @@ export function PatientConsents({ patientId, locked }: { patientId: number; lock
   const [decision, setDecision] = useState('granted');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const guard = useFormGuard({ subject, version, decision }, (saved) => {
+    setSubject(saved.subject);
+    setVersion(saved.version);
+    setDecision(saved.decision);
+  });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -54,6 +61,7 @@ export function PatientConsents({ patientId, locked }: { patientId: number; lock
       });
       setRows((current) => [saved, ...(current ?? [])]);
       clear();
+      toast.success('Einwilligung erfasst.');
     } catch (caught: unknown) {
       setError(
         caught instanceof ApiError ? caught.message : 'Die Einwilligung wurde nicht gespeichert.',
@@ -164,7 +172,7 @@ export function PatientConsents({ patientId, locked }: { patientId: number; lock
                 </select>
               </label>
             </div>
-            <FormActions mode="create" saving={saving} onCancel={clear} />
+            <FormActions mode="create" saving={saving} onCancel={() => void guard.cancel(clear)} />
           </ValidatedForm>
         )}
       </Panel>

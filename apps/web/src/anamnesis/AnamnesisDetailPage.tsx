@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { AnamnesisDetail } from '@hp/shared';
 import { Navigate, useParams } from 'react-router';
+import { toast } from 'sonner';
 import { ApiError, api } from '../api';
 import { formatGermanDate, formatGermanTimestamp } from '../patients/format';
 import { AnamnesisAnswersView } from './AnamnesisAnswers';
@@ -49,6 +50,7 @@ export function AnamnesisDetailPage() {
       body: JSON.stringify({ date: value.date, answers: value.answers }),
     });
     setEditing(false);
+    toast.success('Anamnese gespeichert.');
     setReloadKey((current) => current + 1);
   }
 

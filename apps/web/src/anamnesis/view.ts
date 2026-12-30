@@ -124,3 +124,27 @@ export function incompleteFields(fields: DraftField[]): string[] {
     )
     .map((field) => field.key);
 }
+
+/**
+ * Ausgefüllte Antworten in der Reihenfolge der Felder. Leere Antworten und die Reihenfolge
+ * der Eingabe zählen beim Vergleich mit dem gespeicherten Stand nicht.
+ */
+export function comparableAnswers(
+  fields: AnamnesisField[],
+  answers: AnamnesisAnswers,
+): AnamnesisAnswers {
+  const result: AnamnesisAnswers = {};
+  for (const field of fields) {
+    const value = answers[field.key];
+    if (field.type === 'multiselect') {
+      if (!Array.isArray(value) || value.length === 0) continue;
+      result[field.key] = [
+        ...field.options.filter((option) => value.includes(option)),
+        ...value.filter((option) => !field.options.includes(option)),
+      ];
+    } else if (typeof value === 'string' && value.length > 0) {
+      result[field.key] = value;
+    }
+  }
+  return result;
+}

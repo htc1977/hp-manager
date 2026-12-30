@@ -7,6 +7,7 @@ import type {
 import { useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ApiError, api } from '../api';
+import { useReleaseUnsaved } from '../components/unsaved-changes';
 import { formatGermanTimestamp } from '../patients/format';
 import { TemplateActiveSwitch } from './TemplateActiveSwitch';
 import { TemplateForm } from './TemplateForm';
@@ -18,11 +19,13 @@ export function TemplateFormPage() {
   const { templateId } = useParams();
   const navigate = useNavigate();
   const cancel = useCancelTo('/administration/anamnese-vorlagen');
+  const release = useReleaseUnsaved();
   const isNew = templateId === undefined;
   const [template, setTemplate] = useState<AnamnesisTemplateDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(!isNew);
   const [formKey, setFormKey] = useState(0);
+  const [auditKey, setAuditKey] = useState(0);
 
   useEffect(() => {
     if (isNew) return;
@@ -41,13 +44,15 @@ export function TemplateFormPage() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [isNew, templateId, formKey]);
+  }, [isNew, templateId, formKey, auditKey]);
 
   async function onCreate(value: AnamnesisTemplateWrite) {
     const created = await api<AnamnesisTemplateRecord>('/api/admin/anamnesis-templates', {
       method: 'POST',
       body: JSON.stringify(value),
     });
+    release();
+    toast.success('Vorlage angelegt.');
     navigate(`/administration/anamnese-vorlagen/${created.id}`, { replace: true });
   }
 
@@ -77,7 +82,8 @@ export function TemplateFormPage() {
               id={template.id}
               name={template.name}
               active={template.active}
-              onChanged={() => setFormKey((current) => current + 1)}
+              // Nur das Protokoll neu laden, damit Eingaben im Formular erhalten bleiben.
+              onChanged={() => setAuditKey((current) => current + 1)}
               onError={setError}
             />
           ) : null

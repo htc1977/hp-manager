@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { ApiError, api } from '../api';
 import { FieldLabel, ValidatedForm } from '../components/validated-form';
 import { FormActions } from '../components/page-layout';
+import { useFormGuard } from '../components/unsaved-changes';
 
 export function PasswordForm({ onSaved, onCancel }: { onSaved: () => void; onCancel: () => void }) {
   const [currentPassword, setCurrentPassword] = useState('');
@@ -9,6 +10,11 @@ export function PasswordForm({ onSaved, onCancel }: { onSaved: () => void; onCan
   const [passwordRepeat, setPasswordRepeat] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const guard = useFormGuard({ currentPassword, password, passwordRepeat }, (saved) => {
+    setCurrentPassword(saved.currentPassword);
+    setPassword(saved.password);
+    setPasswordRepeat(saved.passwordRepeat);
+  });
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -19,6 +25,7 @@ export function PasswordForm({ onSaved, onCancel }: { onSaved: () => void; onCan
         method: 'POST',
         body: JSON.stringify({ currentPassword, password, passwordRepeat }),
       });
+      guard.markSaved();
       onSaved();
     } catch (caught: unknown) {
       setError(
@@ -70,8 +77,8 @@ export function PasswordForm({ onSaved, onCancel }: { onSaved: () => void; onCan
       <FormActions
         mode="edit"
         saving={saving}
-        dirty={Boolean(currentPassword || password || passwordRepeat)}
-        onCancel={onCancel}
+        dirty={guard.dirty}
+        onCancel={() => void guard.cancel(onCancel)}
       />
     </ValidatedForm>
   );

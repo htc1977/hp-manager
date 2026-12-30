@@ -94,6 +94,16 @@ export class InvoicesController {
     );
   }
 
+  @Post('invoices/preview')
+  @HttpCode(HttpStatus.OK)
+  async preview(@Body() body: unknown, @Req() request: Request) {
+    requireIssuer(request);
+    return this.invoices.preview(
+      await parseDto(InvoiceCreateDto, body),
+      pageBase(request, this.config),
+    );
+  }
+
   @Get('admin/invoice-settings')
   readSettings(@Req() request: Request) {
     requireAdministrator(request);

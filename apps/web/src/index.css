@@ -1557,6 +1557,31 @@ tr.diff-changed {
   background: #fff;
 }
 
+dialog.modal.modal-preview {
+  width: min(64rem, calc(100vw - 2rem));
+}
+
+.modal-preview-body {
+  padding: 0.8rem 1.1rem 0;
+}
+
+.modal-preview .document-frame {
+  display: block;
+  box-sizing: border-box;
+  min-height: 0;
+  height: max(16rem, calc(100dvh - 14rem));
+}
+
+.modal-preview .form-actions {
+  padding: 0.8rem 1.1rem 0.6rem;
+}
+
+.preview-error {
+  flex-basis: 100%;
+  order: -1;
+  margin: 0;
+}
+
 .document-image {
   display: block;
   max-width: 100%;

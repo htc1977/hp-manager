@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.30 (Stand: 30. Dezember 2026)
+SPEC Version: 0.31 (Stand: 30. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -306,6 +306,12 @@ Die Ausstellung speichert die Rechnung, schreibt PDF und YAML und versendet die 
 
 Das YAML hat Version 1 und enthält Aussteller, Patient, Positionen, Steuersätze und Summen. Die PDF folgt dem Rechnungslayout aus Abschnitt 3.12: Formatgröße, Adressfeld, Datenblock, Inhaltsbeginn, GiroCode und Seitenzahl stehen am gespeicherten Stand. Die Beschreibung ist die breiteste Spalte der Positionstabelle, die Zahlenspalten bleiben so schmal wie nötig. Der Rechnungstext verwendet die gewählte Schriftfamilie aus Abschnitt 3.12, sonst die bisherige Standardschrift. Liegt ein Briefbogen der ersten Seite vor, liegt er unter dem Inhalt. Fehlt er, entsteht der Briefbogen aus den Praxisdaten; ein vorhandenes Praxis-Logo steht darauf. Die Folgeseite nutzt ihren eigenen Bogen, sonst den der ersten Seite, sonst denselben gezeichneten Bogen. Liegen Kontoinhaber, IBAN, BIC und ein positiver Bruttobetrag vor, enthält sie einen GiroCode nach EPC069-12. ZUGFeRD ist standardmäßig aus. Ist es an, hängt die Anwendung `factur-x.xml` im Profil EN 16931 an die PDF. Dafür brauchen Praxis und Patient eine Anschrift. Bankverbindung, USt-IdNr., Nummernkreis und Startnummer liegen in der Administration. Eine bereits ausgestellte PDF bleibt unverändert.
 
+**Vorschau**
+
+„Vorschau“ neben „Ausstellen“ öffnet die PDF in einem Dialog. Die Vorschau nimmt dieselben Eingaben an und durchläuft dieselben Prüfungen wie die Ausstellung, einschließlich ZUGFeRD, SMTP und Nummernkreis. Schlägt eine Prüfung fehl, erscheint die Meldung im Formular und der Dialog bleibt zu. Inhalt, Layout, Briefbogen, Schrift und GiroCode entstehen wie bei der Ausstellung. Anstelle der Rechnungsnummer steht „VORSCHAU“, und jede Seite trägt den Schriftzug „VORSCHAU“. `factur-x.xml` hängt nicht an der Vorschau.
+
+Die Vorschau vergibt keine Nummer, speichert weder Rechnung noch PDF, YAML oder AuditEvent, versendet keine Mail, legt auch im Debugmodus nichts ab und lässt Sitzungen unverändert. Die nächste ausgestellte Rechnung erhält die nächste reguläre Nummer. Schließen der Vorschau führt zum unverändert ausgefüllten Formular zurück. Die Rückfrage vor dem Ausstellen bleibt. Die Vorschau steht nur Administrator und Heilpraktiker offen; der Assistent kann sie nicht erzeugen.
+
 **Download**
 
 Der Link ist öffentlich, ohne Mitarbeiter-Anmeldung, und gilt für genau diese Rechnung. Der Aufruf sendet einen sechsstelligen Code an die Rechnungs-E-Mail, ohne weiteren Schritt. Die Seite nennt die maskierte Adresse und die Gültigkeit und nimmt den Code entgegen. Der Code gilt 15 Minuten. Ein neuer Code in der ersten Minute ersetzt den laufenden nicht; die Seite weist dann darauf hin, dass bereits ein Code gesendet wurde. „Neuen Code anfordern“ steht erst nach dieser Sperrzeit zur Verfügung. Fünf Fehlversuche sperren ihn. Danach ist die PDF herunterladbar, für 30 Minuten in diesem Browser. Im Versand-Debugmodus liegt auch die Code-Mail unter `/_debug/` und geht nicht an die Patientenadresse. Nach dem richtigen Code zeigt die Seite eine stornierte Rechnung als „storniert“. Die Stornorechnung hat einen eigenen Download-Link und ist dort als „Stornorechnung“ gekennzeichnet.
@@ -454,7 +460,7 @@ Jeder angemeldete Mitarbeiter erzeugt aus einer aktiven Vorlage ein Dokument fü
 
 Der Titel hat 1 bis 200 Zeichen. Fehlt er, gilt der Name der Vorlage. Der Zusatztext ist optional und hat höchstens 20 000 Zeichen. Er ersetzt `{{text}}`. Enthält die Vorlage diesen Platzhalter nicht und ist der Zusatztext nicht leer, hängt die Anwendung ihn als eigenen Absatz an.
 
-Die Vorschau vor dem Erzeugen zeigt den Text mit den Daten des Patienten und dem Zusatztext. Fehlen Briefpapier der Art und gepflegte Praxisdaten, weist die Oberfläche darauf hin. Der Startwert „Praxis“ gilt dabei als nicht gepflegt. Beim Erzeugen liest die Anwendung den aktuellen Text der Vorlage, ersetzt die Platzhalter und speichert den ersetzten Text, den Namen der Vorlage, die Art und eine PDF. Die PDF trägt das Briefpapier der Art aus Abschnitt 3.14, sonst den Briefbogen aus den Praxisdaten, im gespeicherten Format der Art, die Anschrift des Patienten, das Datum, die Art, den Titel und den ersetzten Text. Der Text verwendet dieselbe Schriftfamilie wie die Rechnung. Sie liegt als Dokument am Patienten. Die Freigabe ist zunächst aus.
+Die Textvorschau vor dem Erzeugen zeigt den Text mit den Daten des Patienten und dem Zusatztext. Fehlen Briefpapier der Art und gepflegte Praxisdaten, weist die Oberfläche darauf hin. Der Startwert „Praxis“ gilt dabei als nicht gepflegt. Beim Erzeugen liest die Anwendung den aktuellen Text der Vorlage, ersetzt die Platzhalter und speichert den ersetzten Text, den Namen der Vorlage, die Art und eine PDF. Die PDF trägt das Briefpapier der Art aus Abschnitt 3.14, sonst den Briefbogen aus den Praxisdaten, im gespeicherten Format der Art, die Anschrift des Patienten, das Datum, die Art, den Titel und den ersetzten Text. Der Text verwendet dieselbe Schriftfamilie wie die Rechnung. Sie liegt als Dokument am Patienten. Die Freigabe ist zunächst aus.
 
 Eine spätere Änderung der Vorlage ändert bestehende Dokumente nicht. PDF und gespeicherter Text bleiben. Ein neu erzeugtes Dokument verwendet den neuen Text.
 
@@ -463,6 +469,10 @@ Deaktivieren des Patienten lässt die Dokumente bestehen. Neue Dokumente sind we
 **Rezept**
 
 Ein Rezept ist ein Dokument der Art Rezept. Es entsteht aus einer aktiven Rezeptvorlage oder ohne Vorlage aus Titel und Text. Ohne Vorlage ist der Text Pflicht, hat 1 bis 20 000 Zeichen und ist der Inhalt. Platzhalter außer `{{text}}` werden auch dann ersetzt. Mit Vorlage ist der Text der Zusatztext und darf leer sein. Die PDF und die Zuordnung folgen den Regeln oben, einschließlich Briefpapier und Format der Art Rezept. Das Rezept steht in der Patientenakte. Ist es freigegeben, erscheint es im Portal unter den Dokumenten und lässt sich herunterladen. Ein nicht freigegebenes Rezept erscheint dort nicht.
+
+**PDF-Vorschau**
+
+„Vorschau“ neben „Dokument erzeugen“ und „Rezept erstellen“ öffnet die PDF in einem Dialog. Sie gilt für Dokumente aus einer Vorlage und für Rezepte mit und ohne Vorlage. Eingaben, Prüfungen, Platzhalter, Briefpapier, Format, Abstände und Schrift sind dieselben wie beim Erzeugen. Jede Seite trägt den Schriftzug „VORSCHAU“. Schlägt eine Prüfung fehl, erscheint die Meldung im Formular und der Dialog bleibt zu. Die Vorschau speichert weder Dokument noch Datei noch AuditEvent. Schließen führt zum unverändert ausgefüllten Formular zurück. Wie das Erzeugen steht sie jedem angemeldeten Mitarbeiter offen.
 
 Rechnungspositionsvorlagen, die GebüH-Automatik und die Lagerverwaltung gehören nicht zu dieser Fassung.
 
@@ -603,6 +613,11 @@ Der Anamnese-Bogen bleibt unverändert: Im Portal wird jede Änderung sofort ges
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.31 – 30. Dezember 2026
+
+- Rechnungen, Dokumente aus Vorlagen und Rezepte haben vor dem Erstellen eine PDF-Vorschau mit der Kennzeichnung „VORSCHAU“.
+- Die Vorschau prüft wie das Erstellen, vergibt keine Rechnungsnummer, speichert nichts und versendet nichts.
 
 ### 0.30 – 30. Dezember 2026
 

@@ -32,20 +32,7 @@ export function InvoiceFormPage() {
   async function onSubmit(draft: InvoiceDraft) {
     const created = await api<InvoiceDetail>('/api/invoices', {
       method: 'POST',
-      body: JSON.stringify({
-        patientId: draft.patientId,
-        title: draft.title,
-        lines: draft.lines.map((line) => ({
-          text: line.text,
-          quantity: line.quantity,
-          unit: line.unit,
-          unitPrice: line.unitPrice,
-          vat: line.vat,
-          sessionNoteId: line.sessionNoteId,
-          billingMode: line.billingMode,
-          durationMinutes: line.durationMinutes,
-        })),
-      }),
+      body: JSON.stringify(invoiceBody(draft)),
     });
     navigate(`/rechnungen/${created.id}`, { replace: true });
   }
@@ -78,9 +65,27 @@ export function InvoiceFormPage() {
             }
             initialSessionIds={initialSessionIds}
             onSubmit={onSubmit}
+            previewBody={invoiceBody}
           />
         </div>
       ) : null}
     </section>
   );
+}
+
+function invoiceBody(draft: InvoiceDraft) {
+  return {
+    patientId: draft.patientId,
+    title: draft.title,
+    lines: draft.lines.map((line) => ({
+      text: line.text,
+      quantity: line.quantity,
+      unit: line.unit,
+      unitPrice: line.unitPrice,
+      vat: line.vat,
+      sessionNoteId: line.sessionNoteId,
+      billingMode: line.billingMode,
+      durationMinutes: line.durationMinutes,
+    })),
+  };
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { DocumentTemplateOption, PatientDocumentItem } from '@hp/shared';
 import { ApiError, api } from '../api';
+import { PdfPreview } from '../documents/PdfPreview';
 import { DocumentRows } from './DocumentRows';
 
 export function PatientPrescriptions({ patientId }: { patientId: number }) {
@@ -45,6 +46,8 @@ export function PatientPrescriptions({ patientId }: { patientId: number }) {
 
   const prescriptions = (items ?? []).filter((item) => item.kind === 'prescription');
 
+  const body = { templateId: templateId ? Number(templateId) : null, title, text };
+
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPending(true);
@@ -52,11 +55,7 @@ export function PatientPrescriptions({ patientId }: { patientId: number }) {
     try {
       await api(`/api/patients/${patientId}/prescriptions`, {
         method: 'POST',
-        body: JSON.stringify({
-          templateId: templateId ? Number(templateId) : null,
-          title,
-          text,
-        }),
+        body: JSON.stringify(body),
       });
       setTitle('');
       setText('');
@@ -107,6 +106,12 @@ export function PatientPrescriptions({ patientId }: { patientId: number }) {
             : 'Ohne Vorlage ist der Text der Inhalt. Platzhalter für Patient und Praxis bleiben möglich.'}
         </p>
         <div className="span-2 form-actions">
+          <PdfPreview
+            path={`/api/patients/${patientId}/prescriptions/preview`}
+            title="Vorschau des Rezepts"
+            disabled={pending}
+            body={() => body}
+          />
           <button className="button" type="submit" disabled={pending}>
             {pending ? 'Wird erzeugt …' : 'Rezept erstellen'}
           </button>

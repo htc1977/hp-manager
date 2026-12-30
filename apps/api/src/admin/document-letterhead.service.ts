@@ -51,8 +51,14 @@ export class DocumentLetterheadService {
     return withDatabase(() => this.current());
   }
 
-  layout(kind: DocumentTemplateKind): Promise<DocumentLetterheadLayout> {
-    return withDatabase(async () => layoutFromRow(await this.ensureRow(kind)));
+  layout(kind: DocumentTemplateKind, readOnly = false): Promise<DocumentLetterheadLayout> {
+    return withDatabase(async () => {
+      if (readOnly) {
+        const stored = await this.prisma.documentLetterhead.findUnique({ where: { kind } });
+        return stored ? layoutFromRow(stored) : defaultDocumentLetterhead(kind);
+      }
+      return layoutFromRow(await this.ensureRow(kind));
+    });
   }
 
   letterheads(

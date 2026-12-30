@@ -9,6 +9,7 @@ import {
 import PDFDocument from 'pdfkit';
 import type { LetterheadFile } from '../admin/letterhead-store';
 import { registerPdfFonts, type PdfFontFiles, type PdfFonts } from './pdf-fonts';
+import { markPreviewPages } from './pdf-preview';
 import { underlayLetterhead } from './pdf-underlay';
 
 export type DocumentPdfInput = {
@@ -37,6 +38,7 @@ export type DocumentPdfInput = {
   letterheadFirst?: LetterheadFile | null;
   letterheadFollow?: LetterheadFile | null;
   spacing?: Partial<DocumentSpacing> | null;
+  preview?: boolean;
 };
 
 /** PDF mit Briefpapier der Art oder dem gezeichneten Briefbogen aus den Praxisdaten. */
@@ -50,6 +52,7 @@ export async function renderDocumentPdf(
   const follow = input.letterheadFollow ?? first;
   const content = await pdfBuffer((doc) => {
     const fonts = registerPdfFonts(doc, fontFiles);
+    if (input.preview) markPreviewPages(doc);
     draw(doc, input, fonts, page, first === null, spacingOf(input.spacing, page));
   }, pageSize);
   if (!first && !follow) return content;

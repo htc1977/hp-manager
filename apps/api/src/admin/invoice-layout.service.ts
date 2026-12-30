@@ -63,8 +63,12 @@ export class InvoiceLayoutService {
     return withDatabase(() => this.current());
   }
 
-  layout(): Promise<InvoiceLayout> {
+  layout(readOnly = false): Promise<InvoiceLayout> {
     return withDatabase(async () => {
+      if (readOnly) {
+        const stored = await this.prisma.invoiceLayout.findUnique({ where: { singleton: 1 } });
+        return stored ? layoutFromRow(stored) : { ...DEFAULT_INVOICE_LAYOUT };
+      }
       const row = await this.ensureRow();
       return layoutFromRow(row);
     });

@@ -768,6 +768,164 @@ describe('Stornierung', { concurrency: 1 }, () => {
   });
 });
 
+describe('Vorschau', { concurrency: 1 }, () => {
+  const path = '/api/invoices/preview';
+
+  async function preview(cookie: string, body: unknown): Promise<Buffer> {
+    const response = await send(path, cookie, 'POST', body, base);
+    assert.equal(response.status, 200, await response.clone().text());
+    assert.match(response.headers.get('content-type') ?? '', /application\/pdf/);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    assert.equal(bytes.subarray(0, 5).toString('latin1'), '%PDF-');
+    return bytes;
+  }
+
+  async function snapshot() {
+    return {
+      sequences: await prisma.invoiceYearSequence.findMany(),
+      invoices: await prisma.invoice.count(),
+      lines: await prisma.invoiceLine.count(),
+      layouts: await prisma.invoiceLayout.count(),
+      audits: await prisma.auditEvent.count(),
+      practice: await prisma.practice.findMany(),
+      sessions: await prisma.sessionNote.findMany({ orderBy: { id: 'asc' } }),
+      files: readdirSync(scratch, { recursive: true }).map(String).sort(),
+      debugMails: readdirSync(MAIL_DEBUG_DIR).sort(),
+      mails: sink.messages.length,
+    };
+  }
+
+  it('vergibt keine Nummer, speichert nichts, versendet nichts und ändert keine Sitzung', async () => {
+    const cookie = await adminCookie();
+    await send('/api/admin/mail-debug', cookie, 'PUT', { enabled: false });
+    mkdirSync(MAIL_DEBUG_DIR, { recursive: true });
+    const patient = await createPatient(cookie, 'Clara Blick', 'clara.blick@praxis.test');
+    const session = await createSession(cookie, patient.id);
+    const previous = await issue(cookie, invoiceBody(patient.id));
+    const previousRow = await prisma.invoice.findUniqueOrThrow({ where: { id: previous.id } });
+    await prisma.invoiceLayout.deleteMany();
+    const body = {
+      ...invoiceBody(patient.id, [
+        line({ text: 'Sitzungstext', sessionNoteId: session.id, billingMode: 'time' }),
+        line({ text: 'Pflegeoel', quantity: '2', unitPrice: '10.00', vat: true }),
+      ]),
+      practice: { ...practice, name: 'Andere Praxis' },
+    };
+
+    const before = await snapshot();
+    const pdf = await preview(cookie, body);
+    await preview(cookie, body);
+    assert.deepEqual(await snapshot(), before);
+    const stored = await prisma.sessionNote.findUniqueOrThrow({ where: { id: session.id } });
+    assert.equal(stored.billingStatus, 'unbilled');
+
+    await send('/api/admin/mail-debug', cookie, 'PUT', { enabled: true });
+    try {
+      const debugBefore = await snapshot();
+      await preview(cookie, body);
+      assert.deepEqual(await snapshot(), debugBefore);
+    } finally {
+      await send('/api/admin/mail-debug', cookie, 'PUT', { enabled: false });
+    }
+
+    const next = await issue(cookie, body);
+    const nextRow = await prisma.invoice.findUniqueOrThrow({ where: { id: next.id } });
+    assert.equal(nextRow.sequence, previousRow.sequence + 1);
+
+    // Kennzeichnung und Nummer unterscheiden sich, der übrige Text ist gleich.
+    const compact = (bytes: Buffer) =>
+      pdfPlainText(
+        Buffer.from(bytes.toString('latin1').replace(/\/ID \[.*\]/, ''), 'latin1'),
+      ).replace(/\s+/g, '');
+    const shown = compact(pdf);
+    const issued = compact(readFileSync(nextRow.pdfPath));
+    assert.ok(shown.startsWith('VORSCHAU'));
+    assert.ok(!shown.includes(next.number));
+    assert.ok(!issued.includes('VORSCHAU'));
+    assert.equal(shown.slice('VORSCHAU'.length), issued.replaceAll(next.number, 'VORSCHAU'));
+    assert.match(pdf.toString('latin1'), /\/Subtype \/Image/);
+
+    const billed = await send(path, cookie, 'POST', body, base);
+    assert.equal(billed.status, 409);
+  });
+
+  it('kennzeichnet jede Seite und lässt einen leeren Nummernkreis unberührt', async () => {
+    const cookie = await adminCookie();
+    const patient = await createPatient(cookie, 'Dora Seite', 'dora.seite@praxis.test');
+    await prisma.invoiceSettings.updateMany({ data: { numberPattern: 'V-{nummer}' } });
+    try {
+      const lines = Array.from({ length: 40 }, (_, index) => line({ text: `Posten ${index}` }));
+      const text = pdfPlainText(await preview(cookie, invoiceBody(patient.id, lines)));
+      assert.match(text, /Seite 2/);
+      // Schriftzug auf mindestens zwei Seiten, Nummer im Kopf und im Zahlungshinweis.
+      assert.ok(text.split('VORSCHAU').length - 1 >= 4);
+      assert.equal(await prisma.invoiceYearSequence.count({ where: { year: 0 } }), 0);
+    } finally {
+      await prisma.invoiceSettings.updateMany({ data: { numberPattern: 'RE-{jahr}-{nummer}' } });
+    }
+  });
+
+  it('prüft wie die Ausstellung', async () => {
+    const cookie = await adminCookie();
+    const patient = await createPatient(cookie, 'Emil Pruef', 'emil.pruef@praxis.test');
+    const same = async (body: unknown, status: number) => {
+      const shown = await send(path, cookie, 'POST', body, base);
+      const created = await send('/api/invoices', cookie, 'POST', body, base);
+      assert.equal(shown.status, status, await shown.clone().text());
+      assert.equal(created.status, status);
+      assert.deepEqual(await shown.json(), await created.json());
+    };
+    await same({ ...invoiceBody(patient.id), lines: [] }, 400);
+    await same({ ...invoiceBody(patient.id), title: ' ' }, 422);
+    await same(invoiceBody(patient.id, [line({ unitPrice: '-1' })]), 422);
+    await same(invoiceBody(999999), 404);
+
+    await prisma.practice.updateMany({ data: { street: '' } });
+    try {
+      await same({ ...invoiceBody(patient.id), practice: undefined }, 422);
+    } finally {
+      await prisma.practice.updateMany({ data: practice });
+    }
+
+    await prisma.invoiceSettings.updateMany({ data: { zugferdEnabled: true } });
+    try {
+      await preview(cookie, invoiceBody(patient.id));
+      await prisma.patient.update({ where: { id: patient.id }, data: { city: '' } });
+      await same(invoiceBody(patient.id), 422);
+    } finally {
+      await prisma.invoiceSettings.updateMany({ data: { zugferdEnabled: false } });
+    }
+  });
+
+  it('erlaubt die Vorschau dem Heilpraktiker und verwehrt sie dem Assistenten', async () => {
+    const cookie = await adminCookie();
+    const patient = await createPatient(cookie, 'Fritz Recht', 'fritz.recht@praxis.test');
+    const roles = await read<RoleItem[]>('/api/roles', cookie);
+    const loginAs = async (key: string) => {
+      const username = `vorschau-${key}`;
+      const user = await send('/api/users', cookie, 'POST', {
+        username,
+        displayName: username,
+        email: `${username}@praxis.test`,
+        password,
+        passwordRepeat: password,
+        roleId: roles.find((role) => role.key === key)?.id,
+      });
+      assert.equal(user.status, 201, await user.clone().text());
+      const login = await fetch(`${base}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      return setCookies(login).find((value) => value.startsWith(`${SESSION_COOKIE}=`)) ?? '';
+    };
+    const body = invoiceBody(patient.id);
+    assert.equal((await send(path, await loginAs('assistent'), 'POST', body, base)).status, 403);
+    assert.equal((await send(path, '', 'POST', body, base)).status, 401);
+    await preview(await loginAs('heilpraktiker'), body);
+  });
+});
+
 function line(values: Record<string, unknown>) {
   return {
     text: 'Heilbehandlung',

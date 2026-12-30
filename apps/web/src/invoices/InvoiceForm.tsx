@@ -13,6 +13,7 @@ import { ApiError, api } from '../api';
 import { useAuth } from '../auth/auth-context';
 import { useConfirm } from '../components/confirm-dialog';
 import { Switch } from '../components/switch';
+import { PdfPreview } from '../documents/PdfPreview';
 import { formatGermanDate } from '../patients/format';
 import { PatientFilter, type PatientChoice } from '../sessions/PatientFilter';
 import { formatMoney } from './format';
@@ -62,6 +63,7 @@ export function InvoiceForm({
   initialPatientId,
   initialSessionIds,
   onSubmit,
+  previewBody,
 }: {
   practice: InvoicePractice;
   settings: InvoiceSettings;
@@ -69,6 +71,7 @@ export function InvoiceForm({
   initialPatientId?: number | null;
   initialSessionIds?: number[];
   onSubmit: (draft: InvoiceDraft) => Promise<void>;
+  previewBody: (draft: InvoiceDraft) => object;
 }) {
   const confirm = useConfirm();
   const { user } = useAuth();
@@ -148,6 +151,21 @@ export function InvoiceForm({
     });
   }
 
+  function draftOf(id: number): InvoiceDraft {
+    return {
+      patientId: id,
+      title,
+      lines: lines.map((line) => ({
+        ...line,
+        quantity:
+          line.billingMode === 'time' && line.durationMinutes !== null
+            ? hoursQuantity(line.durationMinutes)
+            : line.quantity,
+        vat: vatLocked ? false : line.vat,
+      })),
+    };
+  }
+
   async function onFormSubmit(event: FormEvent) {
     event.preventDefault();
     if (patientId === '') {
@@ -167,18 +185,7 @@ export function InvoiceForm({
     setSaving(true);
     setError(null);
     try {
-      await onSubmit({
-        patientId,
-        title,
-        lines: lines.map((line) => ({
-          ...line,
-          quantity:
-            line.billingMode === 'time' && line.durationMinutes !== null
-              ? hoursQuantity(line.durationMinutes)
-              : line.quantity,
-          vat: vatLocked ? false : line.vat,
-        })),
-      });
+      await onSubmit(draftOf(patientId));
     } catch (caught: unknown) {
       setError(
         caught instanceof ApiError ? caught.message : 'Die Rechnung wurde nicht ausgestellt.',
@@ -422,6 +429,12 @@ export function InvoiceForm({
         </div>
       </dl>
       <div className="form-actions">
+        <PdfPreview
+          path="/api/invoices/preview"
+          title="Vorschau der Rechnung"
+          disabled={saving}
+          body={() => (patientId === '' ? 'Der Patient fehlt.' : previewBody(draftOf(patientId)))}
+        />
         <button className="button" type="submit" disabled={saving || !practiceReady}>
           {saving ? 'Wird ausgestellt …' : submitLabel}
         </button>

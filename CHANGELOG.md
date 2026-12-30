@@ -2,6 +2,18 @@
 
 Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist 1.0.0.
 
+## 0.11.0 – 30. Dezember 2026
+
+- Jede Seite hat einen eigenen Titel im Browser-Tab, ohne Patientennamen. (#153)
+- Ein Sprunglink führt direkt zum Inhalt. Die Administration in der Navigation klappt passend zur geöffneten Seite auf, der aktive Eintrag bleibt sichtbar. Die Einträge heißen jetzt „Termineinstellungen“ und „Rechnungseinstellungen“. (#153)
+- Die Pfadnavigation unterhalb eines Patienten nennt seinen Namen und führt zurück in den passenden Tab. (#153)
+- Unbekannte Adressen zeigen „Seite nicht gefunden“. Drop-Flächen und Fehler an Uhrzeitfeldern sind für Hilfstechniken besser zugänglich. (#153)
+- Die Sidebar ist schmaler und wird unter 1024 Pixel Breite zu einem einklappbaren Menü. (#154)
+- Die Tabs der Patientenakte stehen in einer Zeile und lassen sich seitlich verschieben. (#154)
+- Patienten-, Sitzungs- und Rechnungsliste erscheinen bis 768 Pixel Breite als Karten. Die Steuerleiste des Kalenders ist auf schmalen Ansichten kompakter. (#154)
+- Ohne eigenes Briefpapier für Folgeseiten erklärt die Briefpapier-Seite die Übernahme. In der Voreinstellung beginnt der Inhalt dort unter dem Kopfbereich. (#170)
+- Die Seitenzahl steht voreingestellt unter dem Inhalt. Am Feld steht, wo sie liegen darf. Gespeicherte Maße und erzeugte PDFs bleiben unverändert. (#170)
+
 ## 0.10.0 – 30. Dezember 2026
 
 - Die Rechnungsliste passt auch mit Stornorechnungen in die Breite und zeigt Status als farbige Kennzeichen. (#155)

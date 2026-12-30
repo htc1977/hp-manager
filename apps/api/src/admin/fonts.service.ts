@@ -197,7 +197,21 @@ export class FontsService {
   }
 
   private async current(): Promise<PracticeFontInfo[]> {
-    return this.infos(await this.selectedFontId());
+    const selected = await this.selectedFontId();
+    const rows = await this.prisma.practiceFont.findMany({
+      orderBy: [{ family: 'asc' }, { id: 'asc' }],
+    });
+    const plain = rows.map((row) => fontInfoOf({ ...row, inUse: false }));
+    return Promise.all(
+      rows.map(async (row) => {
+        const bytes = await readFontFile(this.config.paths.data, row.filename).catch(() => null);
+        const faceName = bytes ? (parseFontFace(bytes)?.faceName ?? '') : '';
+        return {
+          ...fontInfoOf({ ...row, inUse: fontFamilyInUse(row.id, plain, selected) }),
+          faceName,
+        };
+      }),
+    );
   }
 
   private async infos(selected: number | null): Promise<PracticeFontInfo[]> {

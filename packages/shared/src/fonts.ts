@@ -11,6 +11,8 @@ export type PracticeFontInfo = {
   style: PracticeFontStyle;
   weight: number;
   inUse: boolean;
+  /** Name des Schnitts aus der Datei, etwa „Light Italic“. */
+  faceName?: string;
 };
 
 export type FontFaceIds = {
@@ -105,6 +107,11 @@ export function fontFamilyInUse(
   const font = fonts.find((entry) => entry.id === fontId);
   if (!selected || !font) return false;
   return familyKey(selected) === familyKey(font);
+}
+
+/** Schnitte der aktiven Familie, die die PDF-Erzeugung tatsächlich nutzt. */
+export function usedFontFaceIds(fonts: PracticeFontInfo[], fontId: number | null): Set<number> {
+  return new Set(Object.values(fontFaces(fonts, fontId)).filter((id): id is number => id !== null));
 }
 
 function familyKey(font: PracticeFontInfo): string {

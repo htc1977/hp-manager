@@ -1176,15 +1176,39 @@ fieldset.plain-fields {
 
 .layout-admin {
   display: grid;
-  grid-template-columns: minmax(16rem, 24rem) minmax(22rem, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--section-gap);
   align-items: start;
-  margin-top: var(--section-gap);
 }
 
-.layout-admin > :last-child {
+/* Die Vorschau bleibt im sichtbaren Bereich, auch bevor gescrollt wurde. */
+.layout-preview {
   position: sticky;
-  top: 1rem;
+  top: var(--space-4);
+  width: min(30rem, 34vw, calc(max(16rem, 100dvh - 19rem) * var(--ratio)));
+}
+
+.layout-zoom {
+  position: relative;
+}
+
+.layout-zoom > button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.layout-zoom > button:focus-visible {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: 2px;
+}
+
+.layout-zoomed {
+  align-self: center;
+  width: min(100%, calc(max(20rem, 100dvh - 8rem) * var(--ratio)));
 }
 
 .sheet {
@@ -1352,14 +1376,6 @@ fieldset.plain-fields {
 }
 
 @media (max-width: 720px) {
-  .layout-admin {
-    grid-template-columns: 1fr;
-  }
-
-  .layout-admin > :last-child {
-    position: static;
-  }
-
   .form-grid {
     grid-template-columns: 1fr;
   }
@@ -1667,21 +1683,6 @@ tr.diff-changed {
   align-items: center;
   gap: var(--space-2);
   margin-top: var(--space-1);
-}
-
-.font-list {
-  list-style: none;
-  margin: 0.6rem 0;
-  padding: 0;
-  display: grid;
-  gap: 0.35rem;
-}
-
-.font-list li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.6rem;
 }
 
 .logo-current img {
@@ -2657,12 +2658,6 @@ a.kpi-link {
   max-width: min(var(--field-medium), 100%);
 }
 
-/* Viele Maße untereinander: gleich breite Spalten, das Feld selbst bleibt kurz. */
-.layout-admin .form-grid.sized .field-short {
-  width: calc(50% - 0.5rem);
-  max-width: 100%;
-}
-
 .form-grid.sized > .field-help,
 .form-grid.sized:has(.field-help) > label {
   align-self: flex-start;
@@ -2705,8 +2700,7 @@ a.kpi-link {
     align-items: stretch;
   }
 
-  .form-grid.sized :is(.field-short, .field-medium, .field-long),
-  .layout-admin .form-grid.sized .field-short {
+  .form-grid.sized :is(.field-short, .field-medium, .field-long) {
     width: 100%;
     max-width: 100%;
   }
@@ -2733,4 +2727,330 @@ a.kpi-link {
   border: 1px solid var(--color-line);
   border-radius: 0.35rem;
   font: inherit;
+}
+
+/* Briefpapier und Schriften. */
+.toolbar > .segmented,
+.panel-head > .toolbar {
+  margin: 0;
+}
+
+.toolbar > .push-end {
+  margin-left: auto;
+}
+
+.letterhead-bar {
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.inline-field,
+.letterhead-state,
+.check-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.check-row {
+  gap: var(--space-2) var(--space-5);
+}
+
+.inline-field {
+  color: var(--color-muted);
+}
+
+.drop-zone.compact {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  width: 100%;
+  margin: 0;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
+  text-align: left;
+}
+
+.drop-zone.compact > .muted {
+  font-size: 0.85rem;
+}
+
+.drop-zone.compact > .button {
+  margin-left: auto;
+}
+
+.measure-groups {
+  border-top: 1px solid var(--color-line);
+}
+
+.measure-groups > .measure-group {
+  border-bottom: 1px solid var(--color-line);
+}
+
+.measure-group > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.measure-group > summary::-webkit-details-marker {
+  display: none;
+}
+
+.measure-group[open] > summary > svg {
+  transform: rotate(90deg);
+}
+
+.measure-group > .stack {
+  padding: 0 0 var(--space-3);
+}
+
+.measure-status {
+  margin-left: auto;
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.form-grid.measure-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+}
+
+.form-grid.inline-measures,
+.form-grid.inline-select {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.form-grid.inline-measures label,
+.form-grid.inline-select label {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: inherit;
+}
+
+.inline-measures .unit-input {
+  width: var(--field-short);
+}
+
+.unit-input {
+  position: relative;
+  display: block;
+}
+
+.form-grid .unit-input input:not([type='radio']):not([type='checkbox']):not([type='color']) {
+  width: 100%;
+  min-width: 0;
+  padding-right: calc(var(--space-8) + var(--space-1));
+}
+
+.unit-input > span {
+  position: absolute;
+  top: 50%;
+  right: var(--space-2);
+  transform: translateY(-50%);
+  color: var(--color-placeholder);
+  pointer-events: none;
+}
+
+.sticky-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  margin-bottom: calc(-1 * var(--panel-pad));
+  padding: var(--space-2) 0 var(--space-3);
+  background: var(--color-card);
+}
+
+.sticky-actions > .banner {
+  flex: 1 1 14rem;
+  padding: var(--space-2) var(--space-3);
+  font-size: 0.85rem;
+}
+
+html:has(.sticky-actions) {
+  scroll-padding-bottom: 7rem;
+}
+
+.sheet-bg.is-pdf {
+  max-width: none;
+  object-fit: fill;
+}
+
+.sheet-status {
+  position: absolute;
+  inset: 50% 0 auto;
+  z-index: 1;
+  margin: 0 auto;
+  width: fit-content;
+  max-width: 90%;
+  padding: var(--space-1) var(--space-2);
+  border-radius: 0.35rem;
+  border: 1px solid #d9d3cb;
+  background: #fff;
+  color: #4a433c;
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.sheet-document {
+  color: #000;
+  font-family: Helvetica, Arial, sans-serif;
+  line-height: 1.156;
+}
+
+.sheet-document :is(p, strong) {
+  display: block;
+  margin: 0;
+}
+
+.sheet-head,
+.sheet-block {
+  position: absolute;
+}
+
+.sheet-head {
+  border-bottom: 1px solid #000;
+}
+
+.sheet-block {
+  outline: 1px dashed #8a2b22;
+  white-space: nowrap;
+}
+
+.sheet-block.is-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.sheet-content {
+  outline: 1px dashed #1d4e89;
+}
+
+.modal-body {
+  padding: var(--space-4) var(--space-5);
+}
+
+.modal-body .muted {
+  padding: 0;
+}
+
+.pdf-pages {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.pdf-pages figure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  text-align: center;
+}
+
+.pdf-pages img {
+  max-width: 100%;
+  max-height: min(16rem, 32dvh);
+  border: 1px solid var(--color-input-line);
+}
+
+.pdf-pages .is-off img {
+  opacity: 0.4;
+}
+
+.pdf-pages figcaption span,
+.choice-list small {
+  display: block;
+}
+
+.choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.font-families,
+.font-faces ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.font-families > li {
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--color-line);
+}
+
+.font-family {
+  display: grid;
+  grid-template-columns: minmax(12rem, 20rem) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.font-choice {
+  font-size: 1rem;
+}
+
+.font-sample {
+  overflow: hidden;
+  font-size: 1.2rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.font-faces {
+  padding-left: calc(var(--check-size) + var(--space-2));
+}
+
+.font-faces > summary {
+  font-weight: 400;
+  color: var(--color-muted);
+}
+
+.font-faces .field-help {
+  margin: 0 0 var(--space-2);
+}
+
+.font-faces li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1000px) {
+  .layout-admin {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .layout-preview {
+    position: static;
+    justify-self: center;
+    width: min(100%, 30rem);
+  }
+}
+
+@media (max-width: 640px) {
+  .form-grid.measure-grid,
+  .font-family {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

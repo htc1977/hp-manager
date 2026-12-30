@@ -7,6 +7,7 @@ export function DropZone({
   accept,
   disabled,
   multiple = false,
+  compact = false,
   onFile,
   onFiles,
 }: {
@@ -15,6 +16,8 @@ export function DropZone({
   accept: string;
   disabled?: boolean;
   multiple?: boolean;
+  /** Einzeilige Variante ohne Anzeige des Dateinamens. */
+  compact?: boolean;
   onFile?: (file: File) => void;
   onFiles?: (files: File[]) => void;
 }) {
@@ -44,7 +47,7 @@ export function DropZone({
 
   return (
     <div
-      className={hot ? 'drop-zone is-hot' : 'drop-zone'}
+      className={['drop-zone', hot && 'is-hot', compact && 'compact'].filter(Boolean).join(' ')}
       role="button"
       tabIndex={disabled ? -1 : 0}
       aria-disabled={disabled}
@@ -71,7 +74,7 @@ export function DropZone({
       >
         {multiple ? 'Dateien auswählen' : 'Datei auswählen'}
       </label>
-      {chosen ? <span className="drop-zone-file">{chosen}</span> : null}
+      {chosen && !compact ? <span className="drop-zone-file">{chosen}</span> : null}
       <input
         ref={inputRef}
         id={inputId}

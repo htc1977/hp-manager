@@ -1,0 +1,337 @@
+import { ChevronRight } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import type { LetterheadKind, LetterheadPageChoice } from '@hp/shared';
+import { DropZone } from '../components/drop-zone';
+import {
+  defaultPageChoice,
+  ignoredPagesHint,
+  replaceHint,
+  sheetStatus,
+  uploadLabel,
+  type Sheet,
+  type StoredSheets,
+} from './letterhead-form';
+import { letterheadImage, type PdfInspection } from './pdf-image';
+
+export function LetterheadBackground({ kind, url }: { kind: LetterheadKind; url: string }) {
+  if (kind === 'svg') return <img className="sheet-bg" src={url} alt="" />;
+  return <PdfBackground key={url} url={url} />;
+}
+
+function PdfBackground({ url }: { url: string }) {
+  const [image, setImage] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    letterheadImage(url).then(
+      (created) => alive && setImage(created),
+      () => alive && setFailed(true),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [url]);
+  if (image) return <img className="sheet-bg is-pdf" src={image} alt="" />;
+  return (
+    <p className="sheet-status" role="status">
+      {failed ? 'Das Briefpapier konnte nicht angezeigt werden.' : 'Briefpapier wird geladen …'}
+    </p>
+  );
+}
+
+export function Modal({
+  title,
+  className,
+  onClose,
+  children,
+}: {
+  title: string;
+  className?: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  useEffect(() => {
+    const dialog = ref.current;
+    if (dialog && !dialog.open) dialog.showModal();
+  }, []);
+  return createPortal(
+    <dialog
+      ref={ref}
+      className={className ? `modal ${className}` : 'modal'}
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <header className="modal-head">
+        <h2 id={titleId}>{title}</h2>
+        <button type="button" className="icon-button" aria-label="Schließen" onClick={onClose}>
+          ×
+        </button>
+      </header>
+      <div className="modal-body stack">{children}</div>
+    </dialog>,
+    document.body,
+  );
+}
+
+export function PdfPagesDialog({
+  inspection,
+  sheet,
+  stored,
+  onChoose,
+  onCancel,
+}: {
+  inspection: PdfInspection;
+  sheet: Sheet;
+  stored: StoredSheets;
+  onChoose: (choice: LetterheadPageChoice) => void;
+  onCancel: () => void;
+}) {
+  const [choice, setChoice] = useState(() => defaultPageChoice(sheet));
+  const name = useId();
+  const ignored = ignoredPagesHint(inspection.pages);
+  const replaced = replaceHint(stored, sheet, choice);
+  const target = sheet === 'first' ? 'Erste Seite' : 'Folgeseiten';
+  const captions =
+    choice === 'both' ? ['Erste Seite', 'Folgeseiten'] : [target, 'Wird nicht verwendet'];
+  const options: Array<[LetterheadPageChoice, string, string]> = [
+    ['both', 'Beide Seiten übernehmen', 'Seite 1 für die erste Seite, Seite 2 für Folgeseiten.'],
+    [
+      'first',
+      'Nur die erste Seite verwenden',
+      sheet === 'first' ? 'Seite 1 für die erste Seite.' : 'Seite 1 des PDFs für die Folgeseiten.',
+    ],
+  ];
+  return (
+    <Modal title="Mehrseitiges PDF" onClose={onCancel}>
+      <div className="pdf-pages">
+        {inspection.thumbs.map((thumb, index) => (
+          <figure key={thumb} className={choice === 'first' && index === 1 ? 'is-off' : undefined}>
+            <img src={thumb} alt={`Seite ${index + 1} des PDFs`} />
+            <figcaption>
+              <strong>Seite {index + 1}</strong>
+              <span className="muted">{captions[index]}</span>
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+      {ignored ? <p className="banner note">{ignored}</p> : null}
+      <fieldset className="choice-list">
+        <legend className="sr-only">Übernahme der Seiten</legend>
+        {options.map(([value, label, help]) => (
+          <label key={value} className="checkline">
+            <input
+              type="radio"
+              name={name}
+              checked={choice === value}
+              onChange={() => setChoice(value)}
+            />
+            <span>
+              {label}
+              <small className="muted">{help}</small>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      {replaced ? <p className="banner note">{replaced}</p> : null}
+      <div className="form-actions">
+        <button type="button" className="button ghost" onClick={onCancel}>
+          Abbrechen
+        </button>
+        <button type="button" className="button" onClick={() => onChoose(choice)}>
+          Übernehmen
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+export function MeasureField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="measure-field">
+      {label}
+      <span className="unit-input">
+        <input
+          inputMode="decimal"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+        />
+        <span aria-hidden="true">mm</span>
+      </span>
+    </label>
+  );
+}
+
+export function MeasureGroup({
+  title,
+  status,
+  open = false,
+  children,
+}: {
+  title: string;
+  status?: string;
+  open?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <details className="measure-group" open={open}>
+      <summary>
+        <ChevronRight aria-hidden className="size-4" />
+        <span>{title}</span>
+        {status ? <span className="muted measure-status">{status}</span> : null}
+      </summary>
+      <div className="stack">{children}</div>
+    </details>
+  );
+}
+
+export type SheetActions = {
+  stored: StoredSheets;
+  sheet: Sheet;
+  busy: boolean;
+  onSheet: (sheet: Sheet) => void;
+  onFile: (file: File) => void;
+  onRemove: () => void;
+  onCopyAll: () => void;
+};
+
+/** Gemeinsamer Aufbau für alle Dokumentarten. */
+export function LetterheadFrame({
+  actions,
+  format,
+  tools,
+  preview,
+  ratio,
+  dirty,
+  saving,
+  problem,
+  error,
+  onSave,
+  children,
+}: {
+  actions: SheetActions;
+  format: ReactNode;
+  tools?: ReactNode;
+  preview: ReactNode;
+  ratio: number;
+  dirty: boolean;
+  saving: boolean;
+  problem: string | null;
+  error: string | null;
+  onSave: () => void;
+  children: ReactNode;
+}) {
+  const [zoomed, setZoomed] = useState(false);
+  const { stored, sheet, busy } = actions;
+  const present = (sheet === 'first' ? stored.letterheadFirst : stored.letterheadFollow) !== null;
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (dirty && !saving && !problem) onSave();
+  };
+  return (
+    <div className="sections">
+      <div className="stack">
+        <div className="toolbar letterhead-bar">
+          {format}
+          <div className="segmented" role="group" aria-label="Seite">
+            {(['first', 'follow'] as const).map((entry) => (
+              <button
+                key={entry}
+                type="button"
+                aria-pressed={sheet === entry}
+                className={sheet === entry ? 'is-selected' : undefined}
+                onClick={() => actions.onSheet(entry)}
+              >
+                {entry === 'first' ? 'Erste Seite' : 'Folgeseite'}
+              </button>
+            ))}
+          </div>
+          <div className="letterhead-state">
+            <span className="pill">{sheetStatus(stored, sheet)}</span>
+            {present ? (
+              <button
+                type="button"
+                className="button danger-ghost"
+                disabled={busy}
+                onClick={actions.onRemove}
+              >
+                Entfernen
+              </button>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            className="button ghost push-end"
+            disabled={busy}
+            onClick={actions.onCopyAll}
+          >
+            Für alle Dokumentarten übernehmen
+          </button>
+        </div>
+        <DropZone
+          compact
+          label={uploadLabel(sheet)}
+          hint="PDF oder SVG, höchstens 8 MB"
+          accept=".pdf,.svg,application/pdf,image/svg+xml"
+          disabled={busy}
+          onFile={actions.onFile}
+        />
+      </div>
+      <div className="layout-admin">
+        <form className="panel stack" onSubmit={submit}>
+          <div className="panel-head">
+            <h2>Maße</h2>
+            {tools}
+          </div>
+          <div className="measure-groups">{children}</div>
+          <div className="sticky-actions stack">
+            {(problem ?? error) ? (
+              <p className="banner error" role="alert">
+                {problem ?? error}
+              </p>
+            ) : null}
+            <div className="form-actions">
+              <button type="submit" className="button" disabled={!dirty || saving || !!problem}>
+                {saving ? 'Speichert …' : 'Speichern'}
+              </button>
+            </div>
+          </div>
+        </form>
+        <aside className="layout-preview" style={{ ['--ratio' as string]: ratio }}>
+          <div className="layout-zoom">
+            {preview}
+            <button
+              type="button"
+              aria-label="Vorschau vergrößern"
+              title="Vorschau vergrößern"
+              onClick={() => setZoomed(true)}
+            />
+          </div>
+        </aside>
+      </div>
+      {zoomed ? (
+        <Modal title="Vorschau" className="modal-preview" onClose={() => setZoomed(false)}>
+          <div className="layout-zoomed" style={{ ['--ratio' as string]: ratio }}>
+            {preview}
+          </div>
+        </Modal>
+      ) : null}
+    </div>
+  );
+}

@@ -29,6 +29,7 @@ import { requireAdministrator } from '../users/access';
 import { DocumentLetterheadService } from './document-letterhead.service';
 import { DocumentLetterheadDto } from './dto/document-letterhead.dto';
 import { LayoutUploadFilter } from './layout-upload.filter';
+import { parseLetterheadPageChoice } from './letterhead-store';
 
 @Controller()
 @UseFilters(LayoutUploadFilter)
@@ -64,19 +65,10 @@ export class DocumentLetterheadController {
     requireAdministrator(request);
     const parsedKind = parseKind(kind);
     const parsed = await parseDto(DocumentLetterheadDto, body);
+    const { customWidthMm, customHeightMm, ...rest } = parsed;
     return this.letterheads.save(
       parsedKind,
-      {
-        pageSize: parsed.pageSize,
-        customWidthMm: parsed.customWidthMm ?? null,
-        customHeightMm: parsed.customHeightMm ?? null,
-        contentTopFirstMm: parsed.contentTopFirstMm,
-        contentTopFollowMm: parsed.contentTopFollowMm,
-        bottomGapFirstMm: parsed.bottomGapFirstMm,
-        bottomGapFollowMm: parsed.bottomGapFollowMm,
-        marginLeftMm: parsed.marginLeftMm,
-        marginRightMm: parsed.marginRightMm,
-      },
+      { ...rest, customWidthMm: customWidthMm ?? null, customHeightMm: customHeightMm ?? null },
       actorFrom(request),
     );
   }
@@ -106,6 +98,7 @@ export class DocumentLetterheadController {
     @Param('kind') kind: string,
     @Param('slot') slot: string,
     @UploadedFile() file: { buffer?: Buffer } | undefined,
+    @Body('pages') pages: unknown,
     @Req() request: Request,
   ) {
     requireAdministrator(request);
@@ -114,7 +107,9 @@ export class DocumentLetterheadController {
     if (!file?.buffer || file.buffer.length === 0) {
       throw new BadRequestException('Eine Datei ist erforderlich.');
     }
-    return this.letterheads.upload(parsedKind, page, file.buffer, actorFrom(request));
+    const choice = parseLetterheadPageChoice(pages);
+    if (!choice) throw new BadRequestException('Die Auswahl der PDF-Seiten ist ungültig.');
+    return this.letterheads.upload(parsedKind, page, file.buffer, actorFrom(request), choice);
   }
 
   @Delete('admin/document-letterheads/:kind/:slot')

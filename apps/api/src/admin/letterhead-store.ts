@@ -1,7 +1,7 @@
 import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
-import { LETTERHEAD_BYTE_LIMIT } from '@hp/shared';
+import { LETTERHEAD_BYTE_LIMIT, type LetterheadPageChoice } from '@hp/shared';
 import { PDFDocument } from 'pdf-lib';
 import { svgContainsScript } from './svg-script';
 
@@ -173,4 +173,88 @@ async function findLetterhead(
     };
   }
   return null;
+}
+
+const INVALID = 'Nur SVG oder PDF, höchstens 8 MB, ohne Skript.';
+const DAMAGED = 'Das PDF ist beschädigt und kann nicht gelesen werden.';
+const ENCRYPTED = 'Das PDF ist verschlüsselt. Bitte eine ungeschützte Fassung hochladen.';
+
+export type LetterheadUploadEntry = { slot: LetterheadFileSlot; bytes: Buffer };
+
+export function parseLetterheadPageChoice(value: unknown): LetterheadPageChoice | null {
+  if (value === undefined || value === null || value === '' || value === 'first') return 'first';
+  return value === 'both' ? 'both' : null;
+}
+
+/**
+ * Prüft einen neuen Upload. Einseitige PDFs und SVGs bleiben unverändert.
+ * Aus mehrseitigen PDFs entstehen einseitige PDFs mit erhaltenen Vektoren.
+ */
+export async function prepareLetterheadUpload(
+  bytes: Buffer,
+  slots: { selected: LetterheadFileSlot; first: LetterheadFileSlot; follow: LetterheadFileSlot },
+  choice: LetterheadPageChoice,
+): Promise<LetterheadUploadEntry[]> {
+  const kind = classifyLetterhead(bytes);
+  if (!kind) throw new Error(INVALID);
+  if (kind === 'svg') return [{ slot: slots.selected, bytes }];
+  let document: PDFDocument;
+  let count: number;
+  try {
+    document = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+    count = document.isEncrypted ? 0 : document.getPageCount();
+  } catch {
+    throw new Error(DAMAGED);
+  }
+  if (document.isEncrypted) throw new Error(ENCRYPTED);
+  if (count < 1) throw new Error(DAMAGED);
+  if (count === 1) return [{ slot: slots.selected, bytes }];
+  try {
+    const first = await singlePage(document, 0);
+    if (choice === 'first') return [{ slot: slots.selected, bytes: first }];
+    const follow = await singlePage(document, 1);
+    return [
+      { slot: slots.first, bytes: first },
+      { slot: slots.follow, bytes: follow },
+    ];
+  } catch {
+    throw new Error(DAMAGED);
+  }
+}
+
+async function singlePage(source: PDFDocument, index: number): Promise<Buffer> {
+  const target = await PDFDocument.create();
+  const [page] = await target.copyPages(source, [index]);
+  if (!page) throw new Error(DAMAGED);
+  target.addPage(page);
+  return Buffer.from(await target.save());
+}
+
+/**
+ * Speichert vorbereitete Uploads gemeinsam. Scheitert ein Schritt oder `commit`,
+ * wird der vorherige Stand aller betroffenen Seiten wiederhergestellt.
+ */
+export async function saveLetterheadUploads(
+  dir: string,
+  entries: LetterheadUploadEntry[],
+  commit: () => Promise<unknown> = async () => undefined,
+): Promise<void> {
+  const before = await Promise.all(
+    entries.map(async (entry) => ({
+      slot: entry.slot,
+      file: await readLetterheadFile(dir, entry.slot),
+    })),
+  );
+  try {
+    for (const entry of entries) await saveLetterhead(dir, entry.slot, entry.bytes);
+    await commit();
+  } catch (error) {
+    for (const { slot, file } of before) {
+      for (const extension of EXTENSIONS) {
+        await rm(join(dir, `${slot}.${extension}`), { force: true });
+      }
+      if (file) await writeFile(join(dir, file.filename), file.bytes);
+    }
+    throw error;
+  }
 }

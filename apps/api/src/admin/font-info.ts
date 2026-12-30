@@ -9,6 +9,7 @@ export type ParsedFontFace = {
   family: string;
   style: PracticeFontStyle;
   weight: number;
+  faceName: string;
 };
 
 /**
@@ -58,7 +59,17 @@ export function parseFontFace(bytes: Buffer): ParsedFontFace | null {
     if (fromFamily !== 'regular') style = fromFamily;
   }
   const weight = readWeight(bytes, os2Offset, subfamily, style);
-  return { family: canonicalFontFamily(rawFamily), style, weight };
+  const family = canonicalFontFamily(rawFamily);
+  return { family, style, weight, faceName: faceNameOf(rawFamily, family, cleanName(subfamily)) };
+}
+
+/** Steht der Schnitt im Familiennamen („Lato Light“ / „Regular“), gehört er zum Schnittnamen. */
+function faceNameOf(rawFamily: string, family: string, subfamily: string): string {
+  const known = new Set(family.toLowerCase().split(/[\s\-_]+/));
+  const extra = rawFamily.split(/[\s_]+/).filter((word) => word && !known.has(word.toLowerCase()));
+  if (rawFamily === family || extra.length === 0) return subfamily;
+  const rest = /^(regular|normal|roman|book)?$/i.test(subfamily) ? [] : [subfamily];
+  return cleanName([...extra, ...rest].join(' '));
 }
 
 export function fontInfoOf(row: {

@@ -391,7 +391,7 @@ export class DocumentsService {
     return renderDocumentPdf(
       {
         practice: input.practice,
-        patient: input.patient,
+        patient: { ...input.patient, birthDate: dotted(input.patient.birthDate) },
         kind: input.kind,
         title: input.title,
         date: dotted(input.today),

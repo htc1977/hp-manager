@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.34 (Stand: 30. Dezember 2026)
+SPEC Version: 0.35 (Stand: 30. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -484,7 +484,7 @@ Jeder angemeldete Mitarbeiter erzeugt aus einer aktiven Vorlage ein Dokument fü
 
 Der Titel hat 1 bis 200 Zeichen. Fehlt er, gilt der Name der Vorlage. Der Zusatztext ist optional und hat höchstens 20 000 Zeichen. Er ersetzt `{{text}}`. Enthält die Vorlage diesen Platzhalter nicht und ist der Zusatztext nicht leer, hängt die Anwendung ihn als eigenen Absatz an.
 
-Die Textvorschau vor dem Erzeugen zeigt den Text mit den Daten des Patienten und dem Zusatztext. Fehlen Briefpapier der Art und gepflegte Praxisdaten, weist die Oberfläche darauf hin. Der Startwert „Praxis“ gilt dabei als nicht gepflegt. Beim Erzeugen liest die Anwendung den aktuellen Text der Vorlage, ersetzt die Platzhalter und speichert den ersetzten Text, den Namen der Vorlage, die Art und eine PDF. Die PDF trägt das Briefpapier der Art aus Abschnitt 3.14, sonst den Briefbogen aus den Praxisdaten, im gespeicherten Format der Art, die Anschrift des Patienten, das Datum, die Art, den Titel und den ersetzten Text. Der Text verwendet dieselbe Schriftfamilie wie die Rechnung. Sie liegt als Dokument am Patienten. Die Freigabe ist zunächst aus.
+Die Textvorschau vor dem Erzeugen zeigt den Text mit den Daten des Patienten und dem Zusatztext. Fehlen Briefpapier der Art und gepflegte Praxisdaten, weist die Oberfläche darauf hin. Der Startwert „Praxis“ gilt dabei als nicht gepflegt. Beim Erzeugen liest die Anwendung den aktuellen Text der Vorlage, ersetzt die Platzhalter und speichert den ersetzten Text, den Namen der Vorlage, die Art und eine PDF. Die PDF trägt das Briefpapier der Art aus Abschnitt 3.14, sonst den Briefbogen aus den Praxisdaten, im gespeicherten Format der Art, die dort eingeschalteten Bausteine (Adressfeld oder Patientenblock, Datum, Art, Seitenzahl), den Titel und den ersetzten Text. Der Text verwendet dieselbe Schriftfamilie wie die Rechnung. Sie liegt als Dokument am Patienten. Die Freigabe ist zunächst aus.
 
 Eine spätere Änderung der Vorlage ändert bestehende Dokumente nicht. PDF und gespeicherter Text bleiben. Ein neu erzeugtes Dokument verwendet den neuen Text.
 
@@ -496,7 +496,7 @@ Ein Rezept ist ein Dokument der Art Rezept. Es entsteht aus einer aktiven Rezept
 
 **PDF-Vorschau**
 
-„Vorschau“ neben „Dokument erzeugen“ und „Rezept erstellen“ öffnet die PDF in einem Dialog. Sie gilt für Dokumente aus einer Vorlage und für Rezepte mit und ohne Vorlage. Eingaben, Prüfungen, Platzhalter, Briefpapier, Format, Abstände und Schrift sind dieselben wie beim Erzeugen. Jede Seite trägt den Schriftzug „VORSCHAU“. Schlägt eine Prüfung fehl, erscheint die Meldung im Formular und der Dialog bleibt zu. Die Vorschau speichert weder Dokument noch Datei noch AuditEvent. Schließen führt zum unverändert ausgefüllten Formular zurück. Wie das Erzeugen steht sie jedem angemeldeten Mitarbeiter offen.
+„Vorschau“ neben „Dokument erzeugen“ und „Rezept erstellen“ öffnet die PDF in einem Dialog. Sie gilt für Dokumente aus einer Vorlage und für Rezepte mit und ohne Vorlage. Eingaben, Prüfungen, Platzhalter, Briefpapier, Format, Abstände, Bausteine und Schrift sind dieselben wie beim Erzeugen. Jede Seite trägt den Schriftzug „VORSCHAU“. Schlägt eine Prüfung fehl, erscheint die Meldung im Formular und der Dialog bleibt zu. Die Vorschau speichert weder Dokument noch Datei noch AuditEvent. Schließen führt zum unverändert ausgefüllten Formular zurück. Wie das Erzeugen steht sie jedem angemeldeten Mitarbeiter offen.
 
 Rechnungspositionsvorlagen, die GebüH-Automatik und die Lagerverwaltung gehören nicht zu dieser Fassung.
 
@@ -539,7 +539,7 @@ Uploads erfolgen über Drop-Flächen. Eine ungültige Datei wird mit einer verst
 
 ### 3.12 Rechnungslayout
 
-Die Administration pflegt das Rechnungslayout der Praxis auf der Seite Briefpapier, Art Rechnung. Nur die Rolle Administrator ändert es. Die Oberfläche blendet den Bereich sonst aus, die Schnittstelle antwortet mit 403. Maße folgen dem Muster aus OIM, gelten aber für die eine Praxis. Das Briefpapier der Rechnung und die Schriften liegen auf derselben Seite. Die bisherige Adresse `/administration/rechnungslayout` leitet auf Briefpapier, Art Rechnung, weiter.
+Die Administration pflegt das Rechnungslayout der Praxis auf der Seite Briefpapier, Art Rechnung. Nur die Rolle Administrator ändert es. Die Oberfläche blendet den Bereich sonst aus, die Schnittstelle antwortet mit 403. Maße folgen dem Muster aus OIM, gelten aber für die eine Praxis. Das Briefpapier der Rechnung liegt auf derselben Seite, die Schriften auf der eigenen Seite Schriften (Abschnitt 3.14). Die bisherige Adresse `/administration/rechnungslayout` leitet auf Briefpapier, Art Rechnung, weiter.
 
 **Formatgröße**
 
@@ -547,7 +547,7 @@ Die Rechnung hat DIN A4, DIN A5 oder Letter. Die Voreinstellung ist DIN A4. Die 
 
 **Briefpapier der Rechnung**
 
-Je Seite gibt es ein Briefpapier: erste Seite und Folgeseiten. Die Datei ist PDF oder SVG, höchstens 8 MB. Ein SVG darf kein Skript enthalten. Die Dateien liegen unter `/data/letterheads/`. Der Upload ersetzt das bisherige Briefpapier derselben Seite. Entfernen stellt den gezeichneten Bogen aus den Praxisdaten wieder her, auf der Folgeseite zuerst das Briefpapier der ersten Seite. Uploads erfolgen über Drop-Flächen, per Ablegen und per Auswahl. Eine ungültige Datei wird mit einer verständlichen Meldung abgelehnt.
+Je Seite gibt es ein Briefpapier: erste Seite und Folgeseiten. Die Datei ist PDF oder SVG, höchstens 8 MB. Ein SVG darf kein Skript enthalten. Die Dateien liegen unter `/data/letterheads/`. Der Upload ersetzt das bisherige Briefpapier derselben Seite. Entfernen stellt den gezeichneten Bogen aus den Praxisdaten wieder her, auf der Folgeseite zuerst das Briefpapier der ersten Seite. Uploads erfolgen über Drop-Flächen, per Ablegen und per Auswahl. Eine ungültige Datei wird mit einer verständlichen Meldung abgelehnt. Für mehrseitige, beschädigte und verschlüsselte PDFs gilt Abschnitt 3.14.
 
 **Maße**
 
@@ -586,7 +586,17 @@ Aktivieren, Wechsel und Abschalten schreiben ein AuditEvent ohne Geheimnis und o
 
 ### 3.14 Briefpapier
 
-Die Administration hinterlegt unter Briefpapier je Art Rechnung, Brief, Attest, Einverständnis und Rezept ein eigenes Briefpapier, die Abstände und die Schriftfamilie. Für die Art Rechnung liegen dort auch die Maße aus Abschnitt 3.12. Nur die Rolle Administrator ändert es. Die Oberfläche blendet den Bereich sonst aus, die Schnittstelle antwortet mit 403. „Für alle Dokumentarten übernehmen“ kopiert das Briefpapier der gewählten Art auf die übrigen Arten. Das Briefpapier der Rechnung bleibt in den Dateien von Abschnitt 3.12.
+Die Administration hinterlegt unter Briefpapier je Art Rechnung, Brief, Attest, Einverständnis und Rezept ein eigenes Briefpapier, die Formatgröße und die Maße. Für die Art Rechnung liegen dort auch die Maße aus Abschnitt 3.12. Nur die Rolle Administrator ändert es. Die Oberfläche blendet den Bereich sonst aus, die Schnittstelle antwortet mit 403. „Für alle Dokumentarten übernehmen“ kopiert das Briefpapier der gewählten Art auf die übrigen Arten. Ein Bestätigungsdialog nennt vorher, welche Dateien auf welche Arten kopiert werden. Format und Maße werden dabei nicht kopiert. Das Briefpapier der Rechnung bleibt in den Dateien von Abschnitt 3.12.
+
+**Aufbau der Seite**
+
+Alle Arten einschließlich Rechnung nutzen denselben Aufbau. Oben steht die Auswahl der Art, rechts daneben abgesetzt der Zugang „Schriften“. Darunter stehen in einer kompakten Zeile die Formatgröße, der Zustand des Briefpapiers der gewählten Seite (hinterlegt oder Standard) mit „Entfernen“ und „Für alle Dokumentarten übernehmen“.
+
+Es gibt eine kompakte Upload-Fläche. Der Umschalter „Erste Seite / Folgeseite“ bestimmt gemeinsam die Seite für Upload, Zustand und Vorschau. Ablegen und Dateiauswahl sind möglich; erlaubte Formate und Höchstgröße stehen daneben.
+
+Links stehen die Maße in einklappbaren Gruppen je Baustein: Adressfeld (bzw. Patientenblock), Datum bzw. Datenblock, Inhalt und Ränder, Seitenzahl, bei Rechnungen zusätzlich GiroCode und Tabelle. Jedes Feld trägt die Einheit mm. Abgeschaltete Bausteine blenden ihre Maße aus. Rechts steht die Vorschau, höchstens so hoch wie der sichtbare Bereich und beim Scrollen mitlaufend. Ein Klick vergrößert sie. Auf schmalen Bildschirmen steht sie unter den Maßen.
+
+Ein gemeinsamer Button „Speichern“ übernimmt Format und Maße und ist nur bei Änderungen aktiv. Vor dem Verlassen und vor dem Wechsel der Art mit ungespeicherten Änderungen fragt die Anwendung nach. Upload und Entfernen wirken sofort. Passen die Maße nach einem Formatwechsel nicht mehr oder galten bei Brief, Attest, Einverständnis und Rezept noch die Voreinstellungen, setzt die Oberfläche die Voreinstellungen des neuen Formats ein.
 
 **Formatgröße**
 
@@ -596,21 +606,58 @@ Brief, Attest und Einverständnis haben DIN A4, DIN A5 oder Letter. Die Voreinst
 
 Je Art gibt es ein Briefpapier der ersten Seite und optional eines der Folgeseiten. Die Datei ist PDF oder SVG, höchstens 8 MB. Ein SVG darf kein Skript enthalten. Die Dateien liegen unter `/data/document-letterheads/`. Der Upload ersetzt die bisherige Datei derselben Art und Seite. Entfernen der ersten Seite stellt den gezeichneten Briefbogen aus den Praxisdaten wieder her. Entfernen der Folgeseite lässt zuerst das Briefpapier der ersten Seite gelten, sonst den gezeichneten Bogen. Ohne Upload entsteht das Dokument mit dem Standardlayout aus den Praxisdaten. Uploads erfolgen über Drop-Flächen, per Ablegen und per Auswahl. Eine ungültige Datei wird mit einer verständlichen Meldung abgelehnt.
 
+**Mehrseitige PDFs**
+
+Das Folgende gilt für alle Arten einschließlich Rechnung. Einseitige PDFs und SVGs werden ohne Rückfrage hochgeladen. Hat ein PDF mehr als eine Seite, zeigt ein Dialog vor dem Speichern Miniaturen der ersten beiden Seiten und bietet an:
+
+- „Beide Seiten übernehmen“: Seite 1 wird Briefpapier der ersten Seite, Seite 2 das der Folgeseiten. Gespeichert werden beide oder keine.
+- „Nur die erste Seite verwenden“: Seite 1 wird für die gerade gewählte Seite gespeichert.
+- „Abbrechen“: Es wird nichts gespeichert.
+
+Beim Upload für die erste Seite ist „Beide Seiten übernehmen“ vorausgewählt, beim Upload für Folgeseiten „Nur die erste Seite verwenden“. Ab drei Seiten weist der Dialog darauf hin, dass alle weiteren Seiten ignoriert werden. Ersetzt die Auswahl ein vorhandenes Briefpapier, weist er ebenfalls darauf hin. Der Server trennt die Seiten und speichert einseitige PDFs als Vektorgrafik. Bereits hinterlegte mehrseitige PDFs bleiben erhalten; Vorschau und Erzeugung verwenden ihre erste Seite. Beschädigte oder verschlüsselte PDFs werden mit einer verständlichen Meldung abgelehnt.
+
 Liegt ein Briefpapier, liegt es unter dem Inhalt. Fehlt es, zeichnet die Anwendung den Briefbogen aus den Praxisdaten. Die Folgeseite nutzt ihr eigenes Briefpapier, sonst das der ersten Seite, sonst denselben gezeichneten Bogen.
 
 **Abstände**
 
-Je Art Brief, Attest, Einverständnis und Rezept stellt die Administration den Inhaltsbeginn der ersten Seite und der Folgeseiten, den Abstand zum Seitenende der ersten Seite und der Folgeseiten sowie den linken und den rechten Rand in Millimetern ein. Bis zur ersten Änderung gelten die bisherigen festen Werte des jeweiligen Formats. Ein Maß außerhalb der Seite oder ein zu kleiner Inhaltsbereich wird abgelehnt. Die Seite zeigt eine Vorschau mit dem hinterlegten Briefpapier. Die nächste erzeugte PDF dieser Art verwendet die gespeicherten Abstände. Bereits erzeugte PDFs bleiben unverändert.
+Je Art Brief, Attest, Einverständnis und Rezept stellt die Administration den Inhaltsbeginn der ersten Seite und der Folgeseiten, den Abstand zum Seitenende der ersten Seite und der Folgeseiten sowie den linken und den rechten Rand in Millimetern ein. Der Inhaltsbeginn der ersten Seite ist der Beginn von Titel und Text. Bis zur ersten Änderung gelten die Voreinstellungen der Art und des Formats. Ein Maß außerhalb der Seite oder ein zu kleiner Inhaltsbereich wird abgelehnt. Die nächste erzeugte PDF dieser Art verwendet den gespeicherten Stand. Bereits erzeugte PDFs bleiben unverändert.
+
+**Bausteine**
+
+Je Art Brief, Attest, Einverständnis und Rezept sind diese Bausteine einstellbar. Die Tabelle nennt die Voreinstellung:
+
+| Baustein | Maße | Brief | Attest | Einverständnis | Rezept |
+| --- | --- | --- | --- | --- | --- |
+| Adressfeld | links, oben, Breite, Höhe | an | an | aus | aus |
+| Patientenblock | links, oben | aus | aus | an | an |
+| Datum | Abstand rechts, oben | an | an | an | an |
+| Dokumentart unter dem Datum | folgt dem Datum | aus | aus | aus | aus |
+| Seitenzahl | links, oben | nur bei mehreren Seiten | nur bei mehreren Seiten | nur bei mehreren Seiten | aus |
+
+- Adressfeld und Patientenblock schließen sich aus. Wählbar sind Adressfeld, Patientenblock oder keiner. Das Adressfeld zeigt Anrede, Name, Straße mit Hausnummer sowie PLZ und Ort. Der Patientenblock zeigt Name und „geb. TT.MM.JJJJ“.
+- Das Datum ist rechtsbündig. Wie beim Datenblock der Rechnung endet es am Abstand zum rechten Seitenrand. Die Dokumentart steht rechtsbündig darunter. Ist das Datum aus, steht sie selbst an dieser Stelle.
+- Die Seitenzahl lautet „Seite 1 von 2“ und beginnt am eingestellten Abstand links. Wählbar sind „Aus“, „Nur bei mehreren Seiten“ und „Immer“.
+- Adressfeld, Patientenblock, Datum und Dokumentart stehen nur auf der ersten Seite. Zu lange Zeilen werden verkleinert, damit sie in ihre Fläche passen.
+- Für jedes Format gibt es Voreinstellungen. Auf DIN A4, DIN A5 und Letter entsprechen Adressfeld, Datum und Seitenzahl den Voreinstellungen der Rechnung; der Patientenblock beginnt an der Stelle des Adressfelds. Für DIN A6 und eigene Größen werden die Werte an das Format angepasst.
+- Die zulässigen Spannen folgen dem Rechnungslayout. Geprüft werden nur aktive Bausteine. Aktive Bausteine dürfen sich nicht überdecken. Der Inhalt der ersten Seite beginnt unter Adressfeld, Patientenblock, Datum und Dokumentart. Die Seitenzahl liegt außerhalb des Inhaltsbereichs. Verstöße werden mit einer verständlichen Meldung abgelehnt.
+- Vor dieser Fassung gespeicherte Abstände bleiben erhalten. Liegt der gespeicherte Inhaltsbeginn der ersten Seite über dem Ende eines aktiven Bausteins, rückt er bei der Umstellung darunter. Reicht der Platz dafür nicht, rücken die Bausteine nach oben.
+- „Maße übernehmen von …“ kopiert die gemeinsamen Maße der Rechnung oder einer anderen Art gleichen Formats in das Formular. Von der Rechnung kommen Adressfeld, Datenblock als Datum, Inhaltsbeginn, Abstand zum Seitenende und Seitenzahl; der Patientenblock übernimmt die Lage des Adressfelds. Welche Bausteine aktiv sind, bleibt. Gespeichert wird erst mit „Speichern“.
+
+**Vorschau**
+
+Die Vorschau zeigt das hinterlegte Briefpapier und die aktiven Bausteine an ihrer Position. Ein PDF-Briefpapier erscheint als Bild seiner ersten Seite und füllt die Fläche wie in der erzeugten PDF. Während des Ladens und bei einem Fehler erscheint ein kurzer Hinweis. PDF-Vorschau (Abschnitt 3.9) und erzeugte PDF verwenden dieselbe Erzeugung.
 
 **Schriften**
 
 Briefe, Atteste, Einverständniserklärungen und Rezepte verwenden die Schriftfamilie aus Abschnitt 3.12. Fehlt ein Schnitt, bleibt der Text im vorhandenen Schnitt derselben Familie. Ohne Auswahl gilt die bisherige Standardschrift.
 
-Speichern der Formatgröße, der Abstände, Upload und Entfernen schreiben ein AuditEvent.
+Die eigene Seite „Schriften“ (`/administration/briefpapier/schriften`) führt zurück zum Briefpapier und weist darauf hin, dass die Schrift für alle Dokumente gilt. Je Familie zeigt eine Zeile Name, Schriftprobe, Anzahl der Schnitte und die Kennzeichnung der aktiven Familie. Dort wird die aktive Familie gewählt und gespeichert. Aufgeklappt erscheinen die Schnitte mit ihrem Namen aus der Datei. Als verwendet gekennzeichnet sind nur die Schnitte, die die PDF-Erzeugung tatsächlich nutzt. Schnitte der aktiven Familie lassen sich weiterhin nicht entfernen. Der Upload liegt auf dieser Seite.
+
+Speichern der Formatgröße, der Abstände und Bausteine, Upload und Entfernen schreiben ein AuditEvent.
 
 ### 3.15 Speicherverhalten
 
-Eingabefelder, Auswahlfelder und das Wochentags-Raster der Kalenderzeiten einschließlich „geschlossen“ speichern mit einem „Speichern“ je Abschnitt. Das gilt auch für Formatgröße und Schriftfamilie unter Briefpapier und für den Titel eines gespeicherten Dokuments. Eigenständige Schalter wie Aktiv, Portal-Freigabe, Zeitplan, Versand-Debugmodus und die Schalter unter Administration → Rechnung speichern sofort.
+Eingabefelder, Auswahlfelder und das Wochentags-Raster der Kalenderzeiten einschließlich „geschlossen“ speichern mit einem „Speichern“ je Abschnitt. Das gilt auch für Formatgröße und Maße unter Briefpapier (gemeinsam), für die Schriftfamilie unter Schriften und für den Titel eines gespeicherten Dokuments. Eigenständige Schalter wie Aktiv, Portal-Freigabe, Zeitplan, Versand-Debugmodus und die Schalter unter Administration → Rechnung speichern sofort.
 
 Liegen auf einer Einstellungsseite der Administration, in einem Dokumenttitel oder in einem Formular zum Anlegen oder Ändern von Patienten, Sitzungen, Terminen und Therapieplänen oder zum Ausstellen einer Rechnung ungespeicherte Änderungen, fragt die Anwendung vor dem Verlassen der Seite, vor „Zurück“, vor dem Abbrechen und vor dem Wechsel des Tabs nach. Erst die Bestätigung verwirft die Änderungen. Vorbelegte Werte gelten nicht als Änderung.
 
@@ -643,6 +690,12 @@ Der Anamnese-Bogen bleibt unverändert: Im Portal wird jede Änderung sofort ges
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.35 – 30. Dezember 2026
+
+- PDF-Briefpapier erscheint in der Vorschau als Bild. Mehrseitige PDFs fragen vor dem Speichern nach und werden als einseitige PDFs abgelegt.
+- Brief, Attest, Einverständnis und Rezept haben einstellbare Bausteine für Adressfeld oder Patientenblock, Datum, Dokumentart und Seitenzahl.
+- Die Seite Briefpapier ist für alle Arten gleich und kompakter aufgebaut. Schriften liegen auf einer eigenen Seite.
 
 ### 0.34 – 30. Dezember 2026
 

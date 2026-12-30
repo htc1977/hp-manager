@@ -1,0 +1,146 @@
+import {
+  DOCUMENT_TEMPLATE_KINDS,
+  documentPageSizeMm,
+  documentTemplateKindLabel,
+  pageSizeMm,
+  type DocumentLetterheadKindView,
+  type DocumentTemplateKind,
+  type InvoiceLayout,
+  type LetterheadKind,
+  type LetterheadPageChoice,
+  sameDocumentFormat,
+} from '@hp/shared';
+
+export type Sheet = 'first' | 'follow';
+export type KindTab = DocumentTemplateKind | 'invoice';
+
+export const KIND_TABS: Array<{ key: KindTab; label: string }> = [
+  { key: 'invoice', label: 'Rechnung' },
+  ...DOCUMENT_TEMPLATE_KINDS,
+];
+
+export function parseKindTab(value: string | null): KindTab {
+  return KIND_TABS.find((entry) => entry.key === value)?.key ?? 'invoice';
+}
+
+export function kindTabLabel(kind: KindTab): string {
+  return kind === 'invoice' ? 'Rechnung' : documentTemplateKindLabel(kind);
+}
+
+export function formatMm(value: number | null): string {
+  if (value == null) return '';
+  return String(Math.round(value * 100) / 100).replace('.', ',');
+}
+
+/** Leere oder unlesbare Eingaben ergeben NaN. */
+export function parseMm(value: string): number {
+  const text = value.trim().replace(',', '.');
+  return /^-?(\d+\.?\d*|\.\d+)$/.test(text) ? Number(text) : Number.NaN;
+}
+
+export function toDraft<K extends string>(
+  source: Record<K, number>,
+  keys: readonly K[],
+): Record<K, string> {
+  return Object.fromEntries(keys.map((key) => [key, formatMm(source[key])])) as Record<K, string>;
+}
+
+export function fromDraft<K extends string>(
+  draft: Record<K, string>,
+  keys: readonly K[],
+): Record<K, number> {
+  return Object.fromEntries(keys.map((key) => [key, parseMm(draft[key])])) as Record<K, number>;
+}
+
+export function sameDraft<K extends string>(
+  left: Record<K, string>,
+  right: Record<K, string>,
+  keys: readonly K[],
+): boolean {
+  return keys.every(
+    (key) => left[key] === right[key] || parseMm(left[key]) === parseMm(right[key]),
+  );
+}
+
+export type StoredSheets = {
+  letterheadFirst: LetterheadKind | null;
+  letterheadFollow: LetterheadKind | null;
+};
+
+export function sheetStatus(stored: StoredSheets, sheet: Sheet): string {
+  if (sheet === 'first') return stored.letterheadFirst ? 'Hinterlegt' : 'Standard';
+  if (stored.letterheadFollow) return 'Hinterlegt';
+  return stored.letterheadFirst ? 'Wie erste Seite' : 'Standard';
+}
+
+export function uploadLabel(sheet: Sheet): string {
+  return sheet === 'first'
+    ? 'Briefpapier für die erste Seite hochladen'
+    : 'Briefpapier für Folgeseiten hochladen';
+}
+
+export function defaultPageChoice(sheet: Sheet): LetterheadPageChoice {
+  return sheet === 'first' ? 'both' : 'first';
+}
+
+export function ignoredPagesHint(pages: number): string | null {
+  if (pages <= 2) return null;
+  return pages === 3
+    ? 'Das PDF hat 3 Seiten. Alle weiteren Seiten (Seite 3) werden ignoriert.'
+    : `Das PDF hat ${pages} Seiten. Alle weiteren Seiten (Seite 3 bis ${pages}) werden ignoriert.`;
+}
+
+export function replaceHint(
+  stored: StoredSheets,
+  sheet: Sheet,
+  choice: LetterheadPageChoice,
+): string | null {
+  const first = stored.letterheadFirst !== null && (choice === 'both' || sheet === 'first');
+  const follow = stored.letterheadFollow !== null && (choice === 'both' || sheet === 'follow');
+  if (first && follow) {
+    return 'Die vorhandenen Briefpapiere der ersten Seite und der Folgeseiten werden ersetzt.';
+  }
+  if (first) return 'Das vorhandene Briefpapier der ersten Seite wird ersetzt.';
+  if (follow) return 'Das vorhandene Briefpapier der Folgeseiten wird ersetzt.';
+  return null;
+}
+
+export function copyAllDescription(kind: KindTab, stored: StoredSheets): string {
+  const targets = KIND_TABS.filter((entry) => entry.key !== kind).map((entry) => entry.label);
+  const list = `${targets.slice(0, -1).join(', ')} und ${targets[targets.length - 1]}`;
+  const state = (file: LetterheadKind | null) =>
+    file ? `die hinterlegte ${file.toUpperCase()}-Datei` : 'kein Briefpapier';
+  return (
+    `Kopiert wird nur das Briefpapier von ${kindTabLabel(kind)} auf ${list}. ` +
+    `Erste Seite: ${state(stored.letterheadFirst)}. Folgeseiten: ${state(stored.letterheadFollow)}. ` +
+    'Vorhandene Briefpapiere dieser Arten werden ersetzt oder entfernt. Format und Maße bleiben unverändert.'
+  );
+}
+
+export type MeasureSource = {
+  key: KindTab;
+  label: string;
+  source: { invoice: InvoiceLayout } | { document: DocumentLetterheadKindView };
+};
+
+export function measureSources(
+  kind: DocumentTemplateKind,
+  page: { widthMm: number; heightMm: number },
+  kinds: DocumentLetterheadKindView[],
+  invoice: InvoiceLayout,
+): MeasureSource[] {
+  const sources: MeasureSource[] = [];
+  if (sameDocumentFormat(page, pageSizeMm(invoice.pageSize))) {
+    sources.push({ key: 'invoice', label: 'Rechnung', source: { invoice } });
+  }
+  for (const entry of kinds) {
+    if (entry.kind !== kind && sameDocumentFormat(page, documentPageSizeMm(entry))) {
+      sources.push({
+        key: entry.kind,
+        label: kindTabLabel(entry.kind),
+        source: { document: entry },
+      });
+    }
+  }
+  return sources;
+}

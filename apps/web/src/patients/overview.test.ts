@@ -63,7 +63,7 @@ describe('Termine der Patientenakte', () => {
     );
 
   it('verlinkt den letzten Termin in die passende Auswahl', () => {
-    assert.equal(previousRange('2026-12-30T08:00:00Z', '2026-12-30'), 'upcoming');
+    assert.equal(previousRange('2026-12-30T08:00:00Z', '2026-12-30'), 'all');
     assert.equal(previousRange('2026-12-29T08:00:00Z', '2026-12-30'), 'past');
     assert.equal(previousRange(undefined, '2026-12-30'), 'past');
   });

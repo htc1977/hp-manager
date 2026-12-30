@@ -95,10 +95,10 @@ export function auditPage(
   return { page, total: visible.length, days };
 }
 
-/** Auswahl, in der der letzte Termin steht. Termine von heute zählen zu den kommenden. */
+/** Auswahl, in der der letzte Termin steht. Liegt er heute, zeigt „Alle“ ihn. */
 export function previousRange(
   startsAt: string | undefined,
   today = todayInBerlin(),
 ): AppointmentRange {
-  return startsAt && todayInBerlin(new Date(startsAt)) >= today ? 'upcoming' : 'past';
+  return startsAt && todayInBerlin(new Date(startsAt)) >= today ? 'all' : 'past';
 }

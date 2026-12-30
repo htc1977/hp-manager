@@ -435,7 +435,6 @@ function EventBlock({
       <strong>{item.title}</strong>
       <span>{item.patientName}</span>
       {item.status === 'externally_changed' ? <span>extern geändert</span> : null}
-      {item.status === 'cancelled' && box.height >= 66 && !box.hint ? <span>abgesagt</span> : null}
     </>
   );
   if (onOpen) {

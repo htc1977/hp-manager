@@ -131,11 +131,7 @@ export function PatientDetailPage() {
               <PatientPrescriptions patientId={patient.id} locked={patient.deletion !== null} />
             ) : null}
             {tab === 'dokumente' ? (
-              <PatientDocuments
-                patientId={patient.id}
-                patient={patient}
-                locked={patient.deletion !== null}
-              />
+              <PatientDocuments patientId={patient.id} locked={patient.deletion !== null} />
             ) : null}
             {tab === 'einwilligungen' ? (
               <div className="sections">

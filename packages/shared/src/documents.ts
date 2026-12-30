@@ -26,6 +26,21 @@ export const DOCUMENT_TEMPLATE_PLACEHOLDERS = [
   '{{text}}',
 ] as const;
 
+export type DocumentTemplatePlaceholder = (typeof DOCUMENT_TEMPLATE_PLACEHOLDERS)[number];
+
+export const DOCUMENT_TEMPLATE_PLACEHOLDER_LABELS: Record<DocumentTemplatePlaceholder, string> = {
+  '{{patient.name}}': 'Name des Patienten',
+  '{{patient.anrede}}': 'Anrede des Patienten',
+  '{{patient.adresse}}': 'Anschrift des Patienten',
+  '{{patient.geburtsdatum}}': 'Geburtsdatum des Patienten',
+  '{{patient.email}}': 'E-Mail des Patienten',
+  '{{patient.telefon}}': 'Telefon des Patienten',
+  '{{praxis.name}}': 'Name der Praxis',
+  '{{praxis.adresse}}': 'Anschrift der Praxis',
+  '{{datum}}': 'Heutiges Datum',
+  '{{text}}': 'Zusatztext',
+};
+
 const PLACEHOLDER_RENAMES: Array<[string, string]> = [
   ['patient.salutation', 'patient.anrede'],
   ['patient.address', 'patient.adresse'],
@@ -70,7 +85,10 @@ export interface DocumentTemplateRecord {
   id: number;
   kind: DocumentTemplateKind;
   name: string;
+  /** Immer Markdown. Reiner Text aus früheren Fassungen kommt maskiert. */
   body: string;
+  /** False, solange der gespeicherte Text reiner Text ist. */
+  bodyMarkdown: boolean;
   active: boolean;
 }
 
@@ -109,6 +127,12 @@ export interface DocumentFromTemplate {
   templateId: number;
   title: string;
   text: string;
+}
+
+/** Ersetzter Text vor dem Erzeugen. */
+export interface DocumentTextPreview {
+  body: string;
+  markdown: boolean;
 }
 
 export interface PrescriptionCreate {

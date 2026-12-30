@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { defaultDocumentLayout, mmToPt, type DocumentLayout } from '@hp/shared';
+import { defaultDocumentLayout, documentTypography, mmToPt, type DocumentLayout } from '@hp/shared';
 import { PDFDocument } from 'pdf-lib';
 import { unwrapUnderlay } from '../admin/letterhead-pdf.test-helper';
 import { pdfTexts, type PdfText } from '../markdown/pdf-texts.test-helper';
@@ -246,5 +246,125 @@ describe('Bausteine der Dokument-PDF', () => {
     assert.ok(has(rx, '15.12.2026'));
     assert.equal(has(rx, 'Lindenweg'), false);
     assert.equal(has(rx, 'Seite'), false);
+  });
+});
+
+describe('Formatierter Text in der Dokument-PDF', () => {
+  const a4 = { widthMm: 210, heightMm: 297 };
+  const render = async (body: string, change: Partial<DocumentPdfInput> = {}) =>
+    pdfTexts(await renderDocumentPdf({ ...sample, body, bodyMarkdown: true, ...change }));
+  const find = (all: PdfText[], text: string) => {
+    const found = all.find((entry) => entry.text.trim() === text);
+    assert.ok(found, text);
+    return found;
+  };
+
+  it('zeichnet Überschriften, Auszeichnung, Listen und Links als Text', async () => {
+    const all = await render(
+      '# Kopf\n\n**fett** *kursiv*\n[Link](https://example.org) \\*Stern\\*\n\n- Punkt\n\n3. Drei',
+    );
+    const heading = find(all, 'Kopf');
+    assert.equal(heading.font, 'Helvetica-Bold');
+    assert.ok(heading.size > 11 && heading.size <= 14);
+    assert.equal(find(all, 'fett').font, 'Helvetica-Bold');
+    assert.equal(find(all, 'kursiv').font, 'Helvetica-Oblique');
+    assert.ok(find(all, 'Link *Stern*').y < find(all, 'fett').y);
+    find(all, '•');
+    find(all, '3.');
+    assert.ok(find(all, 'Punkt').x > find(all, '•').x);
+    assert.equal(
+      all.some((entry) => entry.text.includes('example.org')),
+      false,
+    );
+  });
+
+  it('lässt reinen Text unverändert', async () => {
+    const all = await render('# **roh**', { bodyMarkdown: false });
+    assert.equal(find(all, '# **roh**').font, 'Helvetica');
+  });
+
+  const formats = [
+    { kind: 'letter' as const, page: a4 },
+    { kind: 'prescription' as const, page: { widthMm: 148, heightMm: 210 } },
+    { kind: 'prescription' as const, page: { widthMm: 105, heightMm: 148 } },
+    { kind: 'prescription' as const, page: { widthMm: 60, heightMm: 60 } },
+  ];
+
+  for (const { kind, page } of formats) {
+    it(`gibt langen Text auf ${page.widthMm} × ${page.heightMm} mm vollständig im Inhaltsbereich aus`, async () => {
+      const spacing = { ...defaultDocumentLayout(kind, page), pageNumberMode: 'always' as const };
+      const count = page.widthMm < 100 ? 150 : 1500;
+      const words = Array.from({ length: count }, (_, index) => `w${index}x`);
+      const body = [
+        `# ${'Überschrift '.repeat(6)}`,
+        words.slice(0, count / 2).join(' '),
+        words
+          .slice(count / 2)
+          .map((word, index) => (index % 10 === 0 ? `\n- **${word}**` : word))
+          .join(' ')
+          .trim(),
+        'W'.repeat(200),
+      ].join('\n\n');
+      const all = await render(body, { kind, pageSize: page, spacing });
+      const pages = Math.max(...all.map((entry) => entry.page)) + 1;
+      assert.ok(pages > 2);
+      const content = all.filter((entry) => /w\d+x|Überschrift|^W+$|^•$/.test(entry.text));
+      const joined = content.map((entry) => entry.text).join(' ');
+      assert.deepEqual(joined.match(/w\d+x/g), words);
+      assert.equal(
+        content.filter((e) => /^W+$/.test(e.text)).reduce((sum, e) => sum + e.text.length, 0),
+        200,
+      );
+      const height = mmToPt(page.heightMm);
+      for (const entry of content) {
+        const first = entry.page === 0;
+        const top = height - entry.y - entry.size * 0.718;
+        const limit = height - mmToPt(first ? spacing.bottomGapFirstMm : spacing.bottomGapFollowMm);
+        const start = mmToPt(first ? spacing.contentTopFirstMm : spacing.contentTopFollowMm);
+        assert.ok(top >= start - 0.5 && top + entry.size <= limit + 0.5, `${top} ${entry.text}`);
+        assert.ok(entry.x >= mmToPt(spacing.marginLeftMm) - 0.5);
+        assert.ok(entry.x < mmToPt(page.widthMm - spacing.marginRightMm));
+        assert.ok(entry.size <= documentTypography(page).titlePt + 0.01);
+      }
+      assert.equal(find(all, `Seite ${pages} von ${pages}`).page, pages - 1);
+    });
+  }
+
+  it('beachtet eigene Abstände, Briefpapier der Folgeseiten und die Vorschau', async () => {
+    const body = Array.from({ length: 80 }, (_, index) => `- Zeile ${index}`).join('\n');
+    const spacing = {
+      ...defaultDocumentLayout('letter', a4),
+      contentTopFollowMm: 60,
+      bottomGapFollowMm: 50,
+      marginLeftMm: 30,
+    };
+    const paper = (color: string) => ({
+      kind: 'svg' as const,
+      svg: `<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm"><rect width="210mm" height="20mm" fill="${color}"/></svg>`,
+    });
+    const underlaid = pdfTexts(
+      await unwrapUnderlay(
+        await renderDocumentPdf({
+          ...sample,
+          body,
+          bodyMarkdown: true,
+          spacing,
+          letterheadFirst: paper('#c41e3a'),
+          letterheadFollow: paper('#1e3ac4'),
+        }),
+      ),
+    );
+    const follow = underlaid.filter((entry) => entry.page === 1 && entry.text === '•');
+    assert.ok(follow.length > 0);
+    const top = (entry: PdfText) => mmToPt(297) - entry.y - entry.size * 0.718;
+    assert.ok(Math.abs(top(follow[0] as PdfText) - mmToPt(60)) < 0.5);
+    assert.ok(Math.abs((follow[0] as PdfText).x - mmToPt(30)) < 0.5);
+    assert.ok(follow.every((entry) => top(entry) < mmToPt(247)));
+
+    const preview = await render(body, { spacing, preview: true });
+    assert.deepEqual(
+      preview.filter((entry) => entry.text !== 'VORSCHAU'),
+      await render(body, { spacing }),
+    );
   });
 });

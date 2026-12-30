@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { EditorFormat } from '@hp/shared';
 import {
   addComposerChild$,
@@ -7,6 +7,10 @@ import {
   CreateLink,
   ListsToggle,
   MDXEditor,
+  Select,
+  lexical,
+  rootEditor$,
+  useCellValue,
   UndoRedo,
   headingsPlugin,
   linkDialogPlugin,
@@ -24,7 +28,12 @@ import { changeContent, contentToSave, openContent } from './editor-content';
 import { editorSupports } from './editor-markdown';
 import { HEADING_LEVELS, editorPlugin, isAllowedLink } from './editor-plugin';
 import { germanTranslation } from './editor-translation';
-import { MarkdownFallback, TooLong, type EditorFieldProps } from './MarkdownFallback';
+import {
+  MarkdownFallback,
+  TooLong,
+  type EditorFieldProps,
+  type InsertItem,
+} from './MarkdownFallback';
 
 const TO_MARKDOWN: ToMarkdownOptions = {
   bullet: '-',
@@ -34,6 +43,45 @@ const TO_MARKDOWN: ToMarkdownOptions = {
   // Reines Markdown: ohne die Erweiterungen von MDXEditor bleiben „=“ und „~“ unmaskiert.
   extensions: [],
 };
+
+const NO_INSERTS: readonly InsertItem[] = [];
+const InsertContext = createContext<readonly InsertItem[]>(NO_INSERTS);
+
+/** Fügt einen festen Text an der Schreibmarke ein, ohne Schreibmarke am Ende. */
+function InsertMenu() {
+  const items = useContext(InsertContext);
+  const editor = useCellValue(rootEditor$);
+  if (items.length === 0) return null;
+  return (
+    <Select
+      value=""
+      placeholder="Platzhalter"
+      triggerTitle="Platzhalter einfügen"
+      disabled={!editor}
+      items={items.map((item) => ({
+        value: item.value,
+        label: (
+          <span className="editor-insert-item">
+            <span>{item.label}</span> <code>{item.value}</code>
+          </span>
+        ),
+      }))}
+      onChange={(value) => {
+        if (!editor || !value) return;
+        editor.update(
+          () => {
+            let selection = lexical.$getSelection();
+            if (!lexical.$isRangeSelection(selection)) {
+              selection = lexical.$getRoot().selectEnd();
+            }
+            selection.insertText(value);
+          },
+          { onUpdate: () => editor.focus() },
+        );
+      }}
+    />
+  );
+}
 
 function buildPlugins(
   formats: readonly EditorFormat[],
@@ -58,6 +106,7 @@ function buildPlugins(
           {toggles.length > 0 ? <BoldItalicUnderlineToggles options={toggles} /> : null}
           {has('listen') ? <ListsToggle options={['bullet', 'number']} /> : null}
           {has('links') ? <CreateLink /> : null}
+          <InsertMenu />
         </>
       ),
     }),
@@ -79,6 +128,7 @@ export default function RichMarkdownEditor({
   label,
   compact = false,
   acceptedProposal,
+  inserts,
   onChange,
 }: EditorFieldProps & {
   initial: string;
@@ -115,6 +165,7 @@ export default function RichMarkdownEditor({
         label={label}
         compact={compact}
         acceptedProposal={acceptedProposal}
+        inserts={inserts}
         hint="Dieser Inhalt enthält Formatierung, die der Editor nicht darstellen kann. Er lässt sich hier als Markdown bearbeiten."
       />
     );
@@ -127,23 +178,25 @@ export default function RichMarkdownEditor({
         // Der Link-Dialog liegt außerhalb des Formulars, sein Absenden erreicht es über React trotzdem.
         onSubmit={(event) => event.stopPropagation()}
       >
-        <MDXEditor
-          ref={editor}
-          markdown={initial}
-          plugins={plugins}
-          className="hp-editor"
-          contentEditableClassName="markdown editor-content"
-          toMarkdownOptions={TO_MARKDOWN}
-          translation={translation}
-          suppressHtmlProcessing
-          onError={() => setFailed(true)}
-          onChange={(markdown, initialNormalize) => {
-            state.current = changeContent(state.current, markdown, initialNormalize);
-            const next = contentToSave(state.current);
-            setContent(next);
-            onChange?.(next);
-          }}
-        />
+        <InsertContext.Provider value={inserts ?? NO_INSERTS}>
+          <MDXEditor
+            ref={editor}
+            markdown={initial}
+            plugins={plugins}
+            className="hp-editor"
+            contentEditableClassName="markdown editor-content"
+            toMarkdownOptions={TO_MARKDOWN}
+            translation={translation}
+            suppressHtmlProcessing
+            onError={() => setFailed(true)}
+            onChange={(markdown, initialNormalize) => {
+              state.current = changeContent(state.current, markdown, initialNormalize);
+              const next = contentToSave(state.current);
+              setContent(next);
+              onChange?.(next);
+            }}
+          />
+        </InsertContext.Provider>
         {/* Eine Textarea statt eines versteckten Inputs, damit Zeilenumbrüche erhalten bleiben. */}
         <textarea name="content" value={content} readOnly hidden />
       </div>

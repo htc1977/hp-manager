@@ -3,7 +3,7 @@ import type { EditorArea, EditorConfig, EditorFormat } from '@hp/shared';
 import { api } from '../api';
 import { FieldLabel, FieldProxy } from '../components/validated-form';
 import { MISSING_MESSAGE } from '../components/validation';
-import { MarkdownFallback } from './MarkdownFallback';
+import { MarkdownFallback, type InsertItem } from './MarkdownFallback';
 
 const loadEditor = () => import('./RichMarkdownEditor');
 const RichMarkdownEditor = lazy(loadEditor);
@@ -32,6 +32,7 @@ export function MarkdownEditor({
   compact = false,
   acceptedProposal,
   content,
+  inserts,
   onChange,
 }: {
   area: EditorArea;
@@ -46,9 +47,11 @@ export function MarkdownEditor({
   acceptedProposal?: string;
   /** Aktueller Inhalt eines Pflichtfelds. Ohne Angabe gilt das Feld nicht als Pflicht. */
   content?: string;
+  /** Einträge für das Menü „Platzhalter“. Mit Angabe wird zu langer Text nie abgeschnitten. */
+  inserts?: readonly InsertItem[];
   onChange?: (content: string) => void;
 }) {
-  const field = { maxLength, compact, acceptedProposal, label: accessibleLabel, onChange };
+  const field = { maxLength, compact, acceptedProposal, label: accessibleLabel, inserts, onChange };
   const [formats, setFormats] = useState<EditorFormat[] | null>(null);
   const [failed, setFailed] = useState(false);
 

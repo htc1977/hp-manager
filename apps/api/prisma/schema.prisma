@@ -295,6 +295,8 @@ model PatientDocument {
   template     DocumentTemplate? @relation(fields: [templateId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   templateName String?           @map("template_name") @db.VarChar(200)
   renderedBody String?           @map("rendered_body") @db.MediumText
+  /// False: reiner Text aus einer früheren Fassung.
+  renderedBodyMarkdown Boolean @default(false) @map("rendered_body_markdown")
   createdAt    DateTime          @map("created_at")
   updatedAt    DateTime          @map("updated_at")
 
@@ -309,6 +311,8 @@ model DocumentTemplate {
   kind      String            @db.VarChar(32)
   name      String            @db.VarChar(200)
   body      String            @db.MediumText
+  /// False: reiner Text aus einer früheren Fassung.
+  bodyMarkdown Boolean      @default(false) @map("body_markdown")
   active    Boolean           @default(true)
   createdAt DateTime          @map("created_at")
   updatedAt DateTime          @map("updated_at")

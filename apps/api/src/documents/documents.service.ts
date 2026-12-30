@@ -14,6 +14,7 @@ import {
   todayInBerlin,
   type AppConfig,
   type DocumentTemplateKind,
+  type DocumentTextPreview,
   type PatientDocumentItem,
   type PatientDocumentListItem,
 } from '@hp/shared';
@@ -35,7 +36,8 @@ import {
   inlinePdfName,
   pathInside,
 } from './document-rules';
-import { extraTextError, fillTemplate, generatedFileName } from './document-template-rules';
+import { fillDocument, hasVisibleText } from './document-markdown';
+import { extraTextError, generatedFileName } from './document-template-rules';
 import { previewFile } from './pdf-preview';
 import type { DocumentFromTemplateDto, PrescriptionCreateDto } from './dto/document-template.dto';
 
@@ -219,6 +221,14 @@ export class DocumentsService {
     );
   }
 
+  async textPreview(
+    patientId: number,
+    input: DocumentFromTemplateDto,
+  ): Promise<DocumentTextPreview> {
+    const prepared = await this.prepareFromTemplate(patientId, input);
+    return { body: prepared.renderedBody, markdown: prepared.renderedBodyMarkdown };
+  }
+
   private async prepareFromTemplate(
     patientId: number,
     input: DocumentFromTemplateDto,
@@ -231,7 +241,7 @@ export class DocumentsService {
     const titleError = documentTitleError(title);
     if (titleError) throw new UnprocessableEntityException(titleError);
     const today = todayInBerlin();
-    const rendered = fillTemplate(prepared.template.body, {
+    const rendered = fillDocument(prepared.template, {
       patient: prepared.patient,
       practice: prepared.practice,
       today,
@@ -243,7 +253,8 @@ export class DocumentsService {
       kind: prepared.kind,
       templateId: prepared.template.id,
       templateName: prepared.template.name,
-      renderedBody: rendered,
+      renderedBody: rendered.body,
+      renderedBodyMarkdown: rendered.markdown,
       today,
       patient: prepared.patient,
       practice: prepared.practice,
@@ -276,23 +287,28 @@ export class DocumentsService {
     const text = input.text ?? '';
     const templateId = input.templateId ?? null;
     if (templateId === null) {
-      const textError = extraTextError(text, true);
+      const textError =
+        extraTextError(text, true) ?? (hasVisibleText(text) ? null : 'Der Text fehlt.');
       if (textError) throw new UnprocessableEntityException(textError);
       const prepared = await withDatabase(() => this.prepareParties(patientId));
       const today = todayInBerlin();
-      const rendered = fillTemplate(text, {
-        patient: prepared.patient,
-        practice: prepared.practice,
-        today,
-        text: '',
-      });
+      const rendered = fillDocument(
+        { body: text, bodyMarkdown: true },
+        {
+          patient: prepared.patient,
+          practice: prepared.practice,
+          today,
+          text: '',
+        },
+      );
       return {
         patientId,
         title: input.title.trim(),
         kind: 'prescription',
         templateId: null,
         templateName: null,
-        renderedBody: rendered,
+        renderedBody: rendered.body,
+        renderedBodyMarkdown: rendered.markdown,
         today,
         patient: prepared.patient,
         practice: prepared.practice,
@@ -305,7 +321,7 @@ export class DocumentsService {
       throw new UnprocessableEntityException('Die Vorlage ist kein Rezept.');
     }
     const today = todayInBerlin();
-    const rendered = fillTemplate(prepared.template.body, {
+    const rendered = fillDocument(prepared.template, {
       patient: prepared.patient,
       practice: prepared.practice,
       today,
@@ -317,7 +333,8 @@ export class DocumentsService {
       kind: 'prescription',
       templateId: prepared.template.id,
       templateName: prepared.template.name,
-      renderedBody: rendered,
+      renderedBody: rendered.body,
+      renderedBodyMarkdown: rendered.markdown,
       today,
       patient: prepared.patient,
       practice: prepared.practice,
@@ -398,6 +415,7 @@ export class DocumentsService {
         title: input.title,
         date: dotted(input.today),
         body: input.renderedBody,
+        bodyMarkdown: input.renderedBodyMarkdown,
         pageSize: documentPageSizeMm(layout),
         letterheadFirst: paper.first,
         letterheadFollow: paper.follow,
@@ -430,6 +448,7 @@ export class DocumentsService {
               templateId: input.templateId,
               templateName: input.templateName,
               renderedBody: input.renderedBody,
+              renderedBodyMarkdown: input.renderedBodyMarkdown,
               createdAt: now,
               updatedAt: now,
             },
@@ -500,6 +519,7 @@ type GeneratedDocument = {
   templateId: number | null;
   templateName: string | null;
   renderedBody: string;
+  renderedBodyMarkdown: boolean;
   today: string;
   patient: PreparedParties['patient'];
   practice: PreparedParties['practice'];
@@ -528,7 +548,7 @@ type PreparedParties = {
 };
 
 type PreparedDocument = PreparedParties & {
-  template: { id: number; name: string; body: string };
+  template: { id: number; name: string; body: string; bodyMarkdown: boolean };
   kind: DocumentTemplateKind;
 };
 

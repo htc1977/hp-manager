@@ -2,6 +2,14 @@
 
 Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist 1.0.0.
 
+## 0.15.0 – 30. Dezember 2026
+
+- Vorlagentexte, Zusatztexte und Rezepttexte lassen sich im Editor formatieren. Die erlaubten Formate stehen in der Konfiguration unter `editor.vorlagen`. (#130)
+- Platzhalter lassen sich über ein Menü in der Werkzeugleiste einfügen. Eingesetzte Werte erzeugen keine Formatierung. (#130)
+- Textvorschau, PDF-Vorschau und PDF zeigen die Formatierung. Lange Texte laufen vollständig über mehrere Seiten. (#130)
+- Bestehende Vorlagen behalten ihr Aussehen, bis ihr Text geändert wird. Bereits erzeugte PDFs bleiben unverändert. (#130)
+- Vor dem Verlassen ungespeicherter Eingaben in diesen Formularen fragt die Anwendung nach. (#130)
+
 ## 0.14.0 – 30. Dezember 2026
 
 - Felder im Anamnese-Editor lassen sich einklappen. Verschieben und Entfernen sind klarer beschriftet, „Speichern“ bleibt am unteren Rand erreichbar. Nach dem Speichern zeigt der Editor den gespeicherten Stand. (#162)

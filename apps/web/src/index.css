@@ -4446,3 +4446,12 @@ dialog.modal.mail-preview {
     display: none;
   }
 }
+
+.editor-insert {
+  align-self: flex-start;
+  max-width: 100%;
+}
+
+.markdown.filled {
+  overflow-wrap: anywhere;
+}

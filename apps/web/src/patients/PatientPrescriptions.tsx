@@ -1,8 +1,17 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { canAdminister, type DocumentTemplateOption, type PatientDocumentItem } from '@hp/shared';
+import {
+  DOCUMENT_TEMPLATE_BODY_MAX,
+  canAdminister,
+  type DocumentTemplateOption,
+  type PatientDocumentItem,
+} from '@hp/shared';
 import { Link } from 'react-router';
 import { useAuth } from '../auth/auth-context';
+import { toast } from 'sonner';
 import { ApiError, api } from '../api';
+import { useFormGuard } from '../components/unsaved-changes';
+import { MarkdownEditor } from '../editor/MarkdownEditor';
+import { NO_INSERTS, PRESCRIPTION_INSERTS } from '../templates/placeholders';
 import { EmptyState } from '../components/empty-state';
 import { PdfPreview } from '../documents/PdfPreview';
 import { DocumentRows } from './DocumentRows';
@@ -25,6 +34,13 @@ export function PatientPrescriptions({
   const [text, setText] = useState('');
   const [pending, setPending] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [editorKey, setEditorKey] = useState(0);
+  const guard = useFormGuard({ templateId, title, text }, (saved) => {
+    setTemplateId(saved.templateId);
+    setTitle(saved.title);
+    setText(saved.text);
+    setEditorKey((key) => key + 1);
+  });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -71,6 +87,9 @@ export function PatientPrescriptions({
       });
       setTitle('');
       setText('');
+      setEditorKey((key) => key + 1);
+      guard.markSaved({ templateId, title: '', text: '' });
+      toast.success('Rezept erstellt.');
       setReloadKey((current) => current + 1);
     } catch (caught: unknown) {
       setError(caught instanceof ApiError ? caught.message : 'Das Rezept wurde nicht erzeugt.');
@@ -151,14 +170,16 @@ export function PatientPrescriptions({
                   maxLength={200}
                 />
               </label>
-              <label className="span-2">
-                <FieldLabel>Text</FieldLabel>
-                <textarea
-                  value={text}
-                  onChange={(event) => setText(event.target.value)}
-                  required={!templateId}
-                />
-              </label>
+              <MarkdownEditor
+                key={editorKey}
+                area="vorlagen"
+                className="span-2"
+                label="Text"
+                content={templateId ? undefined : text}
+                maxLength={DOCUMENT_TEMPLATE_BODY_MAX}
+                inserts={templateId ? NO_INSERTS : PRESCRIPTION_INSERTS}
+                onChange={setText}
+              />
               <p className="field-help span-2">
                 {templateId
                   ? 'Der Text ersetzt {{text}} oder wird an die Vorlage angehängt.'

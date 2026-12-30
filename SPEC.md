@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.40 (Stand: 30. Dezember 2026)
+SPEC Version: 0.41 (Stand: 30. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -209,7 +209,7 @@ Anlegen und Ändern schreiben ein AuditEvent mit Akteur, Zeitpunkt und dem Stand
 
 Der Inhalt von Sitzungsnotizen und Therapieplänen wird in einem gemeinsamen Editor bearbeitet. Die Formatierung ist beim Schreiben sichtbar und wird über eine Werkzeugleiste gesetzt. Der Editor ist deutschsprachig, übernimmt die Farben aus dem Erscheinungsbild und wird erst geladen, wenn ein Formular ihn zeigt. Gespeichert wird weiterhin Markdown. Terminnotizen bleiben reiner Text.
 
-- Erlaubte Formate stehen in `/config/config.yaml`, getrennt unter `editor.sitzungen` und `editor.therapieplaene`. Wählbar sind `ueberschriften`, `listen` (Aufzählung und nummerierte Liste), `fett`, `kursiv` und `links`. Fehlt der Abschnitt oder der Eintrag eines dieser Bereiche, gelten alle fünf. Für Rechnungspositionen gilt `editor.rechnungen` (Abschnitt 3.4). Eine leere Liste erlaubt keine Formatierung. Ein unbekannter Wert verhindert den Start.
+- Erlaubte Formate stehen in `/config/config.yaml`, getrennt unter `editor.sitzungen` und `editor.therapieplaene`. Wählbar sind `ueberschriften`, `listen` (Aufzählung und nummerierte Liste), `fett`, `kursiv` und `links`. Fehlt der Abschnitt oder der Eintrag eines dieser Bereiche, gelten alle fünf. Für Rechnungspositionen gilt `editor.rechnungen` (Abschnitt 3.4), für Vorlagen, Zusatztext und Rezepttext `editor.vorlagen` (Abschnitt 3.9). Eine leere Liste erlaubt keine Formatierung. Ein unbekannter Wert verhindert den Start.
 - Die Oberfläche erhält die Formate nur nach Anmeldung als Mitarbeiter.
 - Nur die erlaubten Formate stehen in der Werkzeugleiste und über Kürzel zur Verfügung. Bilder, Tabellen, Code und HTML bietet der Editor nicht an.
 - Wird ein Inhalt ohne Änderung gespeichert, bleibt der gespeicherte Text Zeichen für Zeichen gleich. Vorhandene Überschriften, Listen, fette und kursive Stellen und Links bleiben auch dann erhalten, wenn das Format inzwischen abgeschaltet ist.
@@ -505,13 +505,25 @@ Aktiv oder inaktiv. Eine neue Vorlage ist aktiv. Der Schieberegler speichert sof
 
 Nur die Rolle Administrator pflegt die Vorlagen, unter Administration. Anlegen, Ändern und der Aktiv-Schalter schreiben ein AuditEvent mit Akteur, Zeitpunkt und dem Stand davor und danach. Eine unveränderte Speicherung schreibt keins.
 
+**Editor für Vorlagen, Zusatztext und Rezepttext**
+
+Der Text aller vier Vorlagenarten, der Zusatztext beim Erzeugen und der Rezepttext mit und ohne Vorlage werden im selben Editor bearbeitet wie Sitzungsnotizen (Abschnitt 3.2) und als Markdown gespeichert. Einfache Zeilenumbrüche innerhalb eines Absatzes bleiben erhalten. Die Grenze von 20 000 Zeichen schließt die Markdown-Syntax ein. Längere Eingaben werden nicht abgeschnitten, sondern mit einer Meldung abgelehnt. Eingaben im Editor gelten als ungespeicherte Änderungen. E-Mail-Vorlagen, Terminnotizen und hochgeladene Dateien bleiben unberührt.
+
+- Die erlaubten Formate stehen in `/config/config.yaml` unter `editor.vorlagen`. Fehlt der Eintrag, gelten alle fünf Formate.
+- Platzhalter bleiben im Editor unverändert. Das Menü „Platzhalter“ in der Werkzeugleiste fügt einen Platzhalter an der Schreibmarke ein. Es steht im Vorlagenformular und im Rezepttext ohne Vorlage zur Verfügung, dort ohne `{{text}}`. Im Zusatztext werden Platzhalter wie bisher nicht ersetzt; dort gibt es kein Menü.
+- Eingesetzte Werte für Patient, Praxis und Datum sind reiner Text und erzeugen keine Formatierung. Sie übernehmen die Formatierung, in der der Platzhalter steht. Der Zusatztext behält seine eigene Formatierung.
+- Besteht der Zusatztext aus einem einzelnen Absatz, fließt er an der Stelle von `{{text}}` ein. Mehrere Absätze, Überschriften und Listen stehen als eigene Blöcke zwischen dem Text davor und danach. In Überschriften, Links und innerhalb fetter oder kursiver Stellen fließt der Zusatztext als Text mit seiner Auszeichnung ein.
+- Textvorschau, PDF-Vorschau und PDF zeigen Überschriften, Listen, fett und kursiv. Links erscheinen als Text. Zitate, Code und HTML erscheinen als Text. Der Text bleibt vollständig, läuft über beliebig viele Seiten und hält die Abstände aus Abschnitt 3.14 ein. Überschriften sind nicht größer als der Titel.
+- Je Vorlage wird gespeichert, ob der Text Markdown ist. Vorlagen aus der Zeit vor dieser Fassung bleiben reiner Text. Der Editor zeigt sie mit maskierten Zeichen, sodass Zeilenumbrüche und Zeichen wie „*“ oder „#“ erhalten bleiben. Bleibt der Text beim Speichern unverändert, bleibt die Vorlage reiner Text, auch wenn die maskierte Fassung länger als 20 000 Zeichen ist. Erst eine Änderung des Textes macht sie zu Markdown.
+- Ein Dokument aus einer solchen Vorlage entsteht ohne Zusatztext wie bisher. Mit Zusatztext wird der Vorlagentext maskiert übernommen. Je Dokument wird gespeichert, ob der ersetzte Text Markdown ist. Bereits erzeugte Dokumente und ihre PDF bleiben unverändert.
+
 **Dokument aus einer Vorlage**
 
 Jeder angemeldete Mitarbeiter erzeugt aus einer aktiven Vorlage ein Dokument für einen Patienten. Eine inaktive Vorlage wird abgelehnt, auch über die Schnittstelle.
 
 Der Titel hat 1 bis 200 Zeichen. Fehlt er, gilt der Name der Vorlage. Der Zusatztext ist optional und hat höchstens 20 000 Zeichen. Er ersetzt `{{text}}`. Enthält die Vorlage diesen Platzhalter nicht und ist der Zusatztext nicht leer, hängt die Anwendung ihn als eigenen Absatz an.
 
-Die Textvorschau vor dem Erzeugen zeigt den Text mit den Daten des Patienten und dem Zusatztext. Fehlen Briefpapier der Art und gepflegte Praxisdaten, weist die Oberfläche darauf hin. Der Startwert „Praxis“ gilt dabei als nicht gepflegt. Beim Erzeugen liest die Anwendung den aktuellen Text der Vorlage, ersetzt die Platzhalter und speichert den ersetzten Text, den Namen der Vorlage, die Art und eine PDF. Die PDF trägt das Briefpapier der Art aus Abschnitt 3.14, sonst den Briefbogen aus den Praxisdaten, im gespeicherten Format der Art, die dort eingeschalteten Bausteine (Adressfeld oder Patientenblock, Datum, Art, Seitenzahl), den Titel und den ersetzten Text. Der Text verwendet dieselbe Schriftfamilie wie die Rechnung. Sie liegt als Dokument am Patienten. Die Freigabe ist zunächst aus.
+Die Textvorschau vor dem Erzeugen zeigt den Text mit den Daten des Patienten, dem Zusatztext und der Formatierung. Fehlen Briefpapier der Art und gepflegte Praxisdaten, weist die Oberfläche darauf hin. Der Startwert „Praxis“ gilt dabei als nicht gepflegt. Beim Erzeugen liest die Anwendung den aktuellen Text der Vorlage, ersetzt die Platzhalter und speichert den ersetzten Text, den Namen der Vorlage, die Art und eine PDF. Die PDF trägt das Briefpapier der Art aus Abschnitt 3.14, sonst den Briefbogen aus den Praxisdaten, im gespeicherten Format der Art, die dort eingeschalteten Bausteine (Adressfeld oder Patientenblock, Datum, Art, Seitenzahl), den Titel und den ersetzten Text. Der Text verwendet dieselbe Schriftfamilie wie die Rechnung. Sie liegt als Dokument am Patienten. Die Freigabe ist zunächst aus.
 
 Eine spätere Änderung der Vorlage ändert bestehende Dokumente nicht. PDF und gespeicherter Text bleiben. Ein neu erzeugtes Dokument verwendet den neuen Text.
 
@@ -523,7 +535,7 @@ Ein Rezept ist ein Dokument der Art Rezept. Es entsteht aus einer aktiven Rezept
 
 **PDF-Vorschau**
 
-„Vorschau“ neben „Dokument erzeugen“ und „Rezept erstellen“ öffnet die PDF in einem Dialog. Sie gilt für Dokumente aus einer Vorlage und für Rezepte mit und ohne Vorlage. Eingaben, Prüfungen, Platzhalter, Briefpapier, Format, Abstände, Bausteine und Schrift sind dieselben wie beim Erzeugen. Jede Seite trägt den Schriftzug „VORSCHAU“. Fehlt eine Pflichtangabe oder schlägt eine Prüfung fehl, erscheint eine deutsche Meldung im Formular und der Dialog bleibt zu. Die Vorschau speichert weder Dokument noch Datei noch AuditEvent. Schließen führt zum unverändert ausgefüllten Formular zurück. Wie das Erzeugen steht sie jedem angemeldeten Mitarbeiter offen.
+„Vorschau“ neben „Dokument erzeugen“ und „Rezept erstellen“ öffnet die PDF in einem Dialog. Sie gilt für Dokumente aus einer Vorlage und für Rezepte mit und ohne Vorlage. Eingaben, Prüfungen, Platzhalter, Formatierung, Briefpapier, Format, Abstände, Bausteine und Schrift sind dieselben wie beim Erzeugen. Jede Seite trägt den Schriftzug „VORSCHAU“. Fehlt eine Pflichtangabe oder schlägt eine Prüfung fehl, erscheint eine deutsche Meldung im Formular und der Dialog bleibt zu. Die Vorschau speichert weder Dokument noch Datei noch AuditEvent. Schließen führt zum unverändert ausgefüllten Formular zurück. Wie das Erzeugen steht sie jedem angemeldeten Mitarbeiter offen.
 
 **E-Mail-Vorlagen**
 
@@ -725,9 +737,9 @@ Speichern der Formatgröße, der Abstände und Bausteine, Upload und Entfernen s
 
 Eingabefelder, Auswahlfelder und das Wochentags-Raster der Kalenderzeiten einschließlich „geschlossen“ speichern mit einem „Speichern“ je Abschnitt. Das gilt auch für Formatgröße und Maße unter Briefpapier (gemeinsam), für die Schriftfamilie unter Schriften und für den Titel eines gespeicherten Dokuments. Eigenständige Schalter wie Aktiv, Portal-Freigabe, Zeitplan, Versand-Debugmodus und die Schalter unter Administration → Rechnungseinstellungen speichern sofort.
 
-Liegen auf einer Einstellungsseite der Administration, in einer E-Mail-Vorlage, in einem Dokumenttitel oder in einem Formular zum Anlegen oder Ändern von Patienten, Sitzungen, Terminen und Therapieplänen oder zum Ausstellen einer Rechnung ungespeicherte Änderungen, fragt die Anwendung vor dem Verlassen der Seite, vor „Zurück“, vor dem Abbrechen und vor dem Wechsel des Tabs nach. Erst die Bestätigung verwirft die Änderungen. Vorbelegte Werte gelten nicht als Änderung.
+Liegen auf einer Einstellungsseite der Administration, in einer E-Mail-Vorlage, in einer Dokumentvorlage, beim Erzeugen eines Dokuments oder Rezepts, in einem Dokumenttitel oder in einem Formular zum Anlegen oder Ändern von Patienten, Sitzungen, Terminen und Therapieplänen oder zum Ausstellen einer Rechnung ungespeicherte Änderungen, fragt die Anwendung vor dem Verlassen der Seite, vor „Zurück“, vor dem Abbrechen und vor dem Wechsel des Tabs nach. Erst die Bestätigung verwirft die Änderungen. Vorbelegte Werte gelten nicht als Änderung.
 
-Nach erfolgreichem Speichern oder Anlegen in diesen Formularen und nach dem Ausstellen einer Rechnung erscheint ohne Rückfrage eine kurze Bestätigung.
+Nach erfolgreichem Speichern oder Anlegen in diesen Formularen, nach dem Erzeugen eines Dokuments oder Rezepts und nach dem Ausstellen einer Rechnung erscheint ohne Rückfrage eine kurze Bestätigung.
 
 Der Anamnese-Bogen bleibt unverändert: Im Portal wird jede Änderung sofort gespeichert, das Formular in der Praxis verhält sich wie in Abschnitt 3.2.
 
@@ -776,6 +788,11 @@ Leere Listen zeigen anstelle eines leeren Tabellenkopfs einen einheitlichen Leer
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.41 – 30. Dezember 2026
+
+- Vorlagentext, Zusatztext und Rezepttext werden im Editor formatiert. Die Formate stehen unter `editor.vorlagen`. Platzhalter lassen sich über ein Menü einfügen.
+- Eingesetzte Werte erzeugen keine Formatierung. Vorschau und PDF zeigen die Formatierung. Bestehende Vorlagen bleiben bis zur ersten Änderung ihres Textes reiner Text.
 
 ### 0.40 – 30. Dezember 2026
 

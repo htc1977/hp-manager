@@ -21,6 +21,7 @@ import {
 } from '@hp/shared';
 import PDFDocument from 'pdfkit';
 import type { LetterheadFile } from '../admin/letterhead-store';
+import { drawMarkdown, layoutMarkdown } from '../markdown/markdown-pdf';
 import { registerPdfFonts, type PdfFontFiles, type PdfFonts } from './pdf-fonts';
 import { markPreviewPages } from './pdf-preview';
 import { underlayLetterhead } from './pdf-underlay';
@@ -40,6 +41,8 @@ export type DocumentPdfInput = {
   /** TT.MM.JJJJ */
   date: string;
   body: string;
+  /** Ob `body` Markdown ist. Ohne Angabe bleibt er reiner Text. */
+  bodyMarkdown?: boolean;
   pageSize?: { widthMm: number; heightMm: number };
   letterheadFirst?: LetterheadFile | null;
   letterheadFollow?: LetterheadFile | null;
@@ -112,7 +115,8 @@ function draw(
     .fontSize(type.titlePt)
     .text(input.title, left, mmToPt(layout.contentTopFirstMm), { width });
   doc.moveDown(0.7);
-  drawBody(doc, input.body, left, width, fonts, layout, generatedLetterhead, page);
+  const drawContent = input.bodyMarkdown ? drawMarkdownBody : drawBody;
+  drawContent(doc, input.body, left, width, fonts, layout, generatedLetterhead, page);
 
   const range = doc.bufferedPageRange();
   if (blocks.pageNumber && documentShowsPageNumber(layout.pageNumberMode, range.count)) {
@@ -196,6 +200,54 @@ function drawBody(
     pageNumber = ensureSpace(doc, height + 2, spacing, generatedLetterhead, pageNumber);
     doc.font(fonts.regular).fontSize(size).text(line, left, doc.y, { width });
   }
+}
+
+/** Überschriften bleiben höchstens so groß wie der Titel. */
+function headingScale(bodyPt: number, titlePt: number): number[] {
+  const range = Math.max(0, titlePt / bodyPt - 1);
+  return [1, 0.6, 0.3].map((share) => 1 + range * share);
+}
+
+/** Formatierter Text im selben Inhaltsbereich wie reiner Text, Zeile für Zeile über alle Seiten. */
+function drawMarkdownBody(
+  doc: PDFKit.PDFDocument,
+  body: string,
+  left: number,
+  width: number,
+  fonts: PdfFonts,
+  spacing: DocumentSpacing,
+  generatedLetterhead: boolean,
+  page: { widthMm: number; heightMm: number },
+): void {
+  const type = documentTypography(page);
+  doc.font(fonts.regular).fontSize(type.bodyPt);
+  const start = doc.y;
+  const layout = layoutMarkdown(doc, body, {
+    fonts,
+    fontSize: type.bodyPt,
+    width,
+    // Derselbe Abstand wie eine Leerzeile in reinem Text.
+    paragraphGap: doc.currentLineHeight(true) * 0.45,
+    headingScale: headingScale(type.bodyPt, type.titlePt),
+  });
+  let pageNumber = 1;
+  drawMarkdown(doc, layout, {
+    x: left,
+    y: start,
+    bottom: () =>
+      doc.page.height -
+      mmToPt(pageNumber === 1 ? spacing.bottomGapFirstMm : spacing.bottomGapFollowMm),
+    newPage: () => {
+      pageNumber = ensureSpace(
+        doc,
+        Number.POSITIVE_INFINITY,
+        spacing,
+        generatedLetterhead,
+        pageNumber,
+      );
+      return doc.y;
+    },
+  });
 }
 
 function ensureSpace(

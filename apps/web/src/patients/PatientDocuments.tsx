@@ -1,17 +1,22 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
+  DOCUMENT_TEMPLATE_BODY_MAX,
   templateUsesExtraText,
   type DocumentTemplateOption,
   type PatientDocumentItem,
-  type PatientRecord,
   type PracticeRecord,
 } from '@hp/shared';
+import { toast } from 'sonner';
 import { ApiError, api } from '../api';
+import { useFormGuard } from '../components/unsaved-changes';
+import { MarkdownEditor } from '../editor/MarkdownEditor';
+import { NO_INSERTS } from '../templates/placeholders';
 import { EmptyState } from '../components/empty-state';
 import { DropZone } from '../components/drop-zone';
 import { PdfPreview } from '../documents/PdfPreview';
-import { practiceUnkept, previewTemplate } from '../template-preview';
+import { practiceUnkept } from '../template-preview';
 import { DocumentRows } from './DocumentRows';
+import { TemplateTextPreview } from './TemplateTextPreview';
 import { FieldLabel, ValidatedForm } from '../components/validated-form';
 
 const DOCUMENT_ACCEPT =
@@ -19,11 +24,9 @@ const DOCUMENT_ACCEPT =
 
 export function PatientDocuments({
   patientId,
-  patient,
   locked = false,
 }: {
   patientId: number;
-  patient: PatientRecord;
   locked?: boolean;
 }) {
   const [items, setItems] = useState<PatientDocumentItem[] | null>(null);
@@ -38,6 +41,20 @@ export function PatientDocuments({
   const [generatedTitle, setGeneratedTitle] = useState('');
   const [extra, setExtra] = useState('');
   const [appliedName, setAppliedName] = useState('');
+  const [editorKey, setEditorKey] = useState(0);
+
+  function clearExtra() {
+    setExtra('');
+    setEditorKey((key) => key + 1);
+  }
+
+  const guard = useFormGuard({ templateId, generatedTitle, extra }, (saved) => {
+    setTemplateId(saved.templateId);
+    setGeneratedTitle(saved.generatedTitle);
+    setAppliedName(templates?.find((item) => String(item.id) === saved.templateId)?.name ?? '');
+    setExtra(saved.extra);
+    setEditorKey((key) => key + 1);
+  });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -126,7 +143,9 @@ export function PatientDocuments({
         method: 'POST',
         body: JSON.stringify(generateBody(selected.id)),
       });
-      setExtra('');
+      clearExtra();
+      guard.markSaved({ templateId, generatedTitle, extra: '' });
+      toast.success('Dokument erzeugt.');
       setReloadKey((current) => current + 1);
     } catch (caught: unknown) {
       setError(caught instanceof ApiError ? caught.message : 'Das Dokument wurde nicht erzeugt.');
@@ -208,10 +227,15 @@ export function PatientDocuments({
                 maxLength={200}
               />
             </label>
-            <label className="span-2">
-              <FieldLabel>Zusatztext</FieldLabel>
-              <textarea value={extra} onChange={(event) => setExtra(event.target.value)} />
-            </label>
+            <MarkdownEditor
+              key={editorKey}
+              area="vorlagen"
+              className="span-2"
+              label="Zusatztext"
+              maxLength={DOCUMENT_TEMPLATE_BODY_MAX}
+              inserts={NO_INSERTS}
+              onChange={setExtra}
+            />
             {selected && templateUsesExtraText(selected.body) ? (
               <p className="field-help span-2">
                 Der Zusatztext ersetzt {'{{text}}'} in der Vorlage.
@@ -221,10 +245,8 @@ export function PatientDocuments({
                 Ohne {'{{text}}'} in der Vorlage wird der Zusatztext angehängt.
               </p>
             )}
-            {selected && practice ? (
-              <pre className="protocol span-2">
-                {previewTemplate(selected.body, patient, practice, extra)}
-              </pre>
+            {selected ? (
+              <TemplateTextPreview patientId={patientId} templateId={selected.id} text={extra} />
             ) : null}
             <div className="span-2 form-actions">
               <PdfPreview

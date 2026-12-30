@@ -2,6 +2,15 @@
 
 Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist 1.0.0.
 
+## 0.18.0 – 30. Dezember 2026
+
+- Anamnese-Vorlagen, Anamnesen in der Praxis, Einwilligungen, der Titel vor dem Hochladen eines Dokuments und das Ändern des Passworts fragen vor dem Verlassen mit ungespeicherten Änderungen nach. Das automatische Speichern der Anamnese im Portal bleibt unverändert. (#181)
+- Der Benutzerdialog fragt vor dem Schließen nach, wenn Eingaben geändert wurden. (#181)
+- Rechnungspositionen erscheinen bei 768 px und darunter als Karten mit beschrifteten Angaben. (#182)
+- Nach dem Schließen des Menüs liegt der Fokus wieder auf „Menü öffnen“, nach der Auswahl eines Menüpunkts im Inhalt der neuen Seite. (#182)
+- Unter Briefpapier setzt „Maße auf Standard zurücksetzen“ die Maße der gewählten Dokumentart nach einer Bestätigung auf die Voreinstellungen. Das Briefpapier bleibt erhalten. (#183)
+- Die Warnung zum Inhaltsbeginn der Folgeseiten richtet sich nach einem festen Schwellwert je Format, bei DIN A4 53 mm. (#183)
+
 ## 0.17.0 – 30. Dezember 2026
 
 - Alle Tabs der Patientenakte folgen demselben Aufbau: Bereich mit Überschrift, Button zum Anlegen oben rechts und Tabelle mit der Spalte „Aktionen“. (#179)

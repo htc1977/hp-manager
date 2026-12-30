@@ -4,6 +4,7 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { ApiError, api } from '../api';
 import { toast } from 'sonner';
 import { BackButton } from '../components/back-button';
+import { patientTabPath } from '../patients/tabs';
 import { useConfirm } from '../components/confirm-dialog';
 import { formatGermanDate, formatGermanTimestamp } from '../patients/format';
 import { SessionBillingSwitch } from './SessionBillingSwitch';
@@ -59,7 +60,7 @@ export function SessionDetailPage() {
     if (!confirmed) return;
     try {
       await api(`/api/sessions/${session.id}`, { method: 'DELETE' });
-      navigate(`/patienten/${session.patientId}`, { replace: true });
+      navigate(patientTabPath(session.patientId, 'sitzungen'), { replace: true });
     } catch (caught: unknown) {
       setError(caught instanceof ApiError ? caught.message : 'Die Sitzung wurde nicht gelöscht.');
     }
@@ -73,14 +74,18 @@ export function SessionDetailPage() {
     <section className="page">
       <header className="page-head">
         <div className="page-title">
-          <BackButton fallback={session ? `/patienten/${session.patientId}` : '/patienten'} />
+          <BackButton
+            fallback={session ? patientTabPath(session.patientId, 'sitzungen') : '/patienten'}
+          />
           <div>
             <p className="crumb">
               <Link to="/patienten">Patienten</Link>
               {session ? (
                 <>
                   {' / '}
-                  <Link to={`/patienten/${session.patientId}`}>{session.patientName}</Link>
+                  <Link to={patientTabPath(session.patientId, 'sitzungen')}>
+                    {session.patientName}
+                  </Link>
                 </>
               ) : null}
             </p>

@@ -73,7 +73,7 @@ export function AppointmentListPage() {
   const pages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
-    <section className="page">
+    <section className="page calendar-page">
       <header className="page-head">
         <div>
           <h1>Termine</h1>
@@ -92,7 +92,7 @@ export function AppointmentListPage() {
         </Link>
       </header>
       {error ? <p className="banner error">{error}</p> : null}
-      <div className="toolbar" role="tablist" aria-label="Ansicht">
+      <div className="toolbar calendar-views" role="tablist" aria-label="Ansicht">
         {(['week', 'day', 'list'] as const).map((item) => (
           <button
             key={item}

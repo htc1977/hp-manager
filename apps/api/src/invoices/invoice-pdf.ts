@@ -6,6 +6,8 @@ import {
   metaColumnOriginMm,
   metaRightEdgeMm,
   mmToPt,
+  reusesFirstLetterhead,
+  withFollowBelowHeader,
   pageSizeMm,
   rowPaddingOf,
   type InvoiceLayout,
@@ -62,7 +64,12 @@ type DrawInput = InvoicePdfInput & { layout: InvoiceLayout; fonts: PdfFonts };
 
 /** Visuelle Rechnung. Maße, Format und Briefbogen kommen aus dem gespeicherten Layout. */
 export async function renderInvoicePdf(input: InvoicePdfInput): Promise<Buffer> {
-  const layout = input.layout ?? DEFAULT_INVOICE_LAYOUT;
+  const layout =
+    input.layout ??
+    withFollowBelowHeader(
+      DEFAULT_INVOICE_LAYOUT,
+      reusesFirstLetterhead(input.letterheadFirst, input.letterheadFollow),
+    );
   const page = pageSizeMm(layout.pageSize);
   const pageSize: [number, number] = [mmToPt(page.widthMm), mmToPt(page.heightMm)];
   const qr =

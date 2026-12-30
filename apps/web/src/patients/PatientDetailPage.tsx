@@ -11,26 +11,14 @@ import { PatientPrescriptions } from './PatientPrescriptions';
 import { PatientPortalAccess } from './PatientPortalAccess';
 import { PatientActiveSwitch } from './PatientActiveSwitch';
 import { PatientForm } from './PatientForm';
+import { PatientTabBar } from './PatientTabBar';
 import { PatientAnamneses } from '../anamnesis/PatientAnamneses';
 import { PatientSessions } from '../sessions/PatientSessions';
 import { PatientTherapyPlans } from '../therapy/PatientTherapyPlans';
 import { PatientConsents } from '../privacy/PatientConsents';
 import { PatientDeletionPanel } from '../privacy/PatientDeletion';
+import { PATIENT_TABS as TABS, type PatientTab as TabKey } from './tabs';
 import { auditLines, formatGermanDate, formatGermanTimestamp } from './format';
-
-const TABS = [
-  { key: 'stammdaten', label: 'Stammdaten und Kennzahlen' },
-  { key: 'termine', label: 'Termine' },
-  { key: 'sitzungen', label: 'Sitzungen' },
-  { key: 'anamnesen', label: 'Anamnesen' },
-  { key: 'therapieplaene', label: 'Therapiepläne' },
-  { key: 'rezepte', label: 'Rezepte' },
-  { key: 'dokumente', label: 'Dokumente' },
-  { key: 'einwilligungen', label: 'Einwilligungen und Patientenportal' },
-  { key: 'aenderungen', label: 'Änderungen und Aktenzugriff' },
-] as const;
-
-type TabKey = (typeof TABS)[number]['key'];
 
 export function PatientDetailPage() {
   const { id } = useParams();
@@ -138,27 +126,7 @@ export function PatientDetailPage() {
               noticeOnly
             />
           ) : null}
-          <div
-            className="patient-tabs"
-            role="tablist"
-            aria-label="Patientenakte"
-            onKeyDown={onTabKey}
-          >
-            {TABS.map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                role="tab"
-                id={`tab-${item.key}`}
-                aria-selected={tab === item.key}
-                aria-controls={`panel-${item.key}`}
-                className={tab === item.key ? 'button' : 'button ghost'}
-                onClick={() => selectTab(item.key)}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
+          <PatientTabBar active={tab} onSelect={selectTab} onKeyDown={onTabKey} />
           <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
             {tab === 'stammdaten' ? (
               <>

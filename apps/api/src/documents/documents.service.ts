@@ -15,6 +15,7 @@ import {
   type AppConfig,
   type DocumentTemplateKind,
   type PatientDocumentItem,
+  type PatientDocumentListItem,
 } from '@hp/shared';
 import { Prisma } from '@prisma/client';
 import { DocumentLetterheadService } from '../admin/document-letterhead.service';
@@ -55,14 +56,14 @@ export class DocumentsService {
     @Inject(DocumentLetterheadService) private readonly letterheads: DocumentLetterheadService,
   ) {}
 
-  list(patientId: number): Promise<PatientDocumentItem[]> {
+  list(patientId: number): Promise<PatientDocumentListItem[]> {
     return withDatabase(async () => {
-      await this.requirePatient(patientId);
+      const patient = await this.requirePatient(patientId);
       const rows = await this.prisma.patientDocument.findMany({
         where: { patientId },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       });
-      return rows.map(toItem);
+      return rows.map((row) => ({ ...toItem(row), patientName: patient.name }));
     });
   }
 
@@ -452,12 +453,13 @@ export class DocumentsService {
     }
   }
 
-  private async requirePatient(patientId: number): Promise<void> {
+  private async requirePatient(patientId: number): Promise<{ id: number; name: string }> {
     const patient = await this.prisma.patient.findUnique({
       where: { id: patientId },
-      select: { id: true },
+      select: { id: true, name: true },
     });
     if (!patient) throw new NotFoundException('Patient nicht gefunden.');
+    return patient;
   }
 
   private async writeFile(patientId: number, extension: string, bytes: Buffer): Promise<string> {

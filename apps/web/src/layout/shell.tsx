@@ -23,7 +23,7 @@ import {
   UserRound,
   Users,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { MAIL_DEBUG_CHANGED } from '../administration/mail-debug-event';
@@ -32,17 +32,11 @@ import { useAuth } from '../auth/auth-context';
 import { useConfirm } from '../components/confirm-dialog';
 import { useConfirmLeave } from '../components/unsaved-changes';
 import { Button } from '../components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '../components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../components/ui/dialog';
 import { logoSrc, useBranding } from './branding';
+import { DRAWER_QUERY, adminNavOpen, isAdminPath, type AdminNavChoice } from './navigation';
 
 export const SIDEBAR_STORAGE_KEY = 'hp.sidebar-collapsed';
-const ADMIN_NAV_KEY = 'hp.admin-nav-open';
 
 const links = [
   { to: '/', label: 'Übersicht', icon: LayoutDashboard },
@@ -77,8 +71,8 @@ const adminGroups = [
     links: [
       { to: '/administration/vorlagen', label: 'Vorlagen', icon: FileText },
       { to: '/administration/anamnese-vorlagen', label: 'Anamnese-Vorlagen', icon: ClipboardList },
-      { to: '/administration/rechnung', label: 'Rechnung', icon: Receipt },
-      { to: '/administration/termine', label: 'Termine', icon: Calendar },
+      { to: '/administration/rechnung', label: 'Rechnungseinstellungen', icon: Receipt },
+      { to: '/administration/termine', label: 'Termineinstellungen', icon: Calendar },
       privacyLink,
     ],
   },
@@ -119,7 +113,10 @@ export function Shell() {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => readFlag(SIDEBAR_STORAGE_KEY));
-  const [adminOpen, setAdminOpen] = useState(() => readFlag(ADMIN_NAV_KEY));
+  const { pathname } = useLocation();
+  const [adminChoice, setAdminChoice] = useState<AdminNavChoice>(null);
+  const adminOpen = adminNavOpen(pathname, adminChoice);
+  if (adminChoice && adminChoice.pathname !== pathname) setAdminChoice(null);
   const [debugOn, setDebugOn] = useState(false);
   const isAdmin = user ? canAdminister(user.role) : false;
 
@@ -141,6 +138,15 @@ export function Shell() {
     return () => window.removeEventListener(MAIL_DEBUG_CHANGED, onDebug);
   }, []);
 
+  useEffect(() => {
+    const query = window.matchMedia(DRAWER_QUERY);
+    const onChange = () => {
+      if (!query.matches) setMenuOpen(false);
+    };
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
+
   function toggleCollapsed() {
     setCollapsed((current) => {
       const next = !current;
@@ -150,11 +156,13 @@ export function Shell() {
   }
 
   function toggleAdmin() {
-    setAdminOpen((current) => {
-      const next = !current;
-      writeFlag(ADMIN_NAV_KEY, next);
-      return next;
-    });
+    setAdminChoice({ pathname, open: !adminOpen });
+  }
+
+  function skipToContent(event: MouseEvent<HTMLAnchorElement>) {
+    // Ohne Anker in der Adresse bleiben Verlauf und ungespeicherte Eingaben unberührt.
+    event.preventDefault();
+    document.getElementById('main-content')?.focus();
   }
 
   async function onLogout() {
@@ -171,14 +179,13 @@ export function Shell() {
 
   return (
     <div
-      className={
-        collapsed
-          ? 'min-h-screen bg-paper md:grid md:grid-cols-[5.5rem_1fr]'
-          : 'min-h-screen bg-paper md:grid md:grid-cols-[20rem_1fr]'
-      }
+      className="app-shell min-h-screen bg-paper"
       data-sidebar-collapsed={collapsed ? 'true' : 'false'}
     >
-      <aside className="sticky top-0 hidden h-dvh overflow-hidden border-r border-line bg-card md:flex md:flex-col">
+      <a className="skip-link" href="#main-content" onClick={skipToContent}>
+        Zum Inhalt springen
+      </a>
+      <aside className="app-sidebar sticky top-0 h-dvh flex-col overflow-hidden border-r border-line bg-card">
         <Brand collapsed={collapsed} onToggle={toggleCollapsed} />
         <SideNav
           collapsed={collapsed}
@@ -196,7 +203,7 @@ export function Shell() {
         />
       </aside>
       <div className="flex min-h-screen min-w-0 flex-col">
-        <header className="flex items-center gap-3 border-b border-line bg-card px-4 py-3 md:hidden">
+        <header className="app-topbar items-center border-b border-line bg-card">
           <button
             type="button"
             className="icon-button"
@@ -212,17 +219,15 @@ export function Shell() {
             Versand-Debugmodus ist aktiv. Mails und neue Rechnungen werden abgefangen.
           </p>
         ) : null}
-        <main className="min-w-0 flex-1 px-4 py-6 md:px-10 md:py-10">
+        <main id="main-content" tabIndex={-1} className="app-main min-w-0 flex-1">
           <Outlet />
         </main>
       </div>
       <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
-        <DialogContent className="left-0 top-0 flex h-full max-h-none w-72 max-w-none translate-x-0 translate-y-0 flex-col overflow-y-auto rounded-none">
-          <DialogHeader>
-            <DialogTitle>Navigation</DialogTitle>
-            <DialogDescription className="sr-only">Seiten der Anwendung</DialogDescription>
-          </DialogHeader>
-          <div className="relative z-0 mb-4 shrink-0">
+        <DialogContent className="app-drawer left-0 top-0 flex h-full max-h-none w-72 max-w-[90vw] translate-x-0 translate-y-0 flex-col overflow-hidden rounded-none p-0">
+          <DialogTitle className="sr-only">Navigation</DialogTitle>
+          <DialogDescription className="sr-only">Seiten der Anwendung</DialogDescription>
+          <div className="brand-head is-menu">
             <BrandMark menu />
           </div>
           <SideNav
@@ -234,7 +239,7 @@ export function Shell() {
             onToggleAdmin={toggleAdmin}
             onNavigate={() => setMenuOpen(false)}
           />
-          <div className="mt-6 flex flex-col gap-2">
+          <div className="drawer-account">
             <Button
               variant="secondary"
               className="w-full"
@@ -259,9 +264,7 @@ export function Shell() {
 
 function Brand({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   return (
-    <div
-      className={collapsed ? 'border-b border-line px-2 py-4' : 'border-b border-line px-4 py-4'}
-    >
+    <div className="brand-head">
       {collapsed ? (
         <div className="flex flex-col items-center gap-2">
           <BrandMark small />
@@ -276,20 +279,18 @@ function Brand({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => vo
           </button>
         </div>
       ) : (
-        <div className="flex flex-col gap-2">
-          <div className="flex justify-end">
-            <button
-              type="button"
-              className="icon-button"
-              aria-pressed={collapsed}
-              aria-label="Sidebar einklappen"
-              onClick={onToggle}
-            >
-              <PanelLeftClose className="size-4" aria-hidden />
-            </button>
-          </div>
+        <>
           <BrandMark />
-        </div>
+          <button
+            type="button"
+            className="icon-button brand-toggle"
+            aria-pressed={collapsed}
+            aria-label="Sidebar einklappen"
+            onClick={onToggle}
+          >
+            <PanelLeftClose className="size-4" aria-hidden />
+          </button>
+        </>
       )}
     </div>
   );
@@ -313,13 +314,7 @@ function BrandMark({ small = false, menu = false }: { small?: boolean; menu?: bo
         <p className="text-sm font-semibold uppercase tracking-[0.08em] text-accent-text">Praxis</p>
       )}
       {small && src ? null : (
-        <p
-          className={
-            small ? 'truncate font-semibold' : 'mt-2 text-center font-semibold leading-tight'
-          }
-        >
-          {branding.appTitle}
-        </p>
+        <p className={small ? 'truncate font-semibold' : 'brand-title'}>{branding.appTitle}</p>
       )}
     </div>
   );
@@ -342,13 +337,22 @@ function SideNav({
   onToggleAdmin: () => void;
   onNavigate?: () => void;
 }) {
-  const adminHere = useLocation().pathname.startsWith('/administration');
+  const { pathname } = useLocation();
+  const adminHere = isAdminPath(pathname);
+  const nav = useRef<HTMLElement>(null);
+  const { logoPresent } = useBranding();
+
+  useEffect(() => {
+    nav.current?.querySelector('a[aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
+  }, [pathname, adminOpen, collapsed, logoPresent]);
+
   const groups = adminOnly
     ? adminGroups
     : [{ label: 'Fachliche Vorlagen und Einstellungen', links: [privacyLink] }];
   return (
     <nav
-      className="side-nav flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-4"
+      ref={nav}
+      className="side-nav flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto"
       aria-label="Hauptnavigation"
     >
       {links.map((link) => (
@@ -375,11 +379,7 @@ function SideNav({
           <div id={id} className={adminOpen ? 'flex flex-col gap-1' : 'hidden'}>
             {groups.map((group) => (
               <div key={group.label} className="flex flex-col gap-1">
-                {collapsed || !adminOnly ? null : (
-                  <p className="mt-2 px-3 text-[0.7rem] font-semibold uppercase tracking-[0.08em] text-muted">
-                    {group.label}
-                  </p>
-                )}
+                {collapsed || !adminOnly ? null : <p className="side-nav-group">{group.label}</p>}
                 {group.links.map((link) => (
                   <NavItem
                     key={link.to}
@@ -415,7 +415,7 @@ function NavItem({
       aria-label={link.label}
       onClick={onNavigate}
       className={({ isActive }) =>
-        `flex items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold ${
+        `flex items-center gap-2 rounded-md py-2 text-sm font-semibold ${
           collapsed ? 'justify-center' : ''
         } ${isActive ? 'bg-paper text-accent-text' : 'text-text hover:bg-paper'}`
       }
@@ -458,16 +458,16 @@ function Account({
     );
   }
   return (
-    <div className="mt-auto border-t border-line px-4 py-2.5">
+    <div className="side-account mt-auto border-t border-line">
       <p className="truncate text-sm">
         <span className="font-semibold">{userName}</span>
         <span className="text-xs text-muted"> · {role}</span>
       </p>
       <div className="mt-2 flex gap-2">
-        <Button variant="secondary" className="flex-1 py-1.5" onClick={onProfile}>
+        <Button variant="secondary" className="flex-auto px-2 py-1.5" onClick={onProfile}>
           Profil
         </Button>
-        <Button variant="secondary" className="flex-1 py-1.5" onClick={onLogout}>
+        <Button variant="secondary" className="flex-auto px-2 py-1.5" onClick={onLogout}>
           <LogOut className="size-4" />
           Abmelden
         </Button>

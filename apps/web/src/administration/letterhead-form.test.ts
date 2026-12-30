@@ -10,7 +10,10 @@ import {
 import {
   copyAllDescription,
   defaultPageChoice,
+  followSheetHint,
+  followTopWarning,
   formatMm,
+  pageNumberHint,
   ignoredPagesHint,
   measureSources,
   parseMm,
@@ -90,5 +93,42 @@ describe('Briefpapier-Formular', () => {
     ];
     assert.deepEqual([...usedFontFaceIds(fonts, 2)], [2, 3]);
     assert.equal(usedFontFaceIds(fonts, null).size, 0);
+  });
+});
+
+describe('Hinweise zu Folgeseiten und Seitenzahl', () => {
+  const reused = { letterheadFirst: 'pdf', letterheadFollow: null } as const;
+  const own = { letterheadFirst: 'pdf', letterheadFollow: 'pdf' } as const;
+  const none = { letterheadFirst: null, letterheadFollow: null } as const;
+  const measures = {
+    contentTopFirstMm: 100,
+    contentTopFollowMm: 36,
+    bottomGapFirstMm: 20,
+    bottomGapFollowMm: 25,
+  };
+
+  it('erklärt übernommenes Briefpapier nur an der Folgeseite', () => {
+    assert.match(
+      followSheetHint(reused, 'follow') ?? '',
+      /Kopfbereich.*eigenes Briefpapier.*Inhaltsbeginn/,
+    );
+    assert.equal(followSheetHint(reused, 'first'), null);
+    assert.equal(followSheetHint(own, 'follow'), null);
+    assert.equal(followSheetHint(none, 'follow'), null);
+  });
+
+  it('warnt bei deutlich höherem Inhaltsbeginn der Folgeseiten', () => {
+    assert.match(followTopWarning(reused, measures) ?? '', /36 mm.*100 mm/);
+    assert.equal(followTopWarning(reused, { ...measures, contentTopFollowMm: 95 }), null);
+    assert.equal(followTopWarning(own, measures), null);
+    assert.equal(followTopWarning(none, measures), null);
+  });
+
+  it('nennt die möglichen Lagen der Seitenzahl', () => {
+    assert.match(
+      pageNumberHint(measures, 297, 4),
+      /bis 32 mm.*ab 277 mm.*Briefpapiers.*nicht geprüft/,
+    );
+    assert.match(pageNumberHint(measures, 297, 4, true), /bis 32 mm.*ab 272 mm.*nicht geprüft/);
   });
 });

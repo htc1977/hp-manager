@@ -1,20 +1,24 @@
 import { useEffect, useState } from 'react';
-import type { PatientDocumentItem } from '@hp/shared';
+import type { PatientDocumentListItem } from '@hp/shared';
 import { Link, useParams } from 'react-router';
 import { ApiError, api } from '../api';
 import { BackButton } from '../components/back-button';
 import { DocumentViewer } from '../documents/DocumentViewer';
 import { downloadPortalFile } from '../portal/download';
+import { documentTab, patientTabPath } from './tabs';
 
 export function DocumentViewPage() {
   const { id, documentId } = useParams();
-  const [item, setItem] = useState<PatientDocumentItem | null>(null);
+  const [item, setItem] = useState<PatientDocumentListItem | null>(null);
+  const [patientName, setPatientName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const back = id ? patientTabPath(id, documentTab(item?.kind)) : '/patienten';
 
   useEffect(() => {
     const controller = new AbortController();
-    api<PatientDocumentItem[]>(`/api/patients/${id}/documents`, { signal: controller.signal })
+    api<PatientDocumentListItem[]>(`/api/patients/${id}/documents`, { signal: controller.signal })
       .then((rows) => {
+        setPatientName(rows[0]?.patientName ?? null);
         const found = rows.find((row) => String(row.id) === documentId) ?? null;
         if (!found) {
           setError('Dokument nicht gefunden.');
@@ -36,10 +40,16 @@ export function DocumentViewPage() {
     <section className="page">
       <header className="page-head">
         <div className="page-title">
-          <BackButton fallback={`/patienten/${id}`} />
+          <BackButton fallback={back} />
           <div>
             <p className="crumb">
-              <Link to={`/patienten/${id}`}>Patient</Link>
+              <Link to="/patienten">Patienten</Link>
+              {patientName ? (
+                <>
+                  {' / '}
+                  <Link to={back}>{patientName}</Link>
+                </>
+              ) : null}
             </p>
             <h1>{item?.title ?? 'Dokument'}</h1>
           </div>

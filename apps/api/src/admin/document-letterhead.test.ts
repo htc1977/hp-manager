@@ -6,6 +6,9 @@ import {
   allowedDocumentPageSizes,
   convertLegacyDocumentLayout,
   copyDocumentMeasures,
+  defaultLayoutFor,
+  documentTypography,
+  layoutError,
   defaultDocumentLayout,
   defaultDocumentLetterhead,
   defaultDocumentSpacing,
@@ -101,7 +104,10 @@ describe('Briefpapier', () => {
       [24, 53, 85, 40],
     );
     assert.equal(documentDateRightEdgeMm(letter, a4), 200);
-    assert.deepEqual([letter.dateYMm, letter.pageNumberXMm, letter.pageNumberYMm], [53, 155, 14]);
+    assert.deepEqual(
+      [letter.dateYMm, letter.pageNumberXMm, letter.pageNumberYMm],
+      [53, 155, 274.6],
+    );
   });
 
   it('lehnt ungültige und überlappende Maße ab', () => {
@@ -168,6 +174,46 @@ describe('Briefpapier', () => {
     assert.equal(other.kindEnabled, false);
     assert.equal(other.kind, 'consent');
     assert.equal(sameDocumentFormat(a4, { widthMm: 148, heightMm: 210 }), false);
+  });
+
+  it('setzt die Seitenzahl in einen eigenen Streifen unter dem Inhalt', () => {
+    for (const kind of DOCUMENT_TEMPLATE_KIND_KEYS) {
+      for (const pageSize of allowedDocumentPageSizes(kind)) {
+        if (pageSize === 'custom') continue;
+        const page = documentPageSizeMm({ pageSize });
+        for (const reused of [false, true]) {
+          const layout = defaultDocumentLayout(kind, page, undefined, reused);
+          const end = page.heightMm - layout.bottomGapFirstMm;
+          assert.ok(layout.pageNumberYMm >= end + 1, `${kind} ${pageSize}`);
+          const below =
+            page.heightMm - layout.pageNumberYMm - documentTypography(page).pageNumberLineMm;
+          assert.ok(below >= layout.marginLeftMm, `${kind} ${pageSize}: Fußbereich`);
+          assert.equal(layout.contentTopFollowMm === layout.contentTopFirstMm, reused);
+          const full = { kind, pageSize, customWidthMm: null, customHeightMm: null, ...layout };
+          assert.equal(documentLetterheadError({ ...full, pageNumberMode: 'always' }), null);
+        }
+      }
+    }
+    for (const pageSize of ['a4', 'a5', 'letter'] as const) {
+      const invoice = defaultLayoutFor(pageSize, true);
+      assert.equal(layoutError(invoice), null);
+      assert.equal(invoice.contentTopFollowMm, invoice.contentTopFirstMm);
+      assert.ok(defaultLayoutFor(pageSize).contentTopFollowMm < invoice.contentTopFirstMm);
+      const copied = copyDocumentMeasures(
+        { ...defaultDocumentLetterhead('letter'), pageSize },
+        { invoice },
+      );
+      assert.equal(documentLetterheadError(copied), null, pageSize);
+    }
+  });
+
+  it('behält beim Formatwechsel die Voreinstellung für übernommenes Briefpapier', () => {
+    const next = resizeDocumentLayout(
+      defaultDocumentLetterhead('letter', true),
+      { pageSize: 'a5', customWidthMm: null, customHeightMm: null },
+      true,
+    );
+    assert.equal(next.contentTopFollowMm, 76);
   });
 
   it('setzt beim Formatwechsel passende Voreinstellungen ein', () => {

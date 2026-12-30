@@ -527,6 +527,7 @@ model DocumentLetterhead {
   dateYMm Decimal? @map("date_y_mm") @db.Decimal(6, 2)
   pageNumberXMm Decimal? @map("page_number_x_mm") @db.Decimal(6, 2)
   pageNumberYMm Decimal? @map("page_number_y_mm") @db.Decimal(6, 2)
+  measuresSaved Boolean @default(true) @map("measures_saved")
 
   @@map("document_letterhead")
 }
@@ -551,6 +552,7 @@ model InvoiceLayout {
   qrSizeMm           Decimal @default(32) @map("qr_size_mm") @db.Decimal(6, 2)
   contentRightMm     Decimal @default(200) @map("content_right_mm") @db.Decimal(6, 2)
   rowPaddingMm       Decimal @default(1.2) @map("row_padding_mm") @db.Decimal(6, 2)
+  measuresSaved      Boolean @default(true) @map("measures_saved")
 
   @@map("invoice_layout")
 }

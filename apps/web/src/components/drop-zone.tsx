@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
+import { useId, useRef, useState, type DragEvent } from 'react';
 
 /** Ablagefläche statt eines Datei-Textfelds. Ablegen und Klick wählen die Datei. */
 export function DropZone({
@@ -38,21 +38,13 @@ export function DropZone({
     if (!disabled) inputRef.current?.click();
   }
 
-  function onKey(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      openPicker();
-    }
-  }
-
   return (
     <div
       className={['drop-zone', hot && 'is-hot', compact && 'compact'].filter(Boolean).join(' ')}
-      role="button"
-      tabIndex={disabled ? -1 : 0}
-      aria-disabled={disabled}
+      role="group"
+      aria-labelledby={`${inputId}-label`}
+      data-disabled={disabled ? 'true' : undefined}
       onClick={openPicker}
-      onKeyDown={onKey}
       onDragOver={(event) => {
         event.preventDefault();
         if (!disabled) setHot(true);
@@ -65,20 +57,31 @@ export function DropZone({
         take(event.dataTransfer.files);
       }}
     >
-      <span className="drop-zone-label">{label}</span>
-      <span className="muted">{hint}</span>
-      <label
+      <span className="drop-zone-label" id={`${inputId}-label`}>
+        {label}
+      </span>
+      <span className="muted" id={`${inputId}-hint`}>
+        {hint}
+      </span>
+      <button
+        type="button"
         className="button ghost"
-        htmlFor={inputId}
-        onClick={(event) => event.stopPropagation()}
+        disabled={disabled}
+        aria-labelledby={`${inputId}-button ${inputId}-label`}
+        aria-describedby={`${inputId}-hint`}
+        id={`${inputId}-button`}
+        onClick={(event) => {
+          event.stopPropagation();
+          openPicker();
+        }}
       >
         {multiple ? 'Dateien auswählen' : 'Datei auswählen'}
-      </label>
+      </button>
       {chosen && !compact ? <span className="drop-zone-file">{chosen}</span> : null}
       <input
         ref={inputRef}
         id={inputId}
-        className="sr-only"
+        hidden
         type="file"
         accept={accept}
         multiple={multiple}

@@ -119,7 +119,7 @@ export function InvoiceSettingsPage() {
     <section className="page">
       <header className="page-head">
         <div>
-          <h1>Rechnung</h1>
+          <h1>Rechnungseinstellungen</h1>
           <p className="muted">
             Schalter speichern sofort. Heilbehandlungen bleiben ohne MwSt., bis eine Position sie
             ausweist.

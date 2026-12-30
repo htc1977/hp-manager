@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import {
   INVOICE_PAGE_SIZES,
   defaultLayoutFor,
   isInvoicePageSize,
   layoutError,
   pageSizeMm,
+  reusesFirstLetterhead,
   type InvoiceLayout,
   type InvoiceLayoutView,
   type InvoicePageSize,
@@ -13,8 +14,14 @@ import { toast } from 'sonner';
 import { ApiError, api } from '../api';
 import { useUnsavedChanges } from '../components/unsaved-changes';
 import { InvoiceLayoutPreview } from './InvoiceLayoutPreview';
-import { fromDraft, sameDraft, toDraft } from './letterhead-form';
-import { LetterheadFrame, MeasureField, MeasureGroup, type SheetActions } from './LetterheadParts';
+import { followTopWarning, fromDraft, pageNumberHint, sameDraft, toDraft } from './letterhead-form';
+import {
+  LetterheadFrame,
+  MeasureField,
+  MeasureGroup,
+  MeasureHelp,
+  type SheetActions,
+} from './LetterheadParts';
 
 type Key = Exclude<keyof InvoiceLayout, 'pageSize'>;
 
@@ -87,6 +94,13 @@ export function InvoiceLayoutEditor({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const saved = toDraft(view.layout, KEYS);
+  const [base, setBase] = useState(saved);
+  const helpId = useId();
+  // Ein Upload kann die noch nicht gespeicherte Voreinstellung ändern.
+  if (!sameDraft(base, saved, KEYS)) {
+    setBase(saved);
+    if (pageSize === view.layout.pageSize && sameDraft(draft, base, KEYS)) setDraft(saved);
+  }
   const dirty = pageSize !== view.layout.pageSize || !sameDraft(draft, saved, KEYS);
   const layout: InvoiceLayout = { pageSize, ...fromDraft(draft, KEYS) };
   const problem = readable(layoutError(layout));
@@ -103,7 +117,16 @@ export function InvoiceLayoutEditor({
   function changePageSize(next: InvoicePageSize) {
     setPageSize(next);
     setError(null);
-    if (layoutError({ ...layout, pageSize: next })) setDraft(toDraft(defaultLayoutFor(next), KEYS));
+    if (layoutError({ ...layout, pageSize: next }))
+      setDraft(
+        toDraft(
+          defaultLayoutFor(
+            next,
+            reusesFirstLetterhead(view.letterheadFirst, view.letterheadFollow),
+          ),
+          KEYS,
+        ),
+      );
   }
 
   async function save() {
@@ -129,6 +152,7 @@ export function InvoiceLayoutEditor({
   return (
     <LetterheadFrame
       actions={actions}
+      warning={followTopWarning(view, shown)}
       dirty={dirty}
       saving={saving}
       problem={problem}
@@ -163,6 +187,7 @@ export function InvoiceLayoutEditor({
                 key={key}
                 label={label}
                 value={draft[key]}
+                describedBy={key === 'pageNumberYMm' ? helpId : undefined}
                 onChange={(value) => {
                   setError(null);
                   setDraft({ ...draft, [key]: value });
@@ -170,6 +195,9 @@ export function InvoiceLayoutEditor({
               />
             ))}
           </div>
+          {group.fields === PAGE_NUMBER_FIELDS ? (
+            <MeasureHelp id={helpId}>{pageNumberHint(shown, size.heightMm, 3.6, true)}</MeasureHelp>
+          ) : null}
         </MeasureGroup>
       ))}
     </LetterheadFrame>

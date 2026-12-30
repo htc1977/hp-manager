@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { defaultDocumentLayout, mmToPt, type DocumentLayout } from '@hp/shared';
 import { PDFDocument } from 'pdf-lib';
+import { unwrapUnderlay } from '../admin/letterhead-pdf.test-helper';
 import { pdfTexts, type PdfText } from '../markdown/pdf-texts.test-helper';
 import { pdfPlainText, renderDocumentPdf, type DocumentPdfInput } from './document-pdf';
 
@@ -164,6 +165,28 @@ describe('Bausteine der Dokument-PDF', () => {
   /** Oberkante der Zeile in Punkt, aus der Grundlinie von Helvetica. */
   const top = (entry: PdfText) => mmToPt(297) - entry.y - entry.size * 0.718;
   const long = Array.from({ length: 50 }, (_, index) => `Zeile ${index}`).join('\n');
+
+  it('beginnt Folgeseiten mit übernommenem Briefpapier unter dem Kopf und nummeriert unten', async () => {
+    const paper = {
+      kind: 'svg' as const,
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm"><rect width="210mm" height="45mm" fill="#c41e3a"/></svg>',
+    };
+    const followTop = (all: PdfText[]) =>
+      Math.min(...all.filter((e) => e.page === 1 && e.text.startsWith('Zeile')).map(top));
+    const underlaid = async (change: Partial<DocumentPdfInput>) =>
+      pdfTexts(await unwrapUnderlay(await renderDocumentPdf({ ...base, ...change })));
+    const reused = await underlaid({ body: long, letterheadFirst: paper });
+    near(followTop(reused), mmToPt(100));
+    near(
+      followTop(await underlaid({ body: long, letterheadFirst: paper, letterheadFollow: paper })),
+      mmToPt(36),
+    );
+    const preset = layout();
+    const number = reused.find((e) => e.page === 1 && e.text.startsWith('Seite 2'));
+    assert.ok(number);
+    near(top(number), mmToPt(preset.pageNumberYMm));
+    assert.ok(top(number) > mmToPt(297 - preset.bottomGapFollowMm));
+  });
 
   it('setzt Adressfeld, Datum und Inhalt unabhängig voneinander', async () => {
     const before = await texts({ spacing: layout() });

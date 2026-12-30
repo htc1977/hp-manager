@@ -44,6 +44,11 @@ export interface PatientDocumentItem {
   templateName: string | null;
 }
 
+/** Eintrag der Dokumentliste mit dem Namen des Patienten. */
+export interface PatientDocumentListItem extends PatientDocumentItem {
+  patientName: string;
+}
+
 /** True, wenn die Datei im Browser angezeigt werden kann. */
 export function documentCanPreview(mimeType: string): boolean {
   const mime = mimeType.split(';')[0]?.trim().toLowerCase() ?? '';

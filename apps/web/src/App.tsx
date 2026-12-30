@@ -22,6 +22,9 @@ import { Shell } from './layout/shell';
 import { ForgotPasswordPage } from './pages/forgot-password-page';
 import { HomePage } from './pages/home-page';
 import { LoginPage } from './pages/login-page';
+import { documentTitle } from './layout/navigation';
+import { useBranding } from './layout/branding';
+import { NotFoundPage } from './pages/not-found-page';
 import { ProfilePage } from './pages/profile-page';
 import { ResetPasswordPage } from './pages/reset-password-page';
 import { PatientDetailPage } from './patients/PatientDetailPage';
@@ -56,6 +59,12 @@ import { PrivacyPage } from './privacy/PrivacyPage';
 import { UserAdminPage } from './users/UserAdminPage';
 
 export function App() {
+  const { pathname } = useLocation();
+  const { appTitle } = useBranding();
+  useEffect(() => {
+    document.title = documentTitle(pathname, appTitle);
+  }, [pathname, appTitle]);
+
   useEffect(() => {
     api<AppIconInfo>('/api/branding/icon-info')
       .then((info) => applyAppIcon(info))
@@ -134,7 +143,7 @@ export function App() {
             <Route path="/administration/briefpapier/schriften" element={<FontsPage />} />
             <Route path="/administration/versand-debug" element={<MailDebugPage />} />
           </Route>
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>
     </Routes>

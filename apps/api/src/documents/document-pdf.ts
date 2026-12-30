@@ -1,4 +1,6 @@
 import {
+  defaultDocumentLayout,
+  reusesFirstLetterhead,
   documentAddressLineMm,
   documentAddressLines,
   documentAddressPt,
@@ -54,7 +56,14 @@ export async function renderDocumentPdf(
   const pageSize: [number, number] = [mmToPt(page.widthMm), mmToPt(page.heightMm)];
   const first = input.letterheadFirst ?? null;
   const follow = input.letterheadFollow ?? first;
-  const layout = documentLayoutOf(input.kind, page, input.spacing);
+  const layout = input.spacing
+    ? documentLayoutOf(input.kind, page, input.spacing)
+    : defaultDocumentLayout(
+        input.kind,
+        page,
+        undefined,
+        reusesFirstLetterhead(first, input.letterheadFollow),
+      );
   const content = await pdfBuffer((doc) => {
     const fonts = registerPdfFonts(doc, fontFiles);
     if (input.preview) markPreviewPages(doc);

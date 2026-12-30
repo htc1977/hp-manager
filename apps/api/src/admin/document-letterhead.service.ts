@@ -21,6 +21,8 @@ import {
   pickBlocks,
   pickSpacing,
   pickSwitches,
+  reusesFirstLetterhead,
+  withFollowBelowHeader,
   roundDocumentLetterhead,
   sanitizeHiddenBlocks,
   spacingOf,
@@ -69,9 +71,9 @@ export class DocumentLetterheadService {
     return withDatabase(async () => {
       if (readOnly) {
         const stored = await this.prisma.documentLetterhead.findUnique({ where: { kind } });
-        return stored ? layoutFromRow(stored) : defaultDocumentLetterhead(kind);
+        return this.effective(kind, stored);
       }
-      return layoutFromRow(await this.ensureRow(kind));
+      return this.effective(kind, await this.ensureRow(kind));
     });
   }
 
@@ -91,7 +93,8 @@ export class DocumentLetterheadService {
     actor: string,
   ): Promise<DocumentLetterheadView> {
     return withDatabase(async () => {
-      const before = layoutFromRow(await this.ensureRow(kind));
+      const row = await this.ensureRow(kind);
+      const before = await this.effective(kind, row);
       const format = {
         kind,
         pageSize: input.pageSize,
@@ -107,11 +110,17 @@ export class DocumentLetterheadService {
         format.pageSize !== before.pageSize ||
         format.customWidthMm !== before.customWidthMm ||
         format.customHeightMm !== before.customHeightMm;
-      const previousDefault = defaultDocumentLayout(kind, documentPageSizeMm(before));
+      const reused = await this.reused(kind);
+      const previousDefault = defaultDocumentLayout(
+        kind,
+        documentPageSizeMm(before),
+        undefined,
+        reused,
+      );
       const stillDefault = sameLayout(before, { ...before, ...previousDefault });
       let merged: DocumentLayout = { ...pickSpacing(before), ...pickBlocks(before) };
       if (!spacingProvided && !blocksProvided && pageChanged && stillDefault) {
-        merged = defaultDocumentLayout(kind, page);
+        merged = defaultDocumentLayout(kind, page, undefined, reused);
       } else {
         for (const key of Object.keys(merged) as Array<keyof DocumentLayout>) {
           const value = input[key];
@@ -131,11 +140,19 @@ export class DocumentLetterheadService {
       });
       const problem = documentLetterheadError(layout);
       if (problem) throw new UnprocessableEntityException(problem);
-      if (sameLayout(before, layout)) return this.current();
+      if (sameLayout(before, layout)) {
+        if (!row.measuresSaved) {
+          await this.prisma.documentLetterhead.update({
+            where: { kind },
+            data: { ...layoutData(layout), measuresSaved: true },
+          });
+        }
+        return this.current();
+      }
       await this.prisma.$transaction(async (tx) => {
         await tx.documentLetterhead.update({
           where: { kind },
-          data: layoutData(layout),
+          data: { ...layoutData(layout), measuresSaved: true },
         });
         await tx.auditEvent.create({
           data: {
@@ -323,7 +340,7 @@ export class DocumentLetterheadService {
       const first = stored.find((entry) => entry.slot === documentLetterheadSlot(kind, 'first'));
       const follow = stored.find((entry) => entry.slot === documentLetterheadSlot(kind, 'follow'));
       kinds.push({
-        ...layoutFromRow(row),
+        ...effectiveLayout(row, reusesFirstLetterhead(first, follow)),
         letterheadFirst: first?.kind ?? null,
         letterheadFollow: follow?.kind ?? null,
         letterheadFirstVersion: first?.version ?? null,
@@ -331,6 +348,25 @@ export class DocumentLetterheadService {
       });
     }
     return { kinds };
+  }
+
+  private async reused(kind: DocumentTemplateKind): Promise<boolean> {
+    const stored = await listLetterheads(this.dir(), [
+      documentLetterheadSlot(kind, 'first'),
+      documentLetterheadSlot(kind, 'follow'),
+    ]);
+    const has = (page: 'first' | 'follow') =>
+      stored.find((entry) => entry.slot === documentLetterheadSlot(kind, page));
+    return reusesFirstLetterhead(has('first'), has('follow'));
+  }
+
+  private async effective(
+    kind: DocumentTemplateKind,
+    row: DocumentLetterhead | null,
+  ): Promise<DocumentLetterheadLayout> {
+    if (row?.measuresSaved) return layoutFromRow(row);
+    const reused = await this.reused(kind);
+    return row ? effectiveLayout(row, reused) : defaultDocumentLetterhead(kind, reused);
   }
 
   private async ensureRow(kind: DocumentTemplateKind) {
@@ -344,9 +380,15 @@ export class DocumentLetterheadService {
     }
     const layout = defaultDocumentLetterhead(kind);
     return this.prisma.documentLetterhead.create({
-      data: { kind, ...layoutData(layout) },
+      data: { kind, ...layoutData(layout), measuresSaved: false },
     });
   }
+}
+
+/** Solange keine Maße gespeichert sind, richtet sich die Voreinstellung nach dem Briefpapier. */
+function effectiveLayout(row: DocumentLetterhead, reused: boolean): DocumentLetterheadLayout {
+  const layout = layoutFromRow(row);
+  return row.measuresSaved ? layout : withFollowBelowHeader(layout, reused);
 }
 
 function layoutFromRow(row: DocumentLetterhead): DocumentLetterheadLayout {

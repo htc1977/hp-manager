@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.36 (Stand: 30. Dezember 2026)
+SPEC Version: 0.37 (Stand: 30. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -83,7 +83,7 @@ Optional: Telefon, Anrede, Notizen. Einwilligungen stehen in Abschnitt 3.7.
 
 Die Liste filtert standardmäßig auf aktive Patienten. Die Suche trifft einen Teil des Namens oder der E-Mail, ohne Groß- und Kleinschreibung. Eine Seite enthält 30 Zeilen.
 
-Die Detailseite zeigt Kopfzeile mit Name, Aktiv-Schalter und den Hinweis zur vorgemerkten Löschung. Darunter stehen Tabs in dieser Reihenfolge: Stammdaten und Kennzahlen, Termine, Sitzungen, Anamnesen, Therapiepläne, Rezepte, Dokumente, Einwilligungen und Patientenportal, Änderungen und Aktenzugriff. Der aktive Tab steht in der URL. Der Anker `#sitzungen` öffnet den Tab Sitzungen. Im Tab Dokumente stehen zuerst die vorhandenen Dokumente, darunter die Erstellung aus einer Vorlage und darunter der Upload. Die Kennzahlen sind: offene Rechnungen, letzte Sitzung, nächster Termin. Offene Rechnungen zählen Rechnungen dieses Patienten mit Zahlungsstatus offen. Ohne solche Rechnung ist der Wert 0. Die letzte Sitzung ist das Datum der neuesten Sitzungsnotiz und bleibt leer, solange keine Sitzung existiert. Der nächste Termin ist der früheste Beginn ab jetzt. Bei einem extern geänderten Termin zählt die vorgeschlagene Zeit, sonst der bestätigte Beginn. Extern gelöschte und abgesagte Termine zählen nicht. Die Kennzahl bleibt leer, wenn kein solcher Termin existiert.
+Die Detailseite zeigt Kopfzeile mit Name, Aktiv-Schalter und den Hinweis zur vorgemerkten Löschung. Darunter stehen Tabs in dieser Reihenfolge: Stammdaten und Kennzahlen, Termine, Sitzungen, Anamnesen, Therapiepläne, Rezepte, Dokumente, Einwilligungen und Patientenportal, Änderungen und Aktenzugriff. Die Tabs stehen in einer einzigen, bei Platzmangel waagerecht verschiebbaren Leiste; der aktive Tab ist immer sichtbar. Der aktive Tab steht in der URL. Der Anker `#sitzungen` öffnet den Tab Sitzungen. Unterseiten eines Patienten zeigen in der Pfadnavigation seinen Namen und führen zurück in den passenden Tab: Sitzungen, Anamnesen, Therapiepläne, Dokumente, bei Rezepten Rezepte und beim Anlegen eines Termins aus der Akte Termine. Im Tab Dokumente stehen zuerst die vorhandenen Dokumente, darunter die Erstellung aus einer Vorlage und darunter der Upload. Die Kennzahlen sind: offene Rechnungen, letzte Sitzung, nächster Termin. Offene Rechnungen zählen Rechnungen dieses Patienten mit Zahlungsstatus offen. Ohne solche Rechnung ist der Wert 0. Die letzte Sitzung ist das Datum der neuesten Sitzungsnotiz und bleibt leer, solange keine Sitzung existiert. Der nächste Termin ist der früheste Beginn ab jetzt. Bei einem extern geänderten Termin zählt die vorgeschlagene Zeit, sonst der bestätigte Beginn. Extern gelöschte und abgesagte Termine zählen nicht. Die Kennzahl bleibt leer, wenn kein solcher Termin existiert.
 
 Jede Änderung schreibt ein AuditEvent mit dem Anzeigenamen der Sitzung als Akteur und dem Zeitpunkt. Der Verlauf steht auf der Detailseite.
 
@@ -262,7 +262,7 @@ Unter Administration → Kalender stellt der Administrator ein, wie weit zurück
 
 Der Abgleich liest den angebundenen Kalender per `REPORT calendar-query` und speichert fremde Einträge lokal. Die Kalenderansicht liest nur diesen Zwischenspeicher. Eigene UIDs der Form `hp-…@praxis` erscheinen nicht doppelt. Ganztägige Termine belegen den Berliner Tag. Wiederholungen `DAILY`, `WEEKLY` und `MONTHLY` werden im Fenster aufgelöst, einschließlich `EXDATE` und `RECURRENCE-ID`. Abgesagte Einträge und Einträge mit `TRANSP:TRANSPARENT` erscheinen nicht als Blocker. Importierte Einträge sind strikt nur lesend: die Praxisverwaltung ändert, löscht oder schreibt sie niemals zurück. Ist der externe Kalender nicht erreichbar, bleibt der letzte Zwischenspeicher und der Fehler steht im Protokoll. Die Seite zeigt den Zeitpunkt des letzten erfolgreichen Imports.
 
-Die angezeigten Kalenderzeiten stellt der Administrator unter Administration → Termine je Wochentag ein: Beginn, Ende oder geschlossen. Standard ist Montag bis Sonntag 7 bis 20 Uhr. Das Ende muss nach dem Beginn liegen. Die Uhrzeit lässt sich im 24-Stunden-Format eintippen, auch ohne Doppelpunkt, oder aus einer Liste in 15-Minuten-Schritten wählen. Ungültige Werte und ein Ende vor dem Beginn nennen den Fehler am Feld. Das ganze Wochentags-Raster einschließlich „geschlossen“ wird mit einem eigenen „Speichern“ übernommen, sobald alle Werte gültig sind. Jeder Mitarbeiter liest die Werte, nur der Administrator ändert sie. Die Wochenansicht reicht vom frühesten Beginn bis zum spätesten Ende der angezeigten Tage; Zeiten außerhalb der Zeiten eines Tages sind in dessen Spalte gedämpft. Die Tagesansicht zeigt die Zeiten des gewählten Tages. Ein geschlossener Tag ist in der Woche ausgegraut; die Tagesansicht nennt den Hinweis. Termine außerhalb der eingestellten Zeiten bleiben sichtbar.
+Die angezeigten Kalenderzeiten stellt der Administrator unter Administration → Termineinstellungen je Wochentag ein: Beginn, Ende oder geschlossen. Standard ist Montag bis Sonntag 7 bis 20 Uhr. Das Ende muss nach dem Beginn liegen. Die Uhrzeit lässt sich im 24-Stunden-Format eintippen, auch ohne Doppelpunkt, oder aus einer Liste in 15-Minuten-Schritten wählen. Ungültige Werte und ein Ende vor dem Beginn nennen den Fehler am Feld. Das ganze Wochentags-Raster einschließlich „geschlossen“ wird mit einem eigenen „Speichern“ übernommen, sobald alle Werte gültig sind. Jeder Mitarbeiter liest die Werte, nur der Administrator ändert sie. Die Wochenansicht reicht vom frühesten Beginn bis zum spätesten Ende der angezeigten Tage; Zeiten außerhalb der Zeiten eines Tages sind in dessen Spalte gedämpft. Die Tagesansicht zeigt die Zeiten des gewählten Tages. Ein geschlossener Tag ist in der Woche ausgegraut; die Tagesansicht nennt den Hinweis. Termine außerhalb der eingestellten Zeiten bleiben sichtbar.
 
 Erkennung, sobald der Termin schon einmal im Kalender stand:
 
@@ -302,7 +302,7 @@ Eine Position hat Text, Menge, Einheit und Einzelpreis. Der Einzelpreis ist nett
 
 Eine Position kann eine nicht abgerechnete Sitzung desselben Patienten übernehmen. Mehrere Sitzungen desselben Patienten dürfen auf einer Rechnung stehen; jede Sitzung ist eine eigene Position mit eigener Abrechnungsart. Das Formular zeigt die offenen Sitzungen mit Kontrollkästchen und „Alle auswählen“. Jede Sitzung nennt Datum, Dauer und einen einzeiligen Auszug ihres Inhalts ohne Markdown-Syntax, höchstens 80 Zeichen. „Ausgewählte übernehmen“ legt je gewählter Sitzung eine Position an. Die Sitzungsliste am Patienten und die Übersicht nicht abgerechneter Sitzungen können ausgewählte Sitzungen eines Patienten an die Rechnungserstellung übergeben. Sitzungen verschiedener Patienten lassen sich dort nicht gemeinsam abrechnen.
 
-Beim Übernehmen wählt der Anwender je Position „Pauschal“ oder „Nach Zeit“. Pauschal: Menge 1, Einheit „Sitzung“, Preis je Sitzung. Nach Zeit: Einheit „Std.“, Menge aus der Dauer in Stunden, Preis als Stundensatz. Die Menge bleibt gesperrt. Die Stundenmenge wird kaufmännisch auf zwei Nachkommastellen gerundet (Minuten geteilt durch 60) und so gespeichert. Ein kurzer Hinweis an der Position erklärt die Rundung. Die Dauer in Minuten bleibt in der Beschreibung. Der Betrag ist die gerundete Menge mal Stundensatz, auf Cent gerundet, damit Menge mal Einzelpreis den Betrag ergibt. Beispiel: 50 Minuten bei 80,00 € je Stunde ergeben 0,83 Std. und 66,40 €. Formular und PDF zeigen dieselben Werte, die Menge mit deutschem Dezimalkomma. Auch vorbelegte Preise stehen im Formular mit Komma. Der vorgeschlagene Text beginnt mit „Behandlung am TT.MM.JJJJ (N Min.)“ als eigener erster Zeile. Darunter folgt der vollständige Inhalt der Sitzung (siehe „Positionstext“). Der Text und der Preis bleiben änderbar. Das Formular zeigt den Betrag neben dem Preis. „Entfernen“ steht auch bei nur einer Position. Unter Administration → Rechnung stellt der Administrator die Standard-Abrechnungsart und optional einen Standardpreis je Sitzung sowie einen Standard-Stundensatz ein.
+Beim Übernehmen wählt der Anwender je Position „Pauschal“ oder „Nach Zeit“. Pauschal: Menge 1, Einheit „Sitzung“, Preis je Sitzung. Nach Zeit: Einheit „Std.“, Menge aus der Dauer in Stunden, Preis als Stundensatz. Die Menge bleibt gesperrt. Die Stundenmenge wird kaufmännisch auf zwei Nachkommastellen gerundet (Minuten geteilt durch 60) und so gespeichert. Ein kurzer Hinweis an der Position erklärt die Rundung. Die Dauer in Minuten bleibt in der Beschreibung. Der Betrag ist die gerundete Menge mal Stundensatz, auf Cent gerundet, damit Menge mal Einzelpreis den Betrag ergibt. Beispiel: 50 Minuten bei 80,00 € je Stunde ergeben 0,83 Std. und 66,40 €. Formular und PDF zeigen dieselben Werte, die Menge mit deutschem Dezimalkomma. Auch vorbelegte Preise stehen im Formular mit Komma. Der vorgeschlagene Text beginnt mit „Behandlung am TT.MM.JJJJ (N Min.)“ als eigener erster Zeile. Darunter folgt der vollständige Inhalt der Sitzung (siehe „Positionstext“). Der Text und der Preis bleiben änderbar. Das Formular zeigt den Betrag neben dem Preis. „Entfernen“ steht auch bei nur einer Position. Unter Administration → Rechnungseinstellungen stellt der Administrator die Standard-Abrechnungsart und optional einen Standardpreis je Sitzung sowie einen Standard-Stundensatz ein.
 
 Mit der Ausstellung wird jede übernommene Sitzung abgerechnet. Ist sie schon abgerechnet oder schon einer Rechnung zugeordnet, lehnt die Anwendung die Übernahme ab. Bereits ausgestellte Rechnungen und ihre PDF bleiben unverändert.
 
@@ -529,11 +529,11 @@ Die vollflächige Farbe für Löschaktionen ist Löschbestätigungen und abgeset
 
 **Anwendungsname**
 
-Der Name hat 1 bis 80 Zeichen. Der Seed-Name ist „Praxisverwaltung“. Er erscheint in der Sidebar, im Browser-Titel und auf der Login-Seite. Ein leerer Name wird abgelehnt. Die Änderung schreibt ein AuditEvent.
+Der Name hat 1 bis 80 Zeichen. Der Seed-Name ist „Praxisverwaltung“. Er erscheint in der Sidebar, im Browser-Titel und auf der Login-Seite. Der Browser-Titel lautet „<Seitenname> – <Anwendungsname>“ und enthält keine Patientennamen. Ein leerer Name wird abgelehnt. Die Änderung schreibt ein AuditEvent.
 
 **Praxis-Logo**
 
-Das Logo liegt unter `/data/branding/` als SVG, PNG oder WebP, höchstens 1 MB. Ein SVG darf kein Skript enthalten. Die Datei ersetzt das bisherige Logo. Das Original bleibt erhalten. Es erscheint in der Sidebar, auf der Login-Seite, im Patientenportal, in den Mails und auf dem Briefbogen der Rechnung. Für Mails entsteht eine PNG-Fassung, eingebettet ohne externes Nachladen. In der Sidebar steht es zentriert und proportional skaliert, bis etwa 150 bis 200 Pixel hoch, ohne die Navigation zu verdrängen. Auf der Login-Seite steht es zentriert und proportional, bis etwa 200 bis 300 Pixel hoch. Ein breites Logo nutzt die verfügbare Breite und bleibt dabei unverzerrt. Auf schmalen Ansichten bleibt es erkennbar, die Navigation bleibt bedienbar. Fehlt das Logo, bleibt die bisherige Textmarke in ihrer bisherigen Größe. Entfernen stellt diesen Stand wieder her. Die Anzeigegröße ändert die App-Icons nicht. Name und Logo sind ohne Sitzung lesbar, damit die Login-Seite sie zeigt. Der Upload und das Entfernen schreiben ein AuditEvent.
+Das Logo liegt unter `/data/branding/` als SVG, PNG oder WebP, höchstens 1 MB. Ein SVG darf kein Skript enthalten. Die Datei ersetzt das bisherige Logo. Das Original bleibt erhalten. Es erscheint in der Sidebar, auf der Login-Seite, im Patientenportal, in den Mails und auf dem Briefbogen der Rechnung. Für Mails entsteht eine PNG-Fassung, eingebettet ohne externes Nachladen. In der Sidebar steht es zentriert und proportional skaliert, im kompakten Kopfbereich bis etwa 100 Pixel hoch, ohne die Navigation zu verdrängen. Auf der Login-Seite steht es zentriert und proportional, bis etwa 200 bis 300 Pixel hoch. Ein breites Logo nutzt die verfügbare Breite und bleibt dabei unverzerrt. Auf schmalen Ansichten bleibt es erkennbar, die Navigation bleibt bedienbar. Fehlt das Logo, bleibt die bisherige Textmarke in ihrer bisherigen Größe. Entfernen stellt diesen Stand wieder her. Die Anzeigegröße ändert die App-Icons nicht. Name und Logo sind ohne Sitzung lesbar, damit die Login-Seite sie zeigt. Der Upload und das Entfernen schreiben ein AuditEvent.
 
 **App-Icon**
 
@@ -555,7 +555,7 @@ Je Seite gibt es ein Briefpapier: erste Seite und Folgeseiten. Die Datei ist PDF
 
 **Maße**
 
-Die Maße stehen in Millimetern auf dem gewählten Format und liegen in der Datenbank. Einstellbar sind das Adressfeld (links, oben, Breite, Höhe), der Datenblock (Abstand rechts, oben), der Beginn des Inhalts auf der ersten Seite und auf Folgeseiten, der Abstand zum Seitenende, die Seitenzahl (links, oben), die Kantenlänge des GiroCodes, die rechte Kante und der Innenabstand der Tabellenzeilen. Der Datenblock bleibt rechtsbündig: die Werte enden am Abstand zum rechten Seitenrand, die Beschriftungen stehen links daneben. Der Abstand gilt unabhängig von der rechten Kante der Tabelle und des GiroCodes. Die Voreinstellung auf DIN A4 entspricht dem bisherigen Aufbau: Adressfeld 24/53/85/40, Datenblock Abstand rechts 10 und oben 53, Inhalt ab 100 bzw. 28, Seitenende 22 bzw. 18, Seitenzahl 155/14, GiroCode 32, rechte Kante 200, Zeilenabstand 1,2. Für DIN A5 und Letter gelten angepasste Voreinstellungen. Ein Maß außerhalb der zulässigen Spanne oder über den Seitenrand wird abgelehnt. Ein negativer Abstand oder ein Datenblock, der in das Adressfeld oder über den linken Rand läuft, wird abgelehnt. Gespeicherte Werte des früheren Feldes „Datenblock, links“ bestimmen das Aussehen nicht und werden bei der Übernahme durch Seitenbreite minus rechter Kante ersetzt. Bereits ausgestellte Rechnungs-PDFs bleiben unverändert.
+Die Maße stehen in Millimetern auf dem gewählten Format und liegen in der Datenbank. Einstellbar sind das Adressfeld (links, oben, Breite, Höhe), der Datenblock (Abstand rechts, oben), der Beginn des Inhalts auf der ersten Seite und auf Folgeseiten, der Abstand zum Seitenende, die Seitenzahl (links, oben), die Kantenlänge des GiroCodes, die rechte Kante und der Innenabstand der Tabellenzeilen. Der Datenblock bleibt rechtsbündig: die Werte enden am Abstand zum rechten Seitenrand, die Beschriftungen stehen links daneben. Der Abstand gilt unabhängig von der rechten Kante der Tabelle und des GiroCodes. Die Voreinstellung auf DIN A4: Adressfeld 24/53/85/40, Datenblock Abstand rechts 10 und oben 53, Inhalt ab 100 bzw. 28, Seitenende 26 bzw. 26, Seitenzahl 155/273, GiroCode 32, rechte Kante 200, Zeilenabstand 1,2. Für DIN A5 und Letter gelten angepasste Voreinstellungen. Für Folgeseiten ohne eigenes Briefpapier und die Seitenzahl gilt Abschnitt 3.14. Ein Maß außerhalb der zulässigen Spanne oder über den Seitenrand wird abgelehnt. Ein negativer Abstand oder ein Datenblock, der in das Adressfeld oder über den linken Rand läuft, wird abgelehnt. Gespeicherte Werte des früheren Feldes „Datenblock, links“ bestimmen das Aussehen nicht und werden bei der Übernahme durch Seitenbreite minus rechter Kante ersetzt. Bereits ausgestellte Rechnungs-PDFs bleiben unverändert.
 
 **Schriften**
 
@@ -642,10 +642,18 @@ Je Art Brief, Attest, Einverständnis und Rezept sind diese Bausteine einstellba
 - Das Datum ist rechtsbündig. Wie beim Datenblock der Rechnung endet es am Abstand zum rechten Seitenrand. Die Dokumentart steht rechtsbündig darunter. Ist das Datum aus, steht sie selbst an dieser Stelle.
 - Die Seitenzahl lautet „Seite 1 von 2“ und beginnt am eingestellten Abstand links. Wählbar sind „Aus“, „Nur bei mehreren Seiten“ und „Immer“.
 - Adressfeld, Patientenblock, Datum und Dokumentart stehen nur auf der ersten Seite. Zu lange Zeilen werden verkleinert, damit sie in ihre Fläche passen.
-- Für jedes Format gibt es Voreinstellungen. Auf DIN A4, DIN A5 und Letter entsprechen Adressfeld, Datum und Seitenzahl den Voreinstellungen der Rechnung; der Patientenblock beginnt an der Stelle des Adressfelds. Für DIN A6 und eigene Größen werden die Werte an das Format angepasst.
+- Für jedes Format gibt es Voreinstellungen. Auf DIN A4, DIN A5 und Letter entsprechen Adressfeld, Datum und der linke Abstand der Seitenzahl den Voreinstellungen der Rechnung; der Patientenblock beginnt an der Stelle des Adressfelds. Für DIN A6 und eigene Größen werden die Werte an das Format angepasst.
 - Die zulässigen Spannen folgen dem Rechnungslayout. Geprüft werden nur aktive Bausteine. Aktive Bausteine dürfen sich nicht überdecken. Der Inhalt der ersten Seite beginnt unter Adressfeld, Patientenblock, Datum und Dokumentart. Die Seitenzahl liegt außerhalb des Inhaltsbereichs. Verstöße werden mit einer verständlichen Meldung abgelehnt.
 - Vor dieser Fassung gespeicherte Abstände bleiben erhalten. Liegt der gespeicherte Inhaltsbeginn der ersten Seite über dem Ende eines aktiven Bausteins, rückt er bei der Umstellung darunter. Reicht der Platz dafür nicht, rücken die Bausteine nach oben.
 - „Maße übernehmen von …“ kopiert die gemeinsamen Maße der Rechnung oder einer anderen Art gleichen Formats in das Formular. Von der Rechnung kommen Adressfeld, Datenblock als Datum, Inhaltsbeginn, Abstand zum Seitenende und Seitenzahl; der Patientenblock übernimmt die Lage des Adressfelds. Welche Bausteine aktiv sind, bleibt. Gespeichert wird erst mit „Speichern“.
+
+**Folgeseiten ohne eigenes Briefpapier**
+
+Das Folgende gilt für alle Arten einschließlich Rechnung. Nutzen Folgeseiten das Briefpapier der ersten Seite, erklärt ein Hinweis an der Folgeseite, dass deren Kopfbereich auch dort steht. Er empfiehlt ein eigenes Briefpapier für Folgeseiten oder einen Inhaltsbeginn unter dem Kopfbereich.
+
+Solange für eine Art noch keine Maße gespeichert sind und Folgeseiten das Briefpapier der ersten Seite nutzen, liegt der voreingestellte Inhaltsbeginn der Folgeseiten mindestens beim Inhaltsbeginn der ersten Seite. Mit eigenem Folgeseiten-Briefpapier oder ohne Briefpapier gilt die bisherige Voreinstellung. Gespeicherte Maße bleiben unverändert; alle vor dieser Fassung angelegten Maße gelten als gespeichert. Beginnt der Inhalt der Folgeseiten bei übernommenem Briefpapier mindestens 10 mm über dem der ersten Seite, erscheint ein Hinweis.
+
+Die voreingestellte Seitenzahl liegt in einem eigenen Streifen unter dem Inhalt. Der Abstand zum Seitenende ist dafür vergrößert, sodass darunter der bisherige Rand für den Fußbereich frei bleibt. Auf eigenen Formaten unter 100 mm Höhe oder bei zu wenig Platz entfällt der zusätzliche Streifen. Am Feld „Seitenzahl: Abstand oben“ steht, wo die Seitenzahl über oder unter dem Inhalt liegen kann und dass eine Überdeckung von Grafiken oder Text des Briefpapiers nicht geprüft wird. Bei Rechnungen wird auch eine Überdeckung des Inhalts weiterhin nicht abgelehnt. Bereits erzeugte PDFs bleiben unverändert.
 
 **Vorschau**
 
@@ -661,13 +669,23 @@ Speichern der Formatgröße, der Abstände und Bausteine, Upload und Entfernen s
 
 ### 3.15 Speicherverhalten
 
-Eingabefelder, Auswahlfelder und das Wochentags-Raster der Kalenderzeiten einschließlich „geschlossen“ speichern mit einem „Speichern“ je Abschnitt. Das gilt auch für Formatgröße und Maße unter Briefpapier (gemeinsam), für die Schriftfamilie unter Schriften und für den Titel eines gespeicherten Dokuments. Eigenständige Schalter wie Aktiv, Portal-Freigabe, Zeitplan, Versand-Debugmodus und die Schalter unter Administration → Rechnung speichern sofort.
+Eingabefelder, Auswahlfelder und das Wochentags-Raster der Kalenderzeiten einschließlich „geschlossen“ speichern mit einem „Speichern“ je Abschnitt. Das gilt auch für Formatgröße und Maße unter Briefpapier (gemeinsam), für die Schriftfamilie unter Schriften und für den Titel eines gespeicherten Dokuments. Eigenständige Schalter wie Aktiv, Portal-Freigabe, Zeitplan, Versand-Debugmodus und die Schalter unter Administration → Rechnungseinstellungen speichern sofort.
 
 Liegen auf einer Einstellungsseite der Administration, in einem Dokumenttitel oder in einem Formular zum Anlegen oder Ändern von Patienten, Sitzungen, Terminen und Therapieplänen oder zum Ausstellen einer Rechnung ungespeicherte Änderungen, fragt die Anwendung vor dem Verlassen der Seite, vor „Zurück“, vor dem Abbrechen und vor dem Wechsel des Tabs nach. Erst die Bestätigung verwirft die Änderungen. Vorbelegte Werte gelten nicht als Änderung.
 
 Nach erfolgreichem Speichern oder Anlegen in diesen Formularen und nach dem Ausstellen einer Rechnung erscheint ohne Rückfrage eine kurze Bestätigung.
 
 Der Anamnese-Bogen bleibt unverändert: Im Portal wird jede Änderung sofort gespeichert, das Formular in der Praxis verhält sich wie in Abschnitt 3.2.
+
+### 3.16 Navigation und Darstellung
+
+Vor der Navigation steht ein Sprunglink „Zum Inhalt springen“, der beim ersten Tab sichtbar wird und den Fokus in den Hauptinhalt setzt. Der Bereich „Administration“ in der Navigation ist eingeklappt, solange keine Administrationsseite geöffnet ist, und klappt beim Öffnen einer solchen Seite auf. Der aktive Eintrag bleibt im sichtbaren Bereich. Die Einträge heißen eindeutig, darunter „Termineinstellungen“ und „Rechnungseinstellungen“.
+
+Eine unbekannte Adresse in der Mitarbeiterverwaltung zeigt „Seite nicht gefunden“ mit einem Link zur Übersicht. Ohne Anmeldung führt sie wie jede geschützte Seite zur Anmeldung. Die bisherigen Weiterleitungen, das Patientenportal und die öffentlichen Download-Links bleiben unverändert.
+
+Drop-Flächen haben einen eigenen Button für die Dateiauswahl. Fehlermeldungen an Uhrzeitfeldern werden Hilfstechniken gemeldet und sind mit dem Feld verknüpft.
+
+Ab 1024 Pixel Breite steht die Sidebar mit 260 Pixel Breite links. Darunter ist sie eingeklappt und öffnet sich über einen Menü-Button. Bei 768 Pixel und darunter erscheinen die Listen der Patienten, Sitzungen und Rechnungen als Karten; Filter und Aktionen bleiben erreichbar. Auf schmalen Ansichten rücken Steuerleiste und Legende des Kalenders enger zusammen, die Reihenfolge der Wochennavigation bleibt.
 
 ---
 
@@ -694,6 +712,13 @@ Der Anamnese-Bogen bleibt unverändert: Im Portal wird jede Änderung sofort ges
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.37 – 30. Dezember 2026
+
+- Jede Seite hat einen eigenen Browser-Titel ohne Patientennamen. Die Pfadnavigation unterhalb eines Patienten nennt seinen Namen und führt in den passenden Tab.
+- Die Navigation hat einen Sprunglink zum Inhalt, klappt Administration passend zur geöffneten Seite auf und heißt dort „Termineinstellungen“ und „Rechnungseinstellungen“. Unbekannte Adressen zeigen „Seite nicht gefunden“.
+- Die Sidebar ist schmaler und wird unter 1024 Pixel zum Menü. Patienten-Tabs stehen einzeilig. Listen erscheinen bis 768 Pixel als Karten, die Kalenderleiste wird kompakter.
+- Ohne eigenes Folgeseiten-Briefpapier beginnt der Inhalt in der Voreinstellung unter dem Kopfbereich. Die Seitenzahl steht voreingestellt unter dem Inhalt. Gespeicherte Maße bleiben erhalten.
 
 ### 0.36 – 30. Dezember 2026
 

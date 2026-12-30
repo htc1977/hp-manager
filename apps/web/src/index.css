@@ -117,15 +117,36 @@ input[type='radio']:disabled {
 }
 
 .page-title {
+  --title-line: 2.25rem;
   display: flex;
   align-items: flex-start;
-  gap: 0.55rem;
+  gap: var(--space-2);
   min-width: 0;
+  max-width: 100%;
 }
 
-.back-button {
-  margin-top: 0.2rem;
+.page-title > div {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.page-title h1 {
+  line-height: var(--title-line);
+}
+
+/* Der Pfeil steht mittig neben der ersten Zeile der Überschrift. */
+.page-title > .back-button {
   flex: 0 0 auto;
+  margin-top: calc((var(--title-line) - 2rem) / 2);
+}
+
+.page-title:has(.crumb) > .back-button {
+  margin-top: calc(1.5rem + var(--space-1) + (var(--title-line) - 2rem) / 2);
+}
+
+.page-title .crumb {
+  line-height: 1.5rem;
 }
 
 .lead {
@@ -155,6 +176,7 @@ input[type='radio']:disabled {
 }
 
 .side-nav {
+  padding: var(--space-3) var(--space-2);
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--color-ink) 30%, var(--color-card)) transparent;
 }
@@ -1785,7 +1807,7 @@ tr.diff-changed {
   position: relative;
 }
 
-.drop-zone[aria-disabled='true'] {
+.drop-zone[data-disabled='true'] {
   cursor: not-allowed;
   opacity: 0.65;
 }
@@ -1965,11 +1987,11 @@ aside .brand-logo-frame.is-small {
 }
 
 .brand-logo-frame.is-sidebar .brand-logo {
-  max-height: 11rem;
+  max-height: 6rem;
 }
 
 .brand-logo-frame.is-menu .brand-logo {
-  max-height: 9.5rem;
+  max-height: 4.5rem;
 }
 
 .brand-logo-frame.is-login .brand-logo {
@@ -2040,7 +2062,7 @@ aside .brand-logo-frame.is-small .brand-logo {
   min-width: 0;
 }
 
-/* Seitenleiste 20 rem plus Inhalt: zweispaltig erst, wenn beides Platz hat. */
+/* Seitenleiste plus Inhalt: zweispaltig erst, wenn beides Platz hat. */
 @media (min-width: 1420px) {
   .appointment-compose-grid {
     grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr);
@@ -2506,16 +2528,84 @@ a.kpi-link {
   background: var(--color-week-external);
 }
 
-.patient-tabs {
+.tab-bar {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
   margin: var(--section-gap) 0;
+  box-shadow: inset 0 -1px 0 var(--color-line);
+}
+
+.tab-bar > .icon-button {
+  flex: none;
+}
+
+.tab-bar > .icon-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+  background: transparent;
+}
+
+.patient-tabs {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.patient-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.patient-tabs.has-before {
+  --fade-before: var(--fade-before-max, var(--space-6));
+}
+
+.patient-tabs.has-after {
+  --fade-after: var(--fade-after-max, var(--space-6));
+}
+
+.patient-tabs:is(.has-before, .has-after) {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--fade-before, 0px),
+    #000 calc(100% - var(--fade-after, 0px)),
+    transparent
+  );
+}
+
+.patient-tabs button {
+  flex: none;
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--color-muted);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.patient-tabs button:hover {
+  color: var(--color-text);
+  border-bottom-color: var(--color-input-line);
 }
 
 .patient-tabs button[aria-selected='true'] {
-  background: var(--color-accent);
-  color: #fff;
+  color: var(--color-accent-text);
+  border-bottom-color: var(--color-accent-text);
+}
+
+.patient-tabs button:focus-visible {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: -4px;
 }
 
 .week-event strong,
@@ -3183,5 +3273,332 @@ html:has(.sticky-actions) {
   .form-grid.measure-grid,
   .font-family {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.skip-link {
+  position: fixed;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 100;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height);
+  padding: var(--space-1) var(--space-3);
+  border: 2px solid var(--color-accent-text);
+  border-radius: 0.4rem;
+  background: var(--color-card);
+  color: var(--color-accent-text);
+  font-weight: 600;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: 2px;
+}
+
+#main-content:focus {
+  outline: none;
+}
+
+/* App-Rahmen: feste Sidebar ab 1024 px, darunter einklappbares Menü. */
+.app-sidebar {
+  display: none;
+}
+
+.app-topbar {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+}
+
+.app-main {
+  padding: var(--space-5) var(--space-4);
+}
+
+@media (min-width: 768px) {
+  .app-topbar {
+    padding-inline: var(--space-6);
+  }
+
+  .app-main {
+    padding: var(--space-6);
+  }
+}
+
+@media (min-width: 1024px) {
+  .app-shell {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+  }
+
+  .app-shell[data-sidebar-collapsed='true'] {
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+  }
+
+  .app-sidebar {
+    display: flex;
+  }
+
+  .app-topbar {
+    display: none;
+  }
+
+  .app-main {
+    padding: var(--space-8);
+  }
+}
+
+.brand-head {
+  position: relative;
+  flex: none;
+  padding: var(--space-3) var(--space-2);
+  border-bottom: 1px solid var(--color-line);
+}
+
+/* Gleicher Platz auf beiden Seiten hält das Logo mittig neben dem Button. */
+.brand-head .brand-mark {
+  gap: var(--space-1);
+  padding-inline: var(--space-8);
+}
+
+.brand-toggle {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+}
+
+.brand-title {
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.side-nav a {
+  padding-inline: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.side-nav > button {
+  padding-inline: var(--space-2);
+}
+
+.side-nav-group {
+  margin-top: var(--space-2);
+  padding-inline: var(--space-2);
+  color: var(--color-muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.side-account {
+  padding: var(--space-3);
+}
+
+.drawer-account {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-top: 1px solid var(--color-line);
+}
+
+.drawer-account .app-version {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+/* Listen werden bis 768 px zu Karten. Das Markup und damit Filter und Aktionen bleiben gleich. */
+@media (max-width: 768px) {
+  .table-wrap.cards {
+    overflow: visible;
+    border: 0;
+    background: transparent;
+  }
+
+  table.data.cards,
+  table.data.cards tbody {
+    display: block;
+  }
+
+  table.data.cards tbody {
+    display: flex;
+    flex-direction: column;
+    gap: var(--stack-gap);
+  }
+
+  table.data.cards thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  table.data.cards tbody tr {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--color-line);
+    border-radius: 0.5rem;
+    background: var(--color-card);
+  }
+
+  table.data.cards tbody tr.is-overdue {
+    background: #f8ece8;
+    color: #1c1915;
+  }
+
+  table.data.cards tbody td {
+    display: block;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  table.data.cards tbody td:is(.truncate, .wrap-long) {
+    white-space: normal;
+  }
+
+  table.data.cards tbody td.excerpt-lines {
+    white-space: pre-line;
+  }
+
+  table.data.cards tbody td:empty {
+    display: none;
+  }
+
+  table.data.cards tbody td.card-title {
+    order: -1;
+    font-size: 1.05rem;
+    font-weight: 650;
+  }
+
+  table.data.cards tbody td[data-label] {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr);
+    align-items: center;
+    justify-items: start;
+    gap: var(--space-3);
+  }
+
+  table.data.cards tbody td[data-label]::before {
+    content: attr(data-label);
+    content: attr(data-label) / '';
+    color: var(--color-muted);
+    font-size: 0.85rem;
+  }
+
+  table.data.cards tbody tr.is-overdue td[data-label]::before {
+    color: inherit;
+    opacity: 0.8;
+  }
+
+  table.data.cards tbody td.card-select {
+    order: 1;
+    margin-top: var(--space-1);
+  }
+
+  /* Kompakte Kalenderleiste. Die Reihenfolge im Raster folgt der Reihenfolge im Dokument. */
+  .calendar-page > .page-head {
+    align-items: center;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+  }
+
+  .toolbar.calendar-views {
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
+  }
+
+  .week-calendar {
+    gap: var(--space-2);
+  }
+
+  .week-toolbar {
+    gap: var(--space-2);
+  }
+
+  .week-toolbar > .button {
+    padding-inline: var(--space-2);
+    font-size: 0.9rem;
+  }
+
+  .week-toolbar .field {
+    gap: 0;
+    font-size: 0.75rem;
+  }
+
+  .week-toolbar input[type='week'],
+  .week-toolbar input[type='date'] {
+    height: var(--control-height);
+    font-size: 0.9rem;
+  }
+
+  .week-caption {
+    margin: 0;
+    font-size: 0.85rem;
+  }
+
+  .week-legend {
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    margin: 0;
+    font-size: 0.85rem;
+  }
+
+  .week-days {
+    gap: var(--space-1);
+  }
+
+  .week-day-tab {
+    padding: var(--space-1) var(--space-2);
+    font-size: 0.85rem;
+  }
+}
+
+@media (max-width: 640px) {
+  /* Mehr Platz für lange Tab-Beschriftungen. */
+  .tab-bar > .icon-button {
+    width: 1.5rem;
+  }
+
+  .patient-tabs button {
+    padding-inline: var(--space-2);
+    font-size: 0.95rem;
+  }
+
+  .week-toolbar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+    gap: var(--space-2);
+  }
+
+  .week-toolbar > .button {
+    padding-inline: var(--space-1);
+    font-size: 0.85rem;
+  }
+
+  .week-toolbar > .field input {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .week-toolbar > .week-caption {
+    grid-column: 1 / -1;
+    font-size: 0.8rem;
   }
 }

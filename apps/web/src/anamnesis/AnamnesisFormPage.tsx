@@ -3,6 +3,7 @@ import type { AnamnesisRecord, AnamnesisTemplateOption, PatientDetail } from '@h
 import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError, api } from '../api';
 import { BackButton } from '../components/back-button';
+import { patientTabPath } from '../patients/tabs';
 import { AnamnesisForm } from './AnamnesisForm';
 
 export function AnamnesisFormPage() {
@@ -49,14 +50,14 @@ export function AnamnesisFormPage() {
     <section className="page">
       <header className="page-head">
         <div className="page-title">
-          <BackButton fallback={id ? `/patienten/${id}` : '/patienten'} />
+          <BackButton fallback={id ? patientTabPath(id, 'anamnesen') : '/patienten'} />
           <div>
             <p className="crumb">
               <Link to="/patienten">Patienten</Link>
               {patient ? (
                 <>
                   {' / '}
-                  <Link to={`/patienten/${patient.id}`}>{patient.name}</Link>
+                  <Link to={patientTabPath(patient.id, 'anamnesen')}>{patient.name}</Link>
                 </>
               ) : null}
             </p>

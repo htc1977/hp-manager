@@ -4,6 +4,7 @@ import {
   PAGE_HEIGHT_MM,
   PAGE_WIDTH_MM,
   defaultLayoutFor,
+  withFollowBelowHeader,
   type InvoiceLayout,
   type LetterheadKind,
 } from './invoice-layout';
@@ -217,6 +218,34 @@ function invoicePresetFor(page: PageMm): InvoiceLayout | null {
   return found ? defaultLayoutFor(found.key) : null;
 }
 
+/** Abstand zwischen Inhalt und Seitenzahl. */
+function pageNumberGap(page: PageMm): number {
+  return Math.min(page.widthMm, page.heightMm) >= 120 ? 2 : 1;
+}
+
+/** Lage der Seitenzahl direkt unter dem tiefer reichenden Inhaltsbereich. */
+function pageNumberBelow(
+  spacing: Pick<DocumentSpacing, 'bottomGapFirstMm' | 'bottomGapFollowMm'>,
+  page: PageMm,
+): number {
+  const end = page.heightMm - Math.min(spacing.bottomGapFirstMm, spacing.bottomGapFollowMm);
+  const limit = Math.max(roundMm((280 / PAGE_HEIGHT_MM) * page.heightMm), page.heightMm - 8);
+  const y = roundMm(end + pageNumberGap(page));
+  return y <= limit ? y : roundMm(end + Math.max(0, Math.min(1, limit - end)));
+}
+
+/** Reserviert unter dem Inhalt einen Streifen für die Seitenzahl über dem bisherigen Rand. */
+function presetSpacing(page: PageMm): DocumentSpacing {
+  const spacing = legacySpacing(page);
+  if (page.heightMm < 100) return spacing;
+  const band = roundMm(documentTypography(page).pageNumberLineMm + 2 * pageNumberGap(page));
+  return {
+    ...spacing,
+    bottomGapFirstMm: roundMm(spacing.bottomGapFirstMm + band),
+    bottomGapFollowMm: roundMm(spacing.bottomGapFollowMm + band),
+  };
+}
+
 function defaultMeasures(page: PageMm): DocumentBlockMeasures {
   const invoice = invoicePresetFor(page);
   if (invoice) {
@@ -230,7 +259,7 @@ function defaultMeasures(page: PageMm): DocumentBlockMeasures {
       dateRightMm: invoice.metaRightMm,
       dateYMm: invoice.metaYMm,
       pageNumberXMm: invoice.pageNumberXMm,
-      pageNumberYMm: invoice.pageNumberYMm,
+      pageNumberYMm: pageNumberBelow(legacySpacing(page), page),
     };
   }
   const type = documentTypography(page);
@@ -252,7 +281,7 @@ function defaultMeasures(page: PageMm): DocumentBlockMeasures {
     dateRightMm: edge,
     dateYMm: top,
     pageNumberXMm: roundMm(Math.max(0, page.widthMm - edge - type.pageNumberWidthMm)),
-    pageNumberYMm: roundMm(Math.max(2, Math.min(14, page.heightMm * 0.04))),
+    pageNumberYMm: pageNumberBelow(legacySpacing(page), page),
   };
 }
 
@@ -407,6 +436,7 @@ function placePageNumber(layout: DocumentLayout, page: PageMm): DocumentLayout {
       contentBox(candidate, page, false),
     ].some((box) => box !== null && overlaps(pageNumber, box));
   };
+  layout = { ...layout, pageNumberYMm: pageNumberBelow(layout, page) };
   if (!collides(layout)) return layout;
   const type = documentTypography(page);
   const lowest = roundMm(
@@ -469,13 +499,22 @@ function arrange(
   return placePageNumber({ ...layout, contentTopFirstMm: roundMm(Math.max(8, top)) }, page);
 }
 
-/** Voreinstellungen der Abstände und Bausteine für Art und Format. */
+/**
+ * Voreinstellungen der Abstände und Bausteine für Art und Format. `reused` gilt, wenn
+ * Folgeseiten das Briefpapier der ersten Seite übernehmen.
+ */
 export function defaultDocumentLayout(
   kind: DocumentTemplateKind,
   page: PageMm,
   switches: DocumentBlockSwitches = defaultDocumentSwitches(kind),
+  reused = false,
 ): DocumentLayout {
-  return arrange(legacySpacing(page), { ...switches, ...defaultMeasures(page) }, page, false);
+  const blocks = { ...switches, ...defaultMeasures(page) };
+  let layout = arrange(presetSpacing(page), blocks, page, false);
+  if (documentBlocksError(layout, page) || spacingProblem(layout, page)) {
+    layout = arrange(legacySpacing(page), blocks, page, false);
+  }
+  return withFollowBelowHeader(layout, reused);
 }
 
 export function defaultDocumentSpacing(
@@ -524,7 +563,10 @@ export function pickBlocks(layout: DocumentBlocks): DocumentBlocks {
   };
 }
 
-export function defaultDocumentLetterhead(kind: DocumentTemplateKind): DocumentLetterheadLayout {
+export function defaultDocumentLetterhead(
+  kind: DocumentTemplateKind,
+  reused = false,
+): DocumentLetterheadLayout {
   const pageSize = defaultDocumentPageSize(kind);
   const layout = {
     kind,
@@ -532,7 +574,10 @@ export function defaultDocumentLetterhead(kind: DocumentTemplateKind): DocumentL
     customWidthMm: null,
     customHeightMm: null,
   };
-  return { ...layout, ...defaultDocumentLayout(kind, documentPageSizeMm(layout)) };
+  return {
+    ...layout,
+    ...defaultDocumentLayout(kind, documentPageSizeMm(layout), undefined, reused),
+  };
 }
 
 export function documentPageSizeMm(layout: {
@@ -614,7 +659,10 @@ export function documentLetterheadError(layout: DocumentLetterheadLayout): strin
 }
 
 export function documentSpacingError(layout: DocumentLetterheadLayout): string | null {
-  const page = documentPageSizeMm(layout);
+  return spacingProblem(layout, documentPageSizeMm(layout));
+}
+
+function spacingProblem(layout: DocumentSpacing, page: PageMm): string | null {
   if (page.widthMm <= 0 || page.heightMm <= 0) return null;
   const fields: Array<[string, number, number, number]> = [
     ['Inhaltsbeginn, erste Seite', layout.contentTopFirstMm, 8, page.heightMm - 20],
@@ -749,6 +797,10 @@ export function documentBlocksError(layout: DocumentLayout, page: PageMm): strin
 /** Ersetzt ungültige Maße abgeschalteter Bausteine durch die Voreinstellung. */
 export function sanitizeHiddenBlocks<T extends DocumentBlocks>(layout: T, page: PageMm): T {
   const defaults = defaultMeasures(page);
+  const gaps = layout as Partial<DocumentSpacing>;
+  if (Number.isFinite(gaps.bottomGapFirstMm) && Number.isFinite(gaps.bottomGapFollowMm)) {
+    defaults.pageNumberYMm = pageNumberBelow(gaps as DocumentSpacing, page);
+  }
   const next = { ...layout };
   for (const field of blockFields(layout, page)) {
     if (field.active) continue;
@@ -767,6 +819,7 @@ export function sanitizeHiddenBlocks<T extends DocumentBlocks>(layout: T, page: 
 export function resizeDocumentLayout(
   layout: DocumentLetterheadLayout,
   target: Pick<DocumentLetterheadLayout, 'pageSize' | 'customWidthMm' | 'customHeightMm'>,
+  reused = false,
 ): DocumentLetterheadLayout {
   const candidate = { ...layout, ...target };
   const page = documentPageSizeMm(candidate);
@@ -776,12 +829,12 @@ export function resizeDocumentLayout(
     value <= DOCUMENT_CUSTOM_SIZE_MAX_MM;
   if (!valid(page.widthMm) || !valid(page.heightMm)) return candidate;
   const switches = pickSwitches(layout);
-  const previous = defaultDocumentLayout(layout.kind, documentPageSizeMm(layout), switches);
+  const previous = defaultDocumentLayout(layout.kind, documentPageSizeMm(layout), switches, reused);
   const untouched = [...DOCUMENT_SPACING_KEYS, ...DOCUMENT_BLOCK_KEYS].every(
     (key) => layout[key] === previous[key],
   );
   if (!untouched && !documentLetterheadError(candidate)) return candidate;
-  return { ...candidate, ...defaultDocumentLayout(layout.kind, page, switches) };
+  return { ...candidate, ...defaultDocumentLayout(layout.kind, page, switches, reused) };
 }
 
 export function roundDocumentLetterhead(

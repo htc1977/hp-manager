@@ -24,15 +24,15 @@ import {
   optionsOf,
   type DraftField,
 } from './view';
+import { FormActions } from '../components/page-layout';
+import { useHasChanges } from '../components/unsaved-changes';
 
 export function TemplateForm({
   initial,
-  submitLabel,
   onSubmit,
   onCancel,
 }: {
   initial?: { name: string; fields: AnamnesisField[] };
-  submitLabel: string;
   onSubmit: (value: AnamnesisTemplateWrite) => Promise<void>;
   onCancel?: () => void;
 }) {
@@ -46,6 +46,7 @@ export function TemplateForm({
   );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const dirty = useHasChanges({ name, fields });
 
   function setExpanded(keys: string[], expanded: boolean) {
     setOpen((current) => {
@@ -123,8 +124,8 @@ export function TemplateForm({
 
   return (
     <ValidatedForm className="stack" onSubmitCapture={revealIncomplete} onSubmit={onFormSubmit}>
-      <div className="form-grid flat sized">
-        <label className="field-long">
+      <div className="form-grid flat even">
+        <label>
           <FieldLabel>Name</FieldLabel>
           <input
             value={name}
@@ -209,8 +210,8 @@ export function TemplateForm({
                 </span>
               </div>
               <div id={bodyId} className="field-card-body" hidden={!expanded}>
-                <div className="form-grid flat sized">
-                  <label className="field-long">
+                <div className="form-grid flat even">
+                  <label>
                     <FieldLabel>Beschriftung</FieldLabel>
                     <input
                       value={field.label}
@@ -220,7 +221,7 @@ export function TemplateForm({
                       required
                     />
                   </label>
-                  <label className="field-medium">
+                  <label>
                     <FieldLabel>Feldtyp</FieldLabel>
                     <select
                       value={field.type}
@@ -268,19 +269,16 @@ export function TemplateForm({
             {error}
           </p>
         ) : null}
-        <div className="form-actions">
+        <FormActions
+          mode={initial ? 'edit' : 'create'}
+          saving={saving}
+          dirty={dirty}
+          onCancel={onCancel}
+        >
           <button type="button" className="button ghost" onClick={add}>
             Feld hinzufügen
           </button>
-          {onCancel ? (
-            <button type="button" className="button ghost" onClick={onCancel} disabled={saving}>
-              Abbrechen
-            </button>
-          ) : null}
-          <button type="submit" className="button" disabled={saving}>
-            {saving ? 'Speichert …' : submitLabel}
-          </button>
-        </div>
+        </FormActions>
       </div>
     </ValidatedForm>
   );

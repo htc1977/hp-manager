@@ -20,6 +20,7 @@ import {
   type StoredSheets,
 } from './letterhead-form';
 import { letterheadImage, type PdfInspection } from './pdf-image';
+import { ChoiceGroup, FormActions, Panel } from '../components/page-layout';
 
 export function LetterheadBackground({ kind, url }: { kind: LetterheadKind; url: string }) {
   if (kind === 'svg') return <img className="sheet-bg" src={url} alt="" />;
@@ -269,22 +270,18 @@ export function LetterheadFrame({
   };
   return (
     <div className="sections">
-      <div className="stack">
+      <Panel title="Format und Bogen">
         <div className="toolbar letterhead-bar">
           {format}
-          <div className="segmented" role="group" aria-label="Seite">
-            {(['first', 'follow'] as const).map((entry) => (
-              <button
-                key={entry}
-                type="button"
-                aria-pressed={sheet === entry}
-                className={sheet === entry ? 'is-selected' : undefined}
-                onClick={() => actions.onSheet(entry)}
-              >
-                {entry === 'first' ? 'Erste Seite' : 'Folgeseite'}
-              </button>
-            ))}
-          </div>
+          <ChoiceGroup
+            label="Seite"
+            options={[
+              { key: 'first', label: 'Erste Seite' },
+              { key: 'follow', label: 'Folgeseite' },
+            ]}
+            value={sheet}
+            onChange={(entry) => actions.onSheet(entry)}
+          />
           <div className="letterhead-state">
             <span className="pill">{sheetStatus(stored, sheet)}</span>
             {present ? (
@@ -325,7 +322,7 @@ export function LetterheadFrame({
             {warning}
           </p>
         ) : null}
-      </div>
+      </Panel>
       <div className="layout-admin">
         <form className="panel stack" noValidate onSubmit={submit}>
           <div className="panel-head">
@@ -339,11 +336,7 @@ export function LetterheadFrame({
                 {problem ?? error}
               </p>
             ) : null}
-            <div className="form-actions">
-              <button type="submit" className="button" disabled={!dirty || saving || !!problem}>
-                {saving ? 'Speichert …' : 'Speichern'}
-              </button>
-            </div>
+            <FormActions mode="edit" saving={saving} dirty={dirty} disabled={!!problem} />
           </div>
         </form>
         <aside className="layout-preview" style={{ ['--ratio' as string]: ratio }}>

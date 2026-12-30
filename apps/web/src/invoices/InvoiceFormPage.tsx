@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { InvoiceDetail, InvoiceSetup } from '@hp/shared';
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
+import { Navigate, useNavigate, useSearchParams } from 'react-router';
 import { ApiError, api } from '../api';
 import { toast } from 'sonner';
 import { useReleaseUnsaved } from '../components/unsaved-changes';
-import { BackButton } from '../components/back-button';
 import { InvoiceForm, type InvoiceDraft } from './InvoiceForm';
+import { PageHead, Panel, useCancelTo } from '../components/page-layout';
+import { routeId, useRecordTrail } from '../patients/record-trail';
+import { CREATE_LABELS } from '../components/labels';
 
 export function InvoiceFormPage() {
   const navigate = useNavigate();
@@ -24,6 +26,14 @@ export function InvoiceFormPage() {
   );
   const [setup, setSetup] = useState<InvoiceSetup | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [patientName, setPatientName] = useState<string | null>(null);
+  const trail = useRecordTrail({
+    patientId: routeId(params.get('patientId')),
+    patientName,
+    tab: 'rechnungen',
+    list: patientName ? undefined : { label: 'Rechnungen', to: '/rechnungen' },
+  });
+  const cancel = useCancelTo(trail.back);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -47,32 +57,23 @@ export function InvoiceFormPage() {
     toast.success(
       `Rechnung ${created.number} ${send ? 'ausgestellt und gesendet' : 'ausgestellt'}.`,
     );
-    navigate(`/rechnungen/${created.id}`, { replace: true });
+    navigate(`/rechnungen/${created.id}`, { replace: true, state: trail.state() });
   }
 
   if (setup && !setup.canIssue) return <Navigate to="/rechnungen" replace />;
 
   return (
     <section className="page">
-      <header className="page-head">
-        <div className="page-title">
-          <BackButton fallback="/rechnungen" />
-          <div>
-            <p className="crumb">
-              <Link to="/rechnungen">Rechnungen</Link>
-            </p>
-            <h1>Rechnung erstellen</h1>
-          </div>
-        </div>
-      </header>
+      <PageHead title={CREATE_LABELS.invoice} back={trail.back} crumbs={trail.crumbs} />
       {error ? <p className="banner error">{error}</p> : null}
       {!setup && !error ? <p>Formular wird geladen …</p> : null}
       {setup ? (
-        <div className="panel">
+        <Panel title="Rechnung">
           <InvoiceForm
             practice={setup.practice}
             settings={setup.settings}
-            submitLabel="Ausstellen"
+            onCancel={cancel}
+            onPatientLoaded={(patient) => setPatientName(patient.name)}
             initialPatientId={
               Number.isInteger(initialPatientId) && initialPatientId > 0 ? initialPatientId : null
             }
@@ -80,7 +81,7 @@ export function InvoiceFormPage() {
             onSubmit={onSubmit}
             previewBody={invoiceBody}
           />
-        </div>
+        </Panel>
       ) : null}
     </section>
   );

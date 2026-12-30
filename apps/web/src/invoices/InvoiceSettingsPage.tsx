@@ -9,6 +9,7 @@ import { ApiError, api } from '../api';
 import { useUnsavedChanges } from '../components/unsaved-changes';
 import { SwitchField } from '../components/switch';
 import { FieldLabel, ValidatedForm, UnitInput } from '../components/validated-form';
+import { FormActions } from '../components/page-layout';
 
 const EMPTY: InvoiceSettings = {
   smallBusiness: false,
@@ -175,8 +176,8 @@ export function InvoiceSettingsPage() {
           }}
         >
           <h2>Abrechnung von Sitzungen</h2>
-          <div className="form-grid flat sized">
-            <label className="field-medium">
+          <div className="form-grid flat even three">
+            <label>
               <FieldLabel>Standard-Abrechnungsart für Sitzungen</FieldLabel>
               <select
                 name="sessionBillingMode"
@@ -187,7 +188,7 @@ export function InvoiceSettingsPage() {
                 <option value="time">Nach Zeit</option>
               </select>
             </label>
-            <label className="field-medium">
+            <label>
               <FieldLabel>Standardpreis je Sitzung (netto)</FieldLabel>
               <UnitInput unit="€">
                 <input
@@ -200,7 +201,7 @@ export function InvoiceSettingsPage() {
                 />
               </UnitInput>
             </label>
-            <label className="field-medium">
+            <label>
               <FieldLabel>Standard-Stundensatz (netto)</FieldLabel>
               <UnitInput unit="€/Std.">
                 <input
@@ -214,16 +215,17 @@ export function InvoiceSettingsPage() {
               </UnitInput>
             </label>
           </div>
-          <div className="form-actions">
-            <button className="button" type="submit" disabled={!ready || saving}>
-              Abrechnung speichern
-            </button>
-          </div>
+          <FormActions
+            mode="edit"
+            saving={saving}
+            dirty={edited.billing === true}
+            disabled={!ready}
+          />
         </ValidatedForm>
         <ValidatedForm className="panel stack" onChange={track('numbering')} onSubmit={onNumbering}>
           <h2>Nummernkreis</h2>
-          <div className="form-grid flat sized">
-            <label className="field-long">
+          <div className="form-grid flat even">
+            <label>
               <FieldLabel>Muster des Nummernkreises</FieldLabel>
               <input
                 name="numberPattern"
@@ -232,7 +234,7 @@ export function InvoiceSettingsPage() {
                 key={`pattern-${settings.numberPattern}`}
               />
             </label>
-            <label className="field-short">
+            <label>
               <FieldLabel>Startnummer</FieldLabel>
               <input
                 name="numberStart"
@@ -249,16 +251,17 @@ export function InvoiceSettingsPage() {
             Variablen: {'{nummer}'}, {'{nummer:n}'}, {'{jahr}'}, {'{monat}'}, {'{tag}'}. Die nächste
             Rechnung verwendet das gespeicherte Muster.
           </p>
-          <div className="form-actions">
-            <button className="button" type="submit" disabled={!ready || saving}>
-              Nummernkreis speichern
-            </button>
-          </div>
+          <FormActions
+            mode="edit"
+            saving={saving}
+            dirty={edited.numbering === true}
+            disabled={!ready}
+          />
         </ValidatedForm>
         <ValidatedForm className="panel stack" onChange={track('bank')} onSubmit={onBank}>
           <h2>Zahlung und Bankverbindung</h2>
-          <div className="form-grid flat sized">
-            <label className="field-short">
+          <div className="form-grid flat even">
+            <label>
               <FieldLabel>Zahlungsziel</FieldLabel>
               <UnitInput unit="Tage">
                 <input
@@ -272,7 +275,7 @@ export function InvoiceSettingsPage() {
                 />
               </UnitInput>
             </label>
-            <label className="field-long">
+            <label>
               <FieldLabel>Kontoinhaber</FieldLabel>
               <input
                 name="accountHolder"
@@ -280,24 +283,20 @@ export function InvoiceSettingsPage() {
                 key={settings.accountHolder}
               />
             </label>
-            <label className="field-long">
+            <label>
               <FieldLabel>IBAN</FieldLabel>
               <input name="iban" defaultValue={settings.iban} key={settings.iban} />
             </label>
-            <label className="field-medium">
+            <label>
               <FieldLabel>BIC</FieldLabel>
               <input name="bic" defaultValue={settings.bic} key={settings.bic} />
             </label>
-            <label className="field-medium">
+            <label>
               <FieldLabel>USt-IdNr.</FieldLabel>
               <input name="vatId" defaultValue={settings.vatId} key={settings.vatId} />
             </label>
           </div>
-          <div className="form-actions">
-            <button className="button" type="submit" disabled={!ready || saving}>
-              Bankverbindung speichern
-            </button>
-          </div>
+          <FormActions mode="edit" saving={saving} dirty={edited.bank === true} disabled={!ready} />
         </ValidatedForm>
       </div>
     </section>

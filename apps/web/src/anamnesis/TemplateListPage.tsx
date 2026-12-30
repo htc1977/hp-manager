@@ -3,8 +3,16 @@ import type { AnamnesisTemplateListItem } from '@hp/shared';
 import { Link } from 'react-router';
 import { ApiError, api } from '../api';
 import { EmptyState } from '../components/empty-state';
-import { ListLoading } from '../components/list-controls';
+import { LinkRow, ListLoading } from '../components/list-controls';
 import { TemplateActiveSwitch } from './TemplateActiveSwitch';
+import {
+  CreateAction,
+  PageHead,
+  ListTable,
+  OpenAction,
+  Panel,
+  RowActions,
+} from '../components/page-layout';
 
 export function TemplateListPage() {
   const [items, setItems] = useState<AnamnesisTemplateListItem[] | null>(null);
@@ -41,66 +49,50 @@ export function TemplateListPage() {
 
   return (
     <section className="page">
-      <header className="page-head">
-        <div>
-          <h1>Anamnese-Vorlagen</h1>
-          <p className="muted">Felder für Bögen, die danach bei Patienten ausgefüllt werden.</p>
-        </div>
-        {empty ? null : (
-          <Link className="button" to="/administration/anamnese-vorlagen/neu">
-            Vorlage anlegen
-          </Link>
-        )}
-      </header>
-      {error ? <p className="banner error">{error}</p> : null}
-      {loading && !items ? <ListLoading>Vorlagen werden geladen …</ListLoading> : null}
-      {empty ? (
-        <EmptyState
-          title="Noch keine Anamnese-Vorlage"
-          actions={
-            <Link className="button" to="/administration/anamnese-vorlagen/neu">
-              Vorlage anlegen
-            </Link>
-          }
-        >
-          Eine Vorlage legt die Fragen eines Anamnese-Bogens fest, der danach bei Patienten
-          ausgefüllt wird.
-        </EmptyState>
-      ) : null}
-      {items && items.length > 0 ? (
-        <div className="table-wrap">
-          <table className="data">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Felder</th>
-                <th>Aktiv</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(items ?? []).map((item) => (
-                <tr key={item.id}>
-                  <td>
-                    <Link className="row-link" to={`/administration/anamnese-vorlagen/${item.id}`}>
-                      {item.name}
-                    </Link>
-                  </td>
-                  <td>{item.fieldCount}</td>
-                  <td>
-                    <TemplateActiveSwitch
-                      id={item.id}
-                      name={item.name}
-                      active={item.active}
-                      onChanged={(active) => onActive(item.id, active)}
-                      onError={setError}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : null}
+      <PageHead
+        title="Anamnese-Vorlagen"
+        subtitle="Felder für Bögen, die danach bei Patienten ausgefüllt werden."
+        actions={<CreateAction kind="template" to="/administration/anamnese-vorlagen/neu" />}
+      />
+      <Panel title="Vorhandene Vorlagen">
+        {error ? <p className="banner error">{error}</p> : null}
+        {loading && !items ? <ListLoading>Vorlagen werden geladen …</ListLoading> : null}
+        {empty ? (
+          <EmptyState title="Noch keine Anamnese-Vorlage">
+            Eine Vorlage legt die Fragen eines Anamnese-Bogens fest, der danach bei Patienten
+            ausgefüllt wird.
+          </EmptyState>
+        ) : null}
+        {items && items.length > 0 ? (
+          <ListTable columns={['Name', 'Felder', 'Aktiv']}>
+            {(items ?? []).map((item) => (
+              <LinkRow key={item.id} to={`/administration/anamnese-vorlagen/${item.id}`}>
+                <td className="card-title">
+                  <Link className="row-link" to={`/administration/anamnese-vorlagen/${item.id}`}>
+                    {item.name}
+                  </Link>
+                </td>
+                <td data-label="Felder">{item.fieldCount}</td>
+                <td className="row-control" data-label="Aktiv">
+                  <TemplateActiveSwitch
+                    id={item.id}
+                    name={item.name}
+                    active={item.active}
+                    onChanged={(active) => onActive(item.id, active)}
+                    onError={setError}
+                  />
+                </td>
+                <RowActions>
+                  <OpenAction
+                    name={item.name}
+                    to={`/administration/anamnese-vorlagen/${item.id}`}
+                  />
+                </RowActions>
+              </LinkRow>
+            ))}
+          </ListTable>
+        ) : null}
+      </Panel>
     </section>
   );
 }

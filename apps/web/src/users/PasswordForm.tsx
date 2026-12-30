@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { ApiError, api } from '../api';
 import { FieldLabel, ValidatedForm } from '../components/validated-form';
+import { FormActions } from '../components/page-layout';
 
 export function PasswordForm({ onSaved, onCancel }: { onSaved: () => void; onCancel: () => void }) {
   const [currentPassword, setCurrentPassword] = useState('');
@@ -66,14 +67,12 @@ export function PasswordForm({ onSaved, onCancel }: { onSaved: () => void; onCan
           />
         </label>
       </div>
-      <div className="form-actions">
-        <button type="button" className="button ghost" onClick={onCancel} disabled={saving}>
-          Abbrechen
-        </button>
-        <button type="submit" className="button" disabled={saving}>
-          {saving ? 'Speichert …' : 'Passwort ändern'}
-        </button>
-      </div>
+      <FormActions
+        mode="edit"
+        saving={saving}
+        dirty={Boolean(currentPassword || password || passwordRepeat)}
+        onCancel={onCancel}
+      />
     </ValidatedForm>
   );
 }

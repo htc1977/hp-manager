@@ -18,6 +18,8 @@ import { practiceUnkept } from '../template-preview';
 import { DocumentRows } from './DocumentRows';
 import { TemplateTextPreview } from './TemplateTextPreview';
 import { FieldLabel, ValidatedForm } from '../components/validated-form';
+import { CreateAction, FormActions, Panel } from '../components/page-layout';
+import { CREATE_LABELS } from '../components/labels';
 
 const DOCUMENT_ACCEPT =
   'application/pdf,image/png,image/jpeg,text/plain,text/markdown,.pdf,.png,.jpg,.jpeg,.txt,.md,.markdown';
@@ -43,7 +45,10 @@ export function PatientDocuments({
   const [appliedName, setAppliedName] = useState('');
   const [editorKey, setEditorKey] = useState(0);
 
-  function clearExtra() {
+  function clear() {
+    setTemplateId('');
+    setGeneratedTitle('');
+    setAppliedName('');
     setExtra('');
     setEditorKey((key) => key + 1);
   }
@@ -143,8 +148,8 @@ export function PatientDocuments({
         method: 'POST',
         body: JSON.stringify(generateBody(selected.id)),
       });
-      clearExtra();
-      guard.markSaved({ templateId, generatedTitle, extra: '' });
+      clear();
+      guard.markSaved({ templateId: '', generatedTitle: '', extra: '' });
       toast.success('Dokument erzeugt.');
       setReloadKey((current) => current + 1);
     } catch (caught: unknown) {
@@ -156,8 +161,17 @@ export function PatientDocuments({
 
   return (
     <section className="sections">
-      <div className="panel stack">
-        <h2>Dokumente</h2>
+      <Panel
+        title="Dokumente"
+        actions={
+          locked ? null : (
+            <CreateAction
+              kind="document"
+              jumpTo={templates?.length === 0 ? 'document-upload' : 'document-create'}
+            />
+          )
+        }
+      >
         {documents.length > 0 ? (
           <p className="muted">Die Freigabe für das Portal speichert sofort.</p>
         ) : null}
@@ -177,11 +191,6 @@ export function PatientDocuments({
               (current) => current?.map((row) => (row.id === saved.id ? saved : row)) ?? null,
             )
           }
-          onTitled={(saved) =>
-            setItems(
-              (current) => current?.map((row) => (row.id === saved.id ? saved : row)) ?? null,
-            )
-          }
           onRemoved={(id) => setItems((current) => current?.filter((row) => row.id !== id) ?? null)}
           onError={setError}
         />
@@ -190,9 +199,8 @@ export function PatientDocuments({
             Dokumente aus Vorlagen und hochgeladene Dateien dieses Patienten erscheinen hier.
           </EmptyState>
         ) : null}
-      </div>
-      <div className="panel stack">
-        <h2>Aus Vorlage</h2>
+      </Panel>
+      <Panel id="document-create" title={CREATE_LABELS.document}>
         {locked ? (
           <p className="muted">
             Solange eine Löschung vorgemerkt ist, entsteht kein neues Dokument.
@@ -248,22 +256,24 @@ export function PatientDocuments({
             {selected ? (
               <TemplateTextPreview patientId={patientId} templateId={selected.id} text={extra} />
             ) : null}
-            <div className="span-2 form-actions">
+            <FormActions
+              className="span-2"
+              mode="create"
+              saving={pending}
+              savingLabel="Wird erzeugt …"
+              onCancel={() => void guard.cancel(clear)}
+            >
               <PdfPreview
                 path={`/api/patients/${patientId}/documents/from-template/preview`}
                 title="Vorschau des Dokuments"
                 disabled={pending}
                 body={() => (selected ? generateBody(selected.id) : 'Die Vorlage fehlt.')}
               />
-              <button className="button" type="submit" disabled={pending}>
-                {pending ? 'Wird erzeugt …' : 'Dokument erzeugen'}
-              </button>
-            </div>
+            </FormActions>
           </ValidatedForm>
         )}
-      </div>
-      <div className="panel stack">
-        <h2>Hochladen</h2>
+      </Panel>
+      <Panel id="document-upload" title="Hochladen">
         {locked ? (
           <p className="muted">
             Solange eine Löschung vorgemerkt ist, kommt kein neues Dokument dazu.
@@ -289,7 +299,7 @@ export function PatientDocuments({
             />
           </>
         )}
-      </div>
+      </Panel>
     </section>
   );
 }

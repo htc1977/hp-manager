@@ -1,5 +1,6 @@
 import { ArrowLeft } from 'lucide-react';
 import { useNavigate } from 'react-router';
+import { ACTION_LABELS } from './labels';
 
 export function BackButton({ fallback }: { fallback: string }) {
   const navigate = useNavigate();
@@ -17,8 +18,8 @@ export function BackButton({ fallback }: { fallback: string }) {
     <button
       type="button"
       className="icon-button back-button"
-      aria-label="Zurück"
-      title="Zurück"
+      aria-label={ACTION_LABELS.back}
+      title={ACTION_LABELS.back}
       onClick={goBack}
     >
       <ArrowLeft className="size-5" aria-hidden />

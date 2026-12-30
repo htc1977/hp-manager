@@ -3,6 +3,8 @@ import type { PortalAccountStatus } from '@hp/shared';
 import { ApiError, api } from '../api';
 import { useConfirm } from '../components/confirm-dialog';
 import { formatGermanTimestamp } from './format';
+import { Panel } from '../components/page-layout';
+import { EmptyState } from '../components/empty-state';
 
 export function PatientPortalAccess({ patientId }: { patientId: number }) {
   const confirm = useConfirm();
@@ -54,11 +56,16 @@ export function PatientPortalAccess({ patientId }: { patientId: number }) {
   }
 
   return (
-    <section className="panel stack">
-      <h2>Patientenportal</h2>
+    <Panel title="Patientenportal">
       {error ? <p className="banner error">{error}</p> : null}
       {notice ? <p className="banner note">{notice}</p> : null}
-      <p className="muted">{labelOf(status)}</p>
+      {labelOf(status) ? (
+        <p className="muted">{labelOf(status)}</p>
+      ) : (
+        <EmptyState title="Noch keine Einladung">
+          Mit einer Einladung per E-Mail erhält der Patient Zugang zum Portal.
+        </EmptyState>
+      )}
       {status?.invitedAt ? (
         <p className="muted">
           Einladung an {status.email} am {formatGermanTimestamp(status.invitedAt)}
@@ -90,16 +97,16 @@ export function PatientPortalAccess({ patientId }: { patientId: number }) {
           </button>
         </div>
       )}
-    </section>
+    </Panel>
   );
 }
 
-function labelOf(status: PortalAccountStatus | null): string {
+function labelOf(status: PortalAccountStatus | null): string | null {
   if (!status) return 'Portal-Konto wird geladen …';
   if (status.state === 'active') {
     return 'Das Portal-Konto ist eingerichtet. Die Anmeldung erfolgt mit einem Einmalcode.';
   }
   if (status.state === 'invited')
     return 'Die Einladung ist verschickt. Die E-Mail ist noch nicht bestätigt.';
-  return 'Noch keine Einladung.';
+  return null;
 }

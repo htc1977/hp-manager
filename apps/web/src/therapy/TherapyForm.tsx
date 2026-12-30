@@ -11,17 +11,16 @@ import { useFormGuard } from '../components/unsaved-changes';
 import { MarkdownEditor } from '../editor/MarkdownEditor';
 import { FieldLabel, ValidatedForm } from '../components/validated-form';
 import { pastDateError } from '../components/validation';
+import { FormActions } from '../components/page-layout';
 
 export function TherapyForm({
   initial,
-  submitLabel,
   onSubmit,
   onCancel,
 }: {
   initial?: Partial<TherapyPlanWrite>;
-  submitLabel: string;
   onSubmit: (value: TherapyPlanWrite) => Promise<void>;
-  onCancel?: () => void;
+  onCancel: () => void;
 }) {
   const [title, setTitle] = useState(initial?.title ?? '');
   const [date, setDate] = useState(() => initial?.date ?? todayInBerlin());
@@ -61,7 +60,7 @@ export function TherapyForm({
   }
 
   return (
-    <ValidatedForm onSubmit={onFormSubmit}>
+    <ValidatedForm className="stack" onSubmit={onFormSubmit}>
       {error ? <p className="banner error">{error}</p> : null}
       <div className="form-grid flat">
         <label className="span-2">
@@ -96,21 +95,12 @@ export function TherapyForm({
           maxLength={THERAPY_CONTENT_MAX}
         />
       </div>
-      <div className="form-actions">
-        {onCancel ? (
-          <button
-            type="button"
-            className="button ghost"
-            onClick={() => void guard.cancel(onCancel)}
-            disabled={saving}
-          >
-            Abbrechen
-          </button>
-        ) : null}
-        <button type="submit" className="button" disabled={saving}>
-          {saving ? 'Speichert …' : submitLabel}
-        </button>
-      </div>
+      <FormActions
+        mode={initial ? 'edit' : 'create'}
+        saving={saving}
+        dirty={guard.dirty}
+        onCancel={() => void guard.cancel(onCancel)}
+      />
     </ValidatedForm>
   );
 }

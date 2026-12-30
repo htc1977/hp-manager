@@ -11,25 +11,26 @@ import {
 import { ApiError } from '../api';
 import { FieldLabel, ValidatedForm, FieldProxy } from '../components/validated-form';
 import { pastDateError } from '../components/validation';
+import { FormActions } from '../components/page-layout';
+import { useHasChanges } from '../components/unsaved-changes';
+import { ACTION_LABELS } from '../components/labels';
 
 export function AnamnesisForm({
   templates,
   locked,
   initial,
-  submitLabel,
   onSubmit,
   onCancel,
 }: {
   templates?: AnamnesisTemplateOption[];
   locked?: { templateName: string; fields: AnamnesisField[] };
   initial?: { date?: string; templateId?: number; answers?: AnamnesisAnswers };
-  submitLabel: string;
   onSubmit: (value: {
     templateId: number;
     date: string;
     answers: AnamnesisAnswers;
   }) => Promise<void>;
-  onCancel?: () => void;
+  onCancel: () => void;
 }) {
   const [templateId, setTemplateId] = useState(
     locked ? (initial?.templateId ?? 0) : (initial?.templateId ?? 0),
@@ -38,6 +39,7 @@ export function AnamnesisForm({
   const [answers, setAnswers] = useState<AnamnesisAnswers>(initial?.answers ?? {});
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const dirty = useHasChanges({ date, answers });
 
   const fields = locked?.fields ?? templates?.find((item) => item.id === templateId)?.fields ?? [];
 
@@ -73,11 +75,20 @@ export function AnamnesisForm({
   }
 
   if (!locked && templates && templates.length === 0) {
-    return <p className="muted">Es gibt keine aktive Anamnese-Vorlage.</p>;
+    return (
+      <>
+        <p className="muted">Es gibt keine aktive Anamnese-Vorlage.</p>
+        <div className="form-actions">
+          <button type="button" className="button ghost" onClick={onCancel}>
+            {ACTION_LABELS.cancel}
+          </button>
+        </div>
+      </>
+    );
   }
 
   return (
-    <ValidatedForm onSubmit={onFormSubmit}>
+    <ValidatedForm className="stack" onSubmit={onFormSubmit}>
       {error ? <p className="banner error">{error}</p> : null}
       <div className="form-grid flat">
         {locked ? (
@@ -122,16 +133,13 @@ export function AnamnesisForm({
           enforceRequired
         />
       </div>
-      <div className="form-actions">
-        {onCancel ? (
-          <button type="button" className="button ghost" onClick={onCancel} disabled={saving}>
-            Abbrechen
-          </button>
-        ) : null}
-        <button type="submit" className="button" disabled={saving || (!locked && templateId === 0)}>
-          {saving ? 'Speichert …' : submitLabel}
-        </button>
-      </div>
+      <FormActions
+        mode={locked ? 'edit' : 'create'}
+        saving={saving}
+        dirty={dirty}
+        disabled={!locked && templateId === 0}
+        onCancel={onCancel}
+      />
     </ValidatedForm>
   );
 }

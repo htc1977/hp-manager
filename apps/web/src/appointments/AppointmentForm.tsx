@@ -15,12 +15,12 @@ import { useConfirm } from '../components/confirm-dialog';
 import { AppointmentWeekCalendar } from './AppointmentWeekCalendar';
 import { FieldLabel, ValidatedForm } from '../components/validated-form';
 import { endError } from '../components/validation';
+import { FormActions } from '../components/page-layout';
 
 export function AppointmentForm({
   initial,
   patientName,
   excludeId,
-  submitLabel,
   creating = false,
   onSubmit,
   onCancel,
@@ -28,10 +28,9 @@ export function AppointmentForm({
   initial?: Partial<AppointmentWrite> & { patientName?: string };
   patientName?: string;
   excludeId?: number;
-  submitLabel: string;
   creating?: boolean;
   onSubmit: (value: AppointmentWrite) => Promise<void>;
-  onCancel?: () => void;
+  onCancel: () => void;
 }) {
   const confirm = useConfirm();
   const [options, setOptions] = useState<PatientOption[]>([]);
@@ -155,7 +154,7 @@ export function AppointmentForm({
       {error ? <p className="banner error">{error}</p> : null}
       <div className="appointment-compose-grid">
         <div className="appointment-fields">
-          <div className="form-grid flat sized form-rows">
+          <div className="form-grid flat even form-rows">
             <label className="field-full">
               <FieldLabel>Patient</FieldLabel>
               <select
@@ -185,7 +184,7 @@ export function AppointmentForm({
               />
             </label>
             <div className="form-row">
-              <label className="field-grow">
+              <label>
                 <FieldLabel>Beginn</FieldLabel>
                 <input
                   name="startsAt"
@@ -199,7 +198,7 @@ export function AppointmentForm({
                   }}
                 />
               </label>
-              <label className="field-grow">
+              <label>
                 <FieldLabel>Ende</FieldLabel>
                 <input
                   name="endsAt"
@@ -230,16 +229,12 @@ export function AppointmentForm({
               />
             </label>
           </div>
-          <div className="form-actions">
-            {onCancel ? (
-              <button type="button" className="button ghost" onClick={onCancel}>
-                Abbrechen
-              </button>
-            ) : null}
-            <button type="submit" className="button" disabled={saving}>
-              {saving ? 'Speichert …' : submitLabel}
-            </button>
-          </div>
+          <FormActions
+            mode={creating ? 'create' : 'edit'}
+            saving={saving}
+            dirty={guard.dirty}
+            onCancel={() => void guard.cancel(onCancel)}
+          />
         </div>
         <div className="appointment-calendar">
           <AppointmentWeekCalendar

@@ -20,10 +20,3 @@ export function EmptyState({
     </div>
   );
 }
-
-/** Setzt den Fokus in das erste Feld eines Formulars auf derselben Seite. */
-export function focusField(selector: string) {
-  const field = document.querySelector<HTMLElement>(selector);
-  field?.scrollIntoView({ block: 'center' });
-  field?.focus({ preventScroll: true });
-}

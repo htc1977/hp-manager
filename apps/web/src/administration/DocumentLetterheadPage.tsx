@@ -15,6 +15,7 @@ import { InvoiceLayoutEditor } from './InvoiceLayoutPage';
 import { KIND_TABS, parseKindTab, type KindTab, type Sheet } from './letterhead-form';
 import { PdfPagesDialog, type SheetActions } from './LetterheadParts';
 import { inspectLetterhead, type PdfInspection } from './pdf-image';
+import { ChoiceGroup } from '../components/page-layout';
 
 const messageOf = (caught: unknown, fallback: string) =>
   caught instanceof ApiError ? caught.message : fallback;
@@ -162,19 +163,12 @@ export function DocumentLetterheadPage() {
       {view && invoice && actions ? (
         <div className="stack">
           <div className="toolbar">
-            <div className="segmented" role="group" aria-label="Dokumentart">
-              {KIND_TABS.map((entry) => (
-                <button
-                  key={entry.key}
-                  type="button"
-                  aria-pressed={kind === entry.key}
-                  className={kind === entry.key ? 'is-selected' : undefined}
-                  onClick={() => void chooseKind(entry.key)}
-                >
-                  {entry.label}
-                </button>
-              ))}
-            </div>
+            <ChoiceGroup
+              label="Dokumentart"
+              options={KIND_TABS}
+              value={kind}
+              onChange={(next) => void chooseKind(next)}
+            />
             <Link
               className="button ghost push-end"
               to={`/administration/briefpapier/schriften?art=${kind}`}

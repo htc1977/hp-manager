@@ -11,16 +11,17 @@ import { useFormGuard } from '../components/unsaved-changes';
 import { FieldLabel, ValidatedForm } from '../components/validated-form';
 import { MarkdownEditor } from '../editor/MarkdownEditor';
 import { TEMPLATE_INSERTS } from './placeholders';
+import { FormActions } from '../components/page-layout';
 
 export function TemplateForm({
   initial,
   lockedKind,
-  submitLabel,
+  onCancel,
   onSubmit,
 }: {
   initial?: { kind: DocumentTemplateKind; name: string; body: string; bodyMarkdown?: boolean };
   lockedKind?: boolean;
-  submitLabel: string;
+  onCancel?: () => void;
   onSubmit: (value: DocumentTemplateCreate) => Promise<void>;
 }) {
   const [kind, setKind] = useState<DocumentTemplateKind>(initial?.kind ?? 'letter');
@@ -55,10 +56,10 @@ export function TemplateForm({
   }
 
   return (
-    <ValidatedForm onSubmit={onFormSubmit}>
+    <ValidatedForm className="stack" onSubmit={onFormSubmit}>
       {error ? <p className="banner error">{error}</p> : null}
-      <div className="form-grid flat sized">
-        <label className="field-medium">
+      <div className="form-grid flat even">
+        <label>
           <FieldLabel>Art</FieldLabel>
           <select
             value={kind}
@@ -72,7 +73,7 @@ export function TemplateForm({
             ))}
           </select>
         </label>
-        <label className="field-long">
+        <label>
           <FieldLabel>Name</FieldLabel>
           <input
             value={name}
@@ -97,12 +98,13 @@ export function TemplateForm({
           Über „Platzhalter“ in der Werkzeugleiste setzen Sie Angaben zu Patient, Praxis, Datum oder
           den Zusatztext ein.
         </p>
-        <div className="field-full form-actions">
-          <button className="button" type="submit" disabled={saving}>
-            {saving ? 'Wird gespeichert …' : submitLabel}
-          </button>
-        </div>
       </div>
+      <FormActions
+        mode={initial ? 'edit' : 'create'}
+        saving={saving}
+        dirty={guard.dirty}
+        onCancel={onCancel ? () => void guard.cancel(onCancel) : undefined}
+      />
     </ValidatedForm>
   );
 }

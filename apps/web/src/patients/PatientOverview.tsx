@@ -5,7 +5,8 @@ import {
   type PatientDetail,
   type PatientWrite,
 } from '@hp/shared';
-import { Link } from 'react-router';
+import { OriginLink as Link } from '../components/origin';
+import { Fact, RecordPanel } from '../components/page-layout';
 import { formatBerlinDateTime } from '../appointments/format';
 import { useAuth } from '../auth/auth-context';
 import { formatMoney } from '../invoices/format';
@@ -94,51 +95,36 @@ export function PatientOverview({
           {moreAnamneses > 0 ? <p className="muted">und {moreAnamneses} weitere</p> : null}
         </Card>
       </div>
-      <section className="panel stack">
-        <div className="panel-head">
-          <h2>Stammdaten</h2>
-          {editing || patient.deletion ? null : (
-            <button type="button" className="button ghost" onClick={() => setEditing(true)}>
-              Bearbeiten
-            </button>
-          )}
-        </div>
-        {editing && !patient.deletion ? (
+      <RecordPanel
+        title="Stammdaten"
+        editing={editing && !patient.deletion}
+        onEdit={patient.deletion ? null : () => setEditing(true)}
+        form={
           <PatientForm
             initial={patient}
-            submitLabel="Speichern"
             onSubmit={async (value) => {
               await onSubmit(value);
               setEditing(false);
             }}
             onCancel={() => setEditing(false)}
           />
-        ) : (
-          <dl className="facts columns">
-            <Fact label="Anrede">{patient.salutation}</Fact>
-            <Fact label="Name">{patient.name}</Fact>
-            <Fact label="Geburtsdatum">{formatGermanDate(patient.birthDate)}</Fact>
-            <Fact label="Geschlecht">{patientGenderLabel(patient.gender)}</Fact>
-            <Fact label="Adresse">
-              <span className="pre">{`${patient.street} ${patient.houseNumber}\n${patient.postalCode} ${patient.city}`}</span>
-            </Fact>
-            <Fact label="E-Mail">{patient.email}</Fact>
-            <Fact label="Telefon">{patient.phone}</Fact>
-            <Fact label="Notizen" wide>
-              {patient.notes ? <span className="pre">{patient.notes}</span> : ''}
-            </Fact>
-          </dl>
-        )}
-      </section>
-    </div>
-  );
-}
-
-function Fact({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
-  return (
-    <div className={wide ? 'fact-wide' : undefined}>
-      <dt>{label}</dt>
-      <dd>{children || '—'}</dd>
+        }
+      >
+        <dl className="facts columns">
+          <Fact label="Anrede">{patient.salutation || '—'}</Fact>
+          <Fact label="Name">{patient.name || '—'}</Fact>
+          <Fact label="Geburtsdatum">{formatGermanDate(patient.birthDate) || '—'}</Fact>
+          <Fact label="Geschlecht">{patientGenderLabel(patient.gender) || '—'}</Fact>
+          <Fact label="Adresse">
+            <span className="pre">{`${patient.street} ${patient.houseNumber}\n${patient.postalCode} ${patient.city}`}</span>
+          </Fact>
+          <Fact label="E-Mail">{patient.email || '—'}</Fact>
+          <Fact label="Telefon">{patient.phone || '—'}</Fact>
+          <Fact label="Notizen" wide>
+            {patient.notes ? <span className="pre">{patient.notes}</span> : '—'}
+          </Fact>
+        </dl>
+      </RecordPanel>
     </div>
   );
 }

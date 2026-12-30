@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { nextSort, opensRow, type SortOption } from './list-state';
+import { useOriginState } from './origin';
 
 type SortProps<K extends string> = {
   sort: ListSort<K>;
@@ -67,20 +68,21 @@ export function CardSort<K extends string>({
 
 /** Zeile, die ihren Eintrag öffnet. Der Link in der Hauptspalte bleibt der Weg für die Tastatur. */
 export function LinkRow({
-  to,
   className,
   children,
-}: {
-  to: string;
+  ...target
+}: ({ to: string } | { onOpen: () => void }) & {
   className?: string;
   children: ReactNode;
 }) {
   const navigate = useNavigate();
+  const state = useOriginState();
   function open(event: MouseEvent<HTMLTableRowElement>) {
     if (!(event.target instanceof Element)) return;
     if (!opensRow(event.target, window.getSelection()?.toString() ?? '')) return;
-    if (event.ctrlKey || event.metaKey) window.open(to, '_blank', 'noopener');
-    else void navigate(to);
+    if ('onOpen' in target) target.onOpen();
+    else if (event.ctrlKey || event.metaKey) window.open(target.to, '_blank', 'noopener');
+    else void navigate(target.to, { state });
   }
   return (
     <tr className={className ? `link-row ${className}` : 'link-row'} onClick={open}>

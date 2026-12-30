@@ -12,6 +12,7 @@ import { isCompleteDate, isOrderedRange } from '../date-filter';
 import { PatientFilter, type PatientChoice } from '../sessions/PatientFilter';
 import { AppointmentWeekCalendar } from './AppointmentWeekCalendar';
 import { formatAppointmentRange } from './format';
+import { ChoiceGroup, CreateAction, PageHead } from '../components/page-layout';
 
 type StatusFilter = AppointmentStatus | 'all';
 type OverviewView = 'week' | 'day' | 'list';
@@ -92,43 +93,35 @@ export function AppointmentListPage() {
 
   return (
     <section className="page calendar-page">
-      <header className="page-head">
-        <div>
-          <h1>Termine</h1>
-          {error && !data ? null : (
-            <p className="muted">
-              {loading && !data
-                ? 'Liste wird geladen …'
-                : from || to
-                  ? `${total} ${total === 1 ? 'Termin' : 'Termine'} im gewählten Zeitraum`
-                  : `${total} ${total === 1 ? 'Termin' : 'Termine'} ab heute`}
-            </p>
-          )}
-        </div>
-        {empty && !filtered ? null : (
-          <Link className="button" to="/termine/neu">
-            Termin anlegen
-          </Link>
-        )}
-      </header>
+      <PageHead
+        title="Termine"
+        subtitle={
+          error && !data
+            ? null
+            : loading && !data
+              ? 'Liste wird geladen …'
+              : from || to
+                ? `${total} ${total === 1 ? 'Termin' : 'Termine'} im gewählten Zeitraum`
+                : `${total} ${total === 1 ? 'Termin' : 'Termine'} ab heute`
+        }
+        actions={<CreateAction kind="appointment" to="/termine/neu" />}
+      />
       {error ? <p className="banner error">{error}</p> : null}
-      <div className="toolbar calendar-views" role="tablist" aria-label="Ansicht">
-        {(['week', 'day', 'list'] as const).map((item) => (
-          <button
-            key={item}
-            type="button"
-            role="tab"
-            aria-selected={view === item}
-            className={view === item ? 'button' : 'button ghost'}
-            onClick={() => {
-              setView(item);
-              localStorage.setItem(VIEW_KEY, item);
-            }}
-          >
-            {item === 'week' ? 'Woche' : item === 'day' ? 'Tag' : 'Liste'}
-          </button>
-        ))}
-      </div>
+      <ChoiceGroup
+        tabs
+        className="calendar-views"
+        label="Ansicht"
+        options={[
+          { key: 'week', label: 'Woche' },
+          { key: 'day', label: 'Tag' },
+          { key: 'list', label: 'Liste' },
+        ]}
+        value={view}
+        onChange={(item) => {
+          setView(item);
+          localStorage.setItem(VIEW_KEY, item);
+        }}
+      />
       {view !== 'list' ? (
         <AppointmentWeekCalendar
           startsAt=""
@@ -204,14 +197,7 @@ export function AppointmentListPage() {
             </EmptyState>
           ) : null}
           {empty && !filtered ? (
-            <EmptyState
-              title="Keine Termine ab heute"
-              actions={
-                <Link className="button" to="/termine/neu">
-                  Termin anlegen
-                </Link>
-              }
-            >
+            <EmptyState title="Keine Termine ab heute">
               Die Liste zeigt Termine ab dem heutigen Tag. Frühere Termine erscheinen über den
               Filter „Von“.
             </EmptyState>

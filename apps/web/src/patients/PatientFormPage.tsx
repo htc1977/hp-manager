@@ -1,14 +1,16 @@
 import type { PatientRecord, PatientWrite } from '@hp/shared';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { api } from '../api';
 import { toast } from 'sonner';
 import { useReleaseUnsaved } from '../components/unsaved-changes';
-import { BackButton } from '../components/back-button';
 import { PatientForm } from './PatientForm';
+import { CREATE_LABELS } from '../components/labels';
+import { PageHead, Panel, useCancelTo } from '../components/page-layout';
 
 export function PatientFormPage() {
   const navigate = useNavigate();
   const release = useReleaseUnsaved();
+  const cancel = useCancelTo('/patienten');
 
   async function onSubmit(value: PatientWrite) {
     const created = await api<PatientRecord>('/api/patients', {
@@ -22,20 +24,14 @@ export function PatientFormPage() {
 
   return (
     <section className="page">
-      <header className="page-head">
-        <div className="page-title">
-          <BackButton fallback="/patienten" />
-          <div>
-            <p className="crumb">
-              <Link to="/patienten">Patienten</Link>
-            </p>
-            <h1>Patient anlegen</h1>
-          </div>
-        </div>
-      </header>
-      <div className="panel">
-        <PatientForm submitLabel="Anlegen" onSubmit={onSubmit} />
-      </div>
+      <PageHead
+        title={CREATE_LABELS.patient}
+        back="/patienten"
+        crumbs={[{ label: 'Patienten', to: '/patienten' }]}
+      />
+      <Panel title="Stammdaten">
+        <PatientForm onSubmit={onSubmit} onCancel={cancel} />
+      </Panel>
     </section>
   );
 }

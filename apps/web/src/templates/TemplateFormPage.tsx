@@ -4,19 +4,21 @@ import type {
   DocumentTemplateDetail,
   DocumentTemplateRecord,
 } from '@hp/shared';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ApiError, api } from '../api';
 import { useReleaseUnsaved } from '../components/unsaved-changes';
-import { BackButton } from '../components/back-button';
 import { formatGermanTimestamp } from '../patients/format';
 import { templateAuditLines } from './audit';
 import { TemplateActiveSwitch } from './TemplateActiveSwitch';
 import { TemplateForm } from './TemplateForm';
+import { CREATE_LABELS } from '../components/labels';
+import { AuditPanel, PageHead, Panel, useCancelTo } from '../components/page-layout';
 
 export function DocumentTemplateFormPage() {
   const { templateId } = useParams();
   const navigate = useNavigate();
+  const cancel = useCancelTo('/administration/vorlagen');
   const release = useReleaseUnsaved();
   const isNew = templateId === undefined;
   const [template, setTemplate] = useState<DocumentTemplateDetail | null>(null);
@@ -77,66 +79,49 @@ export function DocumentTemplateFormPage() {
 
   return (
     <section className="page">
-      <header className="page-head">
-        <div className="page-title">
-          <BackButton fallback="/administration/vorlagen" />
-          <div>
-            <p className="crumb">
-              <Link to="/administration/vorlagen">Vorlagen</Link>
-            </p>
-            <h1>{isNew ? 'Vorlage anlegen' : (template?.name ?? 'Vorlage')}</h1>
-          </div>
-        </div>
-        {template ? (
-          <TemplateActiveSwitch
-            id={template.id}
-            name={template.name}
-            active={template.active}
-            // Nur das Protokoll neu laden, damit Eingaben im Formular erhalten bleiben.
-            onChanged={() => setAuditKey((current) => current + 1)}
-            onError={setError}
-          />
-        ) : null}
-      </header>
+      <PageHead
+        title={isNew ? CREATE_LABELS.template : (template?.name ?? 'Vorlage')}
+        back="/administration/vorlagen"
+        crumbs={[{ label: 'Vorlagen', to: '/administration/vorlagen' }]}
+        actions={
+          template ? (
+            <TemplateActiveSwitch
+              id={template.id}
+              name={template.name}
+              active={template.active}
+              // Nur das Protokoll neu laden, damit Eingaben im Formular erhalten bleiben.
+              onChanged={() => setAuditKey((current) => current + 1)}
+              onError={setError}
+            />
+          ) : null
+        }
+      />
       {error ? <p className="banner error">{error}</p> : null}
       {loading && !template ? <p className="muted">Vorlage wird geladen …</p> : null}
       {isNew ? (
-        <div className="panel">
-          <TemplateForm submitLabel="Anlegen" onSubmit={onCreate} />
-        </div>
+        <Panel title="Vorlage">
+          <TemplateForm onSubmit={onCreate} onCancel={cancel} />
+        </Panel>
       ) : null}
       {template ? (
-        <div className="panel">
-          <TemplateForm
-            key={formKey}
-            initial={template}
-            lockedKind
-            submitLabel="Speichern"
-            onSubmit={onUpdate}
-          />
+        <div className="sections">
+          <Panel title="Vorlage">
+            <TemplateForm key={formKey} initial={template} lockedKind onSubmit={onUpdate} />
+          </Panel>
+          <AuditPanel empty={template.audit.length === 0}>
+            {template.audit.map((event) => (
+              <li key={event.id}>
+                <p>
+                  <strong>{event.actor}</strong>
+                  <span className="muted"> · {formatGermanTimestamp(event.at)}</span>
+                </p>
+                {templateAuditLines(event).map((line, index) => (
+                  <p key={`${event.id}-${index}`}>{line}</p>
+                ))}
+              </li>
+            ))}
+          </AuditPanel>
         </div>
-      ) : null}
-      {template ? (
-        <>
-          <h2>Änderungen</h2>
-          {template.audit.length === 0 ? (
-            <p className="muted">Noch keine Änderungen.</p>
-          ) : (
-            <ul className="audit">
-              {template.audit.map((event) => (
-                <li key={event.id}>
-                  <p>
-                    <strong>{event.actor}</strong>
-                    <span className="muted"> · {formatGermanTimestamp(event.at)}</span>
-                  </p>
-                  {templateAuditLines(event).map((line, index) => (
-                    <p key={`${event.id}-${index}`}>{line}</p>
-                  ))}
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
       ) : null}
     </section>
   );

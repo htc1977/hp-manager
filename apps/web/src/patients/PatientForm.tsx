@@ -5,6 +5,7 @@ import { useFormGuard } from '../components/unsaved-changes';
 import { FieldLabel, ValidatedForm } from '../components/validated-form';
 import { emailError, pastDateError } from '../components/validation';
 import { CUSTOM_SALUTATION, SALUTATIONS, salutationChoice } from './salutation';
+import { FormActions } from '../components/page-layout';
 
 const emptyPatient: PatientWrite = {
   name: '',
@@ -35,14 +36,12 @@ function toWrite(initial?: Partial<PatientWrite>): PatientWrite {
 
 export function PatientForm({
   initial,
-  submitLabel,
   onSubmit,
   onCancel,
 }: {
   initial?: Partial<PatientWrite>;
-  submitLabel: string;
   onSubmit: (value: PatientWrite) => Promise<void>;
-  onCancel?: () => void;
+  onCancel: () => void;
 }) {
   const [value, setValue] = useState<PatientWrite>(() => toWrite(initial));
   const [error, setError] = useState<string | null>(null);
@@ -77,11 +76,11 @@ export function PatientForm({
   }
 
   return (
-    <ValidatedForm onSubmit={onFormSubmit}>
+    <ValidatedForm className="stack" onSubmit={onFormSubmit}>
       {error ? <p className="banner error">{error}</p> : null}
-      <div className="form-grid flat sized form-rows narrow">
+      <div className="form-grid flat even form-rows narrow">
         <div className="form-row">
-          <label className="field-medium">
+          <label>
             <FieldLabel>Anrede</FieldLabel>
             <select
               name="salutationChoice"
@@ -102,7 +101,7 @@ export function PatientForm({
             </select>
           </label>
           {choice === CUSTOM_SALUTATION ? (
-            <label className="field-medium">
+            <label>
               <FieldLabel>Eigene Anrede</FieldLabel>
               <input
                 name="salutation"
@@ -116,7 +115,7 @@ export function PatientForm({
               />
             </label>
           ) : null}
-          <label className="field-medium">
+          <label>
             <FieldLabel>Geschlecht</FieldLabel>
             <select
               name="gender"
@@ -134,7 +133,7 @@ export function PatientForm({
           </label>
         </div>
         <div className="form-row">
-          <label className="field-grow">
+          <label>
             <FieldLabel>Name</FieldLabel>
             <input
               name="name"
@@ -145,7 +144,7 @@ export function PatientForm({
               onChange={(event) => setField('name', event.target.value)}
             />
           </label>
-          <label className="field-medium">
+          <label>
             <FieldLabel>Geburtsdatum</FieldLabel>
             <input
               name="birthDate"
@@ -160,8 +159,8 @@ export function PatientForm({
             />
           </label>
         </div>
-        <div className="form-row keep-row">
-          <label className="field-grow">
+        <div className="form-row">
+          <label>
             <FieldLabel>Straße</FieldLabel>
             <input
               name="street"
@@ -172,7 +171,7 @@ export function PatientForm({
               onChange={(event) => setField('street', event.target.value)}
             />
           </label>
-          <label className="field-short">
+          <label>
             <FieldLabel>Hausnummer</FieldLabel>
             <input
               name="houseNumber"
@@ -183,8 +182,8 @@ export function PatientForm({
             />
           </label>
         </div>
-        <div className="form-row keep-row">
-          <label className="field-short">
+        <div className="form-row">
+          <label>
             <FieldLabel>PLZ</FieldLabel>
             <input
               name="postalCode"
@@ -195,7 +194,7 @@ export function PatientForm({
               onChange={(event) => setField('postalCode', event.target.value)}
             />
           </label>
-          <label className="field-grow">
+          <label>
             <FieldLabel>Ort</FieldLabel>
             <input
               name="city"
@@ -208,7 +207,7 @@ export function PatientForm({
           </label>
         </div>
         <div className="form-row">
-          <label className="field-grow">
+          <label>
             <FieldLabel>E-Mail</FieldLabel>
             <input
               name="email"
@@ -221,7 +220,7 @@ export function PatientForm({
               onChange={(event) => setField('email', event.target.value)}
             />
           </label>
-          <label className="field-medium">
+          <label>
             <FieldLabel>Telefon</FieldLabel>
             <input
               name="phone"
@@ -246,21 +245,12 @@ export function PatientForm({
           </label>
         </div>
       </div>
-      <div className="form-actions">
-        {onCancel ? (
-          <button
-            type="button"
-            className="button ghost"
-            onClick={() => void guard.cancel(onCancel)}
-            disabled={saving}
-          >
-            Abbrechen
-          </button>
-        ) : null}
-        <button type="submit" className="button" disabled={saving}>
-          {saving ? 'Speichert …' : submitLabel}
-        </button>
-      </div>
+      <FormActions
+        mode={initial ? 'edit' : 'create'}
+        saving={saving}
+        dirty={guard.dirty}
+        onCancel={() => void guard.cancel(onCancel)}
+      />
     </ValidatedForm>
   );
 }

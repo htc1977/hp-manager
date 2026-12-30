@@ -13,15 +13,15 @@ import {
   type MailTemplatePreview,
   type MailTemplateWrite,
 } from '@hp/shared';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ApiError, api } from '../api';
-import { BackButton } from '../components/back-button';
 import { DangerAction } from '../components/danger-action';
 import { useFormGuard } from '../components/unsaved-changes';
 import { FieldLabel, ValidatedForm } from '../components/validated-form';
 import { formatGermanTimestamp } from '../patients/format';
 import { inertPreview, mailTemplateAuditLines, mailTemplateState } from './mail-template';
+import { AuditPanel, ChoiceGroup, FormActions, PageHead } from '../components/page-layout';
 
 const LIST = '/administration/vorlagen';
 
@@ -52,22 +52,18 @@ export function MailTemplatePage() {
 
   return (
     <section className="page">
-      <header className="page-head">
-        <div className="page-title">
-          <BackButton fallback={LIST} />
-          <div>
-            <p className="crumb">
-              <Link to={LIST}>Vorlagen</Link>
-            </p>
-            <h1>{definition?.label ?? 'E-Mail-Vorlage'}</h1>
-            {state ? (
-              <p className="muted">
-                E-Mail-Vorlage <span className={state.className}>{state.label}</span>
-              </p>
-            ) : null}
-          </div>
-        </div>
-      </header>
+      <PageHead
+        title={definition?.label ?? 'E-Mail-Vorlage'}
+        back={LIST}
+        crumbs={[{ label: 'Vorlagen', to: LIST }]}
+        subtitle={
+          state ? (
+            <>
+              E-Mail-Vorlage <span className={state.className}>{state.label}</span>
+            </>
+          ) : undefined
+        }
+      />
       {error ? <p className="banner error">{error}</p> : null}
       {!template && !error ? <p className="muted">Vorlage wird geladen …</p> : null}
       {template && definition ? (
@@ -78,26 +74,19 @@ export function MailTemplatePage() {
             template={template}
             onSaved={setTemplate}
           />
-          <section className="panel stack">
-            <h2>Änderungen</h2>
-            {template.audit.length === 0 ? (
-              <p className="muted">Noch keine Änderungen.</p>
-            ) : (
-              <ul className="audit">
-                {template.audit.map((event) => (
-                  <li key={event.id}>
-                    <p>
-                      <strong>{event.actor}</strong>
-                      <span className="muted"> · {formatGermanTimestamp(event.at)}</span>
-                    </p>
-                    {mailTemplateAuditLines(event).map((line) => (
-                      <p key={line}>{line}</p>
-                    ))}
-                  </li>
+          <AuditPanel empty={template.audit.length === 0}>
+            {template.audit.map((event) => (
+              <li key={event.id}>
+                <p>
+                  <strong>{event.actor}</strong>
+                  <span className="muted"> · {formatGermanTimestamp(event.at)}</span>
+                </p>
+                {mailTemplateAuditLines(event).map((line) => (
+                  <p key={line}>{line}</p>
                 ))}
-              </ul>
-            )}
-          </section>
+              </li>
+            ))}
+          </AuditPanel>
         </div>
       ) : null}
     </section>
@@ -199,7 +188,7 @@ function MailTemplateForm({
           {error}
         </p>
       ) : null}
-      <div className="form-grid flat sized">
+      <div className="form-grid flat even">
         <label className="field-full">
           <FieldLabel>Betreff</FieldLabel>
           <input
@@ -247,7 +236,12 @@ function MailTemplateForm({
           ))}
         </dl>
       </div>
-      <div className="form-actions">
+      <FormActions
+        mode="edit"
+        saving={busy === 'save'}
+        dirty={guard.dirty}
+        disabled={busy !== null}
+      >
         <DangerAction
           label="Auf Standard zurücksetzen"
           disabled={
@@ -268,10 +262,7 @@ function MailTemplateForm({
         >
           {busy === 'preview' ? 'Vorschau wird geladen …' : 'Vorschau'}
         </button>
-        <button type="submit" className="button" disabled={busy !== null}>
-          {busy === 'save' ? 'Speichert …' : 'Speichern'}
-        </button>
-      </div>
+      </FormActions>
       {preview ? <PreviewDialog preview={preview} onClose={() => setPreview(null)} /> : null}
     </ValidatedForm>
   );
@@ -313,24 +304,15 @@ function PreviewDialog({
           Betreff:
           <strong>{preview.subject}</strong>
         </p>
-        <div className="segmented" role="group" aria-label="Darstellung">
-          <button
-            type="button"
-            aria-pressed={!plain}
-            className={plain ? undefined : 'is-selected'}
-            onClick={() => setPlain(false)}
-          >
-            HTML
-          </button>
-          <button
-            type="button"
-            aria-pressed={plain}
-            className={plain ? 'is-selected' : undefined}
-            onClick={() => setPlain(true)}
-          >
-            Nur Text
-          </button>
-        </div>
+        <ChoiceGroup
+          label="Darstellung"
+          options={[
+            { key: 'html', label: 'HTML' },
+            { key: 'plain', label: 'Nur Text' },
+          ]}
+          value={plain ? 'plain' : 'html'}
+          onChange={(next) => setPlain(next === 'plain')}
+        />
         {plain ? (
           <pre className="protocol mail-preview-text">{preview.text}</pre>
         ) : (

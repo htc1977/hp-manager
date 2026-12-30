@@ -14,6 +14,7 @@ import { useSavedBaseline } from '../components/unsaved-changes';
 import { SwitchField } from '../components/switch';
 import { formatBerlinDateTime } from '../appointments/format';
 import { FieldLabel, ValidatedForm } from '../components/validated-form';
+import { FormActions } from '../components/page-layout';
 
 const empty: CaldavSettingsView = {
   calendarUrl: '',
@@ -26,7 +27,7 @@ const empty: CaldavSettingsView = {
 export function CaldavPage() {
   const [settings, setSettings] = useState<CaldavSettingsView>(empty);
   const [password, setPassword] = useState('');
-  const markSaved = useSavedBaseline({ settings, password });
+  const { dirty, markSaved } = useSavedBaseline({ settings, password });
   const [job, setJob] = useState<CaldavJobOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -163,7 +164,7 @@ export function CaldavPage() {
         <div className="sections">
           <ValidatedForm className="panel stack" onSubmit={onSubmit}>
             <h2>Zugang</h2>
-            <div className="form-grid flat sized">
+            <div className="form-grid flat even">
               <label className="field-full">
                 <FieldLabel>CalDAV-Kalenderadresse</FieldLabel>
                 <input
@@ -185,7 +186,7 @@ export function CaldavPage() {
                   Kalenders eintragen, nicht die der Weboberfläche.
                 </span>
               </label>
-              <label className="field-long">
+              <label>
                 <FieldLabel>Benutzer</FieldLabel>
                 <input
                   name="username"
@@ -197,7 +198,7 @@ export function CaldavPage() {
                   }
                 />
               </label>
-              <label className="field-long">
+              <label>
                 <FieldLabel>Passwort</FieldLabel>
                 <input
                   name="password"
@@ -208,7 +209,7 @@ export function CaldavPage() {
                   onChange={(event) => setPassword(event.target.value)}
                 />
               </label>
-              <label className="field-medium">
+              <label>
                 <FieldLabel>Rückblick für Import und Export</FieldLabel>
                 <select
                   name="lookbackDays"
@@ -230,7 +231,7 @@ export function CaldavPage() {
                 </select>
               </label>
             </div>
-            <div className="form-actions">
+            <FormActions mode="edit" saving={saving} dirty={dirty} disabled={!ready}>
               <button
                 type="button"
                 className="button ghost"
@@ -239,10 +240,7 @@ export function CaldavPage() {
               >
                 {testing ? 'Prüft …' : 'Verbindung prüfen'}
               </button>
-              <button type="submit" className="button" disabled={saving || !ready}>
-                {saving ? 'Speichert …' : 'Speichern'}
-              </button>
-            </div>
+            </FormActions>
           </ValidatedForm>
           <section className="panel stack">
             <h2>Abgleich</h2>

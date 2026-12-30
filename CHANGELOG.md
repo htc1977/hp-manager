@@ -2,6 +2,16 @@
 
 Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist 1.0.0.
 
+## 0.17.0 – 30. Dezember 2026
+
+- Alle Tabs der Patientenakte folgen demselben Aufbau: Bereich mit Überschrift, Button zum Anlegen oben rechts und Tabelle mit der Spalte „Aktionen“. (#179)
+- Dokumente und Rezepte stehen in einer Tabelle. Der Titel wird in der Detailansicht geändert. Nach dem Erzeugen ist das Formular leer. Einwilligungen zeigen die Liste über dem Formular. (#179)
+- Detailseiten, auch Termine, öffnen als Leseansicht in eigenen Bereichen mit „Bearbeiten“ oben rechts. (#179)
+- Anlegeseiten haben „Abbrechen“ und speichern mit „Anlegen“, Rechnungen mit „Ausstellen“. Die Pfadnavigation führt zurück in den Tab, aus dem die Seite geöffnet wurde. (#179)
+- Anlegen heißt in der ganzen Anwendung einheitlich. Administration und Profil zeigen alle Abschnitte in Bereichen mit Überschrift und einheitlichem Abstand unter dem Seitenkopf. (#180)
+- Listen der Administration haben eine Spalte „Aktionen“. „Speichern“ steht unten rechts und ist nur bei Änderungen aktiv. (#180)
+- Felder einer Zeile sind gleich breit und stehen auf schmalen Displays untereinander. Auswahlgruppen sehen aus wie Tabs. (#180)
+
 ## 0.16.0 – 30. Dezember 2026
 
 - Die Felder der Praxisdaten stehen wieder mit normalem Abstand untereinander. Dasselbe gilt für Dokument- und Rezeptkarten auf schmalen Ansichten. (#177)

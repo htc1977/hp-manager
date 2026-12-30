@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { AppointmentListResponse } from '@hp/shared';
-import { Link } from 'react-router';
+import { OriginLink as Link } from '../components/origin';
 import { ApiError, api } from '../api';
 import { EmptyState } from '../components/empty-state';
 import { LinkRow, ListLoading, Pager } from '../components/list-controls';
@@ -14,6 +14,14 @@ import {
 } from '../patients/overview';
 import { StatusPill } from './AppointmentListPage';
 import { formatAppointmentRange } from './format';
+import {
+  ChoiceGroup,
+  CreateAction,
+  ListTable,
+  OpenAction,
+  Panel,
+  RowActions,
+} from '../components/page-layout';
 
 const DEFAULTS = { range: 'upcoming' };
 
@@ -59,26 +67,16 @@ export function PatientAppointments({ patientId }: { patientId: number }) {
   }, [path]);
 
   return (
-    <section className="panel stack">
-      <div className="panel-head">
-        <h2>Termine</h2>
-        <Link className="button" to={`/termine/neu?patientId=${patientId}`}>
-          Termin anlegen
-        </Link>
-      </div>
-      <div className="choice-row" role="group" aria-label="Zeitraum">
-        {APPOINTMENT_RANGES.map((item) => (
-          <button
-            key={item}
-            type="button"
-            aria-pressed={range === item}
-            className={range === item ? 'button' : 'button ghost'}
-            onClick={() => update({ range: item })}
-          >
-            {APPOINTMENT_RANGE_LABELS[item]}
-          </button>
-        ))}
-      </div>
+    <Panel
+      title="Termine"
+      actions={<CreateAction kind="appointment" to={`/termine/neu?patientId=${patientId}`} />}
+    >
+      <ChoiceGroup
+        label="Zeitraum"
+        options={APPOINTMENT_RANGES.map((key) => ({ key, label: APPOINTMENT_RANGE_LABELS[key] }))}
+        value={range}
+        onChange={(item) => update({ range: item })}
+      />
       {error ? <p className="banner error">{error}</p> : null}
       {!data && !error ? <ListLoading>Termine werden geladen …</ListLoading> : null}
       {data?.items.length === 0 ? (
@@ -104,35 +102,27 @@ export function PatientAppointments({ patientId }: { patientId: number }) {
           <p className="list-summary" role="status">
             {countLabel(data.total, 'Termin', 'Termine')}
           </p>
-          <div className="table-wrap cards">
-            <table className="data cards list ruled">
-              <thead>
-                <tr>
-                  <th>Zeit</th>
-                  <th>Titel</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.items.map((item) => (
-                  <LinkRow key={item.id} to={`/termine/${item.id}`}>
-                    <td className="card-title">
-                      <Link className="row-link" to={`/termine/${item.id}`}>
-                        {formatAppointmentRange(item.startsAt, item.endsAt)}
-                      </Link>
-                    </td>
-                    <td data-label="Titel">{item.title}</td>
-                    <td data-label="Status">
-                      <StatusPill status={item.status} />
-                    </td>
-                  </LinkRow>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ListTable className="ruled" columns={['Zeit', 'Titel', 'Status']}>
+            {data.items.map((item) => (
+              <LinkRow key={item.id} to={`/termine/${item.id}`}>
+                <td className="card-title">
+                  <Link className="row-link" to={`/termine/${item.id}`}>
+                    {formatAppointmentRange(item.startsAt, item.endsAt)}
+                  </Link>
+                </td>
+                <td data-label="Titel">{item.title}</td>
+                <td data-label="Status">
+                  <StatusPill status={item.status} />
+                </td>
+                <RowActions>
+                  <OpenAction name={`Termin ${item.title}`} to={`/termine/${item.id}`} />
+                </RowActions>
+              </LinkRow>
+            ))}
+          </ListTable>
           <Pager page={page} total={data.total} pageSize={data.pageSize} onPage={setPage} />
         </>
       ) : null}
-    </section>
+    </Panel>
   );
 }

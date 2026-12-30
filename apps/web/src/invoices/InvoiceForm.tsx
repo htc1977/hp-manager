@@ -32,6 +32,7 @@ import {
 } from './line-text';
 import { FieldLabel, ValidatedForm, FieldProxy, UnitInput } from '../components/validated-form';
 import { CHOICE_MESSAGE } from '../components/validation';
+import { FormActions } from '../components/page-layout';
 
 export type DraftLine = {
   key: string;
@@ -76,7 +77,8 @@ export function emptyLine(): DraftLine {
 export function InvoiceForm({
   practice,
   settings,
-  submitLabel,
+  onCancel,
+  onPatientLoaded,
   initialPatientId,
   initialSessionIds,
   onSubmit,
@@ -84,7 +86,8 @@ export function InvoiceForm({
 }: {
   practice: InvoicePractice;
   settings: InvoiceSettings;
-  submitLabel: string;
+  onCancel: () => void;
+  onPatientLoaded?: (patient: PatientChoice) => void;
   initialPatientId?: number | null;
   initialSessionIds?: number[];
   onSubmit: (draft: InvoiceDraft, send: boolean) => Promise<void>;
@@ -122,6 +125,7 @@ export function InvoiceForm({
       .then((row) => {
         const choice = { id: row.id, name: row.name };
         setPatient(choice);
+        onPatientLoaded?.(choice);
         adoptDefaults({ patient: choice });
       })
       .catch(() => undefined);
@@ -268,9 +272,8 @@ export function InvoiceForm({
           Aussteller: {practice.name}, {practice.street}, {practice.postalCode} {practice.city}
         </p>
       )}
-      <h2>Rechnung</h2>
-      <div className="form-grid flat sized">
-        <div className="field-long" data-field="">
+      <div className="form-grid flat even">
+        <div data-field="">
           <FieldProxy error={patientId === '' ? CHOICE_MESSAGE : null} />
           <PatientFilter
             required
@@ -284,7 +287,7 @@ export function InvoiceForm({
             }}
           />
         </div>
-        <label className="field-long">
+        <label>
           <FieldLabel>Titel</FieldLabel>
           <input value={title} onChange={(event) => setTitle(event.target.value)} required />
         </label>
@@ -371,7 +374,7 @@ export function InvoiceForm({
                 }
               />
             </div>
-            <div className="form-grid flat sized">
+            <div className="form-grid flat even compact">
               <MarkdownEditor
                 area="rechnungen"
                 className="field-full"
@@ -407,7 +410,7 @@ export function InvoiceForm({
                   </label>
                 </fieldset>
               ) : null}
-              <label className="field-short">
+              <label>
                 <FieldLabel>Menge</FieldLabel>
                 <input
                   value={line.quantity}
@@ -419,7 +422,7 @@ export function InvoiceForm({
                   readOnly={line.sessionNoteId !== null}
                 />
               </label>
-              <label className="field-short">
+              <label>
                 <FieldLabel>Einheit</FieldLabel>
                 <input
                   value={line.unit}
@@ -428,7 +431,7 @@ export function InvoiceForm({
                   readOnly={line.sessionNoteId !== null}
                 />
               </label>
-              <label className="field-medium">
+              <label>
                 <FieldLabel>
                   {line.billingMode === 'time'
                     ? 'Stundensatz (netto)'
@@ -450,8 +453,8 @@ export function InvoiceForm({
                   />
                 </UnitInput>
               </label>
-              <p className="muted field-short">Betrag {lineAmount(line)}</p>
-              <div className="field-short">
+              <p className="muted field-note">Betrag {lineAmount(line)}</p>
+              <div className="field-switch">
                 <Switch
                   checked={!vatLocked && line.vat}
                   disabled={vatLocked}
@@ -513,7 +516,13 @@ export function InvoiceForm({
           {textError}
         </p>
       ) : null}
-      <div className="form-actions">
+      <FormActions
+        mode="issue"
+        saving={saving}
+        savingLabel="Wird geprüft …"
+        disabled={!practiceReady}
+        onCancel={() => void guard.cancel(onCancel)}
+      >
         <PdfPreview
           path="/api/invoices/preview"
           title="Vorschau der Rechnung"
@@ -525,10 +534,7 @@ export function InvoiceForm({
           }}
           body={() => (patientId === '' ? 'Der Patient fehlt.' : previewBody(draftOf(patientId)))}
         />
-        <button className="button" type="submit" disabled={saving || !practiceReady}>
-          {saving ? 'Wird geprüft …' : submitLabel}
-        </button>
-      </div>
+      </FormActions>
       {confirming && patient ? (
         <InvoiceIssueDialog
           patientName={patient.name}

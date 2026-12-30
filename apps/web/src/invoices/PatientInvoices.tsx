@@ -10,7 +10,7 @@ import {
   type InvoiceStatusFilter,
   type PatientDetail,
 } from '@hp/shared';
-import { Link } from 'react-router';
+import { OriginLink as Link } from '../components/origin';
 import { ApiError, api } from '../api';
 import { useAuth } from '../auth/auth-context';
 import { EmptyState } from '../components/empty-state';
@@ -23,6 +23,9 @@ import { QuickActionButton } from '../patients/PatientOverview';
 import { formatMoney } from './format';
 import { InvoiceBadge } from './InvoiceBadge';
 import { capitalize, listPaymentBadge, listSummary } from './invoice-status';
+import { ListTable, Panel, RowActions } from '../components/page-layout';
+import { FileText } from 'lucide-react';
+import { IconLink } from '../components/icon-action';
 
 const DEFAULTS = { payment: 'all' };
 const BY_NUMBER: SortOption<InvoiceSortKey> = { key: 'number', label: 'Nummer', first: 'desc' };
@@ -72,11 +75,7 @@ export function PatientInvoices({ patient }: { patient: PatientDetail }) {
   const create = action ? <QuickActionButton action={action} primary /> : null;
 
   return (
-    <section className="panel stack">
-      <div className="panel-head">
-        <h2>Rechnungen</h2>
-        {empty && !filtered ? null : create}
-      </div>
+    <Panel title="Rechnungen" actions={create}>
       {hint ? <p className="muted">{hint}</p> : null}
       {empty && !filtered ? null : (
         <div className="toolbar compact">
@@ -111,7 +110,7 @@ export function PatientInvoices({ patient }: { patient: PatientDetail }) {
         </EmptyState>
       ) : null}
       {empty && !filtered ? (
-        <EmptyState title="Noch keine Rechnungen" actions={create}>
+        <EmptyState title="Noch keine Rechnungen">
           Hier erscheinen die Rechnungen dieses Patienten mit Betrag, Fälligkeit und Zahlungsstatus.
         </EmptyState>
       ) : null}
@@ -124,75 +123,87 @@ export function PatientInvoices({ patient }: { patient: PatientDetail }) {
               {summary.note ? <span className="muted"> ({summary.note})</span> : null}
             </span>
           </p>
-          <div className="table-wrap cards">
-            <table className="data dense cards list">
-              <thead>
-                <tr>
-                  <SortHeader className="nowrap" option={BY_NUMBER} sort={sort} onSort={setSort} />
-                  <SortHeader className="nowrap" option={BY_DATE} sort={sort} onSort={setSort} />
-                  <th className="nowrap">Fällig</th>
-                  <th>Titel</th>
-                  <SortHeader className="num" option={BY_AMOUNT} sort={sort} onSort={setSort} />
-                  <th>Zahlung</th>
-                  <th className="actions">Aktionen</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.items.map((item) => {
-                  const overdue =
-                    !item.cancellationStatus && item.paymentStatus === 'open' && item.dueOn < today;
-                  return (
-                    <LinkRow
-                      key={item.id}
-                      to={`/rechnungen/${item.id}`}
-                      className={overdue ? 'is-overdue' : undefined}
+          <ListTable
+            className="dense"
+            columns={[
+              <SortHeader
+                key="number"
+                className="nowrap"
+                option={BY_NUMBER}
+                sort={sort}
+                onSort={setSort}
+              />,
+              <SortHeader
+                key="date"
+                className="nowrap"
+                option={BY_DATE}
+                sort={sort}
+                onSort={setSort}
+              />,
+              <th key="due" className="nowrap">
+                Fällig
+              </th>,
+              'Titel',
+              <SortHeader
+                key="amount"
+                className="num"
+                option={BY_AMOUNT}
+                sort={sort}
+                onSort={setSort}
+              />,
+              'Zahlung',
+            ]}
+          >
+            {data.items.map((item) => {
+              const overdue =
+                !item.cancellationStatus && item.paymentStatus === 'open' && item.dueOn < today;
+              return (
+                <LinkRow
+                  key={item.id}
+                  to={`/rechnungen/${item.id}`}
+                  className={overdue ? 'is-overdue' : undefined}
+                >
+                  <td
+                    className={
+                      item.number.length > 16 ? 'card-title wrap-long' : 'card-title nowrap'
+                    }
+                  >
+                    <Link className="row-link" to={`/rechnungen/${item.id}`}>
+                      {item.number}
+                    </Link>
+                  </td>
+                  <td className="nowrap" data-label="Datum">
+                    {formatGermanDate(item.issuedOn)}
+                  </td>
+                  <td className="nowrap" data-label="Fällig">
+                    {item.cancellationStatus === 'cancellation'
+                      ? '—'
+                      : formatGermanDate(item.dueOn)}
+                  </td>
+                  <td className="truncate" data-label="Titel" title={item.title}>
+                    {item.title}
+                  </td>
+                  <td className="num" data-label="Betrag">
+                    {formatMoney(item.grossAmount)}
+                  </td>
+                  <td data-label="Zahlung">
+                    <InvoiceBadge badge={listPaymentBadge(item)} />
+                  </td>
+                  <RowActions>
+                    <IconLink
+                      href={`/api/invoices/${item.id}/pdf`}
+                      label={`PDF der Rechnung ${item.number}`}
                     >
-                      <td
-                        className={
-                          item.number.length > 16 ? 'card-title wrap-long' : 'card-title nowrap'
-                        }
-                      >
-                        <Link className="row-link" to={`/rechnungen/${item.id}`}>
-                          {item.number}
-                        </Link>
-                      </td>
-                      <td className="nowrap" data-label="Datum">
-                        {formatGermanDate(item.issuedOn)}
-                      </td>
-                      <td className="nowrap" data-label="Fällig">
-                        {item.cancellationStatus === 'cancellation'
-                          ? '—'
-                          : formatGermanDate(item.dueOn)}
-                      </td>
-                      <td className="truncate" data-label="Titel" title={item.title}>
-                        {item.title}
-                      </td>
-                      <td className="num" data-label="Betrag">
-                        {formatMoney(item.grossAmount)}
-                      </td>
-                      <td data-label="Zahlung">
-                        <InvoiceBadge badge={listPaymentBadge(item)} />
-                      </td>
-                      <td className="actions row-control" data-label="Aktionen">
-                        <div className="row-actions">
-                          <a
-                            className="row-link"
-                            href={`/api/invoices/${item.id}/pdf`}
-                            aria-label={`PDF der Rechnung ${item.number}`}
-                          >
-                            PDF
-                          </a>
-                        </div>
-                      </td>
-                    </LinkRow>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                      <FileText aria-hidden className="size-4" />
+                    </IconLink>
+                  </RowActions>
+                </LinkRow>
+              );
+            })}
+          </ListTable>
           <Pager page={page} total={data.total} pageSize={data.pageSize} onPage={setPage} />
         </>
       ) : null}
-    </section>
+    </Panel>
   );
 }

@@ -9,14 +9,25 @@ import {
   type PurgeResult,
 } from '@hp/shared';
 import { ApiError, api } from '../api';
-import { EmptyState, focusField } from '../components/empty-state';
-import { ListLoading } from '../components/list-controls';
-import { useUnsavedChanges } from '../components/unsaved-changes';
+import { EmptyState } from '../components/empty-state';
+import { LinkRow, ListLoading } from '../components/list-controls';
+import { useConfirmLeave, useUnsavedChanges } from '../components/unsaved-changes';
 import { useAuth } from '../auth/auth-context';
 import { DangerAction } from '../components/danger-action';
 import { formatGermanDate, formatGermanTimestamp } from '../patients/format';
 import { FieldLabel, ValidatedForm, UnitInput } from '../components/validated-form';
 import { retentionYears } from '../components/validation';
+import { CREATE_LABELS } from '../components/labels';
+import {
+  CreateAction,
+  FormActions,
+  ListTable,
+  OpenAction,
+  PageHead,
+  Panel,
+  RowActions,
+  jumpToPanel,
+} from '../components/page-layout';
 
 const emptyProcessor: ProcessorWrite = {
   name: '',
@@ -78,12 +89,29 @@ export function PrivacyPage() {
   }, [admin, canErase]);
 
   const storedDraft = processors.find((row) => row.id === editId) ?? emptyProcessor;
-  useUnsavedChanges(
-    (settings !== null && settings.retentionDays !== storedDays) ||
-      (Object.keys(emptyProcessor) as Array<keyof ProcessorWrite>).some(
-        (key) => draft[key] !== storedDraft[key],
-      ),
+  const daysChanged = settings !== null && settings.retentionDays !== storedDays;
+  const draftChanged = (Object.keys(emptyProcessor) as Array<keyof ProcessorWrite>).some(
+    (key) => draft[key] !== storedDraft[key],
   );
+  useUnsavedChanges(daysChanged);
+  useUnsavedChanges(draftChanged, closeProcessor);
+  const confirmLeave = useConfirmLeave();
+
+  function closeProcessor() {
+    setEditId(null);
+    setDraft(emptyProcessor);
+  }
+
+  function editProcessor(row: ProcessorRecord) {
+    setEditId(row.id);
+    setDraft({
+      name: row.name,
+      purpose: row.purpose,
+      contractedOn: row.contractedOn,
+      notes: row.notes,
+    });
+    jumpToPanel('processor-form');
+  }
 
   async function saveSettings(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -177,23 +205,18 @@ export function PrivacyPage() {
 
   return (
     <section className="page">
-      <header className="page-head">
-        <div>
-          <h1>Datenschutz</h1>
-          <p className="muted">
-            Einwilligungen stehen in der Patientenakte. Hier liegen Frist, Protokoll und
-            Verarbeiter.
-          </p>
-        </div>
-      </header>
+      <PageHead
+        title="Datenschutz"
+        subtitle="Einwilligungen stehen in der Patientenakte. Hier liegen Frist, Protokoll und Verarbeiter."
+      />
       {error ? <p className="banner error">{error}</p> : null}
       {notice ? <p className="banner note">{notice}</p> : null}
       <div className="sections">
         {admin && settings ? (
           <ValidatedForm className="panel stack" onSubmit={saveSettings}>
             <h2>Aufbewahrungsfrist</h2>
-            <div className="form-grid flat sized">
-              <label className="field-medium">
+            <div className="form-grid flat even">
+              <label>
                 <FieldLabel>Aufbewahrung</FieldLabel>
                 <UnitInput unit="Tage">
                   <input
@@ -221,11 +244,7 @@ export function PrivacyPage() {
                 aufbewahrt, bevor der Löschlauf sie endgültig entfernen kann.
               </p>
             </div>
-            <div className="form-actions">
-              <button type="submit" className="button" disabled={saving}>
-                Speichern
-              </button>
-            </div>
+            <FormActions mode="edit" saving={saving} dirty={daysChanged} />
           </ValidatedForm>
         ) : null}
         {canErase ? (
@@ -294,12 +313,86 @@ export function PrivacyPage() {
             </div>
           )}
         </section>
-        <section className="panel stack" id="processors">
-          <h2>Auftragsverarbeitung</h2>
-          {admin ? (
+        <Panel
+          id="processors"
+          title="Auftragsverarbeitung"
+          actions={
+            admin ? (
+              <CreateAction
+                kind="processor"
+                onClick={() => {
+                  if (editId !== null) closeProcessor();
+                  jumpToPanel('processor-form');
+                }}
+              />
+            ) : null
+          }
+        >
+          {!loaded ? (
+            error ? null : (
+              <ListLoading>Verarbeiter werden geladen …</ListLoading>
+            )
+          ) : processors.length === 0 ? (
+            <EmptyState title="Noch kein Verarbeiter">
+              Hier werden Dienstleister geführt, die im Auftrag der Praxis personenbezogene Daten
+              verarbeiten.{admin ? '' : ' Die Liste pflegt die Administration.'}
+            </EmptyState>
+          ) : (
+            <ListTable columns={['Name', 'Zweck', 'Vertrag', 'Notiz']} actions={admin}>
+              {processors.map((row) => {
+                const cells = (
+                  <>
+                    <td className="card-title">
+                      {admin ? (
+                        <button
+                          type="button"
+                          className="row-link"
+                          onClick={() => editProcessor(row)}
+                        >
+                          {row.name}
+                        </button>
+                      ) : (
+                        row.name
+                      )}
+                    </td>
+                    <td data-label="Zweck">{row.purpose}</td>
+                    <td data-label="Vertrag">{formatGermanDate(row.contractedOn)}</td>
+                    <td data-label="Notiz">{row.notes || '—'}</td>
+                    {admin ? (
+                      <RowActions>
+                        <OpenAction name={row.name} onClick={() => editProcessor(row)} />
+                        <DangerAction
+                          kind="delete"
+                          iconFor={row.name}
+                          confirm={{
+                            title: 'Verarbeiter löschen?',
+                            description: `Der Verarbeiter „${row.name}“ wird endgültig aus der Liste der Auftragsverarbeitung gelöscht.`,
+                          }}
+                          onConfirm={() => removeProcessor(row)}
+                        />
+                      </RowActions>
+                    ) : null}
+                  </>
+                );
+                return admin ? (
+                  <LinkRow key={row.id} onOpen={() => editProcessor(row)}>
+                    {cells}
+                  </LinkRow>
+                ) : (
+                  <tr key={row.id}>{cells}</tr>
+                );
+              })}
+            </ListTable>
+          )}
+        </Panel>
+        {admin ? (
+          <Panel
+            id="processor-form"
+            title={editId === null ? CREATE_LABELS.processor : 'Verarbeiter bearbeiten'}
+          >
             <ValidatedForm className="stack" onSubmit={saveProcessor}>
-              <div className="form-grid flat sized">
-                <label className="field-long">
+              <div className="form-grid flat even three">
+                <label>
                   <FieldLabel>Name</FieldLabel>
                   <input
                     name="name"
@@ -309,7 +402,7 @@ export function PrivacyPage() {
                     onChange={(event) => setDraft({ ...draft, name: event.target.value })}
                   />
                 </label>
-                <label className="field-long">
+                <label>
                   <FieldLabel>Zweck</FieldLabel>
                   <input
                     name="purpose"
@@ -319,7 +412,7 @@ export function PrivacyPage() {
                     onChange={(event) => setDraft({ ...draft, purpose: event.target.value })}
                   />
                 </label>
-                <label className="field-medium">
+                <label>
                   <FieldLabel>Vertragsdatum</FieldLabel>
                   <input
                     name="contractedOn"
@@ -339,103 +432,15 @@ export function PrivacyPage() {
                   />
                 </label>
               </div>
-              <div className="form-actions">
-                {editId !== null ? (
-                  <button
-                    type="button"
-                    className="button ghost"
-                    onClick={() => {
-                      setEditId(null);
-                      setDraft(emptyProcessor);
-                    }}
-                  >
-                    Abbrechen
-                  </button>
-                ) : null}
-                <button type="submit" className="button" disabled={saving}>
-                  {editId === null ? 'Verarbeiter anlegen' : 'Speichern'}
-                </button>
-              </div>
+              <FormActions
+                mode={editId === null ? 'create' : 'edit'}
+                saving={saving}
+                dirty={draftChanged}
+                onCancel={() => void confirmLeave().then((ok) => ok && closeProcessor())}
+              />
             </ValidatedForm>
-          ) : null}
-          {!loaded ? (
-            error ? null : (
-              <ListLoading>Verarbeiter werden geladen …</ListLoading>
-            )
-          ) : processors.length === 0 ? (
-            <EmptyState
-              title="Noch kein Verarbeiter"
-              actions={
-                admin ? (
-                  <button
-                    type="button"
-                    className="button ghost"
-                    onClick={() => focusField('#processors input[name="name"]')}
-                  >
-                    Zum Formular
-                  </button>
-                ) : null
-              }
-            >
-              Hier werden Dienstleister geführt, die im Auftrag der Praxis personenbezogene Daten
-              verarbeiten.{admin ? '' : ' Die Liste pflegt die Administration.'}
-            </EmptyState>
-          ) : (
-            <div className="table-wrap">
-              <table className="data">
-                <thead>
-                  <tr>
-                    <th>Name</th>
-                    <th>Zweck</th>
-                    <th>Vertrag</th>
-                    <th>Notiz</th>
-                    {admin ? <th className="actions">Aktionen</th> : null}
-                  </tr>
-                </thead>
-                <tbody>
-                  {processors.map((row) => (
-                    <tr key={row.id}>
-                      <td>{row.name}</td>
-                      <td>{row.purpose}</td>
-                      <td>{formatGermanDate(row.contractedOn)}</td>
-                      <td>{row.notes}</td>
-                      {admin ? (
-                        <td className="actions">
-                          <div className="row-actions">
-                            <button
-                              type="button"
-                              className="button ghost"
-                              onClick={() => {
-                                setEditId(row.id);
-                                setDraft({
-                                  name: row.name,
-                                  purpose: row.purpose,
-                                  contractedOn: row.contractedOn,
-                                  notes: row.notes,
-                                });
-                              }}
-                            >
-                              Ändern
-                            </button>
-                            <DangerAction
-                              kind="delete"
-                              iconFor={row.name}
-                              confirm={{
-                                title: 'Verarbeiter löschen?',
-                                description: `Der Verarbeiter „${row.name}“ wird endgültig aus der Liste der Auftragsverarbeitung gelöscht.`,
-                              }}
-                              onConfirm={() => removeProcessor(row)}
-                            />
-                          </div>
-                        </td>
-                      ) : null}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
+          </Panel>
+        ) : null}
       </div>
     </section>
   );

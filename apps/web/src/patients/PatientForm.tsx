@@ -69,8 +69,8 @@ export function PatientForm({
     <form onSubmit={onFormSubmit}>
       {error ? <p className="banner error">{error}</p> : null}
       <fieldset className="plain-fields" disabled={readOnly}>
-        <div className="form-grid flat">
-          <label>
+        <div className="form-grid flat sized">
+          <label className="field-medium">
             Anrede
             <input
               name="salutation"
@@ -79,7 +79,7 @@ export function PatientForm({
               onChange={(event) => setField('salutation', event.target.value)}
             />
           </label>
-          <label>
+          <label className="field-medium">
             Geschlecht
             <select
               name="gender"
@@ -95,7 +95,7 @@ export function PatientForm({
               ))}
             </select>
           </label>
-          <label className="span-2">
+          <label className="field-long">
             Name
             <input
               name="name"
@@ -106,7 +106,7 @@ export function PatientForm({
               onChange={(event) => setField('name', event.target.value)}
             />
           </label>
-          <label>
+          <label className="field-long">
             Straße
             <input
               name="street"
@@ -117,7 +117,7 @@ export function PatientForm({
               onChange={(event) => setField('street', event.target.value)}
             />
           </label>
-          <label>
+          <label className="field-short">
             Hausnummer
             <input
               name="houseNumber"
@@ -127,7 +127,7 @@ export function PatientForm({
               onChange={(event) => setField('houseNumber', event.target.value)}
             />
           </label>
-          <label>
+          <label className="field-short">
             PLZ
             <input
               name="postalCode"
@@ -138,7 +138,7 @@ export function PatientForm({
               onChange={(event) => setField('postalCode', event.target.value)}
             />
           </label>
-          <label>
+          <label className="field-long">
             Ort
             <input
               name="city"
@@ -149,7 +149,7 @@ export function PatientForm({
               onChange={(event) => setField('city', event.target.value)}
             />
           </label>
-          <label>
+          <label className="field-long">
             E-Mail
             <input
               name="email"
@@ -161,7 +161,7 @@ export function PatientForm({
               onChange={(event) => setField('email', event.target.value)}
             />
           </label>
-          <label>
+          <label className="field-medium">
             Telefon
             <input
               name="phone"
@@ -172,7 +172,7 @@ export function PatientForm({
               onChange={(event) => setField('phone', event.target.value)}
             />
           </label>
-          <label>
+          <label className="field-medium">
             Geburtsdatum
             <input
               name="birthDate"
@@ -182,7 +182,7 @@ export function PatientForm({
               onChange={(event) => setField('birthDate', event.target.value)}
             />
           </label>
-          <label className="span-2">
+          <label className="field-full">
             Notizen
             <textarea
               name="notes"

@@ -72,8 +72,8 @@ export function PracticePage() {
       </header>
       {error ? <p className="banner error">{error}</p> : null}
       <form className="panel" onSubmit={onSubmit}>
-        <div className="form-grid flat">
-          <label className="span-2">
+        <div className="form-grid flat sized">
+          <label className="field-long">
             Name
             <input
               required
@@ -81,7 +81,7 @@ export function PracticePage() {
               onChange={(event) => setPractice({ ...practice, name: event.target.value })}
             />
           </label>
-          <label>
+          <label className="field-long">
             Straße
             <input
               required
@@ -89,7 +89,7 @@ export function PracticePage() {
               onChange={(event) => setPractice({ ...practice, street: event.target.value })}
             />
           </label>
-          <label>
+          <label className="field-short">
             PLZ
             <input
               required
@@ -97,7 +97,7 @@ export function PracticePage() {
               onChange={(event) => setPractice({ ...practice, postalCode: event.target.value })}
             />
           </label>
-          <label>
+          <label className="field-long">
             Ort
             <input
               required
@@ -105,7 +105,7 @@ export function PracticePage() {
               onChange={(event) => setPractice({ ...practice, city: event.target.value })}
             />
           </label>
-          <label>
+          <label className="field-long">
             E-Mail
             <input
               type="email"
@@ -113,7 +113,7 @@ export function PracticePage() {
               onChange={(event) => setPractice({ ...practice, email: event.target.value })}
             />
           </label>
-          <label>
+          <label className="field-medium">
             Telefon
             <input
               value={practice.phone}

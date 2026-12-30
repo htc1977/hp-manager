@@ -71,7 +71,7 @@ export function TimeField({
   }
 
   return (
-    <div className="time-field">
+    <div className="time-field field-short">
       <div className="time-field-control">
         <input
           ref={input}

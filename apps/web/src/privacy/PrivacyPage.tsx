@@ -197,8 +197,8 @@ export function PrivacyPage() {
       {notice ? <p className="banner note">{notice}</p> : null}
       {admin && settings ? (
         <form className="panel" onSubmit={saveSettings}>
-          <div className="form-grid flat">
-            <label>
+          <div className="form-grid flat sized">
+            <label className="field-short">
               Aufbewahrung in Tagen
               <input
                 name="retentionDays"
@@ -274,8 +274,8 @@ export function PrivacyPage() {
       <h2>Auftragsverarbeitung</h2>
       {admin ? (
         <form className="panel" onSubmit={saveProcessor}>
-          <div className="form-grid flat">
-            <label>
+          <div className="form-grid flat sized">
+            <label className="field-long">
               Name
               <input
                 name="name"
@@ -285,7 +285,7 @@ export function PrivacyPage() {
                 onChange={(event) => setDraft({ ...draft, name: event.target.value })}
               />
             </label>
-            <label>
+            <label className="field-long">
               Zweck
               <input
                 name="purpose"
@@ -295,7 +295,7 @@ export function PrivacyPage() {
                 onChange={(event) => setDraft({ ...draft, purpose: event.target.value })}
               />
             </label>
-            <label>
+            <label className="field-medium">
               Vertragsdatum
               <input
                 name="contractedOn"
@@ -305,7 +305,7 @@ export function PrivacyPage() {
                 onChange={(event) => setDraft({ ...draft, contractedOn: event.target.value })}
               />
             </label>
-            <label className="span-2">
+            <label className="field-full">
               Notiz
               <textarea
                 name="notes"

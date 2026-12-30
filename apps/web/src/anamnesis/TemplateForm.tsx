@@ -104,8 +104,8 @@ export function TemplateForm({
   return (
     <form onSubmit={onFormSubmit}>
       {error ? <p className="banner error">{error}</p> : null}
-      <div className="form-grid flat">
-        <label className="span-2">
+      <div className="form-grid flat sized">
+        <label className="field-long">
           Name
           <input
             value={name}
@@ -142,8 +142,8 @@ export function TemplateForm({
                 </IconAction>
               </span>
             </div>
-            <div className="form-grid flat">
-              <label>
+            <div className="form-grid flat sized">
+              <label className="field-long">
                 Beschriftung
                 <input
                   value={field.label}
@@ -152,7 +152,7 @@ export function TemplateForm({
                   required
                 />
               </label>
-              <label>
+              <label className="field-medium">
                 Feldtyp
                 <select
                   value={field.type}
@@ -167,7 +167,7 @@ export function TemplateForm({
                   ))}
                 </select>
               </label>
-              <label className="checkline span-2">
+              <label className="checkline field-full">
                 <input
                   type="checkbox"
                   checked={field.required}
@@ -176,7 +176,7 @@ export function TemplateForm({
                 Pflichtfeld
               </label>
               {field.type === 'select' || field.type === 'multiselect' ? (
-                <label className="span-2">
+                <label className="field-full">
                   Möglichkeiten, eine je Zeile
                   <textarea
                     rows={4}

@@ -159,8 +159,8 @@ export function CaldavPage() {
       {job ? (
         <>
           <form className="panel" onSubmit={onSubmit}>
-            <div className="form-grid flat">
-              <label className="span-2">
+            <div className="form-grid flat sized">
+              <label className="field-full">
                 CalDAV-Kalenderadresse
                 <input
                   name="calendarUrl"
@@ -181,7 +181,7 @@ export function CaldavPage() {
                   Kalenders eintragen, nicht die der Weboberfläche.
                 </span>
               </label>
-              <label className="span-2">
+              <label className="field-long">
                 Benutzer
                 <input
                   name="username"
@@ -193,7 +193,7 @@ export function CaldavPage() {
                   }
                 />
               </label>
-              <label className="span-2">
+              <label className="field-long">
                 Passwort
                 <input
                   name="password"
@@ -204,7 +204,7 @@ export function CaldavPage() {
                   onChange={(event) => setPassword(event.target.value)}
                 />
               </label>
-              <label className="span-2">
+              <label className="field-medium">
                 Rückblick für Import und Export
                 <select
                   name="lookbackDays"

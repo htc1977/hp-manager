@@ -585,9 +585,10 @@ a.row-link:hover,
 }
 
 .timing-fields {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.75rem 0.8rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1rem;
 }
 
 .timing-fields[hidden] {
@@ -921,15 +922,6 @@ fieldset.plain-fields {
   color: #fff;
 }
 
-.form-grid.measures {
-  grid-template-columns: repeat(auto-fill, minmax(15rem, max-content));
-  justify-content: start;
-}
-
-.form-grid.measures input {
-  width: 7rem;
-}
-
 .layout-admin {
   display: grid;
   grid-template-columns: minmax(16rem, 24rem) minmax(22rem, 1fr);
@@ -1121,14 +1113,6 @@ fieldset.plain-fields {
 
   .form-grid .span-2 {
     grid-column: auto;
-  }
-
-  .appointment-fields .form-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .timing-fields {
-    grid-template-columns: 1fr;
   }
 
   .kpi-grid,
@@ -1705,32 +1689,11 @@ aside .brand-logo-frame.is-small .brand-logo {
   min-width: 0;
 }
 
-.appointment-fields .form-grid {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-}
-
-.appointment-fields .form-grid input:not([type='radio']):not([type='checkbox']),
-.appointment-fields .form-grid select,
-.appointment-fields .form-grid textarea {
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  box-sizing: border-box;
-}
-
 /* Seitenleiste 20 rem plus Inhalt: zweispaltig erst, wenn beides Platz hat. */
 @media (min-width: 1420px) {
   .appointment-compose-grid {
     grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr);
     align-items: start;
-  }
-
-  .appointment-fields .form-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .appointment-fields .form-grid .span-2 {
-    grid-column: auto;
   }
 }
 
@@ -2259,7 +2222,7 @@ a.kpi-link {
 
 .calendar-hours-row {
   display: grid;
-  grid-template-columns: 7rem 4.5rem 7rem 7rem;
+  grid-template-columns: 7rem 4.5rem var(--field-short) var(--field-short);
   align-items: start;
   gap: 0.8rem;
 }
@@ -2365,4 +2328,89 @@ a.kpi-link {
 
 .protocol-log .table-wrap {
   margin-top: 0.7rem;
+}
+
+/* Gemeinsame Feldbreiten. Kurze Felder lassen langen Beschriftungen etwas mehr Platz. */
+:root {
+  --field-short: 7rem;
+  --field-medium: 13rem;
+  --field-long: 22rem;
+}
+
+.form-grid.sized {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1rem;
+}
+
+.field-short {
+  --field-width: var(--field-short);
+  width: min-content;
+  min-width: min(var(--field-short), 100%);
+  max-width: 100%;
+}
+
+.field-medium {
+  --field-width: var(--field-medium);
+  width: var(--field-medium);
+  max-width: 100%;
+}
+
+.field-long {
+  --field-width: var(--field-long);
+  width: var(--field-long);
+  max-width: 100%;
+}
+
+.field-full {
+  --field-width: 100%;
+  width: 100%;
+  min-width: 0;
+}
+
+.form-grid.sized :is(.field-short, .field-medium, .field-long, .field-full) {
+  flex: none;
+}
+
+.form-grid.sized .field-short {
+  width: fit-content;
+  max-width: min(var(--field-medium), 100%);
+}
+
+.form-grid.sized > .field-help,
+.form-grid.sized:has(.field-help) > label {
+  align-self: flex-start;
+}
+
+.form-grid.sized
+  :is(.field-short, .field-medium, .field-long, .field-full)
+  :is(input:not([type='radio']):not([type='checkbox']):not([type='color']), select, textarea) {
+  box-sizing: border-box;
+  width: var(--field-width);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.form-grid.sized .picker {
+  display: flex;
+  width: 100%;
+}
+
+.form-grid.sized p.field-medium {
+  margin: 0;
+  padding-bottom: 0.4rem;
+}
+
+@media (max-width: 640px) {
+  .form-grid.sized,
+  .timing-fields {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .form-grid.sized :is(.field-short, .field-medium, .field-long) {
+    width: 100%;
+    max-width: 100%;
+  }
 }

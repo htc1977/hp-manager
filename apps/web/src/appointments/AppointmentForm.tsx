@@ -141,8 +141,8 @@ export function AppointmentForm({
       {error ? <p className="banner error">{error}</p> : null}
       <div className="appointment-compose-grid">
         <div className="appointment-fields">
-          <div className="form-grid flat">
-            <label className="span-2">
+          <div className="form-grid flat sized">
+            <label className="field-long">
               Patient
               <select
                 name="patientId"
@@ -160,7 +160,7 @@ export function AppointmentForm({
                 ))}
               </select>
             </label>
-            <label className="span-2">
+            <label className="field-long">
               Titel
               <input
                 name="title"
@@ -170,7 +170,7 @@ export function AppointmentForm({
                 onChange={(event) => setTitle(event.target.value)}
               />
             </label>
-            <label>
+            <label className="field-medium">
               Beginn
               <input
                 name="startsAt"
@@ -184,7 +184,7 @@ export function AppointmentForm({
                 }}
               />
             </label>
-            <label>
+            <label className="field-medium">
               Ende
               <input
                 name="endsAt"
@@ -194,7 +194,7 @@ export function AppointmentForm({
                 onChange={(event) => setEndsAt(event.target.value)}
               />
             </label>
-            <label className="span-2">
+            <label className="field-long">
               Ort
               <input
                 name="location"
@@ -203,7 +203,7 @@ export function AppointmentForm({
                 onChange={(event) => setLocation(event.target.value)}
               />
             </label>
-            <label className="span-2">
+            <label className="field-full">
               Notiz
               <textarea
                 name="notes"

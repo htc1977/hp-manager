@@ -353,22 +353,24 @@ export function DocumentLetterheadPage() {
                 void saveInvoiceSize(size);
               }}
             >
-              <label>
-                Formatgröße
-                <select
-                  value={size}
-                  onChange={(event) => {
-                    const next = event.target.value;
-                    if (isInvoicePageSize(next)) setSizeDraft(next);
-                  }}
-                >
-                  {INVOICE_PAGE_SIZES.map((entry) => (
-                    <option key={entry.key} value={entry.key}>
-                      {entry.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="form-grid flat sized">
+                <label className="field-medium">
+                  Formatgröße
+                  <select
+                    value={size}
+                    onChange={(event) => {
+                      const next = event.target.value;
+                      if (isInvoicePageSize(next)) setSizeDraft(next);
+                    }}
+                  >
+                    {INVOICE_PAGE_SIZES.map((entry) => (
+                      <option key={entry.key} value={entry.key}>
+                        {entry.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
               <div className="form-actions">
                 <button type="submit" className="button" disabled={!sizeChanged}>
                   Speichern
@@ -425,17 +427,19 @@ export function DocumentLetterheadPage() {
                 void selectFont(font === '' ? null : Number(font));
               }}
             >
-              <label>
-                Schriftfamilie
-                <select value={font} onChange={(event) => setFontDraft(event.target.value)}>
-                  <option value="">Standardschrift</option>
-                  {families.map((family) => (
-                    <option key={family.id} value={family.id}>
-                      {family.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="form-grid flat sized">
+                <label className="field-long">
+                  Schriftfamilie
+                  <select value={font} onChange={(event) => setFontDraft(event.target.value)}>
+                    <option value="">Standardschrift</option>
+                    {families.map((family) => (
+                      <option key={family.id} value={family.id}>
+                        {family.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
               <div className="form-actions">
                 <button type="submit" className="button" disabled={!fontChanged}>
                   Speichern
@@ -518,23 +522,25 @@ function FormatFields({
           : onSave(pageSize, null, null));
       }}
     >
-      <label>
-        Formatgröße
-        <select
-          value={pageSize}
-          onChange={(event) => setPageSize(event.target.value as DocumentPageSize)}
-        >
-          {DOCUMENT_PAGE_SIZES.filter((entry) => allowed.includes(entry.key)).map((entry) => (
-            <option key={entry.key} value={entry.key}>
-              {entry.label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="form-grid flat sized">
+        <label className="field-medium">
+          Formatgröße
+          <select
+            value={pageSize}
+            onChange={(event) => setPageSize(event.target.value as DocumentPageSize)}
+          >
+            {DOCUMENT_PAGE_SIZES.filter((entry) => allowed.includes(entry.key)).map((entry) => (
+              <option key={entry.key} value={entry.key}>
+                {entry.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
       {pageSize === 'custom' ? (
         <div className="customer-form">
-          <div className="form-grid measures">
-            <label>
+          <div className="form-grid sized">
+            <label className="field-short">
               Höhe in mm
               <input
                 inputMode="decimal"
@@ -542,7 +548,7 @@ function FormatFields({
                 onChange={(event) => setHeight(event.target.value)}
               />
             </label>
-            <label>
+            <label className="field-short">
               Breite in mm
               <input
                 inputMode="decimal"
@@ -641,9 +647,9 @@ function DocumentSpacingEditor({
         }}
       >
         <p className="drop-zone-label">Abstände</p>
-        <div className="form-grid measures">
+        <div className="form-grid sized">
           {SPACING_FIELDS.map((field) => (
-            <label key={field.key}>
+            <label key={field.key} className="field-short">
               {field.label}
               <input
                 inputMode="decimal"

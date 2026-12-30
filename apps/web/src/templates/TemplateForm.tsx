@@ -46,8 +46,8 @@ export function TemplateForm({
   return (
     <form onSubmit={onFormSubmit}>
       {error ? <p className="banner error">{error}</p> : null}
-      <div className="form-grid flat">
-        <label className="span-2">
+      <div className="form-grid flat sized">
+        <label className="field-medium">
           Art
           <select
             value={kind}
@@ -61,7 +61,7 @@ export function TemplateForm({
             ))}
           </select>
         </label>
-        <label className="span-2">
+        <label className="field-long">
           Name
           <input
             value={name}
@@ -70,7 +70,7 @@ export function TemplateForm({
             maxLength={DOCUMENT_TEMPLATE_NAME_MAX}
           />
         </label>
-        <label className="span-2">
+        <label className="field-full">
           Text
           <textarea
             className="tall"
@@ -80,10 +80,10 @@ export function TemplateForm({
             maxLength={DOCUMENT_TEMPLATE_BODY_MAX}
           />
         </label>
-        <p className="field-help span-2">
+        <p className="field-help field-full">
           Platzhalter: {DOCUMENT_TEMPLATE_PLACEHOLDERS.join(', ')}
         </p>
-        <div className="span-2 form-actions">
+        <div className="field-full form-actions">
           <button className="button" type="submit" disabled={saving}>
             {saving ? 'Wird gespeichert …' : submitLabel}
           </button>

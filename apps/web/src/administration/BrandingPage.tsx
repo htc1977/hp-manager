@@ -198,8 +198,8 @@ export function BrandingPage() {
       {error ? <p className="banner error">{error}</p> : null}
       {loading ? <p className="muted">Einstellungen werden geladen …</p> : null}
       <form className="panel" onSubmit={onSubmit}>
-        <div className="form-grid flat">
-          <label className="span-2">
+        <div className="form-grid flat sized">
+          <label className="field-long">
             Anwendungsname
             <input
               value={appTitle}
@@ -269,9 +269,9 @@ export function BrandingPage() {
       </div>
       <div className="logo-settings">
         <p className="drop-zone-label">Farben</p>
-        <div className="form-grid flat">
+        <div className="form-grid flat sized">
           {COLOR_FIELDS.map((field) => (
-            <label key={field.key}>
+            <label key={field.key} className="field-short">
               {field.label}
               <input
                 type="color"

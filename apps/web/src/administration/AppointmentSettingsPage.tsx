@@ -203,8 +203,8 @@ export function AppointmentSettingsPage() {
       {privacy ? (
         <>
           <form className="panel" noValidate onSubmit={(event) => void saveDefaults(event)}>
-            <div className="form-grid flat">
-              <label>
+            <div className="form-grid flat sized">
+              <label className="field-short">
                 Standardlänge neuer Termine in Minuten
                 <input
                   name="defaultDurationMinutes"
@@ -217,7 +217,7 @@ export function AppointmentSettingsPage() {
                   onChange={(event) => setDurationText(event.target.value)}
                 />
               </label>
-              <label>
+              <label className="field-short">
                 Terminerinnerung in Tagen vor dem Termin
                 <input
                   name="reminderDays"
@@ -230,7 +230,7 @@ export function AppointmentSettingsPage() {
                   onChange={(event) => setReminderText(event.target.value)}
                 />
               </label>
-              <label>
+              <label className="field-short">
                 Wochenkapazität in Minuten
                 <input
                   name="weeklyCapacityMinutes"

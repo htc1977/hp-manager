@@ -158,9 +158,9 @@ export function InvoiceLayoutEditor({
               </div>
             )}
             <form className="customer-form" onSubmit={onSubmit}>
-              <div className="form-grid measures">
+              <div className="form-grid sized">
                 {FIELDS.map((field) => (
-                  <label key={field.key}>
+                  <label key={field.key} className="field-short">
                     {field.label}
                     <input
                       inputMode="decimal"

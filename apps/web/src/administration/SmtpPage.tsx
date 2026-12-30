@@ -113,8 +113,8 @@ export function SmtpPage() {
       </header>
       {error ? <p className="banner error">{error}</p> : null}
       <form className="panel" onSubmit={onSubmit}>
-        <div className="form-grid flat">
-          <label className="span-2">
+        <div className="form-grid flat sized">
+          <label className="field-long">
             Host
             <input
               name="host"
@@ -125,7 +125,7 @@ export function SmtpPage() {
               }
             />
           </label>
-          <label>
+          <label className="field-short">
             Port
             <select
               name="port"
@@ -139,7 +139,7 @@ export function SmtpPage() {
               ))}
             </select>
           </label>
-          <label>
+          <label className="field-medium">
             Verschlüsselung
             <select
               name="encryption"
@@ -151,7 +151,7 @@ export function SmtpPage() {
               <option value="none">Keine Verschlüsselung</option>
             </select>
           </label>
-          <label className="span-2">
+          <label className="field-long">
             Benutzer
             <input
               name="user"
@@ -163,7 +163,7 @@ export function SmtpPage() {
               }
             />
           </label>
-          <label className="span-2">
+          <label className="field-long">
             Passwort
             <input
               name="password"
@@ -174,7 +174,7 @@ export function SmtpPage() {
               onChange={(event) => setPassword(event.target.value)}
             />
           </label>
-          <label className="span-2">
+          <label className="field-long">
             Absenderadresse
             <input
               name="fromAddress"
@@ -185,7 +185,7 @@ export function SmtpPage() {
               }
             />
           </label>
-          <label className="span-2">
+          <label className="field-long">
             Absendername
             <input
               name="fromName"

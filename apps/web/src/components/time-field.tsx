@@ -88,6 +88,7 @@ export function TimeField({
           aria-controls={open ? id : undefined}
           aria-activedescendant={open ? `${id}-${active}` : undefined}
           aria-invalid={shown ? true : undefined}
+          aria-describedby={shown ? `${id}-error` : undefined}
           onChange={(event) => {
             onChange(event.target.value);
             setEditing(true);
@@ -135,7 +136,11 @@ export function TimeField({
           </ul>
         ) : null}
       </div>
-      {shown ? <span className="field-error">{shown}</span> : null}
+      {shown ? (
+        <span className="field-error" id={`${id}-error`} role="alert">
+          {shown}
+        </span>
+      ) : null}
     </div>
   );
 }

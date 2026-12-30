@@ -5,6 +5,7 @@ import { ApiError, api } from '../api';
 import { toast } from 'sonner';
 import { useReleaseUnsaved } from '../components/unsaved-changes';
 import { BackButton } from '../components/back-button';
+import { patientTabPath } from '../patients/tabs';
 import { AppointmentForm } from './AppointmentForm';
 
 export function AppointmentFormPage() {
@@ -50,14 +51,14 @@ export function AppointmentFormPage() {
     <section className="page">
       <header className="page-head">
         <div className="page-title">
-          <BackButton fallback={patient ? `/patienten/${patient.id}` : '/termine'} />
+          <BackButton fallback={patient ? patientTabPath(patient.id, 'termine') : '/termine'} />
           <div>
             <p className="crumb">
               {patient ? (
                 <>
                   <Link to="/patienten">Patienten</Link>
                   {' / '}
-                  <Link to={`/patienten/${patient.id}`}>{patient.name}</Link>
+                  <Link to={patientTabPath(patient.id, 'termine')}>{patient.name}</Link>
                 </>
               ) : (
                 <Link to="/termine">Termine</Link>

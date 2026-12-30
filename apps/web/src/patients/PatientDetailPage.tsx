@@ -16,21 +16,8 @@ import { PatientSessions } from '../sessions/PatientSessions';
 import { PatientTherapyPlans } from '../therapy/PatientTherapyPlans';
 import { PatientConsents } from '../privacy/PatientConsents';
 import { PatientDeletionPanel } from '../privacy/PatientDeletion';
+import { PATIENT_TABS as TABS, type PatientTab as TabKey } from './tabs';
 import { auditLines, formatGermanDate, formatGermanTimestamp } from './format';
-
-const TABS = [
-  { key: 'stammdaten', label: 'Stammdaten und Kennzahlen' },
-  { key: 'termine', label: 'Termine' },
-  { key: 'sitzungen', label: 'Sitzungen' },
-  { key: 'anamnesen', label: 'Anamnesen' },
-  { key: 'therapieplaene', label: 'Therapiepläne' },
-  { key: 'rezepte', label: 'Rezepte' },
-  { key: 'dokumente', label: 'Dokumente' },
-  { key: 'einwilligungen', label: 'Einwilligungen und Patientenportal' },
-  { key: 'aenderungen', label: 'Änderungen und Aktenzugriff' },
-] as const;
-
-type TabKey = (typeof TABS)[number]['key'];
 
 export function PatientDetailPage() {
   const { id } = useParams();

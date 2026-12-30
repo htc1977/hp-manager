@@ -608,6 +608,7 @@ export {
   DOCUMENT_TITLE_MAX,
   documentCanPreview,
   type PatientDocumentItem,
+  type PatientDocumentListItem,
   type PortalAccountState,
   type PortalAccountStatus,
   type PortalAppointment,

@@ -4,6 +4,7 @@ import { Link, Navigate, useParams } from 'react-router';
 import { ApiError, api } from '../api';
 import { toast } from 'sonner';
 import { BackButton } from '../components/back-button';
+import { patientTabPath } from '../patients/tabs';
 import { formatGermanDate, formatGermanTimestamp } from '../patients/format';
 import { SessionMarkdown } from '../sessions/SessionMarkdown';
 import { TherapyForm } from './TherapyForm';
@@ -54,14 +55,18 @@ export function TherapyDetailPage() {
     <section className="page">
       <header className="page-head">
         <div className="page-title">
-          <BackButton fallback={plan ? `/patienten/${plan.patientId}` : '/patienten'} />
+          <BackButton
+            fallback={plan ? patientTabPath(plan.patientId, 'therapieplaene') : '/patienten'}
+          />
           <div>
             <p className="crumb">
               <Link to="/patienten">Patienten</Link>
               {plan ? (
                 <>
                   {' / '}
-                  <Link to={`/patienten/${plan.patientId}`}>{plan.patientName}</Link>
+                  <Link to={patientTabPath(plan.patientId, 'therapieplaene')}>
+                    {plan.patientName}
+                  </Link>
                 </>
               ) : null}
             </p>

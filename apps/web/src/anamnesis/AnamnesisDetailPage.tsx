@@ -3,6 +3,7 @@ import type { AnamnesisDetail } from '@hp/shared';
 import { Link, Navigate, useParams } from 'react-router';
 import { ApiError, api } from '../api';
 import { BackButton } from '../components/back-button';
+import { patientTabPath } from '../patients/tabs';
 import { formatGermanDate, formatGermanTimestamp } from '../patients/format';
 import { AnamnesisAnswersView } from './AnamnesisAnswers';
 import { AnamnesisForm } from './AnamnesisForm';
@@ -53,14 +54,18 @@ export function AnamnesisDetailPage() {
     <section className="page">
       <header className="page-head">
         <div className="page-title">
-          <BackButton fallback={anamnesis ? `/patienten/${anamnesis.patientId}` : '/patienten'} />
+          <BackButton
+            fallback={anamnesis ? patientTabPath(anamnesis.patientId, 'anamnesen') : '/patienten'}
+          />
           <div>
             <p className="crumb">
               <Link to="/patienten">Patienten</Link>
               {anamnesis ? (
                 <>
                   {' / '}
-                  <Link to={`/patienten/${anamnesis.patientId}`}>{anamnesis.patientName}</Link>
+                  <Link to={patientTabPath(anamnesis.patientId, 'anamnesen')}>
+                    {anamnesis.patientName}
+                  </Link>
                 </>
               ) : null}
             </p>

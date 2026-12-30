@@ -191,7 +191,7 @@ export function AppointmentSettingsPage() {
     <section className="page">
       <header className="page-head">
         <div>
-          <h1>Termine</h1>
+          <h1>Termineinstellungen</h1>
           <p className="muted">
             Jeder Abschnitt wird mit „Speichern“ übernommen. Die Standardlänge gilt nur für neue
             Termine.

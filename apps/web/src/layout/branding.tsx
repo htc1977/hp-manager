@@ -130,13 +130,6 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
     refresh();
   }, [refresh]);
 
-  useEffect(() => {
-    document.title = brand.appTitle;
-    return () => {
-      document.title = DEFAULT_APP_TITLE;
-    };
-  }, [brand.appTitle]);
-
   const value = useMemo(() => ({ ...brand, refresh }), [brand, refresh]);
   return <BrandingContext.Provider value={value}>{children}</BrandingContext.Provider>;
 }

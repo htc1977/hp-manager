@@ -263,7 +263,8 @@ describe('Vorlagen, Dokumente und Rezepte', { concurrency: 1 }, () => {
       await fetch(`${base}/api/patients/${patient.id}/documents`, {
         headers: { cookie: pair(cookie) },
       })
-    ).json()) as PatientDocumentItem[];
+    ).json()) as Array<PatientDocumentItem & { patientName: string }>;
+    assert.ok(onPatient.every((item) => item.patientName === 'Ada Quell'));
     const titles = onPatient.map((item) => item.title).sort();
     assert.deepEqual(titles, ['Fenchel', 'Internakte', 'Laborbild', 'Schlaftee']);
 

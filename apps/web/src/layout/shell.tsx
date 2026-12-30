@@ -23,7 +23,7 @@ import {
   UserRound,
   Users,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { MAIL_DEBUG_CHANGED } from '../administration/mail-debug-event';
@@ -40,9 +40,9 @@ import {
   DialogTitle,
 } from '../components/ui/dialog';
 import { logoSrc, useBranding } from './branding';
+import { adminNavOpen, isAdminPath, type AdminNavChoice } from './navigation';
 
 export const SIDEBAR_STORAGE_KEY = 'hp.sidebar-collapsed';
-const ADMIN_NAV_KEY = 'hp.admin-nav-open';
 
 const links = [
   { to: '/', label: 'Übersicht', icon: LayoutDashboard },
@@ -77,8 +77,8 @@ const adminGroups = [
     links: [
       { to: '/administration/vorlagen', label: 'Vorlagen', icon: FileText },
       { to: '/administration/anamnese-vorlagen', label: 'Anamnese-Vorlagen', icon: ClipboardList },
-      { to: '/administration/rechnung', label: 'Rechnung', icon: Receipt },
-      { to: '/administration/termine', label: 'Termine', icon: Calendar },
+      { to: '/administration/rechnung', label: 'Rechnungseinstellungen', icon: Receipt },
+      { to: '/administration/termine', label: 'Termineinstellungen', icon: Calendar },
       privacyLink,
     ],
   },
@@ -119,7 +119,10 @@ export function Shell() {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => readFlag(SIDEBAR_STORAGE_KEY));
-  const [adminOpen, setAdminOpen] = useState(() => readFlag(ADMIN_NAV_KEY));
+  const { pathname } = useLocation();
+  const [adminChoice, setAdminChoice] = useState<AdminNavChoice>(null);
+  const adminOpen = adminNavOpen(pathname, adminChoice);
+  if (adminChoice && adminChoice.pathname !== pathname) setAdminChoice(null);
   const [debugOn, setDebugOn] = useState(false);
   const isAdmin = user ? canAdminister(user.role) : false;
 
@@ -150,11 +153,13 @@ export function Shell() {
   }
 
   function toggleAdmin() {
-    setAdminOpen((current) => {
-      const next = !current;
-      writeFlag(ADMIN_NAV_KEY, next);
-      return next;
-    });
+    setAdminChoice({ pathname, open: !adminOpen });
+  }
+
+  function skipToContent(event: MouseEvent<HTMLAnchorElement>) {
+    // Ohne Anker in der Adresse bleiben Verlauf und ungespeicherte Eingaben unberührt.
+    event.preventDefault();
+    document.getElementById('main-content')?.focus();
   }
 
   async function onLogout() {
@@ -178,6 +183,9 @@ export function Shell() {
       }
       data-sidebar-collapsed={collapsed ? 'true' : 'false'}
     >
+      <a className="skip-link" href="#main-content" onClick={skipToContent}>
+        Zum Inhalt springen
+      </a>
       <aside className="sticky top-0 hidden h-dvh overflow-hidden border-r border-line bg-card md:flex md:flex-col">
         <Brand collapsed={collapsed} onToggle={toggleCollapsed} />
         <SideNav
@@ -212,7 +220,11 @@ export function Shell() {
             Versand-Debugmodus ist aktiv. Mails und neue Rechnungen werden abgefangen.
           </p>
         ) : null}
-        <main className="min-w-0 flex-1 px-4 py-6 md:px-10 md:py-10">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="min-w-0 flex-1 px-4 py-6 md:px-10 md:py-10"
+        >
           <Outlet />
         </main>
       </div>
@@ -342,12 +354,21 @@ function SideNav({
   onToggleAdmin: () => void;
   onNavigate?: () => void;
 }) {
-  const adminHere = useLocation().pathname.startsWith('/administration');
+  const { pathname } = useLocation();
+  const adminHere = isAdminPath(pathname);
+  const nav = useRef<HTMLElement>(null);
+  const { logoPresent } = useBranding();
+
+  useEffect(() => {
+    nav.current?.querySelector('a[aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
+  }, [pathname, adminOpen, collapsed, logoPresent]);
+
   const groups = adminOnly
     ? adminGroups
     : [{ label: 'Fachliche Vorlagen und Einstellungen', links: [privacyLink] }];
   return (
     <nav
+      ref={nav}
       className="side-nav flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-4"
       aria-label="Hauptnavigation"
     >

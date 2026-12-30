@@ -111,6 +111,8 @@ describe('Sitzungsfelder', () => {
   it('kürzt den Auszug und sortiert neueste zuerst', () => {
     assert.equal(sessionExcerpt('Zeile\n\nweiter'), 'Zeile weiter');
     assert.equal(sessionExcerpt('## Befund\n\n- **ruhig** und *warm*'), 'Befund · ruhig und warm');
+    assert.equal(sessionExcerpt('Testsitzung #106 Rundung'), 'Testsitzung #106 Rundung');
+    assert.equal(sessionExcerpt('# Überschrift\n_kursiv_ in a_b'), 'Überschrift kursiv in a_b');
     assert.equal(sessionExcerpt('a'.repeat(180)).length, 140);
     assert.equal(sessionExcerpt('a'.repeat(180)).endsWith('…'), true);
 

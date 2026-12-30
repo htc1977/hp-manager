@@ -1,5 +1,6 @@
 import { displayHours, hoursQuantity, timeLineNetCents } from '@hp/shared';
 import { formatDateOnly, parseDateOnly } from '../patients/patient-rules';
+import { stripMarkdown } from '../sessions/session-rules';
 
 export const LINE_TEXT_MAX = 2_000;
 export const LINE_COUNT_MAX = 40;
@@ -64,9 +65,7 @@ export function invoiceNumber(year: number, sequence: number): string {
 }
 
 export function plainSessionText(content: string): string {
-  return content
-    .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/[#>*_`[\]]/g, ' ')
+  return stripMarkdown(content.replace(/```[\s\S]*?```/g, ' '), '')
     .replace(/\s+/g, ' ')
     .trim();
 }

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { displayHoursDe } from '@hp/shared';
 import { describe, it } from 'node:test';
 import { embedFacturXXml } from './embed-factur-x';
 import { buildFacturX, FACTURX_EN16931_GUIDELINE } from './factur-x';
@@ -8,6 +9,7 @@ import {
   giroCodeText,
   hoursQuantity,
   normalizeDecimal,
+  plainSessionText,
   priceInvoice,
   sessionLineDraft,
   sessionPositionText,
@@ -40,6 +42,23 @@ describe('Dezimaltrennzeichen', () => {
     assert.equal(typeof priced, 'object');
     if (typeof priced === 'string') return;
     assert.equal(priced.grossAmount, '135.00');
+  });
+
+  it('rechnet vorbelegte Preise mit Komma', () => {
+    const flat = displayHoursDe('120.00');
+    const hourly = displayHoursDe('95.00');
+    assert.equal(flat, '120,00');
+    assert.equal(hourly, '95,00');
+    const priced = priceInvoice(
+      [
+        { text: 'Pauschal', ...sessionLineDraft('flat', 50), unitPrice: flat, vat: false, sessionNoteId: 1 },
+        { text: 'Nach Zeit', ...sessionLineDraft('time', 50), unitPrice: hourly, vat: false, sessionNoteId: 2 },
+      ],
+      openVat,
+    ) as PricedInvoice;
+    assert.equal(priced.lines[0]?.lineNet, '120.00');
+    assert.equal(priced.lines[1]?.lineNet, '78.85');
+    assert.equal(priced.grossAmount, '198.85');
   });
 });
 
@@ -100,6 +119,16 @@ describe('Rechnungssummen', () => {
     assert.match(text, /01\.06\.2026/);
     assert.match(text, /50 Min/);
     assert.match(text, /Wärmflasche/);
+  });
+
+  it('entfernt im Sitzungstext nur Markdown-Syntax', () => {
+    assert.equal(plainSessionText('Testsitzung #106 Rundung'), 'Testsitzung #106 Rundung');
+    assert.equal(plainSessionText('#106 Rundung, Nr. #3'), '#106 Rundung, Nr. #3');
+    assert.equal(plainSessionText('# Überschrift'), 'Überschrift');
+    assert.equal(plainSessionText('Text\n### **fett** und _kursiv_'), 'Text fett und kursiv');
+    assert.equal(plainSessionText('> Zitat\n* *Punkt* [Link](https://example.org)'), 'Zitat Punkt Link');
+    const literal = 'a_b_c, 2 * 3, 2*3, Wert > 5 [offen]';
+    assert.equal(plainSessionText(literal), literal);
   });
 
   it('baut einen GiroCode nur mit Bankdaten und Betrag', () => {

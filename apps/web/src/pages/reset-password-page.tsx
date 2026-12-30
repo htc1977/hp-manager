@@ -65,7 +65,7 @@ export function ResetPasswordPage() {
               required
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              className="mt-1 w-full rounded-md border border-line bg-white px-3 py-2"
+              className="mt-1 w-full rounded-md border border-input-line bg-input text-on-input px-3 py-2"
             />
             <label className="mt-4 block text-sm font-semibold" htmlFor="passwordRepeat">
               Passwort wiederholen
@@ -78,7 +78,7 @@ export function ResetPasswordPage() {
               required
               value={passwordRepeat}
               onChange={(event) => setPasswordRepeat(event.target.value)}
-              className="mt-1 w-full rounded-md border border-line bg-white px-3 py-2"
+              className="mt-1 w-full rounded-md border border-input-line bg-input text-on-input px-3 py-2"
             />
             <Button className="mt-6 w-full" type="submit" disabled={pending || token.length === 0}>
               {pending ? 'Wird gespeichert …' : 'Passwort setzen'}

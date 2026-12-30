@@ -52,6 +52,7 @@ export function SessionDetailPage() {
       title: 'Sitzung löschen?',
       description: `Die Sitzung vom ${formatGermanDate(session.date)} wird entfernt. Das bleibt im Änderungsprotokoll.`,
       confirmLabel: 'Löschen',
+      danger: true,
     });
     if (!confirmed) return;
     try {
@@ -110,7 +111,7 @@ export function SessionDetailPage() {
         <>
           <SessionMarkdown content={session.content} />
           <div className="form-actions">
-            <button type="button" className="button ghost" onClick={() => void onDelete()}>
+            <button type="button" className="button danger" onClick={() => void onDelete()}>
               Löschen
             </button>
             <button type="button" className="button" onClick={() => setEditing(true)}>

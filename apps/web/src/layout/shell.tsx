@@ -30,6 +30,7 @@ import { MAIL_DEBUG_CHANGED } from '../administration/mail-debug-event';
 import { api } from '../api';
 import { useAuth } from '../auth/auth-context';
 import { useConfirm } from '../components/confirm-dialog';
+import { useConfirmLeave } from '../components/unsaved-changes';
 import { Button } from '../components/ui/button';
 import {
   Dialog,
@@ -113,6 +114,7 @@ function writeFlag(key: string, open: boolean) {
 
 export function Shell() {
   const { user, logout } = useAuth();
+  const confirmLeave = useConfirmLeave();
   const confirm = useConfirm();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -161,7 +163,7 @@ export function Shell() {
       description: 'Die Abmeldung gilt für diesen Browser.',
       confirmLabel: 'Abmelden',
     });
-    if (!confirmed) return;
+    if (!confirmed || !(await confirmLeave())) return;
     await logout();
     toast.success('Abgemeldet.');
     navigate('/login', { replace: true });

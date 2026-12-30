@@ -75,6 +75,7 @@ export function UserAdminPage() {
       title: 'Benutzer löschen?',
       description: `${user.displayName} (${user.username}) wird gelöscht. Das Konto kann sich danach nicht mehr anmelden.`,
       confirmLabel: 'Löschen',
+      danger: true,
     });
     if (!confirmed) return;
     try {
@@ -124,6 +125,7 @@ export function UserAdminPage() {
                     <Pencil aria-hidden className="size-4" />
                   </IconAction>
                   <IconAction
+                    danger
                     label="Löschen"
                     disabled={user.id === sessionUser?.id}
                     onClick={() => remove(user)}

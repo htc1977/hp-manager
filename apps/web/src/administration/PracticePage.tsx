@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { PracticeRecord } from '@hp/shared';
 import { toast } from 'sonner';
 import { ApiError, api } from '../api';
+import { useSavedBaseline } from '../components/unsaved-changes';
 
 const empty: PracticeRecord = {
   name: '',
@@ -14,6 +15,7 @@ const empty: PracticeRecord = {
 
 export function PracticePage() {
   const [practice, setPractice] = useState<PracticeRecord>(empty);
+  const markSaved = useSavedBaseline(practice);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [ready, setReady] = useState(false);
@@ -21,7 +23,10 @@ export function PracticePage() {
   useEffect(() => {
     const controller = new AbortController();
     api<PracticeRecord>('/api/admin/practice', { signal: controller.signal })
-      .then(setPractice)
+      .then((stored) => {
+        setPractice(stored);
+        markSaved(stored);
+      })
       .catch((caught: unknown) => {
         if (caught instanceof DOMException && caught.name === 'AbortError') return;
         setError(
@@ -44,6 +49,7 @@ export function PracticePage() {
         body: JSON.stringify(practice),
       });
       setPractice(saved);
+      markSaved(saved);
       toast.success('Praxisdaten gespeichert.');
     } catch (caught: unknown) {
       setError(
@@ -66,8 +72,8 @@ export function PracticePage() {
       </header>
       {error ? <p className="banner error">{error}</p> : null}
       <form className="panel" onSubmit={onSubmit}>
-        <div className="form-grid flat">
-          <label className="span-2">
+        <div className="form-grid flat sized">
+          <label className="field-long">
             Name
             <input
               required
@@ -75,7 +81,7 @@ export function PracticePage() {
               onChange={(event) => setPractice({ ...practice, name: event.target.value })}
             />
           </label>
-          <label>
+          <label className="field-long">
             Straße
             <input
               required
@@ -83,7 +89,7 @@ export function PracticePage() {
               onChange={(event) => setPractice({ ...practice, street: event.target.value })}
             />
           </label>
-          <label>
+          <label className="field-short">
             PLZ
             <input
               required
@@ -91,7 +97,7 @@ export function PracticePage() {
               onChange={(event) => setPractice({ ...practice, postalCode: event.target.value })}
             />
           </label>
-          <label>
+          <label className="field-long">
             Ort
             <input
               required
@@ -99,7 +105,7 @@ export function PracticePage() {
               onChange={(event) => setPractice({ ...practice, city: event.target.value })}
             />
           </label>
-          <label>
+          <label className="field-long">
             E-Mail
             <input
               type="email"
@@ -107,7 +113,7 @@ export function PracticePage() {
               onChange={(event) => setPractice({ ...practice, email: event.target.value })}
             />
           </label>
-          <label>
+          <label className="field-medium">
             Telefon
             <input
               value={practice.phone}

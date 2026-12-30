@@ -94,6 +94,7 @@ export function AppointmentDetailPage() {
       description:
         'Der Termin bleibt sichtbar, belegt den Kalender nicht mehr und wird aus dem verbundenen Kalender entfernt.',
       confirmLabel: 'Absagen',
+      danger: true,
     });
     if (!accepted) return;
     setBusy(true);
@@ -173,8 +174,8 @@ export function AppointmentDetailPage() {
               {cancelling ? (
                 <form className="panel cancel-panel" onSubmit={(event) => void onCancel(event)}>
                   <h2>Termin absagen</h2>
-                  <div className="form-grid flat">
-                    <label>
+                  <div className="form-grid flat sized">
+                    <label className="field-medium">
                       Abgesagt
                       <select
                         value={cancelledBy}
@@ -189,7 +190,7 @@ export function AppointmentDetailPage() {
                         ))}
                       </select>
                     </label>
-                    <label className="span-2">
+                    <label className="field-full">
                       Grund
                       <textarea
                         maxLength={500}
@@ -337,12 +338,12 @@ function ChangedPanel({
         </button>
       </div>
       <form onSubmit={onAdjust}>
-        <div className="form-grid flat">
-          <label>
+        <div className="form-grid flat sized">
+          <label className="field-medium">
             Beginn
             <input name="startsAt" type="datetime-local" required defaultValue={proposedStart} />
           </label>
-          <label>
+          <label className="field-medium">
             Ende
             <input name="endsAt" type="datetime-local" required defaultValue={proposedEnd} />
           </label>

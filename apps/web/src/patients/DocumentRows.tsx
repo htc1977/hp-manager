@@ -8,6 +8,7 @@ import { Link } from 'react-router';
 import { ApiError, api } from '../api';
 import { useConfirm } from '../components/confirm-dialog';
 import { Switch } from '../components/switch';
+import { useUnsavedChanges } from '../components/unsaved-changes';
 import { DocumentThumb } from '../documents/DocumentThumb';
 import { downloadPortalFile } from '../portal/download';
 import { formatGermanTimestamp } from './format';
@@ -49,6 +50,7 @@ export function DocumentRows({
       title: 'Dokument entfernen',
       description: `„${item.title}“ wird gelöscht.`,
       confirmLabel: 'Entfernen',
+      danger: true,
     });
     if (!accepted) return;
     onError(null);
@@ -98,13 +100,16 @@ function DocumentCard({
 }) {
   const [title, setTitle] = useState(item.title);
   const [saving, setSaving] = useState(false);
+  const changed = title.trim() !== item.title;
+  useUnsavedChanges(changed);
 
   async function saveTitle() {
     const next = title.trim();
-    if (!next || next === item.title) {
-      setTitle(item.title);
+    if (!next) {
+      onError('Der Titel fehlt.');
       return;
     }
+    if (!changed) return;
     setSaving(true);
     onError(null);
     try {
@@ -112,9 +117,9 @@ function DocumentCard({
         `/api/patients/${patientId}/documents/${item.id}`,
         { method: 'PATCH', body: JSON.stringify({ title: next }) },
       );
+      setTitle(saved.title);
       onTitled?.(saved);
     } catch (caught: unknown) {
-      setTitle(item.title);
       onError(caught instanceof ApiError ? caught.message : 'Der Titel wurde nicht gespeichert.');
     } finally {
       setSaving(false);
@@ -143,16 +148,28 @@ function DocumentCard({
         />
       )}
       <div className="document-meta">
-        <label>
-          Titel
-          <input
-            value={title}
-            maxLength={200}
-            disabled={saving}
-            onChange={(event) => setTitle(event.target.value)}
-            onBlur={() => void saveTitle()}
-          />
-        </label>
+        <form
+          className="document-title"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void saveTitle();
+          }}
+        >
+          <label>
+            Titel
+            <input
+              value={title}
+              maxLength={200}
+              disabled={saving}
+              onChange={(event) => setTitle(event.target.value)}
+            />
+          </label>
+          {changed ? (
+            <button type="submit" className="button" disabled={saving}>
+              {saving ? 'Speichert …' : 'Speichern'}
+            </button>
+          ) : null}
+        </form>
         {item.kind ? (
           <span className="pill document-kind">{documentTemplateKindLabel(item.kind)}</span>
         ) : null}
@@ -189,7 +206,7 @@ function DocumentCard({
         >
           Herunterladen
         </button>
-        <button type="button" className="button ghost" onClick={onRemove}>
+        <button type="button" className="button danger" onClick={onRemove}>
           Entfernen
         </button>
       </div>

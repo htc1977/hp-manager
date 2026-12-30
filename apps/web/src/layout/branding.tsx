@@ -1,6 +1,7 @@
 import {
   DEFAULT_APP_TITLE,
   DEFAULT_BRANDING_COLORS,
+  readableTextColor,
   type BrandingColors,
   type PublicBranding,
 } from '@hp/shared';
@@ -48,6 +49,12 @@ export function applyBrandingColors(colors: BrandingColors) {
   root.style.setProperty('--color-chart-treatment', colors.chartTreatment);
   root.style.setProperty('--color-week-event', colors.weekEvent);
   root.style.setProperty('--color-week-external', colors.weekExternal);
+  root.style.setProperty('--color-danger', colors.danger);
+  root.style.setProperty('--color-on-danger', readableTextColor(colors.danger));
+  root.style.setProperty('--color-input', colors.input);
+  root.style.setProperty('--color-on-input', readableTextColor(colors.input, colors.ink));
+  root.style.setProperty('--color-secondary', colors.secondary);
+  root.style.setProperty('--color-on-secondary', readableTextColor(colors.secondary, colors.ink));
   root.style.setProperty('--color-muted', mixHex(colors.ink, colors.paper, 0.72));
 }
 

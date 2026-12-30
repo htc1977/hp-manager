@@ -52,7 +52,7 @@ export function ForgotPasswordPage() {
               required
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              className="mt-1 w-full rounded-md border border-line bg-white px-3 py-2"
+              className="mt-1 w-full rounded-md border border-input-line bg-input text-on-input px-3 py-2"
             />
             <Button className="mt-6 w-full" type="submit" disabled={pending}>
               {pending ? 'Wird gesendet …' : 'Link senden'}

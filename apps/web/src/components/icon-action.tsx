@@ -5,17 +5,19 @@ export function IconAction({
   label,
   children,
   disabled,
+  danger,
   onClick,
 }: {
   label: string;
   children: ReactNode;
   disabled?: boolean;
+  danger?: boolean;
   onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
   return (
     <button
       type="button"
-      className="icon-action"
+      className={danger ? 'icon-action danger' : 'icon-action'}
       aria-label={label}
       title={label}
       disabled={disabled}

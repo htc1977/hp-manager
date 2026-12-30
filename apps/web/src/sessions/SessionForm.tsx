@@ -58,12 +58,12 @@ export function SessionForm({
   return (
     <form onSubmit={onFormSubmit}>
       {error ? <p className="banner error">{error}</p> : null}
-      <div className="form-grid flat">
-        <label>
+      <div className="form-grid flat sized">
+        <label className="field-medium">
           Datum
           <input name="date" type="date" defaultValue={initial?.date ?? todayInBerlin()} />
         </label>
-        <fieldset className="span-2 timing">
+        <fieldset className="field-full timing">
           <legend>Zeit</legend>
           <label className="checkline">
             <input
@@ -86,8 +86,8 @@ export function SessionForm({
             Start und Ende
           </label>
         </fieldset>
-        <div className="span-2 timing-fields" hidden={mode !== 'duration'}>
-          <label>
+        <div className="field-full timing-fields" hidden={mode !== 'duration'}>
+          <label className="field-short">
             Dauer
             <input
               name="durationMinutes"
@@ -100,8 +100,8 @@ export function SessionForm({
             />
           </label>
         </div>
-        <div className="span-2 timing-fields" hidden={mode !== 'clock'}>
-          <label>
+        <div className="field-full timing-fields" hidden={mode !== 'clock'}>
+          <label className="field-short">
             Start
             <input
               name="startsAt"
@@ -110,7 +110,7 @@ export function SessionForm({
               onChange={(event) => setStartsAt(event.target.value)}
             />
           </label>
-          <label>
+          <label className="field-short">
             Ende
             <input
               name="endsAt"
@@ -120,8 +120,8 @@ export function SessionForm({
             />
           </label>
         </div>
-        {hinted !== null ? <p className="field-help span-2">Dauer: {hinted} Minuten.</p> : null}
-        <label className="span-2">
+        {hinted !== null ? <p className="field-help field-full">Dauer: {hinted} Minuten.</p> : null}
+        <label className="field-full">
           Inhalt
           <textarea
             name="content"
@@ -130,7 +130,7 @@ export function SessionForm({
             defaultValue={initial?.content ?? ''}
           />
         </label>
-        <p className="field-help span-2">
+        <p className="field-help field-full">
           Markdown: Überschriften mit #, Listen, **fett** und *kursiv*.
         </p>
       </div>

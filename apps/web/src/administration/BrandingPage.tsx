@@ -4,6 +4,7 @@ import {
   DEFAULT_APP_TITLE,
   DEFAULT_BRANDING_COLORS,
   contrastRatio,
+  readableTextColor,
   type AppIconInfo,
   type BrandingColors,
   type BrandingSettings,
@@ -11,6 +12,7 @@ import {
 import { Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiError, api } from '../api';
+import { useSavedBaseline } from '../components/unsaved-changes';
 import { DropZone } from '../components/drop-zone';
 import { IconAction } from '../components/icon-action';
 import { applyAppIcon } from '../layout/app-icon';
@@ -22,6 +24,9 @@ const COLOR_FIELDS: Array<{ key: keyof BrandingColors; label: string }> = [
   { key: 'ink', label: 'Text' },
   { key: 'accent', label: 'Buttons und Akzent' },
   { key: 'line', label: 'Linien' },
+  { key: 'danger', label: 'Löschaktionen' },
+  { key: 'input', label: 'Eingabefelder' },
+  { key: 'secondary', label: 'Sekundäre Buttons' },
   { key: 'chartRevenue', label: 'Statistik Umsatz' },
   { key: 'chartUtil', label: 'Statistik Auslastung' },
   { key: 'chartTreatment', label: 'Statistik Behandlungen' },
@@ -38,6 +43,7 @@ export function BrandingPage() {
   const [iconVersion, setIconVersion] = useState<string | null>(null);
   const [iconFromLogo, setIconFromLogo] = useState(false);
   const [colors, setColors] = useState<BrandingColors>({ ...DEFAULT_BRANDING_COLORS });
+  const markSaved = useSavedBaseline({ appTitle, colors });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,6 +72,7 @@ export function BrandingPage() {
     setIconVersion(row.iconVersion);
     setIconFromLogo(row.iconFromLogo);
     setColors(row.colors ?? { ...DEFAULT_BRANDING_COLORS });
+    markSaved({ appTitle: row.appTitle, colors: row.colors ?? { ...DEFAULT_BRANDING_COLORS } });
     applyAppIcon(iconInfo(row));
     applyBrandingColors(row.colors ?? { ...DEFAULT_BRANDING_COLORS });
     branding.refresh();
@@ -195,8 +202,8 @@ export function BrandingPage() {
       {error ? <p className="banner error">{error}</p> : null}
       {loading ? <p className="muted">Einstellungen werden geladen …</p> : null}
       <form className="panel" onSubmit={onSubmit}>
-        <div className="form-grid flat">
-          <label className="span-2">
+        <div className="form-grid flat sized">
+          <label className="field-long">
             Anwendungsname
             <input
               value={appTitle}
@@ -217,7 +224,7 @@ export function BrandingPage() {
         {mark ? (
           <div className="logo-current">
             <img src={mark} alt="" />
-            <IconAction label="Logo entfernen" onClick={() => void removeLogo()}>
+            <IconAction danger label="Logo entfernen" onClick={() => void removeLogo()}>
               <Trash2 aria-hidden className="size-4" />
             </IconAction>
           </div>
@@ -245,7 +252,7 @@ export function BrandingPage() {
               alt=""
             />
             {iconFromLogo ? null : (
-              <IconAction label="Icon entfernen" onClick={() => void removeIcon()}>
+              <IconAction danger label="Icon entfernen" onClick={() => void removeIcon()}>
                 <Trash2 aria-hidden className="size-4" />
               </IconAction>
             )}
@@ -266,9 +273,9 @@ export function BrandingPage() {
       </div>
       <div className="logo-settings">
         <p className="drop-zone-label">Farben</p>
-        <div className="form-grid flat">
+        <div className="form-grid flat sized">
           {COLOR_FIELDS.map((field) => (
-            <label key={field.key}>
+            <label key={field.key} className="field-short">
               {field.label}
               <input
                 type="color"
@@ -292,8 +299,35 @@ export function BrandingPage() {
           <button type="button" className="button" style={{ background: colors.accent }}>
             Beispielbutton
           </button>
+          <button
+            type="button"
+            className="button ghost"
+            style={{
+              background: colors.secondary,
+              color: readableTextColor(colors.secondary, colors.ink),
+            }}
+          >
+            Sekundär
+          </button>
+          <button
+            type="button"
+            className="button danger"
+            style={{ background: colors.danger, color: readableTextColor(colors.danger) }}
+          >
+            Löschen
+          </button>
           <article className="panel" style={{ background: colors.card, color: colors.ink }}>
             Beispielkarte
+            <input
+              className="color-preview-input"
+              aria-label="Beispielfeld"
+              readOnly
+              value="Eingabefeld"
+              style={{
+                background: colors.input,
+                color: readableTextColor(colors.input, colors.ink),
+              }}
+            />
           </article>
           <span
             className="treatment-bar"

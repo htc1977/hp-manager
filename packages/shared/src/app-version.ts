@@ -1,2 +1,2 @@
 /** Aus der Root-package.json erzeugt. Nicht von Hand ändern. */
-export const APP_VERSION = '0.2.1';
+export const APP_VERSION = '0.3.0';

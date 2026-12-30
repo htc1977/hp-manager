@@ -79,8 +79,8 @@ export function UserForm({
   return (
     <form className="record-form" onSubmit={onSubmit}>
       {error ? <p className="banner error">{error}</p> : null}
-      <div className="form-grid flat">
-        <label className="span-2">
+      <div className="form-grid flat sized">
+        <label className="field-long">
           Benutzername
           <input
             name="username"
@@ -91,7 +91,7 @@ export function UserForm({
             onChange={(event) => setUsername(event.target.value)}
           />
         </label>
-        <label className="span-2">
+        <label className="field-long">
           Anzeigename
           <input
             name="displayName"
@@ -101,7 +101,7 @@ export function UserForm({
             onChange={(event) => setDisplayName(event.target.value)}
           />
         </label>
-        <label className="span-2">
+        <label className="field-long">
           E-Mail-Adresse
           <input
             name="email"
@@ -113,7 +113,7 @@ export function UserForm({
             onChange={(event) => setEmail(event.target.value)}
           />
         </label>
-        <label className="span-2">
+        <label className="field-medium">
           Rolle
           <select
             name="roleId"
@@ -129,10 +129,10 @@ export function UserForm({
           </select>
         </label>
         {user ? (
-          <p className="span-2 muted">Das Passwort ändert der Benutzer selbst.</p>
+          <p className="field-full muted">Das Passwort ändert der Benutzer selbst.</p>
         ) : (
           <>
-            <label className="span-2">
+            <label className="field-long">
               Erstes Passwort
               <input
                 name="password"
@@ -143,7 +143,7 @@ export function UserForm({
                 onChange={(event) => setPassword(event.target.value)}
               />
             </label>
-            <label className="span-2">
+            <label className="field-long">
               Passwort wiederholen
               <input
                 name="passwordRepeat"

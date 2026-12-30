@@ -214,8 +214,8 @@ export function InvoiceForm({
         </p>
       )}
       <h2>Rechnung</h2>
-      <div className="form-grid flat">
-        <div className="span-2">
+      <div className="form-grid flat sized">
+        <div className="field-long">
           <PatientFilter
             selected={patient}
             activeOnly
@@ -226,7 +226,7 @@ export function InvoiceForm({
             }}
           />
         </div>
-        <label className="span-2">
+        <label className="field-long">
           Titel
           <input value={title} onChange={(event) => setTitle(event.target.value)} required />
         </label>
@@ -291,7 +291,7 @@ export function InvoiceForm({
               <strong>Position {index + 1}</strong>
               <button
                 type="button"
-                className="button ghost"
+                className="button danger"
                 onClick={() =>
                   setLines((current) => {
                     const next = current.filter((item) => item.key !== line.key);
@@ -302,8 +302,8 @@ export function InvoiceForm({
                 Entfernen
               </button>
             </div>
-            <div className="form-grid flat">
-              <label className="span-2">
+            <div className="form-grid flat sized">
+              <label className="field-full">
                 Text
                 <textarea
                   value={line.text}
@@ -313,7 +313,7 @@ export function InvoiceForm({
                 />
               </label>
               {line.sessionNoteId !== null ? (
-                <fieldset className="span-2 billing-mode">
+                <fieldset className="field-full billing-mode">
                   <legend>Abrechnungsart</legend>
                   <label>
                     <input
@@ -335,7 +335,7 @@ export function InvoiceForm({
                   </label>
                 </fieldset>
               ) : null}
-              <label>
+              <label className="field-short">
                 Menge
                 <input
                   value={line.quantity}
@@ -344,7 +344,7 @@ export function InvoiceForm({
                   readOnly={line.sessionNoteId !== null}
                 />
               </label>
-              <label>
+              <label className="field-short">
                 Einheit
                 <input
                   value={line.unit}
@@ -353,7 +353,7 @@ export function InvoiceForm({
                   readOnly={line.sessionNoteId !== null}
                 />
               </label>
-              <label>
+              <label className="field-medium">
                 {line.billingMode === 'time'
                   ? 'Stundensatz (netto)'
                   : line.billingMode === 'flat'
@@ -366,8 +366,8 @@ export function InvoiceForm({
                   required
                 />
               </label>
-              <p className="muted">Betrag {lineAmount(line)}</p>
-              <div>
+              <p className="muted field-short">Betrag {lineAmount(line)}</p>
+              <div className="field-short">
                 <Switch
                   checked={!vatLocked && line.vat}
                   disabled={vatLocked}

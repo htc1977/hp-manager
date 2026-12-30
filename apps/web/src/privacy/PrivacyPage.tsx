@@ -9,6 +9,7 @@ import {
   type PurgeResult,
 } from '@hp/shared';
 import { ApiError, api } from '../api';
+import { useUnsavedChanges } from '../components/unsaved-changes';
 import { useAuth } from '../auth/auth-context';
 import { useConfirm } from '../components/confirm-dialog';
 import { formatGermanDate, formatGermanTimestamp } from '../patients/format';
@@ -26,6 +27,7 @@ export function PrivacyPage() {
   const admin = user ? canAdminister(user.role) : false;
   const canErase = user ? canErasePatients(user.role) : false;
   const [settings, setSettings] = useState<PrivacySettings | null>(null);
+  const [storedDays, setStoredDays] = useState<number | null>(null);
   const [protocols, setProtocols] = useState<DeletionProtocolItem[]>([]);
   const [processors, setProcessors] = useState<ProcessorRecord[]>([]);
   const [draft, setDraft] = useState<ProcessorWrite>(emptyProcessor);
@@ -48,7 +50,10 @@ export function PrivacyPage() {
     if (admin) {
       loads.push(
         api<PrivacySettings>('/api/admin/privacy-settings', { signal: controller.signal }).then(
-          setSettings,
+          (stored) => {
+            setSettings(stored);
+            setStoredDays(stored.retentionDays);
+          },
         ),
       );
     }
@@ -66,6 +71,14 @@ export function PrivacyPage() {
     return () => controller.abort();
   }, [admin, canErase]);
 
+  const storedDraft = processors.find((row) => row.id === editId) ?? emptyProcessor;
+  useUnsavedChanges(
+    (settings !== null && settings.retentionDays !== storedDays) ||
+      (Object.keys(emptyProcessor) as Array<keyof ProcessorWrite>).some(
+        (key) => draft[key] !== storedDraft[key],
+      ),
+  );
+
   async function saveSettings(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!settings) return;
@@ -77,6 +90,7 @@ export function PrivacyPage() {
         body: JSON.stringify(settings),
       });
       setSettings(saved);
+      setStoredDays(saved.retentionDays);
       setNotice('Einstellungen gespeichert.');
     } catch (caught: unknown) {
       setError(
@@ -93,6 +107,7 @@ export function PrivacyPage() {
       description:
         'Vorgemerkte Patienten, deren Frist abgelaufen ist, werden endgültig entfernt. Das Protokoll bleibt.',
       confirmLabel: 'Löschlauf starten',
+      danger: true,
     });
     if (!accepted) return;
     setError(null);
@@ -152,6 +167,7 @@ export function PrivacyPage() {
       title: 'Verarbeiter entfernen?',
       description: row.name,
       confirmLabel: 'Entfernen',
+      danger: true,
     });
     if (!accepted) return;
     try {
@@ -183,8 +199,8 @@ export function PrivacyPage() {
       {notice ? <p className="banner note">{notice}</p> : null}
       {admin && settings ? (
         <form className="panel" onSubmit={saveSettings}>
-          <div className="form-grid flat">
-            <label>
+          <div className="form-grid flat sized">
+            <label className="field-short">
               Aufbewahrung in Tagen
               <input
                 name="retentionDays"
@@ -218,7 +234,7 @@ export function PrivacyPage() {
           </p>
           <button
             type="button"
-            className="button ghost"
+            className="button danger"
             disabled={dueCount === 0}
             onClick={() => void purge()}
           >
@@ -260,8 +276,8 @@ export function PrivacyPage() {
       <h2>Auftragsverarbeitung</h2>
       {admin ? (
         <form className="panel" onSubmit={saveProcessor}>
-          <div className="form-grid flat">
-            <label>
+          <div className="form-grid flat sized">
+            <label className="field-long">
               Name
               <input
                 name="name"
@@ -271,7 +287,7 @@ export function PrivacyPage() {
                 onChange={(event) => setDraft({ ...draft, name: event.target.value })}
               />
             </label>
-            <label>
+            <label className="field-long">
               Zweck
               <input
                 name="purpose"
@@ -281,7 +297,7 @@ export function PrivacyPage() {
                 onChange={(event) => setDraft({ ...draft, purpose: event.target.value })}
               />
             </label>
-            <label>
+            <label className="field-medium">
               Vertragsdatum
               <input
                 name="contractedOn"
@@ -291,7 +307,7 @@ export function PrivacyPage() {
                 onChange={(event) => setDraft({ ...draft, contractedOn: event.target.value })}
               />
             </label>
-            <label className="span-2">
+            <label className="field-full">
               Notiz
               <textarea
                 name="notes"
@@ -360,7 +376,7 @@ export function PrivacyPage() {
                       </button>
                       <button
                         type="button"
-                        className="button ghost"
+                        className="button danger"
                         onClick={() => removeProcessor(row)}
                       >
                         Entfernen

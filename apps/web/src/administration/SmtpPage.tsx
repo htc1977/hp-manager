@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { SMTP_PORTS, type SmtpSettingsView, type SmtpTestResult } from '@hp/shared';
 import { toast } from 'sonner';
 import { ApiError, api } from '../api';
+import { useSavedBaseline } from '../components/unsaved-changes';
 
 type Encryption = 'starttls' | 'tls' | 'none';
 
@@ -19,6 +20,7 @@ const empty: SmtpSettingsView = {
 export function SmtpPage() {
   const [settings, setSettings] = useState<SmtpSettingsView>(empty);
   const [password, setPassword] = useState('');
+  const markSaved = useSavedBaseline({ settings, password });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [ready, setReady] = useState(false);
@@ -27,7 +29,10 @@ export function SmtpPage() {
   useEffect(() => {
     const controller = new AbortController();
     api<SmtpSettingsView>('/api/admin/smtp', { signal: controller.signal })
-      .then(setSettings)
+      .then((stored) => {
+        setSettings(stored);
+        markSaved({ settings: stored, password: '' });
+      })
       .catch((caught: unknown) => {
         if (caught instanceof DOMException && caught.name === 'AbortError') return;
         setError(caught instanceof ApiError ? caught.message : 'SMTP ist nicht erreichbar.');
@@ -73,6 +78,7 @@ export function SmtpPage() {
       });
       setSettings(saved);
       setPassword('');
+      markSaved({ settings: saved, password: '' });
       toast.success('SMTP gespeichert.');
     } catch (caught: unknown) {
       setError(caught instanceof ApiError ? caught.message : 'SMTP wurde nicht gespeichert.');
@@ -107,8 +113,8 @@ export function SmtpPage() {
       </header>
       {error ? <p className="banner error">{error}</p> : null}
       <form className="panel" onSubmit={onSubmit}>
-        <div className="form-grid flat">
-          <label className="span-2">
+        <div className="form-grid flat sized">
+          <label className="field-long">
             Host
             <input
               name="host"
@@ -119,7 +125,7 @@ export function SmtpPage() {
               }
             />
           </label>
-          <label>
+          <label className="field-short">
             Port
             <select
               name="port"
@@ -133,7 +139,7 @@ export function SmtpPage() {
               ))}
             </select>
           </label>
-          <label>
+          <label className="field-medium">
             Verschlüsselung
             <select
               name="encryption"
@@ -145,7 +151,7 @@ export function SmtpPage() {
               <option value="none">Keine Verschlüsselung</option>
             </select>
           </label>
-          <label className="span-2">
+          <label className="field-long">
             Benutzer
             <input
               name="user"
@@ -157,7 +163,7 @@ export function SmtpPage() {
               }
             />
           </label>
-          <label className="span-2">
+          <label className="field-long">
             Passwort
             <input
               name="password"
@@ -168,7 +174,7 @@ export function SmtpPage() {
               onChange={(event) => setPassword(event.target.value)}
             />
           </label>
-          <label className="span-2">
+          <label className="field-long">
             Absenderadresse
             <input
               name="fromAddress"
@@ -179,7 +185,7 @@ export function SmtpPage() {
               }
             />
           </label>
-          <label className="span-2">
+          <label className="field-long">
             Absendername
             <input
               name="fromName"

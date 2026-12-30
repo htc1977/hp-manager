@@ -9,6 +9,7 @@ import {
 } from '@hp/shared';
 import { toast } from 'sonner';
 import { ApiError, api } from '../api';
+import { useSavedBaseline } from '../components/unsaved-changes';
 import { SwitchField } from '../components/switch';
 import { formatBerlinDateTime } from '../appointments/format';
 
@@ -23,6 +24,7 @@ const empty: CaldavSettingsView = {
 export function CaldavPage() {
   const [settings, setSettings] = useState<CaldavSettingsView>(empty);
   const [password, setPassword] = useState('');
+  const markSaved = useSavedBaseline({ settings, password });
   const [job, setJob] = useState<CaldavJobOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -41,6 +43,7 @@ export function CaldavPage() {
     ])
       .then(([stored, overview]) => {
         setSettings(stored);
+        markSaved({ settings: stored, password: '' });
         setJob(overview);
       })
       .catch((caught: unknown) => {
@@ -72,6 +75,7 @@ export function CaldavPage() {
       });
       setSettings(saved);
       setPassword('');
+      markSaved({ settings: saved, password: '' });
       toast.success('Kalender gespeichert.');
     } catch (caught: unknown) {
       setError(
@@ -155,8 +159,8 @@ export function CaldavPage() {
       {job ? (
         <>
           <form className="panel" onSubmit={onSubmit}>
-            <div className="form-grid flat">
-              <label className="span-2">
+            <div className="form-grid flat sized">
+              <label className="field-full">
                 CalDAV-Kalenderadresse
                 <input
                   name="calendarUrl"
@@ -177,7 +181,7 @@ export function CaldavPage() {
                   Kalenders eintragen, nicht die der Weboberfläche.
                 </span>
               </label>
-              <label className="span-2">
+              <label className="field-long">
                 Benutzer
                 <input
                   name="username"
@@ -189,7 +193,7 @@ export function CaldavPage() {
                   }
                 />
               </label>
-              <label className="span-2">
+              <label className="field-long">
                 Passwort
                 <input
                   name="password"
@@ -200,7 +204,7 @@ export function CaldavPage() {
                   onChange={(event) => setPassword(event.target.value)}
                 />
               </label>
-              <label className="span-2">
+              <label className="field-medium">
                 Rückblick für Import und Export
                 <select
                   name="lookbackDays"

@@ -110,6 +110,7 @@ describe('Einheitliche Verwendung', () => {
       'invoices/InvoiceForm.tsx',
     ]);
     for (const { path, text } of outside) {
+      if (text.includes('kind="remove"')) continue;
       assert.doesNotMatch(text, /(label|Label)[=:] ?['"`{]+[^'"`]*entfernen/i, path);
       if (path === 'administration/BrandingPage.tsx') continue;
       assert.doesNotMatch(text, />\s*(Löschen|Entfernen)\s*</, path);

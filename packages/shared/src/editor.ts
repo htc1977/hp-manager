@@ -2,7 +2,7 @@
 export const EDITOR_FORMATS = ['ueberschriften', 'listen', 'fett', 'kursiv', 'links'] as const;
 export type EditorFormat = (typeof EDITOR_FORMATS)[number];
 
-export const EDITOR_AREAS = ['sitzungen', 'therapieplaene', 'rechnungen'] as const;
+export const EDITOR_AREAS = ['sitzungen', 'therapieplaene', 'rechnungen', 'vorlagen'] as const;
 export type EditorArea = (typeof EDITOR_AREAS)[number];
 
 /** Gilt, wenn `config.yaml` für einen Bereich nichts festlegt. */

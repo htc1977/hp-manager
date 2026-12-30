@@ -60,7 +60,7 @@ export type TemplateFillInput = {
   text: string;
 };
 
-const PLACEHOLDER = /\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}/g;
+export const PLACEHOLDER = /\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}/g;
 
 /** Ersetzt die Platzhalter. Unbekannte bleiben stehen. */
 export function fillTemplate(body: string, input: TemplateFillInput): string {
@@ -88,7 +88,7 @@ export function generatedFileName(title: string): string {
   return `${base || 'dokument'}.pdf`;
 }
 
-function placeholderValues(input: TemplateFillInput, extra: string): Record<string, string> {
+export function placeholderValues(input: TemplateFillInput, extra: string): Record<string, string> {
   const patient = input.patient;
   const practice = input.practice;
   return {

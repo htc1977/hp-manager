@@ -20,12 +20,8 @@ import type {
   DocumentTemplateCreateDto,
   DocumentTemplateWriteDto,
 } from './dto/document-template.dto';
-import {
-  normalizeTemplateText,
-  templateBodyError,
-  templateKindError,
-  templateNameError,
-} from './document-template-rules';
+import { editableTemplateBody, hasVisibleText, templateBodyToStore } from './document-markdown';
+import { templateBodyError, templateKindError, templateNameError } from './document-template-rules';
 
 const ENTITY = 'document_template';
 
@@ -69,12 +65,10 @@ export class DocumentTemplateService {
 
   create(input: DocumentTemplateCreateDto, actor: string): Promise<DocumentTemplateRecord> {
     const error =
-      templateKindError(input.kind) ??
-      templateNameError(input.name) ??
-      templateBodyError(input.body);
+      templateKindError(input.kind) ?? templateNameError(input.name) ?? bodyError(input.body);
     if (error) throw new UnprocessableEntityException(error);
     const name = input.name.trim();
-    const body = normalizeTemplateText(input.body);
+    const { body, bodyMarkdown } = templateBodyToStore(null, input.body);
     return withDatabase(() =>
       this.prisma.$transaction(async (tx) => {
         try {
@@ -84,6 +78,7 @@ export class DocumentTemplateService {
               kind: input.kind,
               name,
               body,
+              bodyMarkdown,
               active: true,
               createdAt: now,
               updatedAt: now,
@@ -112,25 +107,35 @@ export class DocumentTemplateService {
     input: DocumentTemplateWriteDto,
     actor: string,
   ): Promise<DocumentTemplateRecord> {
-    const error = templateNameError(input.name) ?? templateBodyError(input.body);
+    const error = templateNameError(input.name);
     if (error) throw new UnprocessableEntityException(error);
     const name = input.name.trim();
-    const body = normalizeTemplateText(input.body);
     return withDatabase(() =>
       this.prisma.$transaction(async (tx) => {
         const current = await tx.documentTemplate.findUnique({ where: { id } });
         if (!current) throw new NotFoundException('Vorlage nicht gefunden.');
+        const { body, bodyMarkdown } = templateBodyToStore(current, input.body);
+        const invalid = bodyMarkdown ? bodyError(body) : null;
+        if (invalid) throw new UnprocessableEntityException(invalid);
         const changed = diffRecords(templateProfile(current), {
           kind: current.kind,
           name,
           body,
           active: current.active,
         });
-        if (!changed) return toRecord(current);
+        // Nur die Kennzeichnung ändert sich, etwa wenn aus „*a*“ kursiver Text wird.
+        const diff =
+          bodyMarkdown !== current.bodyMarkdown
+            ? {
+                before: { ...changed?.before, body: current.body },
+                after: { ...changed?.after, body },
+              }
+            : changed;
+        if (!diff) return toRecord(current);
         try {
           const row = await tx.documentTemplate.update({
             where: { id },
-            data: { name, body, updatedAt: new Date() },
+            data: { name, body, bodyMarkdown, updatedAt: new Date() },
           });
           await tx.auditEvent.create({
             data: {
@@ -138,8 +143,8 @@ export class DocumentTemplateService {
               at: row.updatedAt,
               entityType: ENTITY,
               entityId: String(id),
-              before: changed.before,
-              after: changed.after,
+              before: diff.before,
+              after: diff.after,
             },
           });
           return toRecord(row);
@@ -176,6 +181,10 @@ export class DocumentTemplateService {
   }
 }
 
+function bodyError(body: string): string | null {
+  return templateBodyError(body) ?? (hasVisibleText(body) ? null : 'Der Text fehlt.');
+}
+
 function toListItem(row: {
   id: number;
   kind: string;
@@ -199,13 +208,15 @@ function toRecord(row: {
   kind: string;
   name: string;
   body: string;
+  bodyMarkdown: boolean;
   active: boolean;
 }): DocumentTemplateRecord {
   return {
     id: row.id,
     kind: storedKind(row.kind),
     name: row.name,
-    body: row.body,
+    body: editableTemplateBody(row),
+    bodyMarkdown: row.bodyMarkdown,
     active: row.active,
   };
 }

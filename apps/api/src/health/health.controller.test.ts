@@ -17,7 +17,7 @@ function config(): AppConfig {
     app: { port: 3000, timezone: 'Europe/Berlin', publicUrl: null },
     database: { host: 'db', port: 3306, user: 'hp', password: 'geheim', database: 'hp' },
     paths: { invoices: '/invoices', documents: '/documents', data: '/data' },
-    editor: { sitzungen: [], therapieplaene: [], rechnungen: [] },
+    editor: { sitzungen: [], therapieplaene: [], rechnungen: [], vorlagen: [] },
     secrets: { encryptionKey: 'CHANGE_ME_ENCRYPTION_KEY' },
     auth: {
       sessionSecret: 'CHANGE_ME_SESSION_SECRET',

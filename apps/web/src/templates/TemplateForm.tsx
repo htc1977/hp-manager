@@ -3,12 +3,14 @@ import {
   DOCUMENT_TEMPLATE_BODY_MAX,
   DOCUMENT_TEMPLATE_KINDS,
   DOCUMENT_TEMPLATE_NAME_MAX,
-  DOCUMENT_TEMPLATE_PLACEHOLDERS,
   type DocumentTemplateCreate,
   type DocumentTemplateKind,
 } from '@hp/shared';
 import { ApiError } from '../api';
+import { useFormGuard } from '../components/unsaved-changes';
 import { FieldLabel, ValidatedForm } from '../components/validated-form';
+import { MarkdownEditor } from '../editor/MarkdownEditor';
+import { TEMPLATE_INSERTS } from './placeholders';
 
 export function TemplateForm({
   initial,
@@ -16,7 +18,7 @@ export function TemplateForm({
   submitLabel,
   onSubmit,
 }: {
-  initial?: { kind: DocumentTemplateKind; name: string; body: string };
+  initial?: { kind: DocumentTemplateKind; name: string; body: string; bodyMarkdown?: boolean };
   lockedKind?: boolean;
   submitLabel: string;
   onSubmit: (value: DocumentTemplateCreate) => Promise<void>;
@@ -26,6 +28,13 @@ export function TemplateForm({
   const [body, setBody] = useState(initial?.body ?? '');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [editorKey, setEditorKey] = useState(0);
+  const guard = useFormGuard({ kind, name, body }, (saved) => {
+    setKind(saved.kind);
+    setName(saved.name);
+    setBody(saved.body);
+    setEditorKey((key) => key + 1);
+  });
 
   async function onFormSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -33,6 +42,7 @@ export function TemplateForm({
     setError(null);
     try {
       await onSubmit({ kind, name: name.trim(), body: body.trim() });
+      guard.markSaved();
     } catch (caught: unknown) {
       setError(
         caught instanceof ApiError
@@ -71,18 +81,21 @@ export function TemplateForm({
             maxLength={DOCUMENT_TEMPLATE_NAME_MAX}
           />
         </label>
-        <label className="field-full">
-          <FieldLabel>Text</FieldLabel>
-          <textarea
-            className="tall"
-            value={body}
-            onChange={(event) => setBody(event.target.value)}
-            required
-            maxLength={DOCUMENT_TEMPLATE_BODY_MAX}
-          />
-        </label>
+        <MarkdownEditor
+          key={editorKey}
+          area="vorlagen"
+          className="field-full"
+          label="Text"
+          initial={initial?.body}
+          content={body}
+          maxLength={DOCUMENT_TEMPLATE_BODY_MAX}
+          acceptedProposal={initial?.bodyMarkdown === false ? initial.body : undefined}
+          inserts={TEMPLATE_INSERTS}
+          onChange={setBody}
+        />
         <p className="field-help field-full">
-          Platzhalter: {DOCUMENT_TEMPLATE_PLACEHOLDERS.join(', ')}
+          Über „Platzhalter“ in der Werkzeugleiste setzen Sie Angaben zu Patient, Praxis, Datum oder
+          den Zusatztext ein.
         </p>
         <div className="field-full form-actions">
           <button className="button" type="submit" disabled={saving}>

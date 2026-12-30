@@ -5,7 +5,9 @@ import type {
   DocumentTemplateRecord,
 } from '@hp/shared';
 import { Link, useNavigate, useParams } from 'react-router';
+import { toast } from 'sonner';
 import { ApiError, api } from '../api';
+import { useReleaseUnsaved } from '../components/unsaved-changes';
 import { BackButton } from '../components/back-button';
 import { formatGermanTimestamp } from '../patients/format';
 import { templateAuditLines } from './audit';
@@ -15,11 +17,13 @@ import { TemplateForm } from './TemplateForm';
 export function DocumentTemplateFormPage() {
   const { templateId } = useParams();
   const navigate = useNavigate();
+  const release = useReleaseUnsaved();
   const isNew = templateId === undefined;
   const [template, setTemplate] = useState<DocumentTemplateDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(!isNew);
   const [formKey, setFormKey] = useState(0);
+  const [auditKey, setAuditKey] = useState(0);
 
   useEffect(() => {
     if (isNew) return;
@@ -38,13 +42,15 @@ export function DocumentTemplateFormPage() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [isNew, templateId, formKey]);
+  }, [isNew, templateId, formKey, auditKey]);
 
   async function onCreate(value: DocumentTemplateCreate) {
     const created = await api<DocumentTemplateRecord>('/api/admin/document-templates', {
       method: 'POST',
       body: JSON.stringify(value),
     });
+    release();
+    toast.success('Vorlage angelegt.');
     navigate(`/administration/vorlagen/${created.id}`, { replace: true });
   }
 
@@ -59,12 +65,14 @@ export function DocumentTemplateFormPage() {
             ...current,
             name: saved.name,
             body: saved.body,
+            bodyMarkdown: saved.bodyMarkdown,
             kind: saved.kind,
             active: saved.active,
           }
         : current,
     );
     setFormKey((current) => current + 1);
+    toast.success('Vorlage gespeichert.');
   }
 
   return (
@@ -84,7 +92,8 @@ export function DocumentTemplateFormPage() {
             id={template.id}
             name={template.name}
             active={template.active}
-            onChanged={() => setFormKey((current) => current + 1)}
+            // Nur das Protokoll neu laden, damit Eingaben im Formular erhalten bleiben.
+            onChanged={() => setAuditKey((current) => current + 1)}
             onError={setError}
           />
         ) : null}

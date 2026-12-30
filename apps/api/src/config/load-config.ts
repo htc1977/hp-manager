@@ -68,6 +68,7 @@ function parseEditor(value: unknown): EditorConfig {
     sitzungen: parseEditorFormats(record.sitzungen, 'sitzungen'),
     therapieplaene: parseEditorFormats(record.therapieplaene, 'therapieplaene'),
     rechnungen: parseEditorFormats(record.rechnungen, 'rechnungen'),
+    vorlagen: parseEditorFormats(record.vorlagen, 'vorlagen'),
   };
 }
 

@@ -39,6 +39,8 @@ editor:
   sitzungen: [ueberschriften, listen, fett, kursiv, links]
   therapieplaene: [ueberschriften, listen, fett, kursiv, links]
   rechnungen: [listen, fett, kursiv]
+  # Vorlagen für Dokumente, Zusatztext und Rezepttext.
+  vorlagen: [ueberschriften, listen, fett, kursiv, links]
 
 # Verschlüsselt SMTP-Passwörter in der Datenbank.
 # Mindestens 16 Zeichen. Enthält der Wert CHANGE_ME, wird kein Passwort gespeichert.

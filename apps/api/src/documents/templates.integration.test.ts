@@ -4,12 +4,20 @@ import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
-import type { PatientDocumentItem, PatientRecord, RoleItem } from '@hp/shared';
+import type {
+  DocumentTemplateDetail,
+  DocumentTextPreview,
+  EditorConfig,
+  PatientDocumentItem,
+  PatientRecord,
+  RoleItem,
+} from '@hp/shared';
 import { PrismaClient } from '@prisma/client';
 import type { INestApplication } from '@nestjs/common';
 import { PORTAL_SESSION_COOKIE, SESSION_COOKIE } from '../auth/session.middleware';
 import { loadConfig } from '../config/load-config';
 import { createApplication } from '../create-application';
+import { pdfTexts } from '../markdown/pdf-texts.test-helper';
 import { pdfPlainText } from './document-pdf';
 import { MAIL_DEBUG_DIR } from '../mail/smtp-mailer';
 import { databaseUrl } from '../prisma/database-url';
@@ -470,6 +478,138 @@ describe('PDF-Vorschau', { concurrency: 1 }, () => {
       assert.equal((await post(`${path}/preview`, body)).status, 401);
       assert.equal((await send(`${path}/preview`, portal, 'POST', body)).status, 401);
     }
+  });
+});
+
+describe('Formatierte Vorlagen und Dokumente', { concurrency: 1 }, () => {
+  const load = async (cookie: string, id: number) =>
+    (await (
+      await send(`/api/admin/document-templates/${id}`, cookie, 'GET')
+    ).json()) as DocumentTemplateDetail;
+  const create = async (cookie: string, path: string, body: unknown) => {
+    const response = await send(path, cookie, 'POST', body);
+    assert.equal(response.status, 201, await response.clone().text());
+    return (await response.json()) as PatientDocumentItem;
+  };
+  const fontOf = (pdf: Buffer, text: string) =>
+    pdfTexts(pdf).findLast((entry) => entry.text.trim() === text)?.font;
+
+  it('bietet ohne Eintrag in der Konfiguration alle Formate an', async () => {
+    const response = await send('/api/editor-config', await adminCookie(), 'GET');
+    const config = (await response.json()) as EditorConfig;
+    assert.deepEqual(config.vorlagen, ['ueberschriften', 'listen', 'fett', 'kursiv', 'links']);
+  });
+
+  it('übernimmt die Formatierung in Vorschau und PDF und maskiert Werte', async () => {
+    const cookie = await adminCookie();
+    const patient = await createPatient(cookie, '*Stern* Name', 'stern@praxis.test');
+    const template = await createTemplate(
+      cookie,
+      'letter',
+      'Formatiert',
+      '# Anamnese\n\n**{{patient.name}}**\n\n{{text}}',
+    );
+    assert.equal((await load(cookie, template.id)).bodyMarkdown, true);
+    const path = `/api/patients/${patient.id}/documents/from-template`;
+    const body = { templateId: template.id, text: '- *Zusatzpunkt*' };
+
+    const shown = await send(`${path}/text-preview`, cookie, 'POST', body);
+    assert.equal(shown.status, 200);
+    const preview = (await shown.json()) as DocumentTextPreview;
+    assert.equal(preview.markdown, true);
+    assert.equal((await post(`${path}/text-preview`, body)).status, 401);
+    assert.equal(await prisma.patientDocument.count({ where: { patientId: patient.id } }), 0);
+
+    const document = await create(cookie, path, body);
+    const row = await prisma.patientDocument.findUniqueOrThrow({ where: { id: document.id } });
+    assert.equal(row.renderedBody, preview.body);
+    assert.equal(row.renderedBodyMarkdown, true);
+    const pdf = await readPdf(cookie, patient.id, document.id);
+    assert.equal(fontOf(pdf, 'Anamnese'), 'Helvetica-Bold');
+    assert.equal(fontOf(pdf, '*Stern* Name'), 'Helvetica-Bold');
+    assert.equal(fontOf(pdf, 'Zusatzpunkt'), 'Helvetica-Oblique');
+
+    const recipes = `/api/patients/${patient.id}/prescriptions`;
+    const free = await create(cookie, recipes, { title: 'Frei', text: '**Tropfen**' });
+    assert.equal(fontOf(await readPdf(cookie, patient.id, free.id), 'Tropfen'), 'Helvetica-Bold');
+    const recipe = await createTemplate(cookie, 'prescription', 'Rezeptformat', 'Rp. {{text}}');
+    const filled = await create(cookie, recipes, {
+      templateId: recipe.id,
+      title: 'Mit Vorlage',
+      text: '*Tinktur*',
+    });
+    assert.equal(
+      fontOf(await readPdf(cookie, patient.id, filled.id), 'Tinktur'),
+      'Helvetica-Oblique',
+    );
+    const empty = await send(recipes, cookie, 'POST', { title: 'Leer', text: '---' });
+    assert.equal(empty.status, 422);
+  });
+
+  it('lässt bestehende Vorlagen und Dokumente unverändert', async () => {
+    const cookie = await adminCookie();
+    const patient = await createPatient(cookie, 'Alt Bestand', 'alt@praxis.test');
+    const now = new Date();
+    const original = '# Roh **roh**\n\n\n{{patient.name}}';
+    const legacy = await prisma.documentTemplate.create({
+      data: { kind: 'letter', name: 'Bestand', body: original, createdAt: now, updatedAt: now },
+    });
+    const path = `/api/admin/document-templates/${legacy.id}`;
+    const opened = await load(cookie, legacy.id);
+    assert.equal(opened.bodyMarkdown, false);
+    assert.notEqual(opened.body, original);
+
+    const saved = await send(path, cookie, 'PATCH', { name: 'Bestand', body: opened.body });
+    assert.equal(saved.status, 200);
+    assert.equal((await load(cookie, legacy.id)).audit.length, 0);
+    const row = await prisma.documentTemplate.findUniqueOrThrow({ where: { id: legacy.id } });
+    assert.equal(row.body, original);
+    assert.equal(row.bodyMarkdown, false);
+
+    const document = await generate(cookie, patient.id, legacy.id, 'Alt');
+    const stored = await prisma.patientDocument.findUniqueOrThrow({ where: { id: document.id } });
+    assert.equal(stored.renderedBody, '# Roh **roh**\n\n\nAlt Bestand');
+    assert.equal(stored.renderedBodyMarkdown, false);
+    const before = await readPdf(cookie, patient.id, document.id);
+    assert.equal(fontOf(before, '# Roh **roh**'), 'Helvetica');
+
+    const changed = await send(path, cookie, 'PATCH', {
+      name: 'Bestand',
+      body: `${opened.body} **neu**`,
+    });
+    assert.equal(((await changed.json()) as DocumentTemplateDetail).bodyMarkdown, true);
+    assert.ok(before.equals(await readPdf(cookie, patient.id, document.id)));
+  });
+
+  it('nimmt lange Texte vollständig an', async () => {
+    const cookie = await adminCookie();
+    const patient = await createPatient(cookie, 'Lang Text', 'lang@praxis.test');
+    const now = new Date();
+    const legacy = await prisma.documentTemplate.create({
+      data: {
+        kind: 'letter',
+        name: 'Langer Bestand',
+        body: '*a* '.repeat(5000).trim(),
+        createdAt: now,
+        updatedAt: now,
+      },
+    });
+    const opened = await load(cookie, legacy.id);
+    assert.ok(opened.body.length > 20_000);
+    const saved = await send(`/api/admin/document-templates/${legacy.id}`, cookie, 'PATCH', {
+      name: 'Langer Bestand',
+      body: opened.body,
+    });
+    assert.equal(saved.status, 200);
+
+    const long = `${'ä'.repeat(19_990)} SCHLUSS`;
+    const template = await createTemplate(cookie, 'letter', 'Lang', long);
+    const document = await create(cookie, `/api/patients/${patient.id}/documents/from-template`, {
+      templateId: template.id,
+      text: `${'ö'.repeat(19_990)} ENDE`,
+    });
+    const row = await prisma.patientDocument.findUniqueOrThrow({ where: { id: document.id } });
+    assert.equal(row.renderedBody, `${long}\n\n${'ö'.repeat(19_990)} ENDE`);
   });
 });
 

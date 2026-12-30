@@ -83,6 +83,12 @@ export class DocumentsController {
     return this.documents.previewFromTemplate(id, await parseDto(DocumentFromTemplateDto, body));
   }
 
+  @Post('patients/:id/documents/from-template/text-preview')
+  @HttpCode(HttpStatus.OK)
+  async textPreview(@Param('id', patientId) id: number, @Body() body: unknown) {
+    return this.documents.textPreview(id, await parseDto(DocumentFromTemplateDto, body));
+  }
+
   @Post('patients/:id/prescriptions/preview')
   @HttpCode(HttpStatus.OK)
   async previewPrescription(@Param('id', patientId) id: number, @Body() body: unknown) {

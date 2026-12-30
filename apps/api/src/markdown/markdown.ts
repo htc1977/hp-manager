@@ -1,4 +1,4 @@
-import type { EditorFormat } from '@hp/shared';
+import { EDITOR_FORMATS, type EditorFormat } from '@hp/shared';
 import type { List, ListItem, Paragraph, PhrasingContent, Root, RootContent } from 'mdast';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 import { toMarkdown, type Options } from 'mdast-util-to-markdown';
@@ -75,6 +75,114 @@ export function restrictMarkdown(markdown: string, formats: readonly EditorForma
   return serialize({
     type: 'root',
     children: restrictBlocks(fromMarkdown(source).children, context, false),
+  });
+}
+
+/**
+ * Baum mit allen Formaten des Editors. Zitate, Code und HTML sind darin Text.
+ * Textknoten nehmen eingesetzte Werte wörtlich auf.
+ */
+export function markdownTree(markdown: string): Root {
+  const source = normalize(markdown);
+  const context: Context = { source, formats: new Set(EDITOR_FORMATS) };
+  return { type: 'root', children: restrictBlocks(fromMarkdown(source).children, context, false) };
+}
+
+/** Baum aus reinem Text. */
+export function literalTree(text: string): Root {
+  return { type: 'root', children: literalParagraphs(normalize(text)) };
+}
+
+/**
+ * Schreibt einen Baum als Markdown. Zeichen in Textknoten werden dabei maskiert. Lässt sich die
+ * Auszeichnung so nicht verlustfrei schreiben, gilt eine strengere Schreibweise.
+ */
+export function treeToMarkdown(root: Root): string {
+  const expected = JSON.stringify(blocksOf(root));
+  const faithful = (markdown: string) => JSON.stringify(parseMarkdown(markdown)) === expected;
+  const usual = serialize(root);
+  if (faithful(usual)) return usual;
+  const strict = toMarkdown(root, {
+    ...TO_MARKDOWN,
+    handlers: {
+      paragraph: (node) => strictInline(node.children),
+      heading: (node) => `${'#'.repeat(node.depth)} ${strictInline(node.children)}`,
+    },
+  }).trim();
+  return faithful(strict) ? strict : usual;
+}
+
+function blocksOf(root: Root): MarkdownBlock[] {
+  const blocks: MarkdownBlock[] = [];
+  collectBlocks(root.children, '', blocks, 0, 'block');
+  const first = blocks[0];
+  if (first) first.gap = 'none';
+  return blocks;
+}
+
+/**
+ * Maskiert jedes Satzzeichen und schreibt die Zeichen neben Auszeichnungen als Zeichenreferenz,
+ * damit die Sternchen an jeder Stelle greifen. Links entfallen, sie erscheinen ohnehin als Text.
+ */
+function strictInline(nodes: PhrasingContent[]): string {
+  const runs = trimRuns(collectRuns(nodes, false, false));
+  const entity = (char: string) => `&#${char.codePointAt(0)};`;
+  const write = (value: string) => {
+    const chars = Array.from(value);
+    return chars
+      .map((char, index) => {
+        if ((index === 0 || index === chars.length - 1) && !/\s/.test(char)) return entity(char);
+        return /[!-/:-@[-`{-~]/.test(char) ? `\\${char}` : char;
+      })
+      .join('');
+  };
+  const italic = (run: MarkdownRun) => (run.italic ? `*${write(run.text)}*` : write(run.text));
+  let result = '';
+  for (let index = 0; index < runs.length; index += 1) {
+    const run = runs[index] as MarkdownRun;
+    if (!run.bold) {
+      result += italic(run);
+      continue;
+    }
+    let inner = italic(run);
+    while (runs[index + 1]?.bold) inner += italic(runs[++index] as MarkdownRun);
+    result += `**${inner}**`;
+  }
+  return result;
+}
+
+/**
+ * Räumt Zeileninhalt auf: fasst Text zusammen, entfernt Leerraum am Rand und stellt ihn aus
+ * fetten und kursiven Stellen heraus.
+ */
+export function tidyInline(nodes: PhrasingContent[], singleLine: boolean): PhrasingContent[] {
+  return tidy(hoistSpace(nodes), singleLine);
+}
+
+function hoistSpace(nodes: PhrasingContent[]): PhrasingContent[] {
+  return merge(nodes).flatMap((node): PhrasingContent[] => {
+    if (node.type === 'link') return [{ ...node, children: merge(hoistSpace(node.children)) }];
+    if (node.type !== 'strong' && node.type !== 'emphasis') return [node];
+    const children = merge(hoistSpace(node.children));
+    let lead = '';
+    let trail = '';
+    const first = children[0];
+    if (first?.type === 'text') {
+      lead = /^\s*/.exec(first.value)?.[0] ?? '';
+      first.value = first.value.slice(lead.length);
+    }
+    const last = children[children.length - 1];
+    if (last?.type === 'text') {
+      const kept = last.value.trimEnd();
+      trail = last.value.slice(kept.length);
+      last.value = kept;
+    }
+    const inner = merge(children);
+    return [
+      { type: 'text', value: lead },
+      ...(inner.length > 0 ? [{ ...node, children: inner }] : []),
+      { type: 'text', value: trail },
+    ];
   });
 }
 

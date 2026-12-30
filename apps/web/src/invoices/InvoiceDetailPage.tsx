@@ -111,6 +111,8 @@ export function InvoiceDetailPage() {
   function onCancelled(created: InvoiceDetail, sent: boolean) {
     setCancelling(false);
     setError(null);
+    // Der Hinweis auf die Stornierung steht am Seitenanfang.
+    document.querySelector('.page-head')?.scrollIntoView();
     setInvoice((current) =>
       current
         ? {

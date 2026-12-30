@@ -17,6 +17,7 @@ import {
   type IsoWeek,
 } from '@hp/shared';
 import { ApiError, api } from '../api';
+import { isCompleteDate } from '../date-filter';
 
 const SLOT_MINUTES = 30;
 const DEFAULT_START_HOUR = 7;
@@ -124,6 +125,19 @@ export function AppointmentWeekCalendar({
     if (next) setWeek(next);
   }
 
+  function goToDay(date: string | null) {
+    const next = date ? isoWeekOfBerlinDate(date) : null;
+    if (!date || !next) return;
+    setWeek(next);
+    setDayIndex(weekdayOf(date) - 1);
+  }
+
+  function shift(delta: number) {
+    const day = days[dayIndex];
+    if (view === 'day' && day) goToDay(addCalendarDays(day, delta));
+    else shiftWeek(delta);
+  }
+
   function goToday() {
     const next = isoWeekOfBerlinDate(today);
     if (next) setWeek(next);
@@ -135,26 +149,41 @@ export function AppointmentWeekCalendar({
   return (
     <section className="week-calendar" aria-label="Wochenkalender">
       <div className="week-toolbar">
-        <button type="button" className="button ghost" onClick={() => shiftWeek(-1)}>
-          Vorherige Woche
+        <button type="button" className="button ghost" onClick={() => shift(-1)}>
+          {view === 'day' ? 'Vorheriger Tag' : 'Vorherige Woche'}
         </button>
         <button type="button" className="button ghost" onClick={goToday}>
           Heute
         </button>
-        <label className="field">
-          Kalenderwoche
-          <input
-            type="week"
-            aria-label="Kalenderwoche"
-            value={weekInputValue(week)}
-            onChange={(event) => {
-              const parsed = parseWeekInput(event.target.value);
-              if (parsed) setWeek(parsed);
-            }}
-          />
-        </label>
-        <button type="button" className="button ghost" onClick={() => shiftWeek(1)}>
-          Nächste Woche
+        {view === 'day' ? (
+          <label className="field">
+            Datum
+            <input
+              type="date"
+              aria-label="Datum"
+              value={days[dayIndex] ?? ''}
+              onChange={(event) => {
+                const { value } = event.target;
+                if (value && isCompleteDate(value)) goToDay(value);
+              }}
+            />
+          </label>
+        ) : (
+          <label className="field">
+            Kalenderwoche
+            <input
+              type="week"
+              aria-label="Kalenderwoche"
+              value={weekInputValue(week)}
+              onChange={(event) => {
+                const parsed = parseWeekInput(event.target.value);
+                if (parsed) setWeek(parsed);
+              }}
+            />
+          </label>
+        )}
+        <button type="button" className="button ghost" onClick={() => shift(1)}>
+          {view === 'day' ? 'Nächster Tag' : 'Nächste Woche'}
         </button>
         <p className="muted week-caption">
           KW {week.week}
@@ -389,11 +418,13 @@ function EventBlock({
     item.status === 'externally_changed' ? ', extern geändert' : ''
   }${box.hint ? `, ${box.hint}` : ''}`;
   const body = box.compact ? (
-    <span>
-      {box.hint ? `${box.hint} · ` : ''}
-      {time} {item.patientName}
-      {item.status === 'externally_changed' ? ' · extern geändert' : ''}
-    </span>
+    <CompactLabel
+      time={time}
+      name={item.patientName}
+      hint={box.hint}
+      suffix={item.status === 'externally_changed' ? ' · extern geändert' : ''}
+      twoLines={box.height >= 30}
+    />
   ) : (
     <>
       {box.hint ? <em>{box.hint}</em> : null}
@@ -423,6 +454,38 @@ function EventBlock({
     >
       {body}
     </div>
+  );
+}
+
+/** Bei wenig Platz steht der Name vorn und nur der Beginn klein darunter. */
+function CompactLabel({
+  time,
+  name,
+  hint,
+  suffix = '',
+  twoLines,
+}: {
+  time: string;
+  name: string;
+  hint: string | null;
+  suffix?: string;
+  twoLines: boolean;
+}) {
+  return (
+    <>
+      <span className="week-label-wide">
+        {hint ? `${hint} · ` : ''}
+        {time} {name}
+        {suffix}
+      </span>
+      <span className={twoLines ? 'week-label-narrow stacked' : 'week-label-narrow'}>
+        <span>{name}</span>
+        <span className="week-label-time">
+          {hint ?? time.split('–')[0]}
+          {suffix}
+        </span>
+      </span>
+    </>
   );
 }
 
@@ -483,10 +546,7 @@ function ExternalBlock({
       }}
     >
       {box.compact ? (
-        <span>
-          {box.hint ? `${box.hint} · ` : ''}
-          {time} {item.title}
-        </span>
+        <CompactLabel time={time} name={item.title} hint={box.hint} twoLines={box.height >= 30} />
       ) : (
         <>
           {box.hint ? <em>{box.hint}</em> : null}

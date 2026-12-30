@@ -18,6 +18,7 @@ import {
 } from '@hp/shared';
 import { toast } from 'sonner';
 import { ApiError, api } from '../api';
+import { Switch } from '../components/switch';
 import { TimeField } from '../components/time-field';
 
 const EMPTY: AppointmentSettings = {
@@ -265,29 +266,35 @@ export function AppointmentSettingsPage() {
         <p className="muted">
           Beginn und Ende je Wochentag. Geschlossene Tage erscheinen gedämpft.
         </p>
-        <div className="form-grid flat">
+        <div className="calendar-hours">
+          <div className="calendar-hours-row calendar-hours-head muted" aria-hidden>
+            <span>Tag</span>
+            <span>Geöffnet</span>
+            <span>Beginn</span>
+            <span>Ende</span>
+          </div>
           {settings.calendarHours.map((day, index) => (
-            <fieldset key={day.weekday} className="span-2">
-              <legend>{WEEKDAYS[index]}</legend>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={day.closed}
-                  disabled={!ready || saving}
-                  onChange={(event) =>
-                    saveHours(
-                      settings.calendarHours.map((item) =>
-                        item.weekday === day.weekday
-                          ? { ...item, closed: event.target.checked }
-                          : item,
-                      ),
-                    )
-                  }
-                />{' '}
-                geschlossen
-              </label>
+            <div
+              key={day.weekday}
+              className="calendar-hours-row"
+              role="group"
+              aria-label={WEEKDAYS[index]}
+            >
+              <span>{WEEKDAYS[index]}</span>
+              <Switch
+                checked={!day.closed}
+                label={`${WEEKDAYS[index]} geöffnet`}
+                disabled={!ready || saving}
+                onChange={(isOpen) =>
+                  saveHours(
+                    settings.calendarHours.map((item) =>
+                      item.weekday === day.weekday ? { ...item, closed: !isOpen } : item,
+                    ),
+                  )
+                }
+              />
               <TimeField
-                label="Beginn"
+                label={`${WEEKDAYS[index]} Beginn`}
                 value={day.start}
                 disabled={!ready || saving || day.closed}
                 error={hourErrors[`${day.weekday}-start`] ?? null}
@@ -301,7 +308,7 @@ export function AppointmentSettingsPage() {
                 }
               />
               <TimeField
-                label="Ende"
+                label={`${WEEKDAYS[index]} Ende`}
                 value={day.end}
                 disabled={!ready || saving || day.closed}
                 error={hourErrors[`${day.weekday}-end`] ?? null}
@@ -314,7 +321,7 @@ export function AppointmentSettingsPage() {
                   )
                 }
               />
-            </fieldset>
+            </div>
           ))}
         </div>
       </div>

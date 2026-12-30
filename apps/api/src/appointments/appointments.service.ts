@@ -221,14 +221,19 @@ export class AppointmentsService {
                   : null,
             },
           });
+          const before = snapshot(current);
+          const after = snapshot(saved);
+          if (Object.keys(after).every((key) => (before[key] ?? '') === (after[key] ?? ''))) {
+            return;
+          }
           await tx.auditEvent.create({
             data: {
               actor,
               at: now,
               entityType: ENTITY,
               entityId: String(id),
-              before: snapshot(current),
-              after: snapshot(saved),
+              before,
+              after,
             },
           });
         });

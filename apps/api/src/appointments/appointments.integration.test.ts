@@ -202,6 +202,28 @@ describe('CalDAV-Termine', { concurrency: 1 }, () => {
     const created = await createAppointment(cookie, patient.id, 'Absagetermin');
     assert.ok(objects.get(pathOf(created.uid)));
 
+    const auditCount = () =>
+      prisma.auditEvent.count({
+        where: { entityType: 'appointment', entityId: String(created.id) },
+      });
+    const unchanged = {
+      patientId: patient.id,
+      title: created.title,
+      startsAt: created.startsAt,
+      endsAt: created.endsAt,
+      location: created.location,
+      notes: created.notes,
+    };
+    const same = await send(`/api/appointments/${created.id}`, cookie, 'PATCH', unchanged);
+    assert.equal(same.status, 200, await same.text());
+    assert.equal(await auditCount(), 1);
+    const changed = await send(`/api/appointments/${created.id}`, cookie, 'PATCH', {
+      ...unchanged,
+      notes: 'Geändert',
+    });
+    assert.equal(changed.status, 200, await changed.text());
+    assert.equal(await auditCount(), 2);
+
     const cancelled = await send(`/api/appointments/${created.id}/cancel`, cookie, 'POST', {
       cancelledBy: 'patient',
       cancelReason: 'Patientin ist erkrankt',

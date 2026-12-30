@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   APPOINTMENT_DEFAULT_DURATION_MINUTES,
   APPOINTMENT_DURATION_MAX,
@@ -9,7 +9,9 @@ import {
   APPOINTMENT_REMINDER_SCHEDULE_LABEL,
   appointmentDurationError,
   appointmentReminderDaysError,
-  calendarHoursError,
+  calendarDayDraftErrors,
+  calendarHoursChanged,
+  withCalendarHoursDraft,
   DEFAULT_CALENDAR_HOURS,
   type AppointmentReminderRunView,
   type AppointmentSettings,
@@ -20,6 +22,7 @@ import { toast } from 'sonner';
 import { ApiError, api } from '../api';
 import { Switch } from '../components/switch';
 import { TimeField } from '../components/time-field';
+import { useUnsavedChanges } from '../components/unsaved-changes';
 
 const EMPTY: AppointmentSettings = {
   defaultDurationMinutes: APPOINTMENT_DEFAULT_DURATION_MINUTES,
@@ -39,8 +42,18 @@ export function AppointmentSettingsPage() {
   const [saving, setSaving] = useState(false);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [hourErrors, setHourErrors] = useState<Record<string, string>>({});
-  const timer = useRef<number | null>(null);
+  const [hours, setHours] = useState<CalendarDayHours[]>(EMPTY.calendarHours);
+  const [hoursError, setHoursError] = useState<string | null>(null);
+
+  const defaultsChanged =
+    durationText !== String(settings.defaultDurationMinutes) ||
+    reminderText !== String(settings.reminderDays);
+  const capacityChanged =
+    privacy !== null && capacityText !== String(privacy.weeklyCapacityMinutes);
+  useUnsavedChanges(
+    privacy !== null &&
+      (defaultsChanged || capacityChanged || calendarHoursChanged(settings.calendarHours, hours)),
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -50,6 +63,7 @@ export function AppointmentSettingsPage() {
     ])
       .then(([stored, privacySettings]) => {
         setSettings(stored);
+        setHours(stored.calendarHours);
         setDurationText(String(stored.defaultDurationMinutes));
         setReminderText(String(stored.reminderDays));
         setPrivacy(privacySettings);
@@ -64,30 +78,54 @@ export function AppointmentSettingsPage() {
       .finally(() => {
         if (!controller.signal.aborted) setReady(true);
       });
-    return () => {
-      controller.abort();
-      if (timer.current !== null) window.clearTimeout(timer.current);
-    };
+    return () => controller.abort();
   }, []);
 
-  async function save(next: AppointmentSettings) {
-    const previous = settings;
-    setSettings(next);
+  function putSettings(next: AppointmentSettings) {
+    return api<AppointmentSettings>('/api/admin/appointment-settings', {
+      method: 'PUT',
+      body: JSON.stringify(next),
+    });
+  }
+
+  async function saveDefaults(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!privacy) return;
+    const duration = Number(durationText);
+    const reminder = Number(reminderText);
+    const weeklyCapacityMinutes = Number(capacityText);
+    const problem =
+      appointmentDurationError(duration) ??
+      appointmentReminderDaysError(reminder) ??
+      (!Number.isInteger(weeklyCapacityMinutes) ||
+      weeklyCapacityMinutes < 60 ||
+      weeklyCapacityMinutes > 10080
+        ? 'Die Wochenkapazität liegt zwischen 60 und 10080 Minuten.'
+        : null);
+    setError(problem);
+    if (problem) return;
     setSaving(true);
-    setError(null);
     try {
-      const stored = await api<AppointmentSettings>('/api/admin/appointment-settings', {
-        method: 'PUT',
-        body: JSON.stringify(next),
-      });
-      setSettings(stored);
-      setDurationText(String(stored.defaultDurationMinutes));
-      setReminderText(String(stored.reminderDays));
+      if (defaultsChanged) {
+        const stored = await putSettings({
+          ...settings,
+          defaultDurationMinutes: duration,
+          reminderDays: reminder,
+        });
+        setSettings(stored);
+        setDurationText(String(stored.defaultDurationMinutes));
+        setReminderText(String(stored.reminderDays));
+      }
+      if (capacityChanged) {
+        const stored = await api<PrivacySettings>('/api/admin/privacy-settings', {
+          method: 'PUT',
+          body: JSON.stringify({ ...privacy, weeklyCapacityMinutes }),
+        });
+        setPrivacy(stored);
+        setCapacityText(String(stored.weeklyCapacityMinutes));
+      }
       toast.success('Termineinstellungen gespeichert.');
     } catch (caught: unknown) {
-      setSettings(previous);
-      setDurationText(String(previous.defaultDurationMinutes));
-      setReminderText(String(previous.reminderDays));
       setError(
         caught instanceof ApiError ? caught.message : 'Die Einstellung wurde nicht gespeichert.',
       );
@@ -96,78 +134,32 @@ export function AppointmentSettingsPage() {
     }
   }
 
-  function scheduleSave(nextDuration: string, nextReminder: string) {
-    if (timer.current !== null) window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => {
-      timer.current = null;
-      const duration = Number(nextDuration);
-      const reminder = Number(nextReminder);
-      const durationProblem = appointmentDurationError(duration);
-      const reminderProblem = appointmentReminderDaysError(reminder);
-      if (durationProblem || reminderProblem) {
-        setError(durationProblem ?? reminderProblem);
-        setDurationText(String(settings.defaultDurationMinutes));
-        setReminderText(String(settings.reminderDays));
-        return;
-      }
-      if (duration === settings.defaultDurationMinutes && reminder === settings.reminderDays) {
-        return;
-      }
-      void save({
-        defaultDurationMinutes: duration,
-        reminderDays: reminder,
-        calendarHours: settings.calendarHours,
-      });
-    }, 250);
+  function changeDay(weekday: number, change: Partial<CalendarDayHours>) {
+    setHoursError(null);
+    setHours((current) =>
+      current.map((item) => (item.weekday === weekday ? { ...item, ...change } : item)),
+    );
   }
 
-  function saveHours(calendarHours: CalendarDayHours[], fieldKey?: string): string | null {
-    const problem = calendarHoursError(calendarHours);
-    if (problem) {
-      if (fieldKey) setHourErrors((current) => ({ ...current, [fieldKey]: problem }));
-      else setError(problem);
-      return problem;
-    }
-    if (fieldKey) {
-      setHourErrors((current) => {
-        const next = { ...current };
-        delete next[fieldKey];
-        return next;
-      });
-    }
-    void save({ ...settings, calendarHours });
-    return null;
-  }
-
-  async function saveCapacity() {
-    if (!privacy) return;
-    const weeklyCapacityMinutes = Number(capacityText);
-    if (
-      !Number.isInteger(weeklyCapacityMinutes) ||
-      weeklyCapacityMinutes < 60 ||
-      weeklyCapacityMinutes > 10080
-    ) {
-      setError('Die Wochenkapazität liegt zwischen 60 und 10080 Minuten.');
-      setCapacityText(String(privacy.weeklyCapacityMinutes));
+  async function saveHours(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const next = withCalendarHoursDraft(settings, hours);
+    if (!next) {
+      setHoursError('Bitte die markierten Kalenderzeiten korrigieren.');
       return;
     }
-    if (weeklyCapacityMinutes === privacy.weeklyCapacityMinutes) return;
     setSaving(true);
-    setError(null);
+    setHoursError(null);
     try {
-      const stored = await api<PrivacySettings>('/api/admin/privacy-settings', {
-        method: 'PUT',
-        body: JSON.stringify({ ...privacy, weeklyCapacityMinutes }),
-      });
-      setPrivacy(stored);
-      setCapacityText(String(stored.weeklyCapacityMinutes));
-      toast.success('Wochenkapazität gespeichert.');
+      const stored = await putSettings(next);
+      setSettings(stored);
+      setHours(stored.calendarHours);
+      toast.success('Kalenderzeiten gespeichert.');
     } catch (caught: unknown) {
-      setCapacityText(String(privacy.weeklyCapacityMinutes));
-      setError(
+      setHoursError(
         caught instanceof ApiError
           ? caught.message
-          : 'Die Wochenkapazität wurde nicht gespeichert.',
+          : 'Die Kalenderzeiten wurden nicht gespeichert.',
       );
     } finally {
       setSaving(false);
@@ -201,8 +193,8 @@ export function AppointmentSettingsPage() {
         <div>
           <h1>Termine</h1>
           <p className="muted">
-            Standardlänge, Erinnerungszeitraum, Wochenkapazität und Kalenderzeiten speichern sofort.
-            Die Standardlänge gilt nur für neue Termine.
+            Jeder Abschnitt wird mit „Speichern“ übernommen. Die Standardlänge gilt nur für neue
+            Termine.
           </p>
         </div>
       </header>
@@ -210,7 +202,7 @@ export function AppointmentSettingsPage() {
       {!ready ? <p className="muted">Termineinstellungen werden geladen …</p> : null}
       {privacy ? (
         <>
-          <div className="panel">
+          <form className="panel" noValidate onSubmit={(event) => void saveDefaults(event)}>
             <div className="form-grid flat">
               <label>
                 Standardlänge neuer Termine in Minuten
@@ -222,12 +214,7 @@ export function AppointmentSettingsPage() {
                   step={1}
                   disabled={!ready || saving}
                   value={durationText}
-                  onChange={(event) => {
-                    const next = event.target.value;
-                    setDurationText(next);
-                    scheduleSave(next, reminderText);
-                  }}
-                  onBlur={() => scheduleSave(durationText, reminderText)}
+                  onChange={(event) => setDurationText(event.target.value)}
                 />
               </label>
               <label>
@@ -240,12 +227,7 @@ export function AppointmentSettingsPage() {
                   step={1}
                   disabled={!ready || saving}
                   value={reminderText}
-                  onChange={(event) => {
-                    const next = event.target.value;
-                    setReminderText(next);
-                    scheduleSave(durationText, next);
-                  }}
-                  onBlur={() => scheduleSave(durationText, reminderText)}
+                  onChange={(event) => setReminderText(event.target.value)}
                 />
               </label>
               <label>
@@ -259,13 +241,17 @@ export function AppointmentSettingsPage() {
                   disabled={!ready || saving || !privacy}
                   value={capacityText}
                   onChange={(event) => setCapacityText(event.target.value)}
-                  onBlur={() => void saveCapacity()}
                 />
               </label>
             </div>
-          </div>
+            <div className="form-actions">
+              <button type="submit" className="button" disabled={saving}>
+                {saving ? 'Speichert …' : 'Speichern'}
+              </button>
+            </div>
+          </form>
           <h2>Kalenderzeiten</h2>
-          <div className="panel">
+          <form className="panel" noValidate onSubmit={(event) => void saveHours(event)}>
             <p className="muted">
               Beginn und Ende je Wochentag. Geschlossene Tage erscheinen gedämpft.
             </p>
@@ -276,58 +262,51 @@ export function AppointmentSettingsPage() {
                 <span>Beginn</span>
                 <span>Ende</span>
               </div>
-              {settings.calendarHours.map((day, index) => (
-                <div
-                  key={day.weekday}
-                  className="calendar-hours-row"
-                  role="group"
-                  aria-label={WEEKDAYS[index]}
-                >
-                  <span>{WEEKDAYS[index]}</span>
-                  <Switch
-                    checked={!day.closed}
-                    label={`${WEEKDAYS[index]} geöffnet`}
-                    disabled={!ready || saving}
-                    onChange={(isOpen) =>
-                      saveHours(
-                        settings.calendarHours.map((item) =>
-                          item.weekday === day.weekday ? { ...item, closed: !isOpen } : item,
-                        ),
-                      )
-                    }
-                  />
-                  <TimeField
-                    label={`${WEEKDAYS[index]} Beginn`}
-                    value={day.start}
-                    disabled={!ready || saving || day.closed}
-                    error={hourErrors[`${day.weekday}-start`] ?? null}
-                    onCommit={(start) =>
-                      saveHours(
-                        settings.calendarHours.map((item) =>
-                          item.weekday === day.weekday ? { ...item, start } : item,
-                        ),
-                        `${day.weekday}-start`,
-                      )
-                    }
-                  />
-                  <TimeField
-                    label={`${WEEKDAYS[index]} Ende`}
-                    value={day.end}
-                    disabled={!ready || saving || day.closed}
-                    error={hourErrors[`${day.weekday}-end`] ?? null}
-                    onCommit={(end) =>
-                      saveHours(
-                        settings.calendarHours.map((item) =>
-                          item.weekday === day.weekday ? { ...item, end } : item,
-                        ),
-                        `${day.weekday}-end`,
-                      )
-                    }
-                  />
-                </div>
-              ))}
+              {hours.map((day, index) => {
+                const errors = calendarDayDraftErrors(day);
+                return (
+                  <div
+                    key={day.weekday}
+                    className="calendar-hours-row"
+                    role="group"
+                    aria-label={WEEKDAYS[index]}
+                  >
+                    <span>{WEEKDAYS[index]}</span>
+                    <Switch
+                      checked={!day.closed}
+                      label={`${WEEKDAYS[index]} geöffnet`}
+                      disabled={!ready || saving}
+                      onChange={(isOpen) => changeDay(day.weekday, { closed: !isOpen })}
+                    />
+                    <TimeField
+                      label={`${WEEKDAYS[index]} Beginn`}
+                      value={day.start}
+                      disabled={!ready || saving || day.closed}
+                      error={errors.start}
+                      onChange={(start) => changeDay(day.weekday, { start })}
+                    />
+                    <TimeField
+                      label={`${WEEKDAYS[index]} Ende`}
+                      value={day.end}
+                      disabled={!ready || saving || day.closed}
+                      error={errors.end}
+                      onChange={(end) => changeDay(day.weekday, { end })}
+                    />
+                  </div>
+                );
+              })}
             </div>
-          </div>
+            {hoursError ? (
+              <p className="banner error" role="alert">
+                {hoursError}
+              </p>
+            ) : null}
+            <div className="form-actions">
+              <button type="submit" className="button" disabled={saving}>
+                {saving ? 'Speichert …' : 'Speichern'}
+              </button>
+            </div>
+          </form>
         </>
       ) : null}
       <h2>Erinnerungen</h2>

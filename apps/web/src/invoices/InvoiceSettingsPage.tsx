@@ -5,6 +5,7 @@ import {
   type InvoiceSettings,
 } from '@hp/shared';
 import { ApiError, api } from '../api';
+import { useUnsavedChanges } from '../components/unsaved-changes';
 import { SwitchField } from '../components/switch';
 
 const EMPTY: InvoiceSettings = {
@@ -29,6 +30,23 @@ export function InvoiceSettingsPage() {
   const [ready, setReady] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [edited, setEdited] = useState<Record<string, boolean>>({});
+  useUnsavedChanges(Object.values(edited).some(Boolean));
+
+  function track(section: string) {
+    return (event: FormEvent<HTMLFormElement>) => {
+      const changed = Array.from(event.currentTarget.elements).some((field) => {
+        if (field instanceof HTMLInputElement) return field.value !== field.defaultValue;
+        if (field instanceof HTMLSelectElement) {
+          return Array.from(field.options).some(
+            (option) => option.selected !== option.defaultSelected,
+          );
+        }
+        return false;
+      });
+      setEdited((current) => ({ ...current, [section]: changed }));
+    };
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -46,7 +64,7 @@ export function InvoiceSettingsPage() {
     return () => controller.abort();
   }, []);
 
-  async function save(next: InvoiceSettings) {
+  async function save(next: InvoiceSettings, section?: string) {
     const previous = settings;
     setSettings(next);
     setSaving(true);
@@ -57,6 +75,7 @@ export function InvoiceSettingsPage() {
         body: JSON.stringify(next),
       });
       setSettings(stored);
+      if (section) setEdited((current) => ({ ...current, [section]: false }));
     } catch (caught: unknown) {
       setSettings(previous);
       setError(
@@ -70,24 +89,30 @@ export function InvoiceSettingsPage() {
   async function onBank(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    await save({
-      ...settings,
-      paymentTermDays: Number(data.get('paymentTermDays')),
-      accountHolder: String(data.get('accountHolder') ?? ''),
-      iban: String(data.get('iban') ?? ''),
-      bic: String(data.get('bic') ?? ''),
-      vatId: String(data.get('vatId') ?? ''),
-    });
+    await save(
+      {
+        ...settings,
+        paymentTermDays: Number(data.get('paymentTermDays')),
+        accountHolder: String(data.get('accountHolder') ?? ''),
+        iban: String(data.get('iban') ?? ''),
+        bic: String(data.get('bic') ?? ''),
+        vatId: String(data.get('vatId') ?? ''),
+      },
+      'bank',
+    );
   }
 
   async function onNumbering(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    await save({
-      ...settings,
-      numberPattern: String(data.get('numberPattern') ?? ''),
-      numberStart: Number(data.get('numberStart')),
-    });
+    await save(
+      {
+        ...settings,
+        numberPattern: String(data.get('numberPattern') ?? ''),
+        numberStart: Number(data.get('numberStart')),
+      },
+      'numbering',
+    );
   }
 
   return (
@@ -130,15 +155,19 @@ export function InvoiceSettingsPage() {
       </div>
       <form
         className="panel"
+        onChange={track('billing')}
         onSubmit={(event) => {
           event.preventDefault();
           const data = new FormData(event.currentTarget);
-          void save({
-            ...settings,
-            sessionBillingMode: data.get('sessionBillingMode') === 'time' ? 'time' : 'flat',
-            defaultSessionPrice: String(data.get('defaultSessionPrice') ?? '').trim() || null,
-            defaultHourlyRate: String(data.get('defaultHourlyRate') ?? '').trim() || null,
-          });
+          void save(
+            {
+              ...settings,
+              sessionBillingMode: data.get('sessionBillingMode') === 'time' ? 'time' : 'flat',
+              defaultSessionPrice: String(data.get('defaultSessionPrice') ?? '').trim() || null,
+              defaultHourlyRate: String(data.get('defaultHourlyRate') ?? '').trim() || null,
+            },
+            'billing',
+          );
         }}
       >
         <div className="form-grid flat">
@@ -178,7 +207,7 @@ export function InvoiceSettingsPage() {
           </button>
         </div>
       </form>
-      <form className="panel" onSubmit={onNumbering}>
+      <form className="panel" onChange={track('numbering')} onSubmit={onNumbering}>
         <div className="form-grid flat">
           <label>
             Muster des Nummernkreises
@@ -210,7 +239,7 @@ export function InvoiceSettingsPage() {
           </button>
         </div>
       </form>
-      <form className="panel" onSubmit={onBank}>
+      <form className="panel" onChange={track('bank')} onSubmit={onBank}>
         <div className="form-grid flat">
           <label>
             Zahlungsziel in Tagen

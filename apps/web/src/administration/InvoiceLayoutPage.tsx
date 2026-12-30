@@ -11,6 +11,7 @@ import {
 } from '@hp/shared';
 import { toast } from 'sonner';
 import { ApiError, api } from '../api';
+import { useUnsavedChanges } from '../components/unsaved-changes';
 import { InvoiceLayoutPreview } from './InvoiceLayoutPreview';
 
 const FIELDS: Array<{ key: Exclude<keyof InvoiceLayout, 'pageSize'>; label: string }> = [
@@ -82,6 +83,12 @@ export function InvoiceLayoutEditor({
 
   const layout = useMemo(() => (draft ? parseDraft(draft, pageSize) : null), [draft, pageSize]);
   const problem = layout ? layoutError(layout) : 'Ein Maß ist keine Zahl.';
+  useUnsavedChanges(
+    view !== null &&
+      draft !== null &&
+      (pageSize !== view.layout.pageSize ||
+        JSON.stringify(draft) !== JSON.stringify(toDraft(view.layout))),
+  );
   function apply(next: InvoiceLayoutView) {
     setView(next);
     setDraft(toDraft(next.layout));

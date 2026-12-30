@@ -9,6 +9,7 @@ import {
   type PurgeResult,
 } from '@hp/shared';
 import { ApiError, api } from '../api';
+import { useUnsavedChanges } from '../components/unsaved-changes';
 import { useAuth } from '../auth/auth-context';
 import { useConfirm } from '../components/confirm-dialog';
 import { formatGermanDate, formatGermanTimestamp } from '../patients/format';
@@ -26,6 +27,7 @@ export function PrivacyPage() {
   const admin = user ? canAdminister(user.role) : false;
   const canErase = user ? canErasePatients(user.role) : false;
   const [settings, setSettings] = useState<PrivacySettings | null>(null);
+  const [storedDays, setStoredDays] = useState<number | null>(null);
   const [protocols, setProtocols] = useState<DeletionProtocolItem[]>([]);
   const [processors, setProcessors] = useState<ProcessorRecord[]>([]);
   const [draft, setDraft] = useState<ProcessorWrite>(emptyProcessor);
@@ -48,7 +50,10 @@ export function PrivacyPage() {
     if (admin) {
       loads.push(
         api<PrivacySettings>('/api/admin/privacy-settings', { signal: controller.signal }).then(
-          setSettings,
+          (stored) => {
+            setSettings(stored);
+            setStoredDays(stored.retentionDays);
+          },
         ),
       );
     }
@@ -66,6 +71,14 @@ export function PrivacyPage() {
     return () => controller.abort();
   }, [admin, canErase]);
 
+  const storedDraft = processors.find((row) => row.id === editId) ?? emptyProcessor;
+  useUnsavedChanges(
+    (settings !== null && settings.retentionDays !== storedDays) ||
+      (Object.keys(emptyProcessor) as Array<keyof ProcessorWrite>).some(
+        (key) => draft[key] !== storedDraft[key],
+      ),
+  );
+
   async function saveSettings(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!settings) return;
@@ -77,6 +90,7 @@ export function PrivacyPage() {
         body: JSON.stringify(settings),
       });
       setSettings(saved);
+      setStoredDays(saved.retentionDays);
       setNotice('Einstellungen gespeichert.');
     } catch (caught: unknown) {
       setError(

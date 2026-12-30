@@ -1831,6 +1831,22 @@ td.excerpt {
   font: inherit;
 }
 
+.document-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.4rem;
+}
+
+.document-title label {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.calendar-hours + .banner {
+  margin: 1rem 0 0;
+}
+
 .document-actions {
   display: flex;
   flex-wrap: wrap;

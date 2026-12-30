@@ -90,7 +90,7 @@ after(async () => {
 });
 
 describe('Termineinstellungen und Erinnerungen', { concurrency: 1 }, () => {
-  it('liefert die Voreinstellung und speichert gültige Werte sofort', async () => {
+  it('liefert die Voreinstellung und speichert gültige Werte', async () => {
     const cookie = await adminCookie();
     const initial = await readSettings(cookie);
     assert.equal(initial.defaultDurationMinutes, 60);

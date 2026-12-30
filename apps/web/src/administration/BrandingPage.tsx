@@ -11,6 +11,7 @@ import {
 import { Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiError, api } from '../api';
+import { useSavedBaseline } from '../components/unsaved-changes';
 import { DropZone } from '../components/drop-zone';
 import { IconAction } from '../components/icon-action';
 import { applyAppIcon } from '../layout/app-icon';
@@ -38,6 +39,7 @@ export function BrandingPage() {
   const [iconVersion, setIconVersion] = useState<string | null>(null);
   const [iconFromLogo, setIconFromLogo] = useState(false);
   const [colors, setColors] = useState<BrandingColors>({ ...DEFAULT_BRANDING_COLORS });
+  const markSaved = useSavedBaseline({ appTitle, colors });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,6 +68,7 @@ export function BrandingPage() {
     setIconVersion(row.iconVersion);
     setIconFromLogo(row.iconFromLogo);
     setColors(row.colors ?? { ...DEFAULT_BRANDING_COLORS });
+    markSaved({ appTitle: row.appTitle, colors: row.colors ?? { ...DEFAULT_BRANDING_COLORS } });
     applyAppIcon(iconInfo(row));
     applyBrandingColors(row.colors ?? { ...DEFAULT_BRANDING_COLORS });
     branding.refresh();

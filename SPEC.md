@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.28 (Stand: 30. Dezember 2026)
+SPEC Version: 0.29 (Stand: 30. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -193,7 +193,7 @@ Termine werden in der Anwendung verwaltet und per CalDAV mit einem Kalender sync
 
 **Termineinstellungen**
 
-Die Administration legt unter Termineinstellungen zwei Werte fest. Beide sind klar beschriftet und speichern sofort. Eine Änderung schreibt ein AuditEvent.
+Die Administration legt unter Termineinstellungen zwei Werte fest. Beide sind klar beschriftet und werden zusammen mit der Wochenkapazität (Abschnitt 3.10) mit „Speichern“ übernommen. Eine Änderung schreibt ein AuditEvent.
 
 - Standardlänge neuer Termine in Minuten. Voreinstellung 60. Zulässig sind ganze Zahlen von 1 bis 1440. 0 und negative Werte werden abgelehnt.
 - Erinnerungszeitraum in Kalendertagen vor dem Termin. Voreinstellung 1. Zulässig sind ganze Zahlen von 1 bis 30.
@@ -249,7 +249,7 @@ Unter Administration → Kalender stellt der Administrator ein, wie weit zurück
 
 Der Abgleich liest den angebundenen Kalender per `REPORT calendar-query` und speichert fremde Einträge lokal. Die Kalenderansicht liest nur diesen Zwischenspeicher. Eigene UIDs der Form `hp-…@praxis` erscheinen nicht doppelt. Ganztägige Termine belegen den Berliner Tag. Wiederholungen `DAILY`, `WEEKLY` und `MONTHLY` werden im Fenster aufgelöst, einschließlich `EXDATE` und `RECURRENCE-ID`. Abgesagte Einträge und Einträge mit `TRANSP:TRANSPARENT` erscheinen nicht als Blocker. Importierte Einträge sind strikt nur lesend: die Praxisverwaltung ändert, löscht oder schreibt sie niemals zurück. Ist der externe Kalender nicht erreichbar, bleibt der letzte Zwischenspeicher und der Fehler steht im Protokoll. Die Seite zeigt den Zeitpunkt des letzten erfolgreichen Imports.
 
-Die angezeigten Kalenderzeiten stellt der Administrator unter Administration → Termine je Wochentag ein: Beginn, Ende oder geschlossen. Standard ist Montag bis Sonntag 7 bis 20 Uhr. Das Ende muss nach dem Beginn liegen. Die Uhrzeit lässt sich im 24-Stunden-Format eintippen, auch ohne Doppelpunkt, oder aus einer Liste in 15-Minuten-Schritten wählen. Ungültige Werte und ein Ende vor dem Beginn nennen den Fehler am Feld. Gespeichert wird beim Verlassen des Feldes, sobald der Wert gültig ist. Jeder Mitarbeiter liest die Werte, nur der Administrator ändert sie. Die Wochenansicht reicht vom frühesten Beginn bis zum spätesten Ende der angezeigten Tage; Zeiten außerhalb der Zeiten eines Tages sind in dessen Spalte gedämpft. Die Tagesansicht zeigt die Zeiten des gewählten Tages. Ein geschlossener Tag ist in der Woche ausgegraut; die Tagesansicht nennt den Hinweis. Termine außerhalb der eingestellten Zeiten bleiben sichtbar.
+Die angezeigten Kalenderzeiten stellt der Administrator unter Administration → Termine je Wochentag ein: Beginn, Ende oder geschlossen. Standard ist Montag bis Sonntag 7 bis 20 Uhr. Das Ende muss nach dem Beginn liegen. Die Uhrzeit lässt sich im 24-Stunden-Format eintippen, auch ohne Doppelpunkt, oder aus einer Liste in 15-Minuten-Schritten wählen. Ungültige Werte und ein Ende vor dem Beginn nennen den Fehler am Feld. Das ganze Wochentags-Raster einschließlich „geschlossen“ wird mit einem eigenen „Speichern“ übernommen, sobald alle Werte gültig sind. Jeder Mitarbeiter liest die Werte, nur der Administrator ändert sie. Die Wochenansicht reicht vom frühesten Beginn bis zum spätesten Ende der angezeigten Tage; Zeiten außerhalb der Zeiten eines Tages sind in dessen Spalte gedämpft. Die Tagesansicht zeigt die Zeiten des gewählten Tages. Ein geschlossener Tag ist in der Woche ausgegraut; die Tagesansicht nennt den Hinweis. Termine außerhalb der eingestellten Zeiten bleiben sichtbar.
 
 Erkennung, sobald der Termin schon einmal im Kalender stand:
 
@@ -372,7 +372,7 @@ Die Seiten sind auf schmalen Displays in einer Spalte bedienbar. Navigation, Lis
 
 **Dokumente am Patienten**
 
-Ein Dokument gehört zu genau einem Patienten. Pflicht sind ein Titel von 1 bis 200 Zeichen und eine Datei. Erlaubt sind PDF, PNG, JPEG, Text (`.txt`) und Markdown (`.md` oder `.markdown`), höchstens 15 MiB. Text und Markdown müssen gültiges UTF-8 ohne Nullbytes sein. Der Upload erfolgt über eine Drop-Fläche, per Ablegen und per Auswahl. Fehlt der Titel, gilt der Dateiname ohne Endung. Nach der Dateiauswahl bleibt der Titel änderbar, gespeichert wird erst mit „Hochladen“. Der Titel eines gespeicherten Dokuments lässt sich ändern. Eine ungültige Datei wird mit einer verständlichen Meldung abgelehnt. Der Schalter „Im Portal freigeben“ ist zunächst aus. Anlegen, Titel, der Schalter und das Entfernen schreiben ein AuditEvent. Jeder angemeldete Mitarbeiter darf Dokumente anlegen, freigeben, anzeigen, herunterladen und entfernen. Die Liste zeigt, wo möglich, eine Vorschau: PNG und JPEG als kleines Bild, PDF als erste Seite, Text und Markdown als kurzer Textanfang. PDF erscheint eingebettet, Text als lesbarer Text, Markdown gerendert wie eine Sitzungsnotiz, PNG und JPEG als Bild. HTML in Text oder Markdown wird nicht ausgeführt. Deaktivieren des Patienten lässt die Dokumente bestehen. Eine Datei kann hochgeladen oder aus einer Vorlage erzeugt werden. Erzeugte Dokumente und Rezepte folgen Abschnitt 3.9 und denselben Regeln für Freigabe, Anzeige, Download und Entfernen.
+Ein Dokument gehört zu genau einem Patienten. Pflicht sind ein Titel von 1 bis 200 Zeichen und eine Datei. Erlaubt sind PDF, PNG, JPEG, Text (`.txt`) und Markdown (`.md` oder `.markdown`), höchstens 15 MiB. Text und Markdown müssen gültiges UTF-8 ohne Nullbytes sein. Der Upload erfolgt über eine Drop-Fläche, per Ablegen und per Auswahl. Fehlt der Titel, gilt der Dateiname ohne Endung. Nach der Dateiauswahl bleibt der Titel änderbar, gespeichert wird erst mit „Hochladen“. Der Titel eines gespeicherten Dokuments lässt sich ändern und wird mit „Speichern“ übernommen. Eine ungültige Datei wird mit einer verständlichen Meldung abgelehnt. Der Schalter „Im Portal freigeben“ ist zunächst aus. Anlegen, Titel, der Schalter und das Entfernen schreiben ein AuditEvent. Jeder angemeldete Mitarbeiter darf Dokumente anlegen, freigeben, anzeigen, herunterladen und entfernen. Die Liste zeigt, wo möglich, eine Vorschau: PNG und JPEG als kleines Bild, PDF als erste Seite, Text und Markdown als kurzer Textanfang. PDF erscheint eingebettet, Text als lesbarer Text, Markdown gerendert wie eine Sitzungsnotiz, PNG und JPEG als Bild. HTML in Text oder Markdown wird nicht ausgeführt. Deaktivieren des Patienten lässt die Dokumente bestehen. Eine Datei kann hochgeladen oder aus einer Vorlage erzeugt werden. Erzeugte Dokumente und Rezepte folgen Abschnitt 3.9 und denselben Regeln für Freigabe, Anzeige, Download und Entfernen.
 
 ### 3.6 Rollen
 
@@ -555,6 +555,14 @@ Briefe, Atteste, Einverständniserklärungen und Rezepte verwenden die Schriftfa
 
 Speichern der Formatgröße, der Abstände, Upload und Entfernen schreiben ein AuditEvent.
 
+### 3.15 Speicherverhalten
+
+Eingabefelder, Auswahlfelder und das Wochentags-Raster der Kalenderzeiten einschließlich „geschlossen“ speichern mit einem „Speichern“ je Abschnitt. Das gilt auch für Formatgröße und Schriftfamilie unter Briefpapier und für den Titel eines gespeicherten Dokuments. Eigenständige Schalter wie Aktiv, Portal-Freigabe, Zeitplan, Versand-Debugmodus und die Schalter unter Administration → Rechnung speichern sofort.
+
+Liegen auf einer Einstellungsseite der Administration oder in einem Dokumenttitel ungespeicherte Änderungen, fragt die Anwendung vor dem Verlassen der Seite oder dem Wechsel des Tabs nach. Erst die Bestätigung verwirft die Änderungen.
+
+Der Anamnese-Bogen bleibt unverändert: Im Portal wird jede Änderung sofort gespeichert, das Formular in der Praxis verhält sich wie in Abschnitt 3.2.
+
 ---
 
 ## 4. Technischer Stack (übernommen aus OIM)
@@ -563,7 +571,7 @@ Speichern der Formatgröße, der Abstände, Upload und Entfernen schreiben ein A
 - MariaDB + Prisma
 - Docker mit einem Volume für die Daten, als Unterverzeichnisse darin dann z.B.: `/config`, `/invoices`, `/documents`, `/data`, ...
 - Session-Auth (HttpOnly-Cookie)
-- Schieberegler für boolesche Werte mit sofortiger Speicherung
+- Schieberegler für boolesche Werte mit sofortiger Speicherung (Abschnitt 3.15)
 - Linke einklappbare Sidebar (Zustand im Browser gemerkt)
 - AuditEvent für relevante Änderungen
 - Serverseitige PDF-Erzeugung mit Briefbogen und Schriften
@@ -580,6 +588,10 @@ Speichern der Formatgröße, der Abstände, Upload und Entfernen schreiben ein A
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.29 – 30. Dezember 2026
+
+- Eingaben und Auswahlfelder speichern mit „Speichern“ je Abschnitt, eigenständige Schalter sofort. Vor dem Verlassen mit ungespeicherten Änderungen kommt eine Rückfrage. Die Anamnese bleibt unverändert.
 
 ### 0.28 – 30. Dezember 2026
 

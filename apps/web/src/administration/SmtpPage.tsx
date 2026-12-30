@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { SMTP_PORTS, type SmtpSettingsView, type SmtpTestResult } from '@hp/shared';
 import { toast } from 'sonner';
 import { ApiError, api } from '../api';
+import { useSavedBaseline } from '../components/unsaved-changes';
 
 type Encryption = 'starttls' | 'tls' | 'none';
 
@@ -19,6 +20,7 @@ const empty: SmtpSettingsView = {
 export function SmtpPage() {
   const [settings, setSettings] = useState<SmtpSettingsView>(empty);
   const [password, setPassword] = useState('');
+  const markSaved = useSavedBaseline({ settings, password });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [ready, setReady] = useState(false);
@@ -27,7 +29,10 @@ export function SmtpPage() {
   useEffect(() => {
     const controller = new AbortController();
     api<SmtpSettingsView>('/api/admin/smtp', { signal: controller.signal })
-      .then(setSettings)
+      .then((stored) => {
+        setSettings(stored);
+        markSaved({ settings: stored, password: '' });
+      })
       .catch((caught: unknown) => {
         if (caught instanceof DOMException && caught.name === 'AbortError') return;
         setError(caught instanceof ApiError ? caught.message : 'SMTP ist nicht erreichbar.');
@@ -73,6 +78,7 @@ export function SmtpPage() {
       });
       setSettings(saved);
       setPassword('');
+      markSaved({ settings: saved, password: '' });
       toast.success('SMTP gespeichert.');
     } catch (caught: unknown) {
       setError(caught instanceof ApiError ? caught.message : 'SMTP wurde nicht gespeichert.');

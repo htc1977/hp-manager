@@ -48,7 +48,7 @@ export const APPOINTMENT_DECISIONS = [
 
 export type AppointmentDecision = (typeof APPOINTMENT_DECISIONS)[number];
 
-/** Termineinstellungen. Beide Werte speichern sofort. */
+/** Termineinstellungen. Jeder Abschnitt speichert mit „Speichern“. */
 export interface AppointmentSettings {
   defaultDurationMinutes: number;
   reminderDays: number;
@@ -80,6 +80,78 @@ export function calendarHoursError(days: CalendarDayHours[]): string | null {
     if (day.end <= day.start) return 'Das Ende muss nach dem Beginn liegen.';
   }
   return null;
+}
+
+export const CLOCK_FORMAT_ERROR = 'Bitte eine Uhrzeit als HH:MM eintragen, zum Beispiel 08:30.';
+
+/** Liest eine Uhrzeit als `HH:MM` oder `HHMM`. */
+export function parseClock(value: string): string | null {
+  const compact = value.trim().replace(/\s+/g, '');
+  const colon = /^(\d{1,2}):(\d{2})$/.exec(compact);
+  const digits = /^(\d{3,4})$/.exec(compact);
+  let hour: number;
+  let minute: number;
+  if (colon) {
+    hour = Number(colon[1]);
+    minute = Number(colon[2]);
+  } else if (digits) {
+    const raw = digits[1] ?? '';
+    hour = Number(raw.length === 3 ? raw.slice(0, 1) : raw.slice(0, 2));
+    minute = Number(raw.slice(-2));
+  } else {
+    return null;
+  }
+  if (!Number.isInteger(hour) || !Number.isInteger(minute)) return null;
+  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+/** Fehler eines Wochentags im Entwurf der Kalenderzeiten, je Feld. */
+export function calendarDayDraftErrors(day: CalendarDayHours): {
+  start: string | null;
+  end: string | null;
+} {
+  if (day.closed) return { start: null, end: null };
+  const start = parseClock(day.start);
+  const end = parseClock(day.end);
+  if (!start || !end) {
+    return { start: start ? null : CLOCK_FORMAT_ERROR, end: end ? null : CLOCK_FORMAT_ERROR };
+  }
+  return { start: null, end: end <= start ? 'Das Ende muss nach dem Beginn liegen.' : null };
+}
+
+/** Übernimmt nur den Abschnitt Kalenderzeiten. `null`, solange ein Feld ungültig ist. */
+export function withCalendarHoursDraft(
+  stored: AppointmentSettings,
+  draft: CalendarDayHours[],
+): AppointmentSettings | null {
+  const calendarHours: CalendarDayHours[] = [];
+  for (const [index, day] of draft.entries()) {
+    const errors = calendarDayDraftErrors(day);
+    if (errors.start || errors.end) return null;
+    const previous = stored.calendarHours[index] ?? day;
+    calendarHours.push({
+      ...day,
+      start: parseClock(day.start) ?? previous.start,
+      end: parseClock(day.end) ?? previous.end,
+    });
+  }
+  return calendarHoursError(calendarHours) ? null : { ...stored, calendarHours };
+}
+
+export function calendarHoursChanged(
+  stored: CalendarDayHours[],
+  draft: CalendarDayHours[],
+): boolean {
+  return draft.some((day, index) => {
+    const before = stored[index];
+    return (
+      !before ||
+      day.closed !== before.closed ||
+      (parseClock(day.start) ?? day.start) !== before.start ||
+      (parseClock(day.end) ?? day.end) !== before.end
+    );
+  });
 }
 
 export interface AppointmentReminderRunView {

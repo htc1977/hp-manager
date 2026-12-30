@@ -23,6 +23,7 @@ import {
 } from '@hp/shared';
 import { toast } from 'sonner';
 import { ApiError, api } from '../api';
+import { useConfirmLeave, useUnsavedChanges } from '../components/unsaved-changes';
 import { DropZone } from '../components/drop-zone';
 import { IconAction } from '../components/icon-action';
 import { DocumentLetterheadPreview } from './DocumentLetterheadPreview';
@@ -32,6 +33,9 @@ type KindTab = DocumentTemplateKind | 'invoice';
 
 export function DocumentLetterheadPage() {
   const [params] = useSearchParams();
+  const confirmLeave = useConfirmLeave();
+  const [sizeDraft, setSizeDraft] = useState<InvoicePageSize | null>(null);
+  const [fontDraft, setFontDraft] = useState<string | null>(null);
   const [view, setView] = useState<DocumentLetterheadView | null>(null);
   const [invoice, setInvoice] = useState<InvoiceLayoutView | null>(null);
   const requested = params.get('art');
@@ -71,6 +75,22 @@ export function DocumentLetterheadPage() {
 
   const current = view?.kinds.find((entry) => entry.kind === kind) ?? null;
   const families = invoice ? fontFamilyOptions(invoice.fonts) : [];
+  const storedFont = String(invoice?.fontId ?? '');
+  const font =
+    fontDraft !== null && (fontDraft === '' || families.some((f) => String(f.id) === fontDraft))
+      ? fontDraft
+      : storedFont;
+  const size = sizeDraft ?? invoice?.layout.pageSize ?? 'a4';
+  const sizeChanged = invoice !== null && size !== invoice.layout.pageSize;
+  const fontChanged = font !== storedFont;
+  useUnsavedChanges(sizeChanged || fontChanged);
+
+  async function chooseKind(next: KindTab) {
+    if (next === kind || !(await confirmLeave())) return;
+    setSizeDraft(null);
+    setFontDraft(null);
+    setKind(next);
+  }
 
   async function saveFormat(
     next: DocumentPageSize,
@@ -133,6 +153,7 @@ export function DocumentLetterheadPage() {
         body: JSON.stringify(layoutError(candidate) ? defaultLayoutFor(next) : candidate),
       });
       setInvoice(saved);
+      setSizeDraft(null);
       toast.success('Formatgröße gespeichert.');
     } catch (caught) {
       setError(
@@ -272,6 +293,7 @@ export function DocumentLetterheadPage() {
         body: JSON.stringify({ fontId }),
       });
       setInvoice(saved);
+      setFontDraft(null);
       toast.success('Schrift gespeichert.');
     } catch (caught) {
       setError(
@@ -307,7 +329,7 @@ export function DocumentLetterheadPage() {
               type="button"
               aria-pressed={kind === 'invoice'}
               className={kind === 'invoice' ? 'is-selected' : undefined}
-              onClick={() => setKind('invoice')}
+              onClick={() => void chooseKind('invoice')}
             >
               Rechnung
             </button>
@@ -317,21 +339,27 @@ export function DocumentLetterheadPage() {
                 type="button"
                 aria-pressed={kind === entry.key}
                 className={kind === entry.key ? 'is-selected' : undefined}
-                onClick={() => setKind(entry.key)}
+                onClick={() => void chooseKind(entry.key)}
               >
                 {entry.label}
               </button>
             ))}
           </div>
           {kind === 'invoice' ? (
-            <div className="logo-settings">
+            <form
+              className="logo-settings"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void saveInvoiceSize(size);
+              }}
+            >
               <label>
                 Formatgröße
                 <select
-                  value={invoice.layout.pageSize}
+                  value={size}
                   onChange={(event) => {
                     const next = event.target.value;
-                    if (isInvoicePageSize(next)) void saveInvoiceSize(next);
+                    if (isInvoicePageSize(next)) setSizeDraft(next);
                   }}
                 >
                   {INVOICE_PAGE_SIZES.map((entry) => (
@@ -341,7 +369,12 @@ export function DocumentLetterheadPage() {
                   ))}
                 </select>
               </label>
-            </div>
+              <div className="form-actions">
+                <button type="submit" className="button" disabled={!sizeChanged}>
+                  Speichern
+                </button>
+              </div>
+            </form>
           ) : current ? (
             <FormatFields key={current.kind} current={current} onSave={saveFormat} />
           ) : null}
@@ -386,23 +419,29 @@ export function DocumentLetterheadPage() {
             <p className="muted">
               TrueType oder OpenType, höchstens 2 MB. Dieselbe Familie gilt für alle Dokumentarten.
             </p>
-            <label>
-              Schriftfamilie
-              <select
-                value={invoice.fontId ?? ''}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  void selectFont(value === '' ? null : Number(value));
-                }}
-              >
-                <option value="">Standardschrift</option>
-                {families.map((family) => (
-                  <option key={family.id} value={family.id}>
-                    {family.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void selectFont(font === '' ? null : Number(font));
+              }}
+            >
+              <label>
+                Schriftfamilie
+                <select value={font} onChange={(event) => setFontDraft(event.target.value)}>
+                  <option value="">Standardschrift</option>
+                  {families.map((family) => (
+                    <option key={family.id} value={family.id}>
+                      {family.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="form-actions">
+                <button type="submit" className="button" disabled={!fontChanged}>
+                  Speichern
+                </button>
+              </div>
+            </form>
             {invoice.fonts.length > 0 ? (
               <ul className="font-list">
                 {invoice.fonts.map((font) => (
@@ -459,21 +498,31 @@ function FormatFields({
     setPageSize(current.pageSize);
     setWidth(formatMm(current.customWidthMm));
     setHeight(formatMm(current.customHeightMm));
-  }, [current]);
+  }, [current.pageSize, current.customWidthMm, current.customHeightMm]);
+
+  const changed =
+    pageSize !== current.pageSize ||
+    (pageSize === 'custom' &&
+      (width !== formatMm(current.customWidthMm) || height !== formatMm(current.customHeightMm)));
+  useUnsavedChanges(changed);
 
   const allowed = allowedDocumentPageSizes(current.kind);
 
   return (
-    <div className="logo-settings">
+    <form
+      className="logo-settings"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void (pageSize === 'custom'
+          ? onSave('custom', parseMm(width), parseMm(height))
+          : onSave(pageSize, null, null));
+      }}
+    >
       <label>
         Formatgröße
         <select
           value={pageSize}
-          onChange={(event) => {
-            const next = event.target.value as DocumentPageSize;
-            setPageSize(next);
-            if (next !== 'custom') void onSave(next, null, null);
-          }}
+          onChange={(event) => setPageSize(event.target.value as DocumentPageSize)}
         >
           {DOCUMENT_PAGE_SIZES.filter((entry) => allowed.includes(entry.key)).map((entry) => (
             <option key={entry.key} value={entry.key}>
@@ -483,13 +532,7 @@ function FormatFields({
         </select>
       </label>
       {pageSize === 'custom' ? (
-        <form
-          className="customer-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void onSave('custom', parseMm(width), parseMm(height));
-          }}
-        >
+        <div className="customer-form">
           <div className="form-grid measures">
             <label>
               Höhe in mm
@@ -508,16 +551,16 @@ function FormatFields({
               />
             </label>
           </div>
-          <div className="form-actions">
-            <button type="submit" className="button">
-              Eigene Größe speichern
-            </button>
-          </div>
-        </form>
+        </div>
       ) : (
         <p className="muted">Aktuell {documentPageSizeLabel(current.pageSize)}.</p>
       )}
-    </div>
+      <div className="form-actions">
+        <button type="submit" className="button" disabled={!changed}>
+          Speichern
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -582,9 +625,11 @@ function DocumentSpacingEditor({
   onSave: (spacing: DocumentSpacing) => void;
 }) {
   const [draft, setDraft] = useState(() => spacingDraft(current));
+  const stored = JSON.stringify(spacingDraft(current));
   useEffect(() => {
-    setDraft(spacingDraft(current));
-  }, [current]);
+    setDraft(JSON.parse(stored) as Record<keyof DocumentSpacing, string>);
+  }, [current.kind, stored]);
+  useUnsavedChanges(JSON.stringify(draft) !== stored);
   const spacing = parseSpacing(draft);
   return (
     <div className="layout-admin">

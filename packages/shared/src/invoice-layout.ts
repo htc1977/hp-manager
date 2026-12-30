@@ -80,7 +80,26 @@ export function rowPaddingOf(value: number | null | undefined): number {
   return value;
 }
 
-/** Entspricht dem bisherigen Aufbau, solange die Praxis nichts verschoben hat. */
+/** Folgeseiten nutzen das Briefpapier der ersten Seite, wenn sie kein eigenes haben. */
+export function reusesFirstLetterhead(first: unknown, follow: unknown): boolean {
+  return first != null && follow == null;
+}
+
+/** Voreinstellung bei übernommenem Briefpapier: Der Inhalt der Folgeseiten beginnt nicht höher. */
+export function withFollowBelowHeader<
+  T extends { contentTopFirstMm: number; contentTopFollowMm: number },
+>(layout: T, reused: boolean): T {
+  if (!reused) return layout;
+  return {
+    ...layout,
+    contentTopFollowMm: Math.max(layout.contentTopFollowMm, layout.contentTopFirstMm),
+  };
+}
+
+/**
+ * Gilt, solange die Praxis nichts verschoben hat. Unter dem Inhalt ist ein Streifen
+ * für die Seitenzahl reserviert, darunter bleibt der bisherige Abstand zum Seitenende.
+ */
 export const DEFAULT_INVOICE_LAYOUT: InvoiceLayout = {
   pageSize: 'a4',
   addressXMm: 24,
@@ -91,10 +110,10 @@ export const DEFAULT_INVOICE_LAYOUT: InvoiceLayout = {
   metaYMm: 53,
   contentTopFirstMm: 100,
   contentTopFollowMm: 28,
-  bottomGapFirstMm: 22,
-  bottomGapFollowMm: 18,
+  bottomGapFirstMm: 26,
+  bottomGapFollowMm: 26,
   pageNumberXMm: 155,
-  pageNumberYMm: 14,
+  pageNumberYMm: 273,
   qrSizeMm: 32,
   contentRightMm: CONTENT_RIGHT_MM,
   rowPaddingMm: DEFAULT_ROW_PADDING_MM,
@@ -110,10 +129,10 @@ const DEFAULT_A5_LAYOUT: InvoiceLayout = {
   metaYMm: 38,
   contentTopFirstMm: 76,
   contentTopFollowMm: 22,
-  bottomGapFirstMm: 16,
-  bottomGapFollowMm: 14,
+  bottomGapFirstMm: 21,
+  bottomGapFollowMm: 21,
   pageNumberXMm: 100,
-  pageNumberYMm: 10,
+  pageNumberYMm: 191,
   qrSizeMm: 22,
   contentRightMm: 140,
   rowPaddingMm: DEFAULT_ROW_PADDING_MM,
@@ -129,19 +148,23 @@ const DEFAULT_LETTER_LAYOUT: InvoiceLayout = {
   metaYMm: 50,
   contentTopFirstMm: 96,
   contentTopFollowMm: 26,
-  bottomGapFirstMm: 20,
-  bottomGapFollowMm: 16,
+  bottomGapFirstMm: 24,
+  bottomGapFollowMm: 24,
   pageNumberXMm: 160,
-  pageNumberYMm: 12,
+  pageNumberYMm: 257.4,
   qrSizeMm: 32,
   contentRightMm: 205,
   rowPaddingMm: DEFAULT_ROW_PADDING_MM,
 };
 
-export function defaultLayoutFor(size: InvoicePageSize): InvoiceLayout {
-  if (size === 'a5') return { ...DEFAULT_A5_LAYOUT };
-  if (size === 'letter') return { ...DEFAULT_LETTER_LAYOUT };
-  return { ...DEFAULT_INVOICE_LAYOUT };
+export function defaultLayoutFor(size: InvoicePageSize, reused = false): InvoiceLayout {
+  const preset =
+    size === 'a5'
+      ? DEFAULT_A5_LAYOUT
+      : size === 'letter'
+        ? DEFAULT_LETTER_LAYOUT
+        : DEFAULT_INVOICE_LAYOUT;
+  return withFollowBelowHeader({ ...preset }, reused);
 }
 
 export type InvoiceLayout = {

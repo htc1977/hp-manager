@@ -8,7 +8,9 @@ import {
   DEFAULT_INVOICE_LAYOUT,
   isInvoicePageSize,
   layoutError,
+  reusesFirstLetterhead,
   roundLayout,
+  withFollowBelowHeader,
   type AppConfig,
   type InvoiceLayout,
   type InvoiceLayoutView,
@@ -70,10 +72,9 @@ export class InvoiceLayoutService {
     return withDatabase(async () => {
       if (readOnly) {
         const stored = await this.prisma.invoiceLayout.findUnique({ where: { singleton: 1 } });
-        return stored ? layoutFromRow(stored) : { ...DEFAULT_INVOICE_LAYOUT };
+        return this.effective(stored);
       }
-      const row = await this.ensureRow();
-      return layoutFromRow(row);
+      return this.effective(await this.ensureRow());
     });
   }
 
@@ -91,12 +92,20 @@ export class InvoiceLayoutService {
     if (problem) throw new UnprocessableEntityException(problem);
     return withDatabase(async () => {
       const beforeRow = await this.ensureRow();
-      const before = layoutFromRow(beforeRow);
-      if (sameLayout(before, layout)) return this.current();
+      const before = await this.effective(beforeRow);
+      if (sameLayout(before, layout)) {
+        if (!beforeRow.measuresSaved) {
+          await this.prisma.invoiceLayout.update({
+            where: { singleton: 1 },
+            data: { ...layoutData(layout), measuresSaved: true },
+          });
+        }
+        return this.current();
+      }
       await this.prisma.$transaction(async (tx) => {
         await tx.invoiceLayout.update({
           where: { singleton: 1 },
-          data: layoutData(layout),
+          data: { ...layoutData(layout), measuresSaved: true },
         });
         await tx.auditEvent.create({
           data: {
@@ -208,7 +217,7 @@ export class InvoiceLayoutService {
     const first = stored.find((entry) => entry.slot === 'letterhead-first') ?? null;
     const follow = stored.find((entry) => entry.slot === 'letterhead-follow') ?? null;
     return {
-      layout: layoutFromRow(row),
+      layout: effectiveLayout(row, reusesFirstLetterhead(first, follow)),
       letterheadFirst: first?.kind ?? null,
       letterheadFollow: follow?.kind ?? null,
       letterheadFirstVersion: first?.version ?? null,
@@ -226,13 +235,32 @@ export class InvoiceLayoutService {
     };
   }
 
+  private async effective(row: (LayoutRow & { measuresSaved: boolean }) | null) {
+    if (row?.measuresSaved) return layoutFromRow(row);
+    const stored = await listLetterheads(this.dir());
+    const has = (slot: LetterheadSlot) => stored.find((entry) => entry.slot === slot);
+    const reused = reusesFirstLetterhead(has('letterhead-first'), has('letterhead-follow'));
+    return row
+      ? effectiveLayout(row, reused)
+      : withFollowBelowHeader({ ...DEFAULT_INVOICE_LAYOUT }, reused);
+  }
+
   private async ensureRow() {
     const existing = await this.prisma.invoiceLayout.findUnique({ where: { singleton: 1 } });
     if (existing) return existing;
     return this.prisma.invoiceLayout.create({
-      data: { singleton: 1, ...layoutData(DEFAULT_INVOICE_LAYOUT) },
+      data: { singleton: 1, ...layoutData(DEFAULT_INVOICE_LAYOUT), measuresSaved: false },
     });
   }
+}
+
+/** Solange keine Maße gespeichert sind, richtet sich die Voreinstellung nach dem Briefpapier. */
+function effectiveLayout(
+  row: LayoutRow & { measuresSaved: boolean },
+  reused: boolean,
+): InvoiceLayout {
+  const layout = layoutFromRow(row);
+  return row.measuresSaved ? layout : withFollowBelowHeader(layout, reused);
 }
 
 export function layoutFromRow(row: LayoutRow): InvoiceLayout {

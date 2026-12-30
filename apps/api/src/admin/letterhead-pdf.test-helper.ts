@@ -29,3 +29,24 @@ export async function underlayMarks(pdf: Buffer): Promise<number[][]> {
     return marks;
   });
 }
+
+/** Packt die eingebetteten Inhalte je Seite so aus, dass `pdfTexts` sie lesen kann. */
+export async function unwrapUnderlay(pdf: Buffer): Promise<Buffer> {
+  const document = await PDFDocument.load(pdf);
+  return Buffer.from(
+    document
+      .getPages()
+      .map((page) => {
+        const objects = page.node.Resources()?.lookup(PDFName.of('XObject'), PDFDict);
+        const parts = (objects?.entries() ?? []).map(([, ref]) => {
+          const stream = document.context.lookup(ref);
+          return stream instanceof PDFRawStream
+            ? Buffer.from(decodePDFRawStream(stream).decode()).toString('latin1')
+            : '';
+        });
+        return `stream\n${parts.join('\n')}\nendstream\n`;
+      })
+      .join(''),
+    'latin1',
+  );
+}

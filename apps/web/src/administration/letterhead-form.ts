@@ -3,6 +3,7 @@ import {
   documentPageSizeMm,
   documentTemplateKindLabel,
   pageSizeMm,
+  reusesFirstLetterhead,
   type DocumentLetterheadKindView,
   type DocumentTemplateKind,
   type InvoiceLayout,
@@ -143,4 +144,56 @@ export function measureSources(
     }
   }
   return sources;
+}
+
+type ContentMeasures = {
+  contentTopFirstMm: number;
+  contentTopFollowMm: number;
+  bottomGapFirstMm: number;
+  bottomGapFollowMm: number;
+};
+
+/** Ab diesem Unterschied gilt der Inhaltsbeginn der Folgeseiten als deutlich höher. */
+export const FOLLOW_TOP_TOLERANCE_MM = 10;
+
+export function followSheetHint(stored: StoredSheets, sheet: Sheet): string | null {
+  if (
+    sheet !== 'follow' ||
+    !reusesFirstLetterhead(stored.letterheadFirst, stored.letterheadFollow)
+  ) {
+    return null;
+  }
+  return (
+    'Für Folgeseiten ist kein eigenes Briefpapier hinterlegt. Deshalb wird das Briefpapier der ersten Seite auch auf den Folgeseiten verwendet, einschließlich seines Kopfbereichs. ' +
+    'Damit der Text nicht darüber läuft, laden Sie ein eigenes Briefpapier für Folgeseiten hoch oder setzen Sie den Inhaltsbeginn der Folgeseiten unter den Kopfbereich.'
+  );
+}
+
+export function followTopWarning(stored: StoredSheets, measures: ContentMeasures): string | null {
+  if (!reusesFirstLetterhead(stored.letterheadFirst, stored.letterheadFollow)) return null;
+  const { contentTopFirstMm: first, contentTopFollowMm: follow } = measures;
+  if (first - follow < FOLLOW_TOP_TOLERANCE_MM) return null;
+  return `Der Inhalt der Folgeseiten beginnt bei ${formatMm(follow)} mm und damit deutlich über dem der ersten Seite (${formatMm(first)} mm). Er kann im Kopfbereich des übernommenen Briefpapiers liegen.`;
+}
+
+export function pageNumberHint(
+  measures: ContentMeasures,
+  heightMm: number,
+  lineMm: number,
+  invoice = false,
+): string {
+  const top = invoice
+    ? measures.contentTopFollowMm
+    : Math.min(measures.contentTopFirstMm, measures.contentTopFollowMm);
+  const bottom =
+    heightMm -
+    (invoice
+      ? measures.bottomGapFollowMm
+      : Math.min(measures.bottomGapFirstMm, measures.bottomGapFollowMm));
+  const unchecked =
+    'Ob die Seitenzahl Grafiken oder Text des Briefpapiers überdeckt, wird nicht geprüft.';
+  if (invoice) {
+    return `Abstand oben: Die Seitenzahl sollte über dem Inhalt der Folgeseiten (bis ${formatMm(Math.max(0, top - lineMm))} mm) oder darunter (ab ${formatMm(bottom)} mm) liegen. Eine Überdeckung des Inhalts sowie von Grafiken oder Text des Briefpapiers wird nicht geprüft.`;
+  }
+  return `Abstand oben: Die Seitenzahl darf über dem Inhalt (bis ${formatMm(Math.max(0, top - lineMm))} mm) oder unter dem Inhalt (ab ${formatMm(bottom)} mm) liegen. Für mehr Platz darunter den Abstand zum Seitenende vergrößern. ${unchecked}`;
 }

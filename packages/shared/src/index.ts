@@ -686,6 +686,8 @@ export {
   PAGE_WIDTH_MM,
   contentHeightMm,
   defaultLayoutFor,
+  reusesFirstLetterhead,
+  withFollowBelowHeader,
   invoicePageSizeLabel,
   isInvoicePageSize,
   layoutError,

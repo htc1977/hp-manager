@@ -5,6 +5,7 @@ import type { LetterheadKind, LetterheadPageChoice } from '@hp/shared';
 import { DropZone } from '../components/drop-zone';
 import {
   defaultPageChoice,
+  followSheetHint,
   ignoredPagesHint,
   replaceHint,
   sheetStatus,
@@ -157,10 +158,12 @@ export function PdfPagesDialog({
 export function MeasureField({
   label,
   value,
+  describedBy,
   onChange,
 }: {
   label: string;
   value: string;
+  describedBy?: string;
   onChange: (value: string) => void;
 }) {
   return (
@@ -169,6 +172,7 @@ export function MeasureField({
       <span className="unit-input">
         <input
           inputMode="decimal"
+          aria-describedby={describedBy}
           value={value}
           onChange={(event) => onChange(event.target.value)}
         />
@@ -223,9 +227,11 @@ export function LetterheadFrame({
   problem,
   error,
   onSave,
+  warning,
   children,
 }: {
   actions: SheetActions;
+  warning?: string | null;
   format: ReactNode;
   tools?: ReactNode;
   preview: ReactNode;
@@ -239,6 +245,7 @@ export function LetterheadFrame({
 }) {
   const [zoomed, setZoomed] = useState(false);
   const { stored, sheet, busy } = actions;
+  const hint = followSheetHint(stored, sheet);
   const present = (sheet === 'first' ? stored.letterheadFirst : stored.letterheadFollow) !== null;
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -292,6 +299,12 @@ export function LetterheadFrame({
           disabled={busy}
           onFile={actions.onFile}
         />
+        {hint ? <p className="banner note">{hint}</p> : null}
+        {warning ? (
+          <p className="banner note" role="status">
+            {warning}
+          </p>
+        ) : null}
       </div>
       <div className="layout-admin">
         <form className="panel stack" onSubmit={submit}>
@@ -333,5 +346,13 @@ export function LetterheadFrame({
         </Modal>
       ) : null}
     </div>
+  );
+}
+
+export function MeasureHelp({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <p className="field-help" id={id}>
+      {children}
+    </p>
   );
 }

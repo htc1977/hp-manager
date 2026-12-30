@@ -7,6 +7,7 @@ import { after, before, describe, it } from 'node:test';
 import {
   mmToPt,
   type DocumentLetterheadView,
+  type InvoiceLayoutView,
   type PatientDetail,
   type PatientDocumentItem,
 } from '@hp/shared';
@@ -20,7 +21,7 @@ import { pdfPlainText } from '../documents/document-pdf';
 import { pdfTexts } from '../markdown/pdf-texts.test-helper';
 import { databaseUrl } from '../prisma/database-url';
 import { prepareDatabase } from '../prisma/prepare-database';
-import { samplePdf, underlayMarks } from './letterhead-pdf.test-helper';
+import { samplePdf, underlayMarks, unwrapUnderlay } from './letterhead-pdf.test-helper';
 
 const password = 'korr3ktes-passwort';
 const dbPassword = 'hp-local-dev';
@@ -177,6 +178,7 @@ describe('Briefpapier der Dokumente', { concurrency: 1 }, () => {
       contentTopFollowMm: 40,
       bottomGapFirstMm: 22,
       bottomGapFollowMm: 20,
+      pageNumberYMm: 279,
       marginLeftMm: 18,
       marginRightMm: 18,
     });
@@ -244,7 +246,7 @@ describe('Briefpapier der Dokumente', { concurrency: 1 }, () => {
 
     await prisma.documentLetterhead.update({
       where: { kind: 'certificate' },
-      data: { recipientBlock: null, contentTopFirstMm: 48, marginLeftMm: 21 },
+      data: { recipientBlock: null, contentTopFirstMm: 48, marginLeftMm: 21, measuresSaved: true },
     });
     const converted = await readKind(cookie, 'certificate');
     assert.equal(converted.contentTopFirstMm, 100);
@@ -351,6 +353,62 @@ describe('Briefpapier der Dokumente', { concurrency: 1 }, () => {
     );
     assert.equal(locked.status, 422);
     assert.match(((await locked.json()) as { message: string }).message, /verschlüsselt/);
+  });
+
+  it('passt nur ungespeicherte Voreinstellungen an übernommenes Briefpapier an', async () => {
+    const cookie = await adminCookie();
+    const patient = await createPatient(cookie, 'Ida Kern');
+    const body = Array.from({ length: 50 }, (_, index) => `Zeile ${index}`).join('\n');
+    const template = await createTemplate(cookie, 'certificate', 'Langes Attest', body);
+    const path = '/api/admin/document-letterheads/certificate';
+    await prisma.documentLetterhead.delete({ where: { kind: 'certificate' } });
+    const followTop = async (pdf: Buffer) =>
+      Math.min(
+        ...pdfTexts(await unwrapUnderlay(pdf))
+          .filter((entry) => entry.page === 1 && entry.text.startsWith('Zeile'))
+          .map((entry) => mmToPt(297) - entry.y - entry.size * 0.718),
+      );
+
+    assert.equal((await upload(`${path}/first`, cookie, letterPaper, 'a.svg')).status, 201);
+    const preview = await send(
+      `/api/patients/${patient.id}/documents/from-template/preview`,
+      cookie,
+      'POST',
+      { templateId: template, title: 'Lang', text: '' },
+    );
+    assert.ok(
+      Math.abs((await followTop(Buffer.from(await preview.arrayBuffer()))) - mmToPt(100)) < 0.5,
+    );
+    assert.equal((await readKind(cookie, 'certificate')).contentTopFollowMm, 100);
+    const created = await generateLetter(cookie, patient.id, template, 'Lang');
+    const pdf = await readPdf(cookie, patient.id, created.id);
+    assert.ok(Math.abs((await followTop(pdf)) - mmToPt(100)) < 0.5);
+
+    assert.equal((await upload(`${path}/follow`, cookie, letterPaper, 'b.svg')).status, 201);
+    assert.equal((await readKind(cookie, 'certificate')).contentTopFollowMm, 36);
+    assert.equal((await send(`${path}/follow`, cookie, 'DELETE', {})).status, 200);
+    assert.equal((await readKind(cookie, 'certificate')).contentTopFollowMm, 100);
+
+    const saved = await send(path, cookie, 'PUT', { pageSize: 'a4', contentTopFollowMm: 40 });
+    assert.equal(saved.status, 200, await saved.clone().text());
+    assert.equal((await upload(`${path}/first`, cookie, letterPaper, 'c.svg')).status, 201);
+    assert.equal((await readKind(cookie, 'certificate')).contentTopFollowMm, 40);
+    assert.equal((await readPdf(cookie, patient.id, created.id)).equals(pdf), true);
+
+    const invoice = '/api/admin/invoice-layout';
+    const readInvoice = async () =>
+      (
+        (await (
+          await fetch(`${base}${invoice}`, { headers: { cookie: pair(cookie) } })
+        ).json()) as InvoiceLayoutView
+      ).layout;
+    assert.equal((await readInvoice()).contentTopFollowMm, 28);
+    assert.equal((await send(`${invoice}/letterhead/follow`, cookie, 'DELETE', {})).status, 200);
+    const preset = await readInvoice();
+    assert.equal(preset.contentTopFollowMm, 100);
+    const kept = await send(invoice, cookie, 'PUT', { ...preset, contentTopFollowMm: 30 });
+    assert.equal(kept.status, 200, await kept.clone().text());
+    assert.equal((await readInvoice()).contentTopFollowMm, 30);
   });
 });
 

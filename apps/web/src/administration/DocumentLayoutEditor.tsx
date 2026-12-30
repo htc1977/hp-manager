@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import {
   DOCUMENT_BLOCK_KEYS,
   DOCUMENT_CUSTOM_SIZE_MAX_MM,
@@ -11,6 +11,8 @@ import {
   copyDocumentMeasures,
   documentLetterheadError,
   documentPageSizeMm,
+  documentTypography,
+  reusesFirstLetterhead,
   isDocumentPageNumberMode,
   isDocumentPageSize,
   isDocumentRecipientBlock,
@@ -31,14 +33,22 @@ import { useUnsavedChanges } from '../components/unsaved-changes';
 import { DocumentLetterheadPreview } from './DocumentLetterheadPreview';
 import { ADDRESS_FIELDS, CONTENT_FIELDS, PAGE_NUMBER_FIELDS } from './InvoiceLayoutPage';
 import {
+  followTopWarning,
   formatMm,
+  pageNumberHint,
   fromDraft,
   measureSources,
   parseMm,
   sameDraft,
   toDraft,
 } from './letterhead-form';
-import { LetterheadFrame, MeasureField, MeasureGroup, type SheetActions } from './LetterheadParts';
+import {
+  LetterheadFrame,
+  MeasureField,
+  MeasureGroup,
+  MeasureHelp,
+  type SheetActions,
+} from './LetterheadParts';
 
 const KEYS = [...DOCUMENT_SPACING_KEYS, ...DOCUMENT_BLOCK_KEYS];
 type Key = (typeof KEYS)[number];
@@ -88,6 +98,15 @@ export function DocumentLayoutEditor({
   onSaved: (view: DocumentLetterheadView) => void;
 }) {
   const [draft, setDraft] = useState(() => draftOf(current));
+  const [base, setBase] = useState(() => draftOf(current));
+  const helpId = useId();
+  const reused = reusesFirstLetterhead(current.letterheadFirst, current.letterheadFollow);
+  // Ein Upload kann die noch nicht gespeicherte Voreinstellung ändern.
+  const incoming = draftOf(current);
+  if (!sameLayoutDraft(base, incoming)) {
+    setBase(incoming);
+    if (sameLayoutDraft(draft, base)) setDraft(incoming);
+  }
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const dirty = !sameLayoutDraft(draft, draftOf(current));
@@ -125,11 +144,15 @@ export function DocumentLayoutEditor({
     const baseSize = documentPageSizeMm(base);
     change(
       draftOf(
-        resizeDocumentLayout(base, {
-          pageSize: next,
-          customWidthMm: next === 'custom' ? baseSize.widthMm : null,
-          customHeightMm: next === 'custom' ? baseSize.heightMm : null,
-        }),
+        resizeDocumentLayout(
+          base,
+          {
+            pageSize: next,
+            customWidthMm: next === 'custom' ? baseSize.widthMm : null,
+            customHeightMm: next === 'custom' ? baseSize.heightMm : null,
+          },
+          reused,
+        ),
       ),
     );
   }
@@ -142,6 +165,7 @@ export function DocumentLayoutEditor({
     const resized = resizeDocumentLayout(
       { ...layout, customWidthMm: width, customHeightMm: height },
       { pageSize: 'custom', customWidthMm: width, customHeightMm: height },
+      reused,
     );
     change({ ...next, measures: draftOf(resized).measures });
   }
@@ -175,6 +199,7 @@ export function DocumentLayoutEditor({
           key={key}
           label={label}
           value={draft.measures[key]}
+          describedBy={key === 'pageNumberYMm' ? helpId : undefined}
           onChange={(value) => change({ ...draft, measures: { ...draft.measures, [key]: value } })}
         />
       ))}
@@ -197,6 +222,7 @@ export function DocumentLayoutEditor({
   return (
     <LetterheadFrame
       actions={actions}
+      warning={followTopWarning(current, shown)}
       dirty={dirty}
       saving={saving}
       problem={problem}
@@ -355,7 +381,14 @@ export function DocumentLayoutEditor({
             </select>
           </label>
         </div>
-        {switches.pageNumberMode !== 'off' ? fields(PAGE_NUMBER_FIELDS) : null}
+        {switches.pageNumberMode !== 'off' ? (
+          <>
+            {fields(PAGE_NUMBER_FIELDS)}
+            <MeasureHelp id={helpId}>
+              {pageNumberHint(shown, size.heightMm, documentTypography(size).pageNumberLineMm)}
+            </MeasureHelp>
+          </>
+        ) : null}
       </MeasureGroup>
     </LetterheadFrame>
   );

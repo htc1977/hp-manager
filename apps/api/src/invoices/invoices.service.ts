@@ -428,7 +428,7 @@ export class InvoicesService {
         vat: line.vat,
         lineNet: line.lineNet.toFixed(2),
         sessionNoteId: line.sessionNoteId,
-          billingMode:
+        billingMode:
           line.billingMode === 'flat' || line.billingMode === 'time' ? line.billingMode : null,
         durationMinutes: line.durationMinutes,
       })),

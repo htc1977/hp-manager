@@ -11,6 +11,7 @@ import {
   inactiveHint,
   invoiceAction,
   patientAppointmentsPath,
+  previousRange,
   quickActions,
 } from './overview';
 
@@ -60,6 +61,12 @@ describe('Termine der Patientenakte', () => {
     Object.fromEntries(
       new URL(patientAppointmentsPath(7, range, 2, '2027-01-01'), 'http://x').searchParams,
     );
+
+  it('verlinkt den letzten Termin in die passende Auswahl', () => {
+    assert.equal(previousRange('2026-12-30T08:00:00Z', '2026-12-30'), 'upcoming');
+    assert.equal(previousRange('2026-12-29T08:00:00Z', '2026-12-30'), 'past');
+    assert.equal(previousRange(undefined, '2026-12-30'), 'past');
+  });
 
   it('fragt kommende, vergangene und alle Termine ab', () => {
     assert.deepEqual(query('upcoming'), { patientId: '7', page: '2' });

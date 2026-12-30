@@ -3,13 +3,16 @@ import { formatBerlinTime, formatWeekdayDate } from '../appointments/format';
 import { EmptyState } from '../components/empty-state';
 import { Pager } from '../components/list-controls';
 import { countLabel } from '../components/list-state';
-import { useListParams } from '../components/use-list-params';
+import { useListParams, useParamInput } from '../components/use-list-params';
 import { auditLines } from './format';
 import { AUDIT_PAGE_SIZE, auditPage } from './overview';
 
 export function PatientAudit({ events }: { events: PatientAuditChange[] }) {
   const { params, update, page, setPage } = useListParams();
-  const showAccess = params.get('access') === '1';
+  const access = useParamInput(params.get('access') === '1' ? '1' : '', (next) =>
+    update({ access: next }),
+  );
+  const showAccess = access.input === '1';
   const accesses = events.filter((event) => event.kind === 'access').length;
   const result = auditPage(events, showAccess, page);
 
@@ -21,7 +24,7 @@ export function PatientAudit({ events }: { events: PatientAuditChange[] }) {
           <input
             type="checkbox"
             checked={showAccess}
-            onChange={(event) => update({ access: event.target.checked ? '1' : '' })}
+            onChange={(event) => access.change(event.target.checked ? '1' : '')}
           />
           Zugriffe anzeigen ({accesses})
         </label>

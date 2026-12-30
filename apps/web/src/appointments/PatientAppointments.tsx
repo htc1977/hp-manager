@@ -104,8 +104,8 @@ export function PatientAppointments({ patientId }: { patientId: number }) {
           <p className="list-summary" role="status">
             {countLabel(data.total, 'Termin', 'Termine')}
           </p>
-          <div className="table-wrap">
-            <table className="data list ruled">
+          <div className="table-wrap cards">
+            <table className="data cards list ruled">
               <thead>
                 <tr>
                   <th>Zeit</th>
@@ -116,13 +116,13 @@ export function PatientAppointments({ patientId }: { patientId: number }) {
               <tbody>
                 {data.items.map((item) => (
                   <LinkRow key={item.id} to={`/termine/${item.id}`}>
-                    <td>
+                    <td className="card-title">
                       <Link className="row-link" to={`/termine/${item.id}`}>
                         {formatAppointmentRange(item.startsAt, item.endsAt)}
                       </Link>
                     </td>
-                    <td>{item.title}</td>
-                    <td>
+                    <td data-label="Titel">{item.title}</td>
+                    <td data-label="Status">
                       <StatusPill status={item.status} />
                     </td>
                   </LinkRow>

@@ -81,8 +81,8 @@ export function TaskList({ onCount }: { onCount?: (count: number) => void }) {
         </EmptyState>
       ) : null}
       {items.length > 0 ? (
-        <div className="table-wrap">
-          <table className="data">
+        <div className="table-wrap cards">
+          <table className="data cards">
             <thead>
               <tr>
                 <th>Änderung</th>

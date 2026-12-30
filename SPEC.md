@@ -709,7 +709,7 @@ Eine unbekannte Adresse in der Mitarbeiterverwaltung zeigt „Seite nicht gefund
 
 Drop-Flächen haben einen eigenen Button für die Dateiauswahl. Fehlermeldungen an Uhrzeitfeldern werden Hilfstechniken gemeldet und sind mit dem Feld verknüpft.
 
-Ab 1024 Pixel Breite steht die Sidebar mit 260 Pixel Breite links. Darunter ist sie eingeklappt und öffnet sich über einen Menü-Button. Bei 768 Pixel und darunter erscheinen die Listen der Patienten, Sitzungen und Rechnungen als Karten; Filter und Aktionen bleiben erreichbar. Auf schmalen Ansichten rücken Steuerleiste und Legende des Kalenders enger zusammen, die Reihenfolge der Wochennavigation bleibt. Auf sehr breiten Bildschirmen ist der Hauptinhalt auf 1360 Pixel begrenzt und steht mittig.
+Ab 1024 Pixel Breite steht die Sidebar mit 260 Pixel Breite links. Darunter ist sie eingeklappt und öffnet sich über einen Menü-Button. Bei 768 Pixel und darunter erscheinen die Listen der Patienten, Sitzungen, Rechnungen, Termine und Kalenderkonflikte als Karten; Filter und Aktionen bleiben erreichbar. Auf schmalen Ansichten rücken Steuerleiste und Legende des Kalenders enger zusammen, die Reihenfolge der Wochennavigation bleibt. Auf sehr breiten Bildschirmen ist der Hauptinhalt auf 1360 Pixel begrenzt und steht mittig.
 
 **Formulare**
 

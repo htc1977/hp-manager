@@ -217,8 +217,8 @@ export function AppointmentListPage() {
             </EmptyState>
           ) : null}
           {data && data.items.length > 0 ? (
-            <div className="table-wrap">
-              <table className="data ruled">
+            <div className="table-wrap cards">
+              <table className="data cards ruled">
                 <thead>
                   <tr>
                     <th>Zeit</th>
@@ -230,16 +230,18 @@ export function AppointmentListPage() {
                 <tbody>
                   {(data?.items ?? []).map((item) => (
                     <tr key={item.id}>
-                      <td>
+                      <td className="card-title">
                         <Link className="row-link" to={`/termine/${item.id}`}>
                           {formatAppointmentRange(item.startsAt, item.endsAt)}
                         </Link>
                       </td>
-                      <td>{item.patientName}</td>
-                      <td>{item.title}</td>
-                      <td>
-                        <StatusPill status={item.status} />
-                        {item.openTask ? <span className="muted"> · Konflikt</span> : null}
+                      <td data-label="Patient">{item.patientName}</td>
+                      <td data-label="Titel">{item.title}</td>
+                      <td data-label="Status">
+                        <span>
+                          <StatusPill status={item.status} />
+                          {item.openTask ? <span className="muted"> · Konflikt</span> : null}
+                        </span>
                       </td>
                     </tr>
                   ))}

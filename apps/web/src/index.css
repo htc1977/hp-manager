@@ -4288,3 +4288,17 @@ table.data.ruled tbody tr:last-child > td {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+@media (max-width: 768px) {
+  table.data.cards.ruled tbody tr:last-child > td {
+    padding-bottom: 0;
+  }
+
+  table.data.cards tbody td.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+    white-space: normal;
+  }
+}

@@ -5,7 +5,7 @@ Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist
 ## 0.13.0 – 30. Dezember 2026
 
 - Wochen- und Tageskalender zeigen deutlichere Stundenlinien und Tagesgrenzen. Abgesagte Termine haben einen gestrichelten Rahmen, einen durchgestrichenen Titel und gut lesbare Schrift. (#160)
-- Die Tagesansicht nennt den gewählten Tag mit Wochentag. Die Terminliste hat Zeilentrennlinien und mehr Abstand am unteren Rand. (#160)
+- Die Tagesansicht nennt den gewählten Tag mit Wochentag. Die Terminliste hat Zeilentrennlinien und mehr Abstand am unteren Rand. Auf schmalen Ansichten erscheinen Terminliste und Kalenderkonflikte als Karten. (#160)
 - „Aufgaben“ heißt jetzt „Kalenderkonflikte“. Die Navigation zeigt die Anzahl offener Einträge, die Adresse `/aufgaben` bleibt. (#160)
 - Leere Listen zeigen einen einheitlichen Leerzustand mit Erklärung und, wo passend, einer passenden Aktion. (#160)
 - Die Patientenakte öffnet mit einer Übersicht: Schnellaktionen für Termin, Sitzung und Rechnung, Kennzahlen und die Stammdaten in einer Leseansicht mit „Bearbeiten“. (#159)

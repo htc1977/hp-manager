@@ -10,7 +10,7 @@ import { formatBerlinDateTime } from '../appointments/format';
 import { useAuth } from '../auth/auth-context';
 import { formatMoney } from '../invoices/format';
 import { formatGermanDate } from './format';
-import { inactiveHint, quickActions, type QuickAction } from './overview';
+import { inactiveHint, previousRange, quickActions, type QuickAction } from './overview';
 import { PatientForm } from './PatientForm';
 import { patientTabPath } from './tabs';
 
@@ -68,7 +68,7 @@ export function PatientOverview({
         <AppointmentCard
           title="Letzter Termin"
           appointment={indicators.previousAppointment}
-          to={`${patientTabPath(patient.id, 'termine')}&range=past`}
+          to={`${patientTabPath(patient.id, 'termine')}&range=${previousRange(indicators.previousAppointment?.startsAt)}`}
         />
         <Card title="Letzte Sitzung" to={patientTabPath(patient.id, 'sitzungen')}>
           {indicators.lastSession ? (

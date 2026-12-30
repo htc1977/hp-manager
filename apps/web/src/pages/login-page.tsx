@@ -1,13 +1,17 @@
 import { STAFF_OTP_EMAIL, type StaffOtpMethod } from '@hp/shared';
 import { useState, type FormEvent } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
+import { SESSION_EXPIRED_MESSAGE } from '../api';
 import { toast } from 'sonner';
 import { useAuth } from '../auth/auth-context';
+import { safeReturnPath } from '../auth/return-path';
 import { Button } from '../components/ui/button';
 import { logoSrc, useBranding } from '../layout/branding';
 
 export function LoginPage() {
-  const { status, user, login, confirmOtp } = useAuth();
+  const { status, user, expired, login, confirmOtp } = useAuth();
+  const [params] = useSearchParams();
+  const target = safeReturnPath(params.get('next')) ?? '/';
   const branding = useBranding();
   const navigate = useNavigate();
   const mark = logoSrc(branding);
@@ -21,7 +25,7 @@ export function LoginPage() {
     return <StatusLine>Anmeldung wird geprüft …</StatusLine>;
   }
   if (user) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={target} replace />;
   }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -31,7 +35,7 @@ export function LoginPage() {
       if (otpMethod) {
         await confirmOtp(otpCode);
         toast.success('Angemeldet.');
-        navigate('/', { replace: true });
+        navigate(target, { replace: true });
         return;
       }
       const challenge = await login(username, password);
@@ -41,7 +45,7 @@ export function LoginPage() {
         return;
       }
       toast.success('Angemeldet.');
-      navigate('/', { replace: true });
+      navigate(target, { replace: true });
     } catch {
       toast.error('Anmeldung fehlgeschlagen.');
     } finally {
@@ -64,6 +68,11 @@ export function LoginPage() {
         )}
         <h1 className="mt-2 text-2xl font-semibold">{branding.appTitle}</h1>
         <p className="mt-2 text-sm leading-6 text-ink/80">Anmeldung für Mitarbeiter.</p>
+        {expired ? (
+          <p className="banner note login-notice" role="status">
+            {SESSION_EXPIRED_MESSAGE}
+          </p>
+        ) : null}
         {otpMethod ? (
           <>
             <p className="mt-6 text-sm leading-6 text-ink/80">

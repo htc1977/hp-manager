@@ -62,7 +62,7 @@ export function PatientTherapyPlans({ patientId }: { patientId: number }) {
                 <td className="excerpt-lines">{item.excerpt}</td>
               </tr>
             ))}
-            {!loading && (items?.length ?? 0) === 0 ? (
+            {!loading && !error && items?.length === 0 ? (
               <tr>
                 <td colSpan={3} className="muted">
                   Noch kein Therapieplan.

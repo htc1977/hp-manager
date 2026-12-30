@@ -101,7 +101,7 @@ export function TemplateListPage() {
                 </td>
               </tr>
             ))}
-            {!loading && visible.length === 0 ? (
+            {!loading && !error && items && visible.length === 0 ? (
               <tr>
                 <td colSpan={3}>Keine Vorlagen.</td>
               </tr>

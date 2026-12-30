@@ -45,6 +45,7 @@ export function PatientListPage() {
       })
       .catch((caught: unknown) => {
         if (caught instanceof DOMException && caught.name === 'AbortError') return;
+        setData(null);
         setError(
           caught instanceof ApiError ? caught.message : 'Die Patientenliste ist nicht erreichbar.',
         );
@@ -64,9 +65,11 @@ export function PatientListPage() {
       <header className="page-head">
         <div>
           <h1>Patienten</h1>
-          <p className="muted">
-            {loading && !data ? 'Liste wird geladen …' : `${total} Patienten`}
-          </p>
+          {error && !data ? null : (
+            <p className="muted">
+              {loading && !data ? 'Liste wird geladen …' : `${total} Patienten`}
+            </p>
+          )}
         </div>
         <Link className="button" to="/patienten/neu">
           Patient anlegen
@@ -95,53 +98,55 @@ export function PatientListPage() {
         </label>
       </div>
       {error ? <p className="banner error">{error}</p> : null}
-      <div className="table-wrap">
-        <table className="data">
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>E-Mail</th>
-              <th>Ort</th>
-              <th>Geburtsdatum</th>
-              <th>Aktiv</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(data?.items ?? []).map((patient) => (
-              <tr key={patient.id}>
-                <td>
-                  <Link className="row-link" to={`/patienten/${patient.id}`}>
-                    {patient.name}
-                  </Link>
-                  {patient.pendingDeletion ? (
-                    <span className="muted"> · Löschung vorgemerkt</span>
-                  ) : null}
-                </td>
-                <td>{patient.email}</td>
-                <td>{patient.city}</td>
-                <td>{formatGermanDate(patient.birthDate)}</td>
-                <td>
-                  <PatientActiveSwitch
-                    id={patient.id}
-                    name={patient.name}
-                    active={patient.active}
-                    disabled={patient.pendingDeletion}
-                    onChanged={() => setReloadKey((value) => value + 1)}
-                    onError={setError}
-                  />
-                </td>
-              </tr>
-            ))}
-            {!loading && (data?.items.length ?? 0) === 0 ? (
+      {error && !data ? null : (
+        <div className="table-wrap">
+          <table className="data">
+            <thead>
               <tr>
-                <td colSpan={5} className="muted">
-                  Keine Patienten.
-                </td>
+                <th>Name</th>
+                <th>E-Mail</th>
+                <th>Ort</th>
+                <th>Geburtsdatum</th>
+                <th>Aktiv</th>
               </tr>
-            ) : null}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {(data?.items ?? []).map((patient) => (
+                <tr key={patient.id}>
+                  <td>
+                    <Link className="row-link" to={`/patienten/${patient.id}`}>
+                      {patient.name}
+                    </Link>
+                    {patient.pendingDeletion ? (
+                      <span className="muted"> · Löschung vorgemerkt</span>
+                    ) : null}
+                  </td>
+                  <td>{patient.email}</td>
+                  <td>{patient.city}</td>
+                  <td>{formatGermanDate(patient.birthDate)}</td>
+                  <td>
+                    <PatientActiveSwitch
+                      id={patient.id}
+                      name={patient.name}
+                      active={patient.active}
+                      disabled={patient.pendingDeletion}
+                      onChanged={() => setReloadKey((value) => value + 1)}
+                      onError={setError}
+                    />
+                  </td>
+                </tr>
+              ))}
+              {!loading && !error && data?.items.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="muted">
+                    Keine Patienten.
+                  </td>
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
+      )}
       {total > pageSize ? (
         <div className="pager">
           <button

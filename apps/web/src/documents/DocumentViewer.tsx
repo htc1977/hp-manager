@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { documentCanPreview } from '@hp/shared';
-import { ApiError } from '../api';
+import { ApiError, sessionFetch } from '../api';
 import { SessionMarkdown } from '../sessions/SessionMarkdown';
 
 export function DocumentViewer({
@@ -24,7 +24,7 @@ export function DocumentViewer({
     setError(null);
     setText(null);
     setObjectUrl(null);
-    fetch(fileUrl, { credentials: 'include', signal: controller.signal })
+    sessionFetch(fileUrl, { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) {
           throw new ApiError(response.status, 'Das Dokument ist nicht erreichbar.');

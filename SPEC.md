@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.32 (Stand: 30. Dezember 2026)
+SPEC Version: 0.33 (Stand: 30. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -509,6 +509,8 @@ Unter Erscheinungsbild stellt der Administrator die Farben für Hintergrund, Fl�
 
 Zusätzlich stellt der Administrator die Farben für Löschaktionen (Standard `#8d3b32`), Eingabefelder (Standard `#ffffff`) und sekundäre Buttons (Standard `#ebe3d7`) ein. Alle Lösch- und Entfernen-Aktionen nutzen die Farbe für Löschaktionen, auch der Bestätigen-Button im zugehörigen Dialog. Icon-Aktionen bleiben Symbole in dieser Farbe. „Termin absagen“ zeigt sie nur im Bestätigungsdialog. Die Farbe für Eingabefelder gilt auch auf den Anmelde- und Passwortseiten. Die Textfarbe auf diesen drei Farben richtet sich nach dem Kontrast. Bereits eingestellte Farben bleiben bei der Einführung unverändert.
 
+Die vollflächige Farbe für Löschaktionen ist Löschbestätigungen und abgesetzten Gefahrenbereichen vorbehalten. Wiederkehrende Entfernen-Aktionen und Löschen neben anderen Aktionen zeigen sie als Rahmen und Schrift. Aus den eingestellten Farben leitet die Oberfläche Kontrastfarben ab: gedämpfter Text, Platzhalter und abgeleitete Schrift erreichen mindestens 4,5:1, Eingaberahmen und ausgeschaltete Schalter mindestens 3:1. Checkboxen und Optionsfelder nutzen die Akzentfarbe. Die eingestellten Farben selbst bleiben unverändert. Der Browser merkt sich die zuletzt geladenen Farben und wendet sie beim nächsten Laden sofort an.
+
 **Anwendungsname**
 
 Der Name hat 1 bis 80 Zeichen. Der Seed-Name ist „Praxisverwaltung“. Er erscheint in der Sidebar, im Browser-Titel und auf der Login-Seite. Ein leerer Name wird abgelehnt. Die Änderung schreibt ein AuditEvent.
@@ -564,6 +566,8 @@ Nach der Aktivierung verlangt die Anmeldung nach Benutzername und Passwort den O
 
 Bestehende Sitzungen bleiben gültig, bis sie ablaufen. Neue Anmeldungen beachten den aktuellen Stand.
 
+Läuft die Anmeldung eines Mitarbeiters während der Arbeit ab, führt die Oberfläche ohne Rückfrage zur Anmeldeseite und zeigt „Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.“ Nach erneuter Anmeldung öffnet sich die zuvor geöffnete Seite einschließlich ihrer Parameter. Das gilt nur für interne Seiten der Mitarbeiterverwaltung. Eine bewusste Abmeldung merkt sich keine Seite. Scheitert das Laden einer Liste, zeigt die Seite den Fehler und keinen Leerzustand.
+
 Die Umgebungsvariable `DISABLE_OTP=true` schaltet die OTP-Abfrage global ab, etwa wenn eine Methode ausfällt. Ist sie gesetzt, gelingt die Anmeldung mit Benutzername und Passwort, auch wenn OTP am Konto aktiv ist. Fehlt die Variable oder ist sie nicht wahr, gilt wieder die Einstellung des Kontos. Aktivieren und Abschalten im Profil bleiben möglich. Das Patientenportal liest diese Variable nicht.
 
 Aktivieren, Wechsel und Abschalten schreiben ein AuditEvent ohne Geheimnis und ohne Code.
@@ -596,7 +600,9 @@ Speichern der Formatgröße, der Abstände, Upload und Entfernen schreiben ein A
 
 Eingabefelder, Auswahlfelder und das Wochentags-Raster der Kalenderzeiten einschließlich „geschlossen“ speichern mit einem „Speichern“ je Abschnitt. Das gilt auch für Formatgröße und Schriftfamilie unter Briefpapier und für den Titel eines gespeicherten Dokuments. Eigenständige Schalter wie Aktiv, Portal-Freigabe, Zeitplan, Versand-Debugmodus und die Schalter unter Administration → Rechnung speichern sofort.
 
-Liegen auf einer Einstellungsseite der Administration oder in einem Dokumenttitel ungespeicherte Änderungen, fragt die Anwendung vor dem Verlassen der Seite oder dem Wechsel des Tabs nach. Erst die Bestätigung verwirft die Änderungen.
+Liegen auf einer Einstellungsseite der Administration, in einem Dokumenttitel oder in einem Formular zum Anlegen oder Ändern von Patienten, Sitzungen, Terminen und Therapieplänen oder zum Ausstellen einer Rechnung ungespeicherte Änderungen, fragt die Anwendung vor dem Verlassen der Seite, vor „Zurück“, vor dem Abbrechen und vor dem Wechsel des Tabs nach. Erst die Bestätigung verwirft die Änderungen. Vorbelegte Werte gelten nicht als Änderung.
+
+Nach erfolgreichem Speichern oder Anlegen in diesen Formularen und nach dem Ausstellen einer Rechnung erscheint ohne Rückfrage eine kurze Bestätigung.
 
 Der Anamnese-Bogen bleibt unverändert: Im Portal wird jede Änderung sofort gespeichert, das Formular in der Praxis verhält sich wie in Abschnitt 3.2.
 
@@ -625,6 +631,12 @@ Der Anamnese-Bogen bleibt unverändert: Im Portal wird jede Änderung sofort ges
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.33 – 30. Dezember 2026
+
+- Eine abgelaufene Mitarbeiter-Anmeldung führt mit Hinweis zur Anmeldeseite und danach zurück zur zuvor geöffneten Seite. Ladefehler in Listen zeigen keinen Leerzustand.
+- Der Schutz vor ungespeicherten Änderungen gilt auch für Patienten, Sitzungen, Termine, Therapiepläne und die Rechnungsausstellung. Erfolgreiches Speichern wird kurz bestätigt.
+- Kontrastfarben werden aus den eingestellten Farben abgeleitet. Die vollflächige Löschfarbe bleibt Bestätigungen und Gefahrenbereichen vorbehalten.
 
 ### 0.32 – 30. Dezember 2026
 

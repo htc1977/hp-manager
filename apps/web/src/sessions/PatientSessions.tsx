@@ -111,7 +111,7 @@ export function PatientSessions({ patientId }: { patientId: number }) {
                 </td>
               </tr>
             ))}
-            {!loading && (items?.length ?? 0) === 0 ? (
+            {!loading && !error && items?.length === 0 ? (
               <tr>
                 <td colSpan={canIssue ? 5 : 4} className="muted">
                   Noch keine Sitzungen.

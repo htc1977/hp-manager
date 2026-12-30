@@ -215,6 +215,10 @@ table.data td.pre {
   border: 1px solid color-mix(in srgb, var(--color-accent) 28%, var(--color-line));
 }
 
+.banner.login-notice {
+  margin: 1rem 0 0;
+}
+
 .banner.debug {
   margin: 0;
   border-radius: 0;

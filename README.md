@@ -106,3 +106,15 @@ pnpm test
 ```
 
 Die Integrationstests erwarten MariaDB auf `127.0.0.1:3306` und legen je Suite eine eigene Testdatenbank an.
+
+## Abhängigkeiten mit Dependabot
+
+Dependabot prüft einmal im Monat die npm-Abhängigkeiten des pnpm-Workspaces und die GitHub Actions. Die Konfiguration liegt in `.github/dependabot.yml`. Minor- und Patch-Updates kommen in einem gesammelten Pull Request, Major-Updates einzeln oder als Gruppe zusammengehöriger Pakete. Die CI läuft auf jedem dieser Pull Requests. Gemergt wird nur von Hand, weil jeder Merge auf `main` sofort ein `nightly`-Image baut.
+
+Ein einzelnes Update überspringt ein Kommentar im Dependabot-Pull-Request, zum Beispiel `@dependabot ignore this dependency`, `@dependabot ignore this major version` oder in einem gesammelten Pull Request `@dependabot ignore vite`.
+
+Sicherheitsupdates schaltet man in den GitHub-Einstellungen des Repositorys unter „Advanced Security“ mit „Dependabot security updates“ ein.
+
+## Lizenz
+
+© 2026 Christian Frey. Die Anwendung steht unter der GNU Affero General Public License, Version 3 (AGPL-3.0-only). Den vollständigen Text enthält [LICENSE](LICENSE).

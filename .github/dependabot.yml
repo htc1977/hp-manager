@@ -1,0 +1,68 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 5
+    # Die Reihenfolge zählt: Minor- und Patch-Updates landen alle in der ersten Gruppe.
+    groups:
+      minor-and-patch:
+        applies-to: version-updates
+        patterns:
+          - '*'
+        update-types:
+          - minor
+          - patch
+      prisma-major:
+        patterns:
+          - prisma
+          - '@prisma/*'
+        update-types:
+          - major
+      nestjs-major:
+        patterns:
+          - '@nestjs/*'
+        update-types:
+          - major
+      react-major:
+        patterns:
+          - react
+          - react-dom
+          - '@types/react'
+          - '@types/react-dom'
+        update-types:
+          - major
+      vite-major:
+        patterns:
+          - vite
+          - '@vitejs/*'
+        update-types:
+          - major
+      tailwind-major:
+        patterns:
+          - tailwindcss
+          - '@tailwindcss/*'
+        update-types:
+          - major
+      eslint-major:
+        patterns:
+          - eslint
+          - '@eslint/*'
+          - typescript-eslint
+        update-types:
+          - major
+
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: monthly
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 5
+    groups:
+      github-actions:
+        patterns:
+          - '*'

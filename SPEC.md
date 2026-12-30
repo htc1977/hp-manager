@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.33 (Stand: 30. Dezember 2026)
+SPEC Version: 0.34 (Stand: 30. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -192,13 +192,13 @@ Anlegen und Ändern schreiben ein AuditEvent mit Akteur, Zeitpunkt und dem Stand
 
 Der Inhalt von Sitzungsnotizen und Therapieplänen wird in einem gemeinsamen Editor bearbeitet. Die Formatierung ist beim Schreiben sichtbar und wird über eine Werkzeugleiste gesetzt. Der Editor ist deutschsprachig, übernimmt die Farben aus dem Erscheinungsbild und wird erst geladen, wenn ein Formular ihn zeigt. Gespeichert wird weiterhin Markdown. Terminnotizen bleiben reiner Text.
 
-- Erlaubte Formate stehen in `/config/config.yaml`, getrennt unter `editor.sitzungen` und `editor.therapieplaene`. Wählbar sind `ueberschriften`, `listen` (Aufzählung und nummerierte Liste), `fett`, `kursiv` und `links`. Fehlt der Abschnitt oder der Eintrag eines Bereichs, gelten alle fünf. Eine leere Liste erlaubt keine Formatierung. Ein unbekannter Wert verhindert den Start.
+- Erlaubte Formate stehen in `/config/config.yaml`, getrennt unter `editor.sitzungen` und `editor.therapieplaene`. Wählbar sind `ueberschriften`, `listen` (Aufzählung und nummerierte Liste), `fett`, `kursiv` und `links`. Fehlt der Abschnitt oder der Eintrag eines dieser Bereiche, gelten alle fünf. Für Rechnungspositionen gilt `editor.rechnungen` (Abschnitt 3.4). Eine leere Liste erlaubt keine Formatierung. Ein unbekannter Wert verhindert den Start.
 - Die Oberfläche erhält die Formate nur nach Anmeldung als Mitarbeiter.
 - Nur die erlaubten Formate stehen in der Werkzeugleiste und über Kürzel zur Verfügung. Bilder, Tabellen, Code und HTML bietet der Editor nicht an.
 - Wird ein Inhalt ohne Änderung gespeichert, bleibt der gespeicherte Text Zeichen für Zeichen gleich. Vorhandene Überschriften, Listen, fette und kursive Stellen und Links bleiben auch dann erhalten, wenn das Format inzwischen abgeschaltet ist.
 - Enthält ein bestehender Inhalt Markdown, das der Editor nicht darstellen kann (z. B. Zitate, Code, Trennlinien, Bilder oder HTML), öffnet er sich als Markdown-Textfeld, damit nichts verloren geht.
 - Einfache Zeilenumbrüche innerhalb eines Absatzes bleiben im Editor, in der Ansicht und in den Auszügen der Listen sichtbar. Leerzeilen erscheinen im Auszug als ein Umbruch.
-- Auszüge in den Listen und der übernommene Rechnungstext entfernen nur Markdown-Syntax. Maskierte Zeichen wie `\*` erscheinen als das Zeichen selbst, ohne Backslash.
+- Auszüge in den Listen entfernen nur Markdown-Syntax. Maskierte Zeichen wie `\*` erscheinen als das Zeichen selbst, ohne Backslash.
 
 ### 3.3 Termine & CalDAV
 
@@ -302,9 +302,21 @@ Eine Position hat Text, Menge, Einheit und Einzelpreis. Der Einzelpreis ist nett
 
 Eine Position kann eine nicht abgerechnete Sitzung desselben Patienten übernehmen. Mehrere Sitzungen desselben Patienten dürfen auf einer Rechnung stehen; jede Sitzung ist eine eigene Position mit eigener Abrechnungsart. Das Formular zeigt die offenen Sitzungen mit Kontrollkästchen und „Alle auswählen“. „Ausgewählte übernehmen“ legt je gewählter Sitzung eine Position an. Die Sitzungsliste am Patienten und die Übersicht nicht abgerechneter Sitzungen können ausgewählte Sitzungen eines Patienten an die Rechnungserstellung übergeben. Sitzungen verschiedener Patienten lassen sich dort nicht gemeinsam abrechnen.
 
-Beim Übernehmen wählt der Anwender je Position „Pauschal“ oder „Nach Zeit“. Pauschal: Menge 1, Einheit „Sitzung“, Preis je Sitzung. Nach Zeit: Einheit „Std.“, Menge aus der Dauer in Stunden, Preis als Stundensatz. Die Menge bleibt gesperrt. Die Stundenmenge wird kaufmännisch auf zwei Nachkommastellen gerundet (Minuten geteilt durch 60) und so gespeichert. Die Dauer in Minuten bleibt in der Beschreibung. Der Betrag ist die gerundete Menge mal Stundensatz, auf Cent gerundet, damit Menge mal Einzelpreis den Betrag ergibt. Beispiel: 50 Minuten bei 80,00 € je Stunde ergeben 0,83 Std. und 66,40 €. Formular und PDF zeigen dieselben Werte, die Menge mit deutschem Dezimalkomma. Auch vorbelegte Preise stehen im Formular mit Komma. Der vorgeschlagene Text lautet „Behandlung am TT.MM.JJJJ (N Min.)“ und darf den Inhalt nennen. Dabei entfällt nur Markdown-Syntax; Zeichen wie „#“ im Text bleiben erhalten, maskierte Zeichen erscheinen ohne Backslash. Der Text und der Preis bleiben änderbar. Das Formular zeigt den Betrag neben dem Preis. „Entfernen“ steht auch bei nur einer Position. Unter Administration → Rechnung stellt der Administrator die Standard-Abrechnungsart und optional einen Standardpreis je Sitzung sowie einen Standard-Stundensatz ein.
+Beim Übernehmen wählt der Anwender je Position „Pauschal“ oder „Nach Zeit“. Pauschal: Menge 1, Einheit „Sitzung“, Preis je Sitzung. Nach Zeit: Einheit „Std.“, Menge aus der Dauer in Stunden, Preis als Stundensatz. Die Menge bleibt gesperrt. Die Stundenmenge wird kaufmännisch auf zwei Nachkommastellen gerundet (Minuten geteilt durch 60) und so gespeichert. Die Dauer in Minuten bleibt in der Beschreibung. Der Betrag ist die gerundete Menge mal Stundensatz, auf Cent gerundet, damit Menge mal Einzelpreis den Betrag ergibt. Beispiel: 50 Minuten bei 80,00 € je Stunde ergeben 0,83 Std. und 66,40 €. Formular und PDF zeigen dieselben Werte, die Menge mit deutschem Dezimalkomma. Auch vorbelegte Preise stehen im Formular mit Komma. Der vorgeschlagene Text beginnt mit „Behandlung am TT.MM.JJJJ (N Min.)“ als eigener erster Zeile. Darunter folgt der vollständige Inhalt der Sitzung (siehe „Positionstext“). Der Text und der Preis bleiben änderbar. Das Formular zeigt den Betrag neben dem Preis. „Entfernen“ steht auch bei nur einer Position. Unter Administration → Rechnung stellt der Administrator die Standard-Abrechnungsart und optional einen Standardpreis je Sitzung sowie einen Standard-Stundensatz ein.
 
 Mit der Ausstellung wird jede übernommene Sitzung abgerechnet. Ist sie schon abgerechnet oder schon einer Rechnung zugeordnet, lehnt die Anwendung die Übernahme ab. Bereits ausgestellte Rechnungen und ihre PDF bleiben unverändert.
+
+**Positionstext**
+
+Der Text jeder Position, auch einer manuellen, wird im selben Editor bearbeitet wie Sitzungsnotizen und als Markdown gespeichert. Im Rechnungsformular ist der Editor kompakt. Eingaben im Editor gelten als ungespeicherte Änderungen.
+
+- Die erlaubten Formate stehen in `/config/config.yaml` unter `editor.rechnungen`. Fehlt der Eintrag, gelten `fett`, `kursiv` und `listen`.
+- Beim Übernehmen einer Sitzung bleiben Absätze, einfache Zeilenumbrüche und die erlaubten Formate erhalten. Nicht erlaubte Überschriften werden zu fetten Absätzen, nicht erlaubte Links zu Text. Zitate, Code und HTML werden als Text übernommen. Der Inhalt wird nie gekürzt.
+- Der Text hat mindestens ein und höchstens 30 000 Zeichen: die 20 000 Zeichen einer Sitzungsnotiz und 10 000 Zeichen Reserve für Kopfzeile und Umwandlung. Die Anwendung nimmt Anfragen mit 40 solchen Positionen an. Nur ein manuell bearbeiteter Text über dieser Grenze führt zu einer Meldung am Feld. Der unveränderte Vorschlag aus einer Sitzung wird immer angenommen.
+- Detailseite, PDF-Vorschau, PDF und Stornorechnung zeigen dieselbe Formatierung. Das Patientenportal zeigt sie in der PDF der Rechnung. Links erscheinen als Text.
+- In der PDF behält die Positionstabelle ihre festen Spaltenbreiten. Eine Position, die länger als eine Seite ist, läuft über beliebig viele Seitenumbrüche. Der Text bleibt vollständig und innerhalb des Inhaltsbereichs. Menge, Einheit und Beträge stehen am Anfang der Position.
+- ZUGFeRD-XML und YAML enthalten den Text ohne Markdown-Syntax, aber mit Zeilenumbrüchen und Listenpunkten.
+- Je Position wird gespeichert, ob der Text Markdown ist. Positionen aus Rechnungen vor dieser Fassung bleiben reiner Text, auch in einer späteren Stornorechnung. Zeichen wie „*“ oder „#“ erscheinen dort unverändert.
 
 **Umsatzsteuer**
 
@@ -631,6 +643,12 @@ Der Anamnese-Bogen bleibt unverändert: Im Portal wird jede Änderung sofort ges
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.34 – 30. Dezember 2026
+
+- Rechnungspositionen übernehmen den Sitzungsinhalt vollständig, mehrzeilig und mit Formatierung. Der Positionstext wird im Editor bearbeitet; die Formate stehen unter `editor.rechnungen`.
+- Die Grenze für Positionstexte liegt bei 30 000 Zeichen. Lange Positionen laufen in der PDF über Seitenumbrüche.
+- ZUGFeRD-XML und YAML erhalten reinen Text. Früher ausgestellte Positionen bleiben reiner Text.
 
 ### 0.33 – 30. Dezember 2026
 

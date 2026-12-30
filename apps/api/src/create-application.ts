@@ -36,6 +36,12 @@ export async function createApplication(logger?: LogLevel[] | false): Promise<Ru
   if (config.auth.cookieSecure) {
     server.set('trust proxy', 1);
   }
+  // 40 Positionen mit je 30 000 Zeichen, auch mit Mehrbyte-Zeichen und JSON-Maskierung.
+  const invoiceJson = express.json({ limit: '12mb' });
+  server.post(['/api/invoices', '/api/invoices/preview'], (request, response, next) => {
+    if (request.session?.user) invoiceJson(request, response, next);
+    else next();
+  });
   server.use(express.json({ limit: '1mb' }));
   server.use(express.urlencoded({ extended: true, limit: '1mb' }));
 

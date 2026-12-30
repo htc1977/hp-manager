@@ -1,17 +1,20 @@
 import assert from 'node:assert/strict';
-import { displayHoursDe } from '@hp/shared';
+import { SESSION_CONTENT_MAX, displayHoursDe } from '@hp/shared';
+import { load } from 'js-yaml';
 import { describe, it } from 'node:test';
 import { embedFacturXXml } from './embed-factur-x';
 import { buildFacturX, FACTURX_EN16931_GUIDELINE } from './factur-x';
 import { cancellationMail } from './invoice-mail';
 import { renderInvoicePdf } from './invoice-pdf';
+import { invoiceYaml } from './invoice-yaml';
 import {
+  LINE_TEXT_MAX,
   displayHours,
   giroCodeText,
   hoursQuantity,
   negateInvoice,
   normalizeDecimal,
-  plainSessionText,
+  plainLineText,
   priceInvoice,
   sessionLineDraft,
   sessionPositionText,
@@ -19,6 +22,8 @@ import {
 } from './invoice-rules';
 
 const openVat = { smallBusiness: false, allowPositionVat: true };
+
+const plain = (text: string) => plainLineText({ text, textMarkdown: true });
 
 describe('Dezimaltrennzeichen', () => {
   it('nimmt Komma und Tausenderpunkte', () => {
@@ -136,16 +141,13 @@ describe('Rechnungssummen', () => {
   });
 
   it('entfernt im Sitzungstext nur Markdown-Syntax', () => {
-    assert.equal(plainSessionText('Testsitzung #106 Rundung'), 'Testsitzung #106 Rundung');
-    assert.equal(plainSessionText('#106 Rundung, Nr. #3'), '#106 Rundung, Nr. #3');
-    assert.equal(plainSessionText('# Überschrift'), 'Überschrift');
-    assert.equal(plainSessionText('Text\n### **fett** und _kursiv_'), 'Text fett und kursiv');
-    assert.equal(
-      plainSessionText('> Zitat\n* *Punkt* [Link](https://example.org)'),
-      'Zitat Punkt Link',
-    );
+    assert.equal(plain('Testsitzung #106 Rundung'), 'Testsitzung #106 Rundung');
+    assert.equal(plain('#106 Rundung, Nr. #3'), '#106 Rundung, Nr. #3');
+    assert.equal(plain('# Überschrift'), 'Überschrift');
+    assert.equal(plain('Text\n### **fett** und _kursiv_'), 'Text\n\nfett und kursiv');
+    assert.equal(plain('> Zitat\n* *Punkt* [Link](https://example.org)'), 'Zitat\n\n• Punkt Link');
     const literal = 'a_b_c, 2 * 3, 2*3, Wert > 5 [offen]';
-    assert.equal(plainSessionText(literal), literal);
+    assert.equal(plain(literal), literal);
   });
 
   it('wandelt die Ausgabe des Editors in reinen Text', () => {
@@ -174,21 +176,98 @@ describe('Rechnungssummen', () => {
       [String.raw`x\![L](https://a.de/x_\(y\))`, 'x!L'],
       ['[L](<https://a.de/a b>)', 'L'],
     ];
-    for (const [markdown, plain] of cases)
-      assert.equal(plainSessionText(markdown), plain, markdown);
-    assert.equal(
-      plainSessionText(String.raw`\`\`\`a\`\`\` und \`\`\`b\`\`\``),
-      '```a``` und ```b```',
-    );
-    assert.equal(plainSessionText('**eins\nzwei** _drei\nvier_'), 'eins zwei drei vier');
+    for (const [markdown, expected] of cases) assert.equal(plain(markdown), expected, markdown);
+    assert.equal(plain(String.raw`\`\`\`a\`\`\` und \`\`\`b\`\`\``), '```a``` und ```b```');
+    assert.equal(plain('**eins\nzwei** _drei\nvier_'), 'eins\nzwei drei\nvier');
     assert.equal(
       sessionPositionText({
         date: '2026-06-01',
         durationMinutes: 50,
         content: '## Befund\n\n- **ruhig**\n- 3\\. Sitzung \\*stabil\\*',
       }),
-      'Behandlung am 01.06.2026 (50 Min.). Befund ruhig 3. Sitzung *stabil*',
+      'Behandlung am 01.06.2026 (50 Min.)\n\n**Befund**\n\n- **ruhig**\n- 3\\. Sitzung \\*stabil\\*',
     );
+  });
+
+  it('übernimmt den Sitzungsinhalt vollständig und begrenzt nur bearbeiteten Text', () => {
+    const input = { date: '2026-06-01', durationMinutes: 50 };
+    assert.equal(
+      sessionPositionText({
+        ...input,
+        content: 'Eins **fett**\nzwei\n\nDrei [Link](https://a.de)\n\n- a\n- b',
+      }),
+      'Behandlung am 01.06.2026 (50 Min.)\n\nEins **fett**\nzwei\n\nDrei Link\n\n- a\n- b',
+    );
+    assert.equal(
+      sessionPositionText({ ...input, content: '---' }),
+      'Behandlung am 01.06.2026 (50 Min.)',
+    );
+    assert.ok(LINE_TEXT_MAX > SESSION_CONTENT_MAX);
+    const draft = {
+      quantity: '1',
+      unit: 'Stück',
+      unitPrice: '10',
+      vat: false,
+      sessionNoteId: null,
+    };
+    for (const content of ['ä'.repeat(SESSION_CONTENT_MAX), '**ä** ö\n'.repeat(2500).trim()]) {
+      const text = sessionPositionText({ ...input, content });
+      assert.ok(text.endsWith(content));
+      const priced = priceInvoice([{ ...draft, text }], openVat) as PricedInvoice;
+      assert.equal(priced.lines[0]?.text, text);
+      assert.equal(priced.lines[0]?.textMarkdown, true);
+    }
+    assert.equal(
+      typeof priceInvoice([{ ...draft, text: 'a'.repeat(LINE_TEXT_MAX) }], openVat),
+      'object',
+    );
+    const tooLong = 'a'.repeat(LINE_TEXT_MAX + 1);
+    assert.equal(typeof priceInvoice([{ ...draft, text: tooLong }], openVat), 'string');
+    assert.equal(typeof priceInvoice([{ ...draft, text: '---' }], openVat), 'string');
+    assert.equal(
+      typeof priceInvoice([{ ...draft, text: tooLong, unchangedProposal: true }], openVat),
+      'object',
+    );
+  });
+
+  it('schreibt in Factur-X und YAML reinen Text mit Umbrüchen und Listenpunkten', () => {
+    const text = 'Kopf\n\n**fett** und *kursiv*\nweiter\n\n- eins\n- zwei';
+    const expected = 'Kopf\n\nfett und kursiv\nweiter\n\n• eins\n• zwei';
+    const priced = priceInvoice(
+      [{ text, quantity: '1', unit: 'Stück', unitPrice: '10', vat: false, sessionNoteId: null }],
+      openVat,
+    ) as PricedInvoice;
+    const address = { street: 'Weg 1', postalCode: '10115', city: 'Berlin', email: '' };
+    const common = {
+      ...priced,
+      number: 'RE-2026-0001',
+      issuedOn: '2026-12-15',
+      dueOn: '2026-12-29',
+      smallBusiness: false,
+      iban: '',
+      bic: '',
+      accountHolder: '',
+      parties: {
+        practice: { ...address, name: 'Praxis', phone: '' },
+        patient: { ...address, name: 'Mara', salutation: '', houseNumber: '' },
+      },
+    };
+    const cancellation = {
+      originalNumber: 'RE-2025-0001',
+      originalIssuedOn: '2025-12-01',
+      reason: null,
+    };
+    for (const extra of [{}, { cancellation }]) {
+      const { xml } = buildFacturX({ ...common, ...extra, vatId: null });
+      assert.ok(xml.includes(`<ram:Name>${expected}</ram:Name>`), xml);
+      const yaml = load(invoiceYaml({ ...common, ...extra, sequence: 1, title: 'T' })) as {
+        items: { label: string }[];
+      };
+      assert.equal(yaml.items[0]?.label, expected);
+    }
+    const legacy = priced.lines.map((line) => ({ ...line, textMarkdown: false }));
+    const { xml } = buildFacturX({ ...common, lines: legacy, cancellation, vatId: null });
+    assert.ok(xml.includes(`<ram:Name>${text}</ram:Name>`));
   });
 
   it('baut einen GiroCode nur mit Bankdaten und Betrag', () => {

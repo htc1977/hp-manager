@@ -22,6 +22,7 @@ import {
 } from '../documents/pdf-fonts';
 import { markPreviewPages } from '../documents/pdf-preview';
 import { underlayLetterhead } from '../documents/pdf-underlay';
+import { drawMarkdown, layoutMarkdown } from '../markdown/markdown-pdf';
 import {
   cancellationNote,
   formatEuro,
@@ -167,7 +168,10 @@ function draw(
   }
   doc.moveDown(0.45);
   drawTableHeader(doc, input, left, width);
-  drawTable(doc, input, left, width, ensure);
+  const followHeight =
+    mmToPt(pageMm.heightMm - layout.bottomGapFollowMm - layout.contentTopFollowMm) -
+    (16 + mmToPt(rowPaddingOf(layout.rowPaddingMm)));
+  drawTable(doc, input, left, width, ensure, { bottom, followHeight });
   drawTotals(doc, input, left, width, ensure);
   if (input.taxNote) {
     ensure(28);
@@ -346,10 +350,44 @@ function drawTable(
   left: number,
   width: number,
   ensure: (needed: number) => void,
+  pages: { bottom: () => number; followHeight: number },
 ): void {
   const columns = columnLayout(left, width);
   const pad = mmToPt(rowPaddingOf(input.layout.rowPaddingMm));
   input.lines.forEach((line, index) => {
+    if (line.textMarkdown) {
+      const layout = layoutMarkdown(doc, line.text, {
+        fonts: input.fonts,
+        fontSize: 9,
+        width: columns[0].width,
+      });
+      doc.font(input.fonts.regular).fontSize(9);
+      const unit = unitLayout(doc, line.unit, columns[2].width);
+      const rowInner = Math.max(layout.height, unit.height, 11);
+      const whole = rowInner + pad * 2 + 8;
+      // Was auf eine Seite passt, bleibt zusammen. Längere Positionen beginnen hier.
+      const lead = layout.lines.slice(0, 3).reduce((sum, row) => sum + row.gap + row.height, 0);
+      ensure(whole <= pages.followHeight ? whole : Math.max(lead, unit.height, 11) + pad * 2);
+      const y = doc.y;
+      drawAmounts(doc, input, line, columns, y + pad, unit);
+      doc.fillColor('#000000');
+      let moved = false;
+      const end = drawMarkdown(doc, layout, {
+        x: columns[0].x,
+        y: y + pad,
+        bottom: () => pages.bottom() - pad,
+        newPage: () => {
+          moved = true;
+          ensure(Number.POSITIVE_INFINITY);
+          doc.fillColor('#000000');
+          return doc.y + pad;
+        },
+      });
+      doc.font(input.fonts.regular).fontSize(9);
+      doc.y = (moved ? end : Math.max(end, y + pad + rowInner)) + pad;
+      if (index < input.lines.length - 1) doc.y += 2;
+      return;
+    }
     doc.font(input.fonts.regular).fontSize(9);
     const textHeight = doc.heightOfString(line.text, { width: columns[0].width });
     const unit = unitLayout(doc, line.unit, columns[2].width);
@@ -359,30 +397,42 @@ function drawTable(
     doc.font(input.fonts.regular).fontSize(9);
     doc.text(line.text, columns[0].x, y + pad, { width: columns[0].width });
     const next = doc.y;
-    doc.text(displayQuantity(line), columns[1].x, y + pad, {
-      width: columns[1].width,
-      align: 'right',
-      lineBreak: false,
-    });
-    drawUnit(doc, line.unit, columns[2].x, y + pad, columns[2].width, unit);
-    doc.font(input.fonts.regular).fontSize(9);
-    doc.text(euro(line.unitPrice), columns[3].x, y + pad, {
-      width: columns[3].width,
-      align: 'right',
-      lineBreak: false,
-    });
-    doc.text(line.vat ? '19 %' : '0 %', columns[4].x, y + pad, {
-      width: columns[4].width,
-      align: 'right',
-      lineBreak: false,
-    });
-    doc.text(euro(line.lineNet), columns[5].x, y + pad, {
-      width: columns[5].width,
-      align: 'right',
-      lineBreak: false,
-    });
+    drawAmounts(doc, input, line, columns, y + pad, unit);
     doc.y = Math.max(next, y + rowInner + pad * 2);
     if (index < input.lines.length - 1) doc.y += 2;
+  });
+}
+
+function drawAmounts(
+  doc: PDFKit.PDFDocument,
+  input: DrawInput,
+  line: PricedLine,
+  columns: TableColumns,
+  top: number,
+  unit: UnitLayout,
+): void {
+  doc.font(input.fonts.regular).fontSize(9);
+  doc.text(displayQuantity(line), columns[1].x, top, {
+    width: columns[1].width,
+    align: 'right',
+    lineBreak: false,
+  });
+  drawUnit(doc, line.unit, columns[2].x, top, columns[2].width, unit);
+  doc.font(input.fonts.regular).fontSize(9);
+  doc.text(euro(line.unitPrice), columns[3].x, top, {
+    width: columns[3].width,
+    align: 'right',
+    lineBreak: false,
+  });
+  doc.text(line.vat ? '19 %' : '0 %', columns[4].x, top, {
+    width: columns[4].width,
+    align: 'right',
+    lineBreak: false,
+  });
+  doc.text(euro(line.lineNet), columns[5].x, top, {
+    width: columns[5].width,
+    align: 'right',
+    lineBreak: false,
   });
 }
 

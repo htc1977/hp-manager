@@ -1,6 +1,11 @@
 import type { InvoiceParties } from '@hp/shared';
 import { dump } from 'js-yaml';
-import { cancellationNote, type InvoiceCancellation, type PricedLine } from './invoice-rules';
+import {
+  cancellationNote,
+  plainLineText,
+  type InvoiceCancellation,
+  type PricedLine,
+} from './invoice-rules';
 
 /**
  * YAML Version 1. Beträge bleiben Zeichenketten, damit die Nachkommastellen erhalten bleiben.
@@ -68,7 +73,7 @@ export function invoiceYaml(input: {
       billing_email: input.parties.patient.email,
     },
     items: input.lines.map((line) => ({
-      label: line.text,
+      label: plainLineText(line),
       amount: line.quantity,
       unit: line.unit,
       price: line.unitPrice,

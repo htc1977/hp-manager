@@ -1,6 +1,8 @@
 export const INVOICE_PAGE_SIZE = 30;
 export const INVOICE_TITLE_MAX = 200;
 export const INVOICE_VAT_PERCENT = 19;
+/** Höchstlänge einer Sitzungsnotiz (20 000) und 10 000 Zeichen Reserve für Kopfzeile und Umwandlung. */
+export const INVOICE_LINE_TEXT_MAX = 30_000;
 
 export const REMINDER_STATUSES = [
   { key: 'open', label: 'offen' },
@@ -102,6 +104,8 @@ export interface InvoiceLineRecord {
   id: number;
   position: number;
   text: string;
+  /** False bei Positionen, die vor der Einführung von Markdown ausgestellt wurden. */
+  textMarkdown: boolean;
   quantity: string;
   unit: string;
   unitPrice: string;

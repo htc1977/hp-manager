@@ -85,3 +85,31 @@
 .hp-editor [data-radix-popper-content-wrapper] > div {
   max-width: calc(100vw - 1rem);
 }
+
+/* Kompakte Darstellung für mehrere Felder untereinander. */
+.editor-field.compact .editor-frame {
+  min-height: 0;
+}
+
+.editor-field.compact .hp-editor [role='toolbar'] {
+  padding: 0 var(--space-1);
+  gap: 0;
+}
+
+.editor-field.compact .hp-editor [role='toolbar'] button {
+  padding: var(--space-1);
+}
+
+.editor-field.compact .hp-editor [role='toolbar'] svg {
+  width: 18px;
+  height: 18px;
+}
+
+.editor-field.compact .hp-editor .markdown.editor-content {
+  min-height: calc(2 * 1.5em + 2 * var(--space-2));
+  max-height: 14rem;
+  overflow-y: auto;
+  padding: var(--space-2) var(--space-3);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}

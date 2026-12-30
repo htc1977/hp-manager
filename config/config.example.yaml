@@ -33,10 +33,12 @@ paths:
 
 # Erlaubte Formate im Editor, je Bereich getrennt.
 # Möglich: ueberschriften, listen, fett, kursiv, links. [] erlaubt keine Formatierung.
-# Fehlt der Block oder ein Bereich, gelten alle fünf Formate.
+# Fehlt der Block oder ein Bereich, gelten alle fünf Formate,
+# für rechnungen nur listen, fett und kursiv.
 editor:
   sitzungen: [ueberschriften, listen, fett, kursiv, links]
   therapieplaene: [ueberschriften, listen, fett, kursiv, links]
+  rechnungen: [listen, fett, kursiv]
 
 # Verschlüsselt SMTP-Passwörter in der Datenbank.
 # Mindestens 16 Zeichen. Enthält der Wert CHANGE_ME, wird kein Passwort gespeichert.

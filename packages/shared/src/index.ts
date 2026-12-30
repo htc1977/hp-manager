@@ -4,6 +4,8 @@ import type { EditorConfig } from './editor';
 export { APP_VERSION } from './app-version';
 export {
   DEFAULT_EDITOR_FORMATS,
+  DEFAULT_INVOICE_EDITOR_FORMATS,
+  defaultEditorFormats,
   EDITOR_AREAS,
   EDITOR_FORMATS,
   type EditorArea,
@@ -527,6 +529,7 @@ export {
   type InvoiceLink,
   type InvoiceStatusFilter,
   INVOICE_TITLE_MAX,
+  INVOICE_LINE_TEXT_MAX,
   INVOICE_VAT_PERCENT,
   REMINDER_STATUSES,
   canIssueInvoices,

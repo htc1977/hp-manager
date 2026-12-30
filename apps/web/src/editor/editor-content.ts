@@ -26,3 +26,9 @@ export function changeContent(
 export function contentToSave(state: EditorContent): string {
   return state.current === state.normalized ? state.original : state.current;
 }
+
+/** Ob der Text die Grenze überschreitet. Ein übernommener Vorschlag zählt erst nach einer Änderung. */
+export function isTooLong(content: string, maxLength: number, acceptedProposal?: string): boolean {
+  const text = content.trim();
+  return text.length > maxLength && text !== acceptedProposal;
+}

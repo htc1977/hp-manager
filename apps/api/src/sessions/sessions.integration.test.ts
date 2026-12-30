@@ -432,7 +432,11 @@ describe('Sitzungen', { concurrency: 1 }, () => {
     const response = await send('/api/editor-config', await adminCookie(), 'GET');
     assert.equal(response.status, 200);
     const all = ['ueberschriften', 'listen', 'fett', 'kursiv', 'links'];
-    assert.deepEqual(await response.json(), { sitzungen: all, therapieplaene: all });
+    assert.deepEqual(await response.json(), {
+      sitzungen: all,
+      therapieplaene: all,
+      rechnungen: ['listen', 'fett', 'kursiv'],
+    });
   });
 
   it('verlangt eine Anmeldung', async () => {

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { load } from 'js-yaml';
 import {
-  DEFAULT_EDITOR_FORMATS,
+  defaultEditorFormats,
   DEFAULT_SESSION_TTL_MINUTES,
   EDITOR_AREAS,
   EDITOR_FORMATS,
@@ -11,6 +11,7 @@ import {
   type AuthConfig,
   type AuthUserConfig,
   type DatabaseConfig,
+  type EditorArea,
   type EditorConfig,
   type EditorFormat,
   type PathsConfig,
@@ -64,13 +65,15 @@ function parseEditor(value: unknown): EditorConfig {
     }
   }
   return {
-    sitzungen: parseEditorFormats(record.sitzungen, 'editor.sitzungen'),
-    therapieplaene: parseEditorFormats(record.therapieplaene, 'editor.therapieplaene'),
+    sitzungen: parseEditorFormats(record.sitzungen, 'sitzungen'),
+    therapieplaene: parseEditorFormats(record.therapieplaene, 'therapieplaene'),
+    rechnungen: parseEditorFormats(record.rechnungen, 'rechnungen'),
   };
 }
 
-function parseEditorFormats(value: unknown, path: string): EditorFormat[] {
-  if (value === undefined || value === null) return [...DEFAULT_EDITOR_FORMATS];
+function parseEditorFormats(value: unknown, area: EditorArea): EditorFormat[] {
+  const path = `editor.${area}`;
+  if (value === undefined || value === null) return [...defaultEditorFormats(area)];
   if (!Array.isArray(value)) {
     throw new Error(`Konfiguration ungültig: ${path} muss eine Liste sein.`);
   }

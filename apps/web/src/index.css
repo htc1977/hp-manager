@@ -430,6 +430,14 @@ table.data .actions {
   min-height: 16rem;
 }
 
+.editor-field.compact .editor-loading {
+  min-height: 5.5rem;
+}
+
+.editor-field.compact :is(.banner, .field-help) {
+  margin: 0;
+}
+
 .form-grid .span-2 {
   grid-column: span 2;
 }
@@ -874,6 +882,39 @@ a.row-link:hover,
   padding-left: 0.75rem;
   border-left: 3px solid var(--color-line);
   color: var(--color-muted);
+}
+
+.markdown.compact,
+.editor-field.compact .markdown {
+  --markdown-gap: var(--space-2);
+}
+
+.markdown.compact {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+:is(.markdown.compact, .editor-field.compact .markdown) :is(p, ul, ol) {
+  margin: 0 0 var(--markdown-gap);
+}
+
+:is(.markdown.compact, .editor-field.compact .markdown) > :last-child,
+:is(.markdown.compact, .editor-field.compact .markdown) li > :last-child {
+  margin-bottom: 0;
+}
+
+:is(.markdown.compact, .editor-field.compact .markdown) li {
+  margin: 0;
+}
+
+:is(.markdown.compact, .editor-field.compact .markdown) :is(h1, h2, h3, h4, h5, h6) {
+  margin: 0 0 var(--space-1);
+  font-size: 1.1em;
+  font-weight: 700;
 }
 
 a.text-link {
@@ -1953,6 +1994,14 @@ aside .brand-logo-frame.is-small .brand-logo {
 
 .invoice-lines {
   margin-top: 1.2rem;
+}
+
+.invoice-lines tr:has(> td.line-text) > td {
+  vertical-align: top;
+}
+
+.invoice-lines td.line-text {
+  min-width: 14rem;
 }
 
 .invoice-totals {

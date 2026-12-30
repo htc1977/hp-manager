@@ -1,4 +1,4 @@
-import { INVOICE_LINE_TEXT_MAX } from '@hp/shared';
+import { INVOICE_LINE_TEXT_MAX, displayHoursDe, hoursQuantity } from '@hp/shared';
 
 type LineText = { text: string; proposal?: string };
 
@@ -12,4 +12,12 @@ export function lineTextError(lines: readonly LineText[]): string | null {
     }
   }
   return null;
+}
+
+export function priceUnit(mode: 'flat' | 'time' | null): string {
+  return mode === 'time' ? '€/Std.' : '€';
+}
+
+export function roundingHint(minutes: number): string {
+  return `${minutes} Min. ergeben ${displayHoursDe(hoursQuantity(minutes))} Std. Die Stunden werden kaufmännisch auf zwei Nachkommastellen gerundet.`;
 }

@@ -69,7 +69,11 @@ export function InvoiceDetailPage() {
       const next = await api<InvoiceDetail>(`/api/invoices/${id}/resend`, { method: 'POST' });
       setInvoice(next);
       toast.success(
-        cancellation === 'cancellation' ? 'Stornorechnung gesendet.' : 'Rechnung erneut gesendet.',
+        cancellation === 'cancellation'
+          ? 'Stornorechnung gesendet.'
+          : invoice?.lastSentAt
+            ? 'Rechnung erneut gesendet.'
+            : 'Rechnung gesendet.',
       );
     } catch (caught: unknown) {
       setError(caught instanceof ApiError ? caught.message : 'Die Rechnung wurde nicht gesendet.');
@@ -319,7 +323,9 @@ export function InvoiceDetailPage() {
                 >
                   {cancellation === 'cancellation'
                     ? 'Stornorechnung senden'
-                    : 'Rechnung erneut senden'}
+                    : invoice.lastSentAt
+                      ? 'Rechnung erneut senden'
+                      : 'Rechnung senden'}
                 </button>
               ) : null}
             </div>

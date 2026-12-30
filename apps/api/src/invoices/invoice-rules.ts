@@ -8,6 +8,7 @@ import {
 } from '@hp/shared';
 import { markdownToPlainText, restrictMarkdown } from '../markdown/markdown';
 import { formatDateOnly, parseDateOnly } from '../patients/patient-rules';
+import { stripMarkdown } from '../sessions/session-rules';
 
 export const LINE_TEXT_MAX = INVOICE_LINE_TEXT_MAX;
 export const LINE_COUNT_MAX = 40;
@@ -401,4 +402,16 @@ export function lastSentAt(events: readonly { at: Date; after: unknown }[]): Dat
     }
   }
   return null;
+}
+
+const BILLABLE_EXCERPT_LENGTH = 80;
+
+/** Einzeiliger Auszug für die Sitzungsauswahl. */
+export function billableExcerpt(content: string): string {
+  const chars = Array.from(stripMarkdown(content, '· ').replace(/\s+/g, ' ').trim());
+  if (chars.length <= BILLABLE_EXCERPT_LENGTH) return chars.join('');
+  return `${chars
+    .slice(0, BILLABLE_EXCERPT_LENGTH - 1)
+    .join('')
+    .trimEnd()}…`;
 }

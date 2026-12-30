@@ -8,10 +8,13 @@ export function PatientFilter({
   selected,
   onSelect,
   activeOnly = false,
+  changeLabel,
 }: {
   selected: PatientChoice | null;
   onSelect: (patient: PatientChoice | null) => void;
   activeOnly?: boolean;
+  /** Stellt den Button zum Wechseln neben die Anzeige. */
+  changeLabel?: string;
 }) {
   const listId = useId();
   const [searchInput, setSearchInput] = useState('');
@@ -82,6 +85,24 @@ export function PatientFilter({
         choose(match);
       }
     }
+  }
+
+  if (selected && changeLabel) {
+    return (
+      <div className="picker-row" role="group" aria-labelledby={listId}>
+        <span id={listId} className="editor-label">
+          Patient
+        </span>
+        <div className="picker-row-control">
+          <span className="picker-chosen">
+            <span title={selected.name}>{selected.name}</span>
+          </span>
+          <button type="button" className="button ghost" onClick={() => onSelect(null)}>
+            {changeLabel}
+          </button>
+        </div>
+      </div>
+    );
   }
 
   if (selected) {

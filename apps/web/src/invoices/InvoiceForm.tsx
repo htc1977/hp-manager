@@ -4,23 +4,25 @@ import {
   canAdminister,
   displayHoursDe,
   hoursQuantity,
+  invoiceRecipient,
   timeLineNetCents,
   type BillableSession,
   type InvoicePractice,
   type InvoiceSettings,
+  type PatientOption,
 } from '@hp/shared';
 import { Link } from 'react-router';
 import { ApiError, api } from '../api';
 import { useFormGuard } from '../components/unsaved-changes';
 import { useAuth } from '../auth/auth-context';
-import { useConfirm } from '../components/confirm-dialog';
 import { Switch } from '../components/switch';
 import { PdfPreview } from '../documents/PdfPreview';
 import { formatGermanDate } from '../patients/format';
 import { PatientFilter, type PatientChoice } from '../sessions/PatientFilter';
 import { MarkdownEditor } from '../editor/MarkdownEditor';
 import { formatMoney } from './format';
-import { lineTextError } from './line-text';
+import { InvoiceIssueDialog } from './InvoiceIssueDialog';
+import { lineTextError, priceUnit, roundingHint } from './line-text';
 
 export type DraftLine = {
   key: string;
@@ -76,10 +78,9 @@ export function InvoiceForm({
   submitLabel: string;
   initialPatientId?: number | null;
   initialSessionIds?: number[];
-  onSubmit: (draft: InvoiceDraft) => Promise<void>;
+  onSubmit: (draft: InvoiceDraft, send: boolean) => Promise<void>;
   previewBody: (draft: InvoiceDraft) => object;
 }) {
-  const confirm = useConfirm();
   const { user } = useAuth();
   const admin = user ? canAdminister(user.role) : false;
   const [patient, setPatient] = useState<PatientChoice | null>(null);
@@ -91,6 +92,7 @@ export function InvoiceForm({
   const [error, setError] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [confirming, setConfirming] = useState<{ recipient: string | null } | null>(null);
   const vatLocked = settings.smallBusiness || !settings.allowPositionVat;
   const practiceReady = practiceReadyOf(practice);
   const totals = useMemo(() => draftTotals(lines, vatLocked), [lines, vatLocked]);
@@ -204,24 +206,31 @@ export function InvoiceForm({
       setChecked(true);
       return;
     }
-    const accepted = await confirm({
-      title: 'Rechnung ausstellen?',
-      description: `Die Rechnung wird mit ${formatMoney(totals.gross)} ausgestellt und versendet.`,
-      confirmLabel: 'Ausstellen',
-    });
-    if (!accepted) return;
     setSaving(true);
-    setError(null);
     try {
-      await onSubmit(draftOf(patientId));
-      guard.markSaved();
+      // Die Auswahlliste liefert die aktuelle Adresse, ohne einen Aktenzugriff zu protokollieren.
+      const options = await api<PatientOption[]>('/api/patients/options');
+      const current = options.find((option) => option.id === patientId);
+      if (!current) {
+        setError('Für eine Rechnung muss der Patient aktiv sein.');
+        return;
+      }
+      setConfirming({ recipient: invoiceRecipient(current.email) });
     } catch (caught: unknown) {
       setError(
-        caught instanceof ApiError ? caught.message : 'Die Rechnung wurde nicht ausgestellt.',
+        caught instanceof ApiError
+          ? caught.message
+          : 'Die E-Mail-Adresse des Patienten ist nicht erreichbar.',
       );
     } finally {
       setSaving(false);
     }
+  }
+
+  async function issue(id: number, send: boolean) {
+    await onSubmit(draftOf(id), send);
+    guard.markSaved();
+    setConfirming(null);
   }
 
   const textError = checked ? lineTextError(lines) : null;
@@ -256,6 +265,7 @@ export function InvoiceForm({
           <PatientFilter
             selected={patient}
             activeOnly
+            changeLabel="Patient wechseln"
             onSelect={(next) => {
               setPatient(next);
               setLines([emptyLine()]);
@@ -298,8 +308,16 @@ export function InvoiceForm({
                               : current.filter((id) => id !== session.id),
                           )
                         }
-                      />{' '}
-                      Sitzung vom {formatGermanDate(session.date)} ({session.durationMinutes} Min.)
+                      />
+                      <span className="nowrap">
+                        Sitzung vom {formatGermanDate(session.date)} ({session.durationMinutes}{' '}
+                        Min.)
+                      </span>
+                      {session.excerpt ? (
+                        <span className="muted session-pick-excerpt" title={session.excerpt}>
+                          {session.excerpt}
+                        </span>
+                      ) : null}
                     </label>
                   </li>
                 ))}
@@ -398,12 +416,15 @@ export function InvoiceForm({
                   : line.billingMode === 'flat'
                     ? 'Preis je Sitzung (netto)'
                     : 'Einzelpreis netto'}
-                <input
-                  value={line.unitPrice}
-                  onChange={(event) => updateLine(line.key, { unitPrice: event.target.value })}
-                  inputMode="decimal"
-                  required
-                />
+                <span className={line.billingMode === 'time' ? 'unit-input wide' : 'unit-input'}>
+                  <input
+                    value={line.unitPrice}
+                    onChange={(event) => updateLine(line.key, { unitPrice: event.target.value })}
+                    inputMode="decimal"
+                    required
+                  />
+                  <span>{priceUnit(line.billingMode)}</span>
+                </span>
               </label>
               <p className="muted field-short">Betrag {lineAmount(line)}</p>
               <div className="field-short">
@@ -423,6 +444,9 @@ export function InvoiceForm({
                   {!vatLocked && line.vat ? '19 % MwSt.' : 'umsatzsteuerfrei'}
                 </p>
               </div>
+              {line.billingMode === 'time' && line.durationMinutes !== null ? (
+                <p className="field-help field-full">{roundingHint(line.durationMinutes)}</p>
+              ) : null}
             </div>
           </article>
         ))}
@@ -478,9 +502,18 @@ export function InvoiceForm({
           body={() => (patientId === '' ? 'Der Patient fehlt.' : previewBody(draftOf(patientId)))}
         />
         <button className="button" type="submit" disabled={saving || !practiceReady}>
-          {saving ? 'Wird ausgestellt …' : submitLabel}
+          {saving ? 'Wird geprüft …' : submitLabel}
         </button>
       </div>
+      {confirming && patient ? (
+        <InvoiceIssueDialog
+          patientName={patient.name}
+          recipient={confirming.recipient}
+          amount={totals.gross}
+          onClose={() => setConfirming(null)}
+          onIssue={(send) => issue(patient.id, send)}
+        />
+      ) : null}
     </form>
   );
 }

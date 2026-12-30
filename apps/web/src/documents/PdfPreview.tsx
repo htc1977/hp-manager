@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { ApiError, apiBlob } from '../api';
 import { DocumentViewer } from './DocumentViewer';
+import { formError } from './pdf-embed';
 
 /** Button „Vorschau“ mit PDF-Dialog. Steht in den Aktionen eines Formulars. */
 export function PdfPreview({
@@ -24,7 +25,12 @@ export function PdfPreview({
   const [pdf, setPdf] = useState<Blob | null>(null);
 
   async function open(event: MouseEvent<HTMLButtonElement>) {
-    if (event.currentTarget.form?.reportValidity() === false) return;
+    const form = event.currentTarget.form;
+    const invalid = form ? formError(form) : null;
+    if (invalid) {
+      setError(invalid);
+      return;
+    }
     if (validate && !validate()) {
       setError(null);
       return;

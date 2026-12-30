@@ -8,6 +8,7 @@ import {
   type PortalInvoice,
 } from '@hp/shared';
 import { APP_CONFIG } from '../config/app-config';
+import { inlinePdfName } from '../documents/document-rules';
 import { readStoredDocument } from '../documents/documents.service';
 import { cancellationStatusOf, fileOf } from '../invoices/invoices.service';
 import { formatDateOnly } from '../patients/patient-rules';
@@ -104,7 +105,7 @@ export class PortalContentService {
     const row = await withDatabase(() =>
       this.prisma.patientDocument.findFirst({
         where: { id, patientId, released: true },
-        select: { storagePath: true, mimeType: true, fileName: true },
+        select: { storagePath: true, mimeType: true, fileName: true, title: true },
       }),
     );
     if (!row) throw new NotFoundException('Dokument nicht gefunden.');
@@ -112,7 +113,7 @@ export class PortalContentService {
       this.config.paths.documents,
       row.storagePath,
       row.mimeType,
-      row.fileName,
+      inline && row.mimeType === 'application/pdf' ? inlinePdfName(row.title) : row.fileName,
       inline,
     );
   }

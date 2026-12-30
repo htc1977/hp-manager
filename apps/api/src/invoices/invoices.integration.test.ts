@@ -176,6 +176,7 @@ describe('Rechnungen', { concurrency: 1 }, () => {
     assert.ok(match);
     assert.equal(match?.durationMinutes, 50);
     assert.match(match?.text ?? '', /Wärmflasche/);
+    assert.equal(match?.excerpt, 'Wärmflasche und Ruhe');
     sink.messages.length = 0;
     const created = await send(
       '/api/invoices',
@@ -1082,6 +1083,80 @@ describe('Summe und Versandstatus', { concurrency: 1 }, () => {
     assert.ok(((await sent.json()) as InvoiceDetail).lastSentAt);
     const other = await issue(cookie, invoiceBody(patient.id));
     assert.ok((await cancel(cookie, other.id, { send: true })).lastSentAt);
+  });
+});
+
+describe('Ausstellung ohne Versand', { concurrency: 1 }, () => {
+  it('braucht kein SMTP und lässt sich später versenden', async () => {
+    const cookie = await adminCookie();
+    await send('/api/admin/mail-debug', cookie, 'PUT', { enabled: false });
+    const patient = await createPatient(cookie, 'Kai Ohne', 'kai.ohne@praxis.test');
+    const session = await createSession(cookie, patient.id);
+    const body = invoiceBody(patient.id, [
+      line({ unit: 'Sitzung', sessionNoteId: session.id, billingMode: 'flat' }),
+    ]);
+    const smtp = await prisma.smtpSettings.findFirstOrThrow();
+    await prisma.smtpSettings.deleteMany();
+    sink.messages.length = 0;
+    let invoice: InvoiceDetail;
+    try {
+      for (const wanted of [body, { ...body, send: true }]) {
+        assert.equal((await send('/api/invoices', cookie, 'POST', wanted, base)).status, 422);
+      }
+      assert.equal((await send('/api/invoices/preview', cookie, 'POST', body, base)).status, 200);
+      invoice = await issue(cookie, { ...body, send: false });
+    } finally {
+      await prisma.smtpSettings.create({ data: smtp });
+    }
+    assert.equal(sink.messages.length, 0);
+    assert.equal(invoice.lastSentAt, null);
+    assert.equal(invoice.recipientEmail, 'kai.ohne@praxis.test');
+    const row = await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } });
+    const pdf = readFileSync(row.pdfPath);
+    assert.equal(pdf.subarray(0, 5).toString('latin1'), '%PDF-');
+    assert.match(readFileSync(row.yamlPath, 'utf8'), /kai\.ohne@praxis\.test/);
+    const stored = await prisma.sessionNote.findUniqueOrThrow({ where: { id: session.id } });
+    assert.equal(stored.billingStatus, 'billed');
+
+    await prisma.patient.update({
+      where: { id: patient.id },
+      data: { email: 'kai.neu@praxis.test' },
+    });
+    const later = await send(`/api/invoices/${invoice.id}/resend`, cookie, 'POST', undefined, base);
+    assert.equal(later.status, 200, await later.clone().text());
+    const sent = (await later.json()) as InvoiceDetail;
+    assert.ok(sent.lastSentAt);
+    assert.equal(sent.recipientEmail, 'kai.neu@praxis.test');
+    assert.equal(sent.number, invoice.number);
+    assert.deepEqual(readFileSync(row.pdfPath), pdf);
+    assert.equal(sink.messages.length, 1);
+    assert.ok((sink.messages[0] ?? '').includes(invoice.downloadPath));
+  });
+
+  it('verlangt weiterhin eine gültige E-Mail-Adresse', async () => {
+    const cookie = await adminCookie();
+    const patient = await createPatient(cookie, 'Lea Leer', 'lea.leer@praxis.test');
+    const invoice = await issue(cookie, { ...invoiceBody(patient.id), send: true });
+    assert.ok(invoice.lastSentAt);
+    const invalid = await send(
+      '/api/invoices',
+      cookie,
+      'POST',
+      { ...invoiceBody(patient.id), send: 'nein' },
+      base,
+    );
+    assert.equal(invalid.status, 400);
+    await prisma.patient.update({ where: { id: patient.id }, data: { email: '' } });
+    const rejected = await send(
+      '/api/invoices',
+      cookie,
+      'POST',
+      { ...invoiceBody(patient.id), send: false },
+      base,
+    );
+    assert.equal(rejected.status, 422);
+    const detail = await read<InvoiceDetail>(`/api/invoices/${invoice.id}`, cookie);
+    assert.equal(detail.recipientEmail, null);
   });
 });
 

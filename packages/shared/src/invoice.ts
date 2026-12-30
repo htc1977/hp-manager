@@ -57,6 +57,14 @@ export function cancellationStatusLabel(key: CancellationStatus): string {
   return CANCELLATION_STATUSES.find((item) => item.key === key)?.label ?? key;
 }
 
+const RECIPIENT_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Gültige Empfängeradresse einer Rechnungsmail oder null. */
+export function invoiceRecipient(email: string): string | null {
+  const trimmed = email.trim();
+  return trimmed.length <= 255 && RECIPIENT_EMAIL.test(trimmed) ? trimmed : null;
+}
+
 /** Ausstellung, Stornierung und Erinnerung. Der Assistent sieht Rechnungen und stellt sie nicht aus. */
 export function canIssueInvoices(role: string): boolean {
   return role === 'administrator' || role === 'heilpraktiker';
@@ -185,6 +193,8 @@ export interface InvoiceDetail {
   totals: InvoiceTotals;
   smallBusiness: boolean;
   taxNote: string;
+  /** Aktuelle E-Mail-Adresse des Patienten, an die Mails gehen. Null ohne gültige Adresse. */
+  recipientEmail: string | null;
   /** Zeitpunkt der letzten Rechnungs- oder Storno-Mail. */
   lastSentAt: string | null;
   /** Pfad ohne Host, zum Beispiel `/rechnung/…`. */
@@ -204,6 +214,8 @@ export interface BillableSession {
   id: number;
   date: string;
   durationMinutes: number;
+  /** Kurzer einzeiliger Auszug des Sitzungsinhalts ohne Markdown-Syntax. */
+  excerpt: string;
   text: string;
   quantity: string;
   unit: string;

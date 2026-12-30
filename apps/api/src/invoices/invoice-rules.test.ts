@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { SESSION_CONTENT_MAX, displayHoursDe } from '@hp/shared';
+import { SESSION_CONTENT_MAX, displayHoursDe, invoiceRecipient } from '@hp/shared';
+import { usablePatientEmail } from '../portal/portal-mail';
 import { load } from 'js-yaml';
 import { describe, it } from 'node:test';
 import { embedFacturXXml } from './embed-factur-x';
@@ -9,6 +10,7 @@ import { renderInvoicePdf } from './invoice-pdf';
 import { invoiceYaml } from './invoice-yaml';
 import {
   LINE_TEXT_MAX,
+  billableExcerpt,
   displayHours,
   giroCodeText,
   hoursQuantity,
@@ -606,5 +608,21 @@ describe('Letzter Versand', () => {
 
   it('wertet frühere Ausstellungen als versendet', () => {
     assert.equal(lastSentAt([{ at: early, after: { number: 'RE-1' } }]), early);
+  });
+});
+
+describe('Sitzungsauswahl und Empfänger', () => {
+  it('kürzt den Sitzungsinhalt auf eine Zeile ohne Markdown', () => {
+    assert.equal(billableExcerpt('## Befund\n\n**ruhig** und\nwarm'), 'Befund ruhig und warm');
+    const long = billableExcerpt('a'.repeat(200));
+    assert.equal(long.length, 80);
+    assert.ok(long.endsWith('…'));
+  });
+
+  it('prüft die Empfängeradresse wie der Versand', () => {
+    assert.equal(invoiceRecipient(' a@b.de '), 'a@b.de');
+    for (const value of ['', 'a@b', 'a b@c.de', 'a@b.de', `${'a'.repeat(255)}@b.de`]) {
+      assert.equal(invoiceRecipient(value) !== null, usablePatientEmail(value), value);
+    }
   });
 });

@@ -751,6 +751,35 @@ a.row-link:hover,
   padding: 0 var(--space-2);
 }
 
+.picker-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.picker-row-control {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.picker-row-control .picker-chosen {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 var(--space-2);
+  font-size: 0.85rem;
+}
+
+.picker-row-control .picker-chosen > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.picker-row-control .button {
+  flex: none;
+}
+
 .picker input[type='search'] {
   flex: 0 0 auto;
   width: 100%;
@@ -2034,6 +2063,37 @@ aside .brand-logo-frame.is-small .brand-logo {
   margin-top: 0;
 }
 
+.session-pick {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.session-pick label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.session-pick-excerpt {
+  min-width: 0;
+  margin-left: var(--space-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .session-pick label {
+    flex-wrap: wrap;
+  }
+}
+
+.mail-recipient {
+  display: block;
+}
+
 .invoice-lines table.data .num {
   width: 1%;
   padding-left: var(--space-6);
@@ -2908,6 +2968,10 @@ a.kpi-link {
   width: 100%;
   min-width: 0;
   padding-right: calc(var(--space-8) + var(--space-1));
+}
+
+.form-grid .unit-input.wide input:not([type='radio']):not([type='checkbox']):not([type='color']) {
+  padding-right: calc(var(--space-8) + var(--space-6));
 }
 
 .unit-input > span {

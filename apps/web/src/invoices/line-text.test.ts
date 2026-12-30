@@ -6,7 +6,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { UnsavedGuard, hasChanged, snapshot } from '../components/unsaved-guard';
 import { changeContent, contentToSave, isTooLong, openContent } from '../editor/editor-content';
 import { InvoiceLineText } from './InvoiceLineText';
-import { lineTextError } from './line-text';
+import { lineTextError, priceUnit, roundingHint } from './line-text';
+import { MailChoice } from './MailChoice';
 
 const render = (text: string, markdown: boolean) =>
   renderToStaticMarkup(createElement(InvoiceLineText, { text, markdown }));
@@ -53,5 +54,39 @@ describe('Positionstext', () => {
       guard.shouldBlock({ pathname: '/rechnungen/neu', search: '' }, { pathname: '/', search: '' }),
       true,
     );
+  });
+});
+
+describe('Rechnungsformular', () => {
+  it('nennt Preiseinheit und Rundung', () => {
+    assert.equal(priceUnit(null), '€');
+    assert.equal(priceUnit('flat'), '€');
+    assert.equal(priceUnit('time'), '€/Std.');
+    assert.match(roundingHint(50), /^50 Min\. ergeben 0,83 Std\..*zwei Nachkommastellen/);
+  });
+
+  const choice = (recipient: string | null, checked: boolean) =>
+    renderToStaticMarkup(
+      createElement(MailChoice, {
+        label: 'Per E-Mail senden',
+        recipient,
+        checked,
+        disabled: false,
+        offHint: 'Ohne E-Mail.',
+        onChange: () => undefined,
+      }),
+    );
+
+  it('zeigt die Empfängeradresse auch ohne Versand', () => {
+    assert.match(choice('a@b.de', true), /checked=""/);
+    assert.doesNotMatch(choice('a@b.de', true), /Ohne E-Mail/);
+    assert.match(choice('a@b.de', false), /a@b\.de.*Ohne E-Mail/);
+  });
+
+  it('sperrt den Versand ohne gültige Adresse', () => {
+    const html = choice(null, true);
+    assert.match(html, /disabled=""/);
+    assert.doesNotMatch(html, /checked=""/);
+    assert.match(html, /keine gültige E-Mail-Adresse/);
   });
 });

@@ -31,6 +31,7 @@ import {
   documentBytesError,
   documentTitleError,
   inlineDisposition,
+  inlinePdfName,
   pathInside,
 } from './document-rules';
 import { extraTextError, fillTemplate, generatedFileName } from './document-template-rules';
@@ -187,7 +188,7 @@ export class DocumentsService {
     const row = await withDatabase(() =>
       this.prisma.patientDocument.findFirst({
         where: { id, patientId },
-        select: { storagePath: true, mimeType: true, fileName: true },
+        select: { storagePath: true, mimeType: true, fileName: true, title: true },
       }),
     );
     if (!row) throw new NotFoundException('Dokument nicht gefunden.');
@@ -195,7 +196,7 @@ export class DocumentsService {
       this.config.paths.documents,
       row.storagePath,
       row.mimeType,
-      row.fileName,
+      inline && row.mimeType === 'application/pdf' ? inlinePdfName(row.title) : row.fileName,
       inline,
     );
   }

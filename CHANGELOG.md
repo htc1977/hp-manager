@@ -2,6 +2,15 @@
 
 Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist 1.0.0.
 
+## 0.10.0 – 30. Dezember 2026
+
+- Die Rechnungsliste passt auch mit Stornorechnungen in die Breite und zeigt Status als farbige Kennzeichen. (#155)
+- Die Filter der Rechnungsliste sind beschriftet und lassen sich gemeinsam zurücksetzen. Über der Liste stehen Trefferzahl und Summe. (#155)
+- Die Rechnungsdetailseite zeigt die Angaben mehrspaltig und nennt den Versandstatus. Bezahlte und stornierte Rechnungen zeigen keine offene Zahlungserinnerung mehr. (#155)
+- Die Sitzungsauswahl im Rechnungsformular zeigt einen Textauszug. Preisfelder tragen ihre Einheit, ein Hinweis erklärt die Rundung bei Zeitabrechnung. (#156)
+- Die Dialoge vor Ausstellung und Stornierung nennen die Empfängeradresse. Rechnungen lassen sich ohne Mailversand ausstellen und später versenden. (#156)
+- Eingebettete PDFs öffnen ohne Seitenleiste, gespeicherte Dokumente mit ihrem Titel. Fehlende Angaben vor der Vorschau werden auf Deutsch gemeldet. (#156)
+
 ## 0.9.0 – 30. Dezember 2026
 
 - Die Briefpapier-Vorschau zeigt PDF-Briefpapier als Bild ohne PDF-Reader. (#165)

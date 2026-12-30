@@ -7,6 +7,7 @@ import {
   documentBytesError,
   documentTitleError,
   inlineDisposition,
+  inlinePdfName,
   pathInside,
 } from './document-rules';
 
@@ -39,5 +40,13 @@ describe('Dokumentregeln', () => {
     assert.equal(pathInside('/documents', '/documents-other/a.pdf'), false);
     assert.match(attachmentDisposition('Befund "A".pdf'), /filename="Befund A.pdf"/);
     assert.match(inlineDisposition('notiz.md'), /^inline;/);
+  });
+
+  it('bildet den Dateinamen der PDF-Ansicht aus dem Titel', () => {
+    assert.equal(inlinePdfName('Befund März'), 'Befund März.pdf');
+    assert.equal(inlinePdfName('Labor.PDF'), 'Labor.pdf');
+    assert.equal(inlinePdfName('a/b: "c"\r\n'), 'a b c.pdf');
+    assert.equal(inlinePdfName(' / '), 'dokument.pdf');
+    assert.match(inlineDisposition(inlinePdfName('x'.repeat(200))), /x\.pdf"/);
   });
 });

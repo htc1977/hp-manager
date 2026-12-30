@@ -38,13 +38,15 @@ export function InvoiceFormPage() {
     return () => controller.abort();
   }, []);
 
-  async function onSubmit(draft: InvoiceDraft) {
+  async function onSubmit(draft: InvoiceDraft, send: boolean) {
     const created = await api<InvoiceDetail>('/api/invoices', {
       method: 'POST',
-      body: JSON.stringify(invoiceBody(draft)),
+      body: JSON.stringify({ ...invoiceBody(draft), send }),
     });
     release();
-    toast.success(`Rechnung ${created.number} ausgestellt.`);
+    toast.success(
+      `Rechnung ${created.number} ${send ? 'ausgestellt und gesendet' : 'ausgestellt'}.`,
+    );
     navigate(`/rechnungen/${created.id}`, { replace: true });
   }
 

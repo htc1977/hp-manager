@@ -533,6 +533,7 @@ export {
   INVOICE_VAT_PERCENT,
   REMINDER_STATUSES,
   canIssueInvoices,
+  invoiceRecipient,
   reminderStatusLabel,
   shownReminderStatus,
   PAYMENT_STATUSES,

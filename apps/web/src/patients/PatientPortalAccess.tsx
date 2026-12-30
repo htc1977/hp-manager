@@ -54,7 +54,7 @@ export function PatientPortalAccess({ patientId }: { patientId: number }) {
   }
 
   return (
-    <section className="portal-access">
+    <section className="panel stack">
       <h2>Patientenportal</h2>
       {error ? <p className="banner error">{error}</p> : null}
       {notice ? <p className="banner note">{notice}</p> : null}
@@ -75,7 +75,7 @@ export function PatientPortalAccess({ patientId }: { patientId: number }) {
         </p>
       ) : null}
       {status?.state === 'active' ? null : (
-        <p className="portal-access-actions">
+        <div className="form-actions">
           <button
             type="button"
             className={status?.state === 'invited' ? 'button ghost' : 'button'}
@@ -88,7 +88,7 @@ export function PatientPortalAccess({ patientId }: { patientId: number }) {
                 ? 'Einladung erneut senden'
                 : 'Einladung senden'}
           </button>
-        </p>
+        </div>
       )}
     </section>
   );

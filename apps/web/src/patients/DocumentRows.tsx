@@ -206,7 +206,7 @@ function DocumentCard({
         >
           Herunterladen
         </button>
-        <button type="button" className="button danger" onClick={onRemove}>
+        <button type="button" className="button danger-ghost" onClick={onRemove}>
           Entfernen
         </button>
       </div>

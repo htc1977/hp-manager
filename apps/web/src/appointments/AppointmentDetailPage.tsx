@@ -174,7 +174,7 @@ export function AppointmentDetailPage() {
                 />
               </div>
               {cancelling ? (
-                <form className="panel cancel-panel" onSubmit={(event) => void onCancel(event)}>
+                <form className="panel" onSubmit={(event) => void onCancel(event)}>
                   <h2>Termin absagen</h2>
                   <div className="form-grid flat sized">
                     <label className="field-medium">

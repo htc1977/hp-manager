@@ -157,8 +157,9 @@ export function CaldavPage() {
       {notice ? <p className="banner debug">{notice}</p> : null}
       {!ready ? <p className="muted">Kalendereinstellungen werden geladen …</p> : null}
       {job ? (
-        <>
-          <form className="panel" onSubmit={onSubmit}>
+        <div className="sections">
+          <form className="panel stack" onSubmit={onSubmit}>
+            <h2>Zugang</h2>
             <div className="form-grid flat sized">
               <label className="field-full">
                 CalDAV-Kalenderadresse
@@ -240,8 +241,8 @@ export function CaldavPage() {
               </button>
             </div>
           </form>
-          <h2>Abgleich</h2>
-          <div className="panel">
+          <section className="panel stack">
+            <h2>Abgleich</h2>
             <p className="muted">
               {job
                 ? `Der Abgleich läuft ${job.job.scheduleLabel} (Zeitzone Europe/Berlin). Ein ausgeschalteter Zeitplan startet nicht. „Jetzt synchronisieren“ startet ihn trotzdem.`
@@ -267,47 +268,49 @@ export function CaldavPage() {
                 {running || job?.job.running ? 'läuft …' : 'Jetzt synchronisieren'}
               </button>
             </div>
-          </div>
-          <h2>Protokoll</h2>
-          {lastRun ? (
-            <details className="protocol-log">
-              <summary>
-                Letzter Lauf: {formatBerlinDateTime(lastRun.startedAt)}{' '}
-                {lastRun.status === 'failed' ? (
-                  <strong className="pill bad">{syncRunStatusLabel(lastRun.status)}</strong>
-                ) : (
-                  <span className="muted">· {syncRunStatusLabel(lastRun.status)}</span>
-                )}
-              </summary>
-              <div className="table-wrap">
-                <table className="data">
-                  <thead>
-                    <tr>
-                      <th>Beginn</th>
-                      <th>Auslöser</th>
-                      <th>Status</th>
-                      <th>Protokoll</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(job?.runs ?? []).map((run) => (
-                      <tr key={run.id}>
-                        <td>{formatBerlinDateTime(run.startedAt)}</td>
-                        <td>{run.trigger === 'manual' ? 'manuell' : 'Zeitplan'}</td>
-                        <td>{syncRunStatusLabel(run.status)}</td>
-                        <td>
-                          {run.protocol ? <pre className="protocol">{run.protocol}</pre> : '—'}
-                        </td>
+          </section>
+          <section className="panel stack">
+            <h2>Protokoll</h2>
+            {lastRun ? (
+              <details className="protocol-log">
+                <summary>
+                  Letzter Lauf: {formatBerlinDateTime(lastRun.startedAt)}{' '}
+                  {lastRun.status === 'failed' ? (
+                    <strong className="pill bad">{syncRunStatusLabel(lastRun.status)}</strong>
+                  ) : (
+                    <span className="muted">· {syncRunStatusLabel(lastRun.status)}</span>
+                  )}
+                </summary>
+                <div className="table-wrap">
+                  <table className="data">
+                    <thead>
+                      <tr>
+                        <th>Beginn</th>
+                        <th>Auslöser</th>
+                        <th>Status</th>
+                        <th>Protokoll</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </details>
-          ) : (
-            <p className="muted">Noch kein Lauf.</p>
-          )}
-        </>
+                    </thead>
+                    <tbody>
+                      {(job?.runs ?? []).map((run) => (
+                        <tr key={run.id}>
+                          <td>{formatBerlinDateTime(run.startedAt)}</td>
+                          <td>{run.trigger === 'manual' ? 'manuell' : 'Zeitplan'}</td>
+                          <td>{syncRunStatusLabel(run.status)}</td>
+                          <td>
+                            {run.protocol ? <pre className="protocol">{run.protocol}</pre> : '—'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            ) : (
+              <p className="muted">Noch kein Lauf.</p>
+            )}
+          </section>
+        </div>
       ) : null}
     </section>
   );

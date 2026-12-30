@@ -60,7 +60,7 @@ export function PatientDeletionPanel({
   if (!deletion) {
     if (noticeOnly) return null;
     return (
-      <button type="button" className="button danger" onClick={request}>
+      <button type="button" className="button danger-ghost" onClick={request}>
         Löschung vormerken
       </button>
     );

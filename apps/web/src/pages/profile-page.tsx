@@ -136,198 +136,202 @@ export function ProfilePage() {
         </p>
       ) : null}
 
-      <div className="panel">
-        <h2>Passwort</h2>
-        {changingPassword ? (
-          <PasswordForm
-            onCancel={() => setChangingPassword(false)}
-            onSaved={() => {
-              setChangingPassword(false);
-              toast.success('Passwort geändert.');
-            }}
-          />
-        ) : (
-          <div className="form-actions">
-            <button type="button" className="button" onClick={() => setChangingPassword(true)}>
-              Passwort ändern
-            </button>
-          </div>
-        )}
-      </div>
-
-      <div className="panel" style={{ marginTop: '1rem' }}>
-        <h2>Zwei-Faktor-Anmeldung mit Einmalpasswort (OTP)</h2>
-        <p className="muted">
-          Mit einem Einmalpasswort (OTP, engl. „One-Time Password“) wird die Anmeldung zusätzlich
-          zum Passwort durch einen sechsstelligen Code geschützt. Der Code ist nur kurze Zeit gültig
-          und kann mit einer Authenticator-App auf dem Smartphone erzeugt oder per E-Mail
-          zugeschickt werden. Zur Einrichtung „Authenticator-App“ wählen, den QR-Code mit der App
-          scannen und den angezeigten Code zur Bestätigung eingeben – oder „E-Mail“ wählen und den
-          zugesandten Code eingeben. Bei der nächsten Anmeldung wird dann zusätzlich dieser Code
-          abgefragt.
-        </p>
-        {!status ? (
-          <p>Einmalpasswort-Stand wird geladen …</p>
-        ) : (
-          <>
-            <p>
-              {status.enabled
-                ? `Das Einmalpasswort ist aktiv (${status.method === STAFF_OTP_TOTP ? 'Authenticator-App' : 'E-Mail'}).`
-                : 'Das Einmalpasswort ist aus.'}
-            </p>
-            {status.enabled && !setup ? (
-              <div className="form-grid flat">
-                {status.method === STAFF_OTP_EMAIL ? (
-                  <p className="span-2">
-                    <button
-                      type="button"
-                      className="button ghost"
-                      disabled={pending}
-                      onClick={() => {
-                        setPending(true);
-                        setError(null);
-                        api<void>('/api/auth/otp/challenge', { method: 'POST' })
-                          .then(() =>
-                            toast.success('Ein Code wurde an die hinterlegte E-Mail gesendet.'),
-                          )
-                          .catch((caught: unknown) => {
-                            setError(
-                              caught instanceof ApiError
-                                ? caught.message
-                                : 'Der Code konnte nicht gesendet werden.',
-                            );
-                          })
-                          .finally(() => setPending(false));
-                      }}
-                    >
-                      Code senden
-                    </button>
-                  </p>
-                ) : null}
-                <label className="span-2">
-                  Aktueller Einmalpasswort-Code
-                  <input
-                    className="otp-input"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    maxLength={6}
-                    size={6}
-                    value={code}
-                    onChange={(event) => setCode(event.target.value)}
-                  />
-                </label>
-              </div>
-            ) : null}
-            {!setup ? (
-              <div className="form-actions">
-                <button
-                  type="button"
-                  className="button"
-                  disabled={pending}
-                  onClick={() => void start(STAFF_OTP_TOTP)}
-                >
-                  Authenticator-App
-                </button>
-                <button
-                  type="button"
-                  className="button"
-                  disabled={pending || !status.emailAvailable}
-                  onClick={() => void start(STAFF_OTP_EMAIL)}
-                >
-                  E-Mail
-                </button>
-              </div>
-            ) : (
-              <form className="record-form" onSubmit={confirm}>
-                {setup.method === STAFF_OTP_TOTP ? (
-                  <>
-                    <p>
-                      Scannen Sie den QR-Code mit der Authenticator-App (zeitbasiertes
-                      Einmalpasswort, TOTP) oder geben Sie das Geheimnis ein.
-                    </p>
-                    {qr ? (
-                      <img className="otp-qr" src={qr} alt="QR-Code für die Authenticator-App" />
-                    ) : null}
-                    {setup.secret ? (
-                      <p>
-                        Geheimnis: <code>{setup.secret}</code>
-                      </p>
-                    ) : null}
-                  </>
-                ) : (
-                  <p>
-                    Geben Sie den Code aus der E-Mail ein. Das Einmalpasswort wird erst danach
-                    aktiv.
-                  </p>
-                )}
+      <div className="sections">
+        <section className="panel stack">
+          {changingPassword ? (
+            <>
+              <h2>Passwort</h2>
+              <PasswordForm
+                onCancel={() => setChangingPassword(false)}
+                onSaved={() => {
+                  setChangingPassword(false);
+                  toast.success('Passwort geändert.');
+                }}
+              />
+            </>
+          ) : (
+            <div className="panel-head">
+              <h2>Passwort</h2>
+              <button type="button" className="button" onClick={() => setChangingPassword(true)}>
+                Passwort ändern
+              </button>
+            </div>
+          )}
+        </section>
+        <section className="panel stack">
+          <h2>Zwei-Faktor-Anmeldung mit Einmalpasswort (OTP)</h2>
+          <p className="muted">
+            Mit einem Einmalpasswort (OTP, engl. „One-Time Password“) wird die Anmeldung zusätzlich
+            zum Passwort durch einen sechsstelligen Code geschützt. Der Code ist nur kurze Zeit
+            gültig und kann mit einer Authenticator-App auf dem Smartphone erzeugt oder per E-Mail
+            zugeschickt werden. Zur Einrichtung „Authenticator-App“ wählen, den QR-Code mit der App
+            scannen und den angezeigten Code zur Bestätigung eingeben – oder „E-Mail“ wählen und den
+            zugesandten Code eingeben. Bei der nächsten Anmeldung wird dann zusätzlich dieser Code
+            abgefragt.
+          </p>
+          {!status ? (
+            <p>Einmalpasswort-Stand wird geladen …</p>
+          ) : (
+            <>
+              <p>
+                {status.enabled
+                  ? `Das Einmalpasswort ist aktiv (${status.method === STAFF_OTP_TOTP ? 'Authenticator-App' : 'E-Mail'}).`
+                  : 'Das Einmalpasswort ist aus.'}
+              </p>
+              {status.enabled && !setup ? (
                 <div className="form-grid flat">
+                  {status.method === STAFF_OTP_EMAIL ? (
+                    <p className="span-2">
+                      <button
+                        type="button"
+                        className="button ghost"
+                        disabled={pending}
+                        onClick={() => {
+                          setPending(true);
+                          setError(null);
+                          api<void>('/api/auth/otp/challenge', { method: 'POST' })
+                            .then(() =>
+                              toast.success('Ein Code wurde an die hinterlegte E-Mail gesendet.'),
+                            )
+                            .catch((caught: unknown) => {
+                              setError(
+                                caught instanceof ApiError
+                                  ? caught.message
+                                  : 'Der Code konnte nicht gesendet werden.',
+                              );
+                            })
+                            .finally(() => setPending(false));
+                        }}
+                      >
+                        Code senden
+                      </button>
+                    </p>
+                  ) : null}
                   <label className="span-2">
-                    Bestätigungscode
+                    Aktueller Einmalpasswort-Code
                     <input
                       className="otp-input"
                       inputMode="numeric"
                       autoComplete="one-time-code"
                       maxLength={6}
                       size={6}
-                      required
                       value={code}
                       onChange={(event) => setCode(event.target.value)}
                     />
                   </label>
                 </div>
+              ) : null}
+              {!setup ? (
                 <div className="form-actions">
                   <button
                     type="button"
-                    className="button ghost"
-                    onClick={() => {
-                      setSetup(null);
-                      setCode('');
-                    }}
+                    className="button"
+                    disabled={pending}
+                    onClick={() => void start(STAFF_OTP_TOTP)}
                   >
-                    Abbrechen
+                    Authenticator-App
                   </button>
-                  <button type="submit" className="button" disabled={pending}>
-                    Einmalpasswort aktivieren
-                  </button>
-                </div>
-              </form>
-            )}
-            {status.enabled && !setup ? (
-              <form className="record-form" onSubmit={disable}>
-                <div className="form-grid flat">
-                  <label className="span-2">
-                    Passwort
-                    <input
-                      type="password"
-                      autoComplete="current-password"
-                      required
-                      value={password}
-                      onChange={(event) => setPassword(event.target.value)}
-                    />
-                  </label>
-                  <label className="span-2">
-                    Einmalpasswort-Code zum Abschalten
-                    <input
-                      className="otp-input"
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      maxLength={6}
-                      size={6}
-                      required
-                      value={code}
-                      onChange={(event) => setCode(event.target.value)}
-                    />
-                  </label>
-                </div>
-                <div className="form-actions">
-                  <button type="submit" className="button ghost" disabled={pending}>
-                    Einmalpasswort abschalten
+                  <button
+                    type="button"
+                    className="button"
+                    disabled={pending || !status.emailAvailable}
+                    onClick={() => void start(STAFF_OTP_EMAIL)}
+                  >
+                    E-Mail
                   </button>
                 </div>
-              </form>
-            ) : null}
-          </>
-        )}
+              ) : (
+                <form className="stack" onSubmit={confirm}>
+                  {setup.method === STAFF_OTP_TOTP ? (
+                    <>
+                      <p>
+                        Scannen Sie den QR-Code mit der Authenticator-App (zeitbasiertes
+                        Einmalpasswort, TOTP) oder geben Sie das Geheimnis ein.
+                      </p>
+                      {qr ? (
+                        <img className="otp-qr" src={qr} alt="QR-Code für die Authenticator-App" />
+                      ) : null}
+                      {setup.secret ? (
+                        <p>
+                          Geheimnis: <code>{setup.secret}</code>
+                        </p>
+                      ) : null}
+                    </>
+                  ) : (
+                    <p>
+                      Geben Sie den Code aus der E-Mail ein. Das Einmalpasswort wird erst danach
+                      aktiv.
+                    </p>
+                  )}
+                  <div className="form-grid flat">
+                    <label className="span-2">
+                      Bestätigungscode
+                      <input
+                        className="otp-input"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={6}
+                        size={6}
+                        required
+                        value={code}
+                        onChange={(event) => setCode(event.target.value)}
+                      />
+                    </label>
+                  </div>
+                  <div className="form-actions">
+                    <button
+                      type="button"
+                      className="button ghost"
+                      onClick={() => {
+                        setSetup(null);
+                        setCode('');
+                      }}
+                    >
+                      Abbrechen
+                    </button>
+                    <button type="submit" className="button" disabled={pending}>
+                      Einmalpasswort aktivieren
+                    </button>
+                  </div>
+                </form>
+              )}
+              {status.enabled && !setup ? (
+                <form className="stack" onSubmit={disable}>
+                  <div className="form-grid flat">
+                    <label className="span-2">
+                      Passwort
+                      <input
+                        type="password"
+                        autoComplete="current-password"
+                        required
+                        value={password}
+                        onChange={(event) => setPassword(event.target.value)}
+                      />
+                    </label>
+                    <label className="span-2">
+                      Einmalpasswort-Code zum Abschalten
+                      <input
+                        className="otp-input"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={6}
+                        size={6}
+                        required
+                        value={code}
+                        onChange={(event) => setCode(event.target.value)}
+                      />
+                    </label>
+                  </div>
+                  <div className="form-actions">
+                    <button type="submit" className="button ghost" disabled={pending}>
+                      Einmalpasswort abschalten
+                    </button>
+                  </div>
+                </form>
+              ) : null}
+            </>
+          )}
+        </section>
       </div>
     </section>
   );

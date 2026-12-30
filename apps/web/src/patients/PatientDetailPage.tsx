@@ -213,10 +213,10 @@ export function PatientDetailPage() {
               />
             ) : null}
             {tab === 'einwilligungen' ? (
-              <>
+              <div className="sections">
                 <PatientConsents patientId={patient.id} locked={patient.deletion !== null} />
                 <PatientPortalAccess patientId={patient.id} />
-              </>
+              </div>
             ) : null}
             {tab === 'aenderungen' ? (
               <>

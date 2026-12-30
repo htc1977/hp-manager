@@ -50,6 +50,17 @@ Ausführlich in der Spec. Diese Grenzen nicht still verschieben:
 - Debug-Modus für Rechnungen, Mails und Patientenlogins ist zwingend vorhanden.
 - DSGVO-Features (Einwilligungen, Audit-Logs, Löschkonzept) sind Teil des Kerns.
 
+## Gestaltungsregeln
+
+Grundlage ist `apps/web/src/index.css`. Keine Einzelfixes je Seite und keine Inline-Abstände.
+
+- Abstände kommen aus `--space-1` bis `--space-8`. Abschnitte stehen in `.sections` (`--section-gap`), Inhalte darin in `.stack` (`--stack-gap`).
+- Jeder inhaltliche Abschnitt ist ein `.panel` mit `<h2>` und gleichmäßigem `--panel-pad`.
+- Eingaben, Auswahlfelder und Buttons teilen `--control-height` (38 px).
+- Buttons: `.button` primär, `.button.ghost` sekundär, `.button.danger-ghost` für Löschen und Entfernen neben anderen Aktionen, `.button.danger` nur für Bestätigungen und abgesetzte Gefahrenbereiche. Speichern steht rechts in `.form-actions`. Zeilenaktionen stehen in `.row-actions` unter der Spalte „Aktionen“.
+- Farben kommen aus dem Erscheinungsbild. Kontrastfarben leitet `apps/web/src/layout/contrast.ts` ab: mindestens 4,5:1 für Text, 3:1 für Bedienelemente.
+- Formulare mit „Speichern“ nutzen `useFormGuard` oder `useUnsavedChanges`. Vor dem Weiterleiten nach dem Speichern `useReleaseUnsaved` aufrufen.
+
 ## Arbeitsweise
 
 Jeder neue fachliche Prompt startet in einem neuen Chat. `@SPEC.md` und `@AGENTS.md` werden angehängt. Eine lange Einleitung ist nicht nötig; diese Datei trägt den Kontext. Fachliche Regeln kommen aus der Spec, nicht aus dem Chat-Verlauf.

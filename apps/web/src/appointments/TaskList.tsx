@@ -69,7 +69,7 @@ export function TaskList({ limit }: { limit?: number }) {
               <tr>
                 <th>Aufgabe</th>
                 <th>Termin</th>
-                <th></th>
+                <th className="actions">Aktionen</th>
               </tr>
             </thead>
             <tbody>

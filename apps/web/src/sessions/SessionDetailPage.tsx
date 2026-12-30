@@ -113,7 +113,7 @@ export function SessionDetailPage() {
         <>
           <SessionMarkdown content={session.content} keepBreaks />
           <div className="form-actions">
-            <button type="button" className="button danger" onClick={() => void onDelete()}>
+            <button type="button" className="button danger-ghost" onClick={() => void onDelete()}>
               Löschen
             </button>
             <button type="button" className="button" onClick={() => setEditing(true)}>

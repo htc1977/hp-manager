@@ -127,158 +127,164 @@ export function InvoiceSettingsPage() {
         </div>
       </header>
       {error ? <p className="banner error">{error}</p> : null}
-      <div className="field-stack">
-        <SwitchField
-          checked={settings.smallBusiness}
-          disabled={!ready || saving}
-          label="Kleingewerbe nach § 19 UStG"
-          onChange={(smallBusiness) =>
-            save({
-              ...settings,
-              smallBusiness,
-              allowPositionVat: smallBusiness ? false : settings.allowPositionVat,
-            })
-          }
-        />
-        <SwitchField
-          checked={settings.allowPositionVat && !settings.smallBusiness}
-          disabled={!ready || saving || settings.smallBusiness}
-          label="MwSt. auf einzelnen Positionen"
-          onChange={(allowPositionVat) => save({ ...settings, allowPositionVat })}
-        />
-        <SwitchField
-          checked={settings.zugferdEnabled}
-          disabled={!ready || saving}
-          label="ZUGFeRD"
-          onChange={(zugferdEnabled) => save({ ...settings, zugferdEnabled })}
-        />
+      <div className="sections">
+        <section className="panel stack">
+          <h2>Steuer und E-Rechnung</h2>
+          <SwitchField
+            checked={settings.smallBusiness}
+            disabled={!ready || saving}
+            label="Kleingewerbe nach § 19 UStG"
+            onChange={(smallBusiness) =>
+              save({
+                ...settings,
+                smallBusiness,
+                allowPositionVat: smallBusiness ? false : settings.allowPositionVat,
+              })
+            }
+          />
+          <SwitchField
+            checked={settings.allowPositionVat && !settings.smallBusiness}
+            disabled={!ready || saving || settings.smallBusiness}
+            label="MwSt. auf einzelnen Positionen"
+            onChange={(allowPositionVat) => save({ ...settings, allowPositionVat })}
+          />
+          <SwitchField
+            checked={settings.zugferdEnabled}
+            disabled={!ready || saving}
+            label="ZUGFeRD"
+            onChange={(zugferdEnabled) => save({ ...settings, zugferdEnabled })}
+          />
+        </section>
+        <form
+          className="panel stack"
+          onChange={track('billing')}
+          onSubmit={(event) => {
+            event.preventDefault();
+            const data = new FormData(event.currentTarget);
+            void save(
+              {
+                ...settings,
+                sessionBillingMode: data.get('sessionBillingMode') === 'time' ? 'time' : 'flat',
+                defaultSessionPrice: String(data.get('defaultSessionPrice') ?? '').trim() || null,
+                defaultHourlyRate: String(data.get('defaultHourlyRate') ?? '').trim() || null,
+              },
+              'billing',
+            );
+          }}
+        >
+          <h2>Abrechnung von Sitzungen</h2>
+          <div className="form-grid flat sized">
+            <label className="field-medium">
+              Standard-Abrechnungsart für Sitzungen
+              <select
+                name="sessionBillingMode"
+                defaultValue={settings.sessionBillingMode}
+                key={`mode-${settings.sessionBillingMode}`}
+              >
+                <option value="flat">Pauschal</option>
+                <option value="time">Nach Zeit</option>
+              </select>
+            </label>
+            <label className="field-medium">
+              Standardpreis je Sitzung (netto)
+              <input
+                name="defaultSessionPrice"
+                defaultValue={settings.defaultSessionPrice ?? ''}
+                key={`flat-${settings.defaultSessionPrice ?? ''}`}
+                inputMode="decimal"
+              />
+            </label>
+            <label className="field-medium">
+              Standard-Stundensatz (netto)
+              <input
+                name="defaultHourlyRate"
+                defaultValue={settings.defaultHourlyRate ?? ''}
+                key={`hour-${settings.defaultHourlyRate ?? ''}`}
+                inputMode="decimal"
+              />
+            </label>
+          </div>
+          <div className="form-actions">
+            <button className="button" type="submit" disabled={!ready || saving}>
+              Abrechnung speichern
+            </button>
+          </div>
+        </form>
+        <form className="panel stack" onChange={track('numbering')} onSubmit={onNumbering}>
+          <h2>Nummernkreis</h2>
+          <div className="form-grid flat sized">
+            <label className="field-long">
+              Muster des Nummernkreises
+              <input
+                name="numberPattern"
+                defaultValue={settings.numberPattern}
+                key={`pattern-${settings.numberPattern}`}
+              />
+            </label>
+            <label className="field-short">
+              Startnummer
+              <input
+                name="numberStart"
+                type="number"
+                min={1}
+                max={999999}
+                defaultValue={settings.numberStart}
+                key={`start-${settings.numberStart}`}
+              />
+            </label>
+          </div>
+          <p className="field-help">
+            Variablen: {'{nummer}'}, {'{nummer:n}'}, {'{jahr}'}, {'{monat}'}, {'{tag}'}. Die nächste
+            Rechnung verwendet das gespeicherte Muster.
+          </p>
+          <div className="form-actions">
+            <button className="button" type="submit" disabled={!ready || saving}>
+              Nummernkreis speichern
+            </button>
+          </div>
+        </form>
+        <form className="panel stack" onChange={track('bank')} onSubmit={onBank}>
+          <h2>Zahlung und Bankverbindung</h2>
+          <div className="form-grid flat sized">
+            <label className="field-short">
+              Zahlungsziel in Tagen
+              <input
+                name="paymentTermDays"
+                type="number"
+                min={0}
+                max={365}
+                defaultValue={settings.paymentTermDays}
+                key={`days-${settings.paymentTermDays}`}
+              />
+            </label>
+            <label className="field-long">
+              Kontoinhaber
+              <input
+                name="accountHolder"
+                defaultValue={settings.accountHolder}
+                key={settings.accountHolder}
+              />
+            </label>
+            <label className="field-long">
+              IBAN
+              <input name="iban" defaultValue={settings.iban} key={settings.iban} />
+            </label>
+            <label className="field-medium">
+              BIC
+              <input name="bic" defaultValue={settings.bic} key={settings.bic} />
+            </label>
+            <label className="field-medium">
+              USt-IdNr.
+              <input name="vatId" defaultValue={settings.vatId} key={settings.vatId} />
+            </label>
+          </div>
+          <div className="form-actions">
+            <button className="button" type="submit" disabled={!ready || saving}>
+              Bankverbindung speichern
+            </button>
+          </div>
+        </form>
       </div>
-      <form
-        className="panel"
-        onChange={track('billing')}
-        onSubmit={(event) => {
-          event.preventDefault();
-          const data = new FormData(event.currentTarget);
-          void save(
-            {
-              ...settings,
-              sessionBillingMode: data.get('sessionBillingMode') === 'time' ? 'time' : 'flat',
-              defaultSessionPrice: String(data.get('defaultSessionPrice') ?? '').trim() || null,
-              defaultHourlyRate: String(data.get('defaultHourlyRate') ?? '').trim() || null,
-            },
-            'billing',
-          );
-        }}
-      >
-        <div className="form-grid flat sized">
-          <label className="field-medium">
-            Standard-Abrechnungsart für Sitzungen
-            <select
-              name="sessionBillingMode"
-              defaultValue={settings.sessionBillingMode}
-              key={`mode-${settings.sessionBillingMode}`}
-            >
-              <option value="flat">Pauschal</option>
-              <option value="time">Nach Zeit</option>
-            </select>
-          </label>
-          <label className="field-medium">
-            Standardpreis je Sitzung (netto)
-            <input
-              name="defaultSessionPrice"
-              defaultValue={settings.defaultSessionPrice ?? ''}
-              key={`flat-${settings.defaultSessionPrice ?? ''}`}
-              inputMode="decimal"
-            />
-          </label>
-          <label className="field-medium">
-            Standard-Stundensatz (netto)
-            <input
-              name="defaultHourlyRate"
-              defaultValue={settings.defaultHourlyRate ?? ''}
-              key={`hour-${settings.defaultHourlyRate ?? ''}`}
-              inputMode="decimal"
-            />
-          </label>
-        </div>
-        <div className="form-actions">
-          <button className="button" type="submit" disabled={!ready || saving}>
-            Abrechnung speichern
-          </button>
-        </div>
-      </form>
-      <form className="panel" onChange={track('numbering')} onSubmit={onNumbering}>
-        <div className="form-grid flat sized">
-          <label className="field-long">
-            Muster des Nummernkreises
-            <input
-              name="numberPattern"
-              defaultValue={settings.numberPattern}
-              key={`pattern-${settings.numberPattern}`}
-            />
-          </label>
-          <label className="field-short">
-            Startnummer
-            <input
-              name="numberStart"
-              type="number"
-              min={1}
-              max={999999}
-              defaultValue={settings.numberStart}
-              key={`start-${settings.numberStart}`}
-            />
-          </label>
-        </div>
-        <p className="field-help">
-          Variablen: {'{nummer}'}, {'{nummer:n}'}, {'{jahr}'}, {'{monat}'}, {'{tag}'}. Die nächste
-          Rechnung verwendet das gespeicherte Muster.
-        </p>
-        <div className="form-actions">
-          <button className="button" type="submit" disabled={!ready || saving}>
-            Nummernkreis speichern
-          </button>
-        </div>
-      </form>
-      <form className="panel" onChange={track('bank')} onSubmit={onBank}>
-        <div className="form-grid flat sized">
-          <label className="field-short">
-            Zahlungsziel in Tagen
-            <input
-              name="paymentTermDays"
-              type="number"
-              min={0}
-              max={365}
-              defaultValue={settings.paymentTermDays}
-              key={`days-${settings.paymentTermDays}`}
-            />
-          </label>
-          <label className="field-long">
-            Kontoinhaber
-            <input
-              name="accountHolder"
-              defaultValue={settings.accountHolder}
-              key={settings.accountHolder}
-            />
-          </label>
-          <label className="field-long">
-            IBAN
-            <input name="iban" defaultValue={settings.iban} key={settings.iban} />
-          </label>
-          <label className="field-medium">
-            BIC
-            <input name="bic" defaultValue={settings.bic} key={settings.bic} />
-          </label>
-          <label className="field-medium">
-            USt-IdNr.
-            <input name="vatId" defaultValue={settings.vatId} key={settings.vatId} />
-          </label>
-        </div>
-        <div className="form-actions">
-          <button className="button" type="submit" disabled={!ready || saving}>
-            Bankverbindung speichern
-          </button>
-        </div>
-      </form>
     </section>
   );
 }

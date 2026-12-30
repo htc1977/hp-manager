@@ -344,7 +344,7 @@ export function InvoiceDetailPage() {
               ) : null}
               <button
                 type="button"
-                className="button danger"
+                className="button danger-ghost"
                 disabled={pending}
                 onClick={() => setCancelling(true)}
               >

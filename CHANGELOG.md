@@ -2,6 +2,16 @@
 
 Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist 1.0.0.
 
+## 0.7.0 – 30. Dezember 2026
+
+- Eine abgelaufene Anmeldung führt mit deutschem Hinweis zur Anmeldeseite. Nach erneuter Anmeldung öffnet sich wieder die zuvor geöffnete Seite. (#151)
+- Scheitert das Laden einer Liste, erscheint nur der Fehler und kein Leerzustand. (#151)
+- Die Formulare für Patienten, Sitzungen, Termine, Therapiepläne und Rechnungen fragen vor dem Verlassen mit ungespeicherten Änderungen nach. Erfolgreiches Speichern wird kurz bestätigt. (#152)
+- Seiten nutzen gemeinsame Abstände, einheitliche Abschnitte und gleich hohe Eingabefelder und Buttons. (#150)
+- Lösch- und Entfernen-Aktionen neben anderen Aktionen sind zurückhaltender gestaltet. (#150)
+- Schalter, Eingaberahmen, Platzhalter und deaktivierte Buttons haben mehr Kontrast. Die Kontrastfarben werden aus dem Erscheinungsbild abgeleitet. Checkboxen und Optionsfelder nutzen die Akzentfarbe. (#150)
+- Beim Neuladen gelten sofort die zuletzt verwendeten Farben. Die Inhaltsbreite springt zwischen kurzen und langen Seiten nicht mehr. (#150)
+
 ## 0.6.0 – 30. Dezember 2026
 
 - Sitzungsnotizen und Therapiepläne lassen sich in einem Editor mit Werkzeugleiste formatieren. Gespeichert wird weiterhin Markdown. (#129)

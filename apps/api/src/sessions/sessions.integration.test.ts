@@ -467,6 +467,7 @@ describe('Sitzungen', { concurrency: 1 }, () => {
       sitzungen: all,
       therapieplaene: all,
       rechnungen: ['listen', 'fett', 'kursiv'],
+      vorlagen: all,
     });
   });
 

@@ -86,6 +86,25 @@
   max-width: calc(100vw - 1rem);
 }
 
+/* Das Platzhaltermenü richtet sich nach seinem längsten Eintrag. */
+.hp-editor .mdxeditor-select-content:has(.editor-insert-item) {
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--space-2));
+}
+
+.editor-insert-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.editor-insert-item code {
+  color: var(--baseText);
+  font-size: 0.85em;
+}
+
 /* Kompakte Darstellung für mehrere Felder untereinander. */
 .editor-field.compact .editor-frame {
   min-height: 0;

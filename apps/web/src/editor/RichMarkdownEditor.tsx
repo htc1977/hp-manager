@@ -58,7 +58,14 @@ function InsertMenu() {
       placeholder="Platzhalter"
       triggerTitle="Platzhalter einfügen"
       disabled={!editor}
-      items={items.map((item) => ({ value: item.value, label: `${item.label} ${item.value}` }))}
+      items={items.map((item) => ({
+        value: item.value,
+        label: (
+          <span className="editor-insert-item">
+            <span>{item.label}</span> <code>{item.value}</code>
+          </span>
+        ),
+      }))}
       onChange={(value) => {
         if (!editor || !value) return;
         editor.update(

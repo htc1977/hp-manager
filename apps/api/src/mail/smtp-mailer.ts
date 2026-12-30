@@ -17,6 +17,13 @@ import {
   type MailLayout,
   type MailPractice,
 } from './mail-layout';
+import {
+  applyMailTemplate,
+  withTemplate,
+  type MailContent,
+  type MailTemplateContext,
+  type TemplatedMail,
+} from './mail-template';
 import { SmtpAccess, type SmtpConnection } from './smtp-access';
 
 function transportOptions(account: SmtpConnection) {
@@ -32,16 +39,26 @@ function transportOptions(account: SmtpConnection) {
 /** Versand-Debugmodus schreibt Belegmails hierhin, statt sie zuzustellen. */
 export const MAIL_DEBUG_DIR = '/_debug';
 
-type OutgoingMail = {
+type OutgoingMail = MailContent & {
   to: string;
-  subject: string;
-  text: string;
-  html: string;
+  template?: MailTemplateContext;
 };
 
-type PreparedMail = OutgoingMail & {
+type PreparedMail = MailContent & {
+  to: string;
   logo: Buffer | null;
 };
+
+export function smtpTestMail(): TemplatedMail {
+  return withTemplate(
+    {
+      subject: 'SMTP-Test der Praxisverwaltung',
+      text: 'Diese Testmail bestätigt, dass der SMTP-Versand eingerichtet ist.',
+      html: '<p>Diese Testmail bestätigt, dass der SMTP-Versand eingerichtet ist.</p>',
+    },
+    { kind: 'smtp_test' },
+  );
+}
 
 /** Passwort-Reset. Das ist keine Belegmail und folgt dem Versand-Debugmodus nicht. */
 @Injectable()
@@ -97,7 +114,7 @@ export class SmtpMailer {
     } finally {
       transport.close();
     }
-    this.logger.log(`Mail „${mail.subject}“ an ${mail.to} übergeben.`);
+    this.logger.log(`Mail „${prepared.subject}“ an ${mail.to} übergeben.`);
   }
 
   async verifyConnection(): Promise<void> {
@@ -111,17 +128,17 @@ export class SmtpMailer {
   }
 
   async sendTest(to: string): Promise<void> {
-    await this.sendSmtp(to, {
-      subject: 'SMTP-Test der Praxisverwaltung',
-      text: 'Diese Testmail bestätigt, dass der SMTP-Versand eingerichtet ist.',
-      html: '<p>Diese Testmail bestätigt, dass der SMTP-Versand eingerichtet ist.</p>',
-    });
+    await this.sendSmtp(to, smtpTestMail());
   }
 
-  private async sendSmtp(
-    to: string,
-    message: { subject: string; text: string; html: string },
-  ): Promise<void> {
+  /** Layout für die Vorschau. Das Logo kommt als Daten-URL, weil der Browser kein `cid:` kennt. */
+  async previewLayout(): Promise<{ layout: MailLayout; logoUrl: string | null }> {
+    const layout = await this.layout();
+    const logo = layout.logoCid ? await logoPng(brandingDir(this.config.paths.data)) : null;
+    return { layout, logoUrl: logo ? `data:image/png;base64,${logo.toString('base64')}` : null };
+  }
+
+  private async sendSmtp(to: string, message: TemplatedMail): Promise<void> {
     const prepared = await this.prepare({ to, ...message });
     const account = await this.smtp.requireConnection();
     const transport = nodemailer.createTransport(transportOptions(account));
@@ -156,11 +173,33 @@ export class SmtpMailer {
 
   private async prepare(mail: OutgoingMail): Promise<PreparedMail> {
     const layout = await this.layout();
+    const content = await this.content(mail, layout.practice);
     return {
-      ...mail,
-      html: wrapMailHtml(mail.html, layout),
+      to: mail.to,
+      subject: content.subject,
+      text: content.text,
+      html: wrapMailHtml(content.html, layout),
       logo: layout.logoCid ? await logoPng(brandingDir(this.config.paths.data)) : null,
     };
+  }
+
+  /** Eigene Vorlage der Mail-Art. Jeder Fehler führt zurück zum Standardtext. */
+  private async content(mail: OutgoingMail, practice: MailPractice): Promise<MailContent> {
+    const kind = mail.template?.kind;
+    if (!kind) return mail;
+    const warn = (error: unknown) => {
+      const reason = error instanceof Error ? error.message : 'unbekannter Fehler';
+      this.logger.warn(
+        `E-Mail-Vorlage ${kind} fehlgeschlagen, Standardtext wird verwendet: ${reason}`,
+      );
+    };
+    try {
+      const stored = await this.prisma.mailTemplate.findUnique({ where: { kind } });
+      return applyMailTemplate(mail, stored, practice, warn);
+    } catch (error) {
+      warn(error);
+      return mail;
+    }
   }
 
   private async layout(): Promise<MailLayout> {

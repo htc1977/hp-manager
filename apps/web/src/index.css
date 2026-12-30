@@ -4403,3 +4403,42 @@ table.data.ruled tbody tr:last-child > td {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.after-list {
+  margin-top: var(--section-gap);
+}
+
+table.data td.wide-only {
+  overflow-wrap: anywhere;
+}
+
+dialog.modal.mail-preview {
+  width: min(44rem, calc(100vw - 2rem));
+}
+
+.mail-preview .modal-preview-body > p {
+  overflow-wrap: anywhere;
+}
+
+.mail-preview .segmented {
+  align-self: flex-start;
+}
+
+.mail-preview .document-frame,
+.mail-preview-text {
+  box-sizing: border-box;
+  height: max(14rem, calc(100dvh - 22rem));
+}
+
+.mail-preview-text {
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+}
+
+@media (max-width: 640px) {
+  .wide-only {
+    display: none;
+  }
+}

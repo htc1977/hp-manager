@@ -11,6 +11,7 @@ import { EmptyState } from '../components/empty-state';
 import { ListLoading } from '../components/list-controls';
 import { readChoice } from '../components/list-state';
 import { useListParams } from '../components/use-list-params';
+import { MailTemplateList } from './MailTemplateList';
 import { TemplateActiveSwitch } from './TemplateActiveSwitch';
 
 const filters: Array<{ key: '' | DocumentTemplateKind; label: string }> = [
@@ -63,7 +64,7 @@ export function TemplateListPage() {
       <header className="page-head">
         <div>
           <h1>Vorlagen</h1>
-          <p className="muted">Briefe, Atteste, Einverständnisse und Rezepte.</p>
+          <p className="muted">Briefe, Atteste, Einverständnisse, Rezepte und E-Mails.</p>
         </div>
         {empty ? null : (
           <Link className="button" to="/administration/vorlagen/neu">
@@ -145,6 +146,9 @@ export function TemplateListPage() {
           </table>
         </div>
       ) : null}
+      <div className="sections after-list">
+        <MailTemplateList />
+      </div>
     </section>
   );
 }

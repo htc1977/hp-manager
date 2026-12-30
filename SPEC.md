@@ -48,7 +48,7 @@ Nicht im Scope (vorerst):
 | Rechnungen | Erstellung mit Übernahme aus Sitzungen, Versand, Download, manuelle Zahlungserinnerungen |
 | Rezepte | Erstellung, Vorlagen, Versand/Download |
 | Dokumente & Verträge | Verwaltung, Vorlagen, Zuordnung zu Patienten |
-| Vorlagen-System | Briefe, Atteste, Einverständnisse, Rezeptvorlagen, Rechnungspositionen |
+| Vorlagen-System | Briefe, Atteste, Einverständnisse, Rezeptvorlagen, E-Mail-Vorlagen, Rechnungspositionen |
 | Benutzer & Rollen | Heilpraktiker, Assistenten/Mitbehandler, Administration |
 | Patientenportal | Login, Termine einsehen, Rechnungen/Dokumente herunterladen |
 | Statistiken | Umsatz, Auslastung, häufige Behandlungen, offene Rechnungen |
@@ -525,6 +525,28 @@ Ein Rezept ist ein Dokument der Art Rezept. Es entsteht aus einer aktiven Rezept
 
 „Vorschau“ neben „Dokument erzeugen“ und „Rezept erstellen“ öffnet die PDF in einem Dialog. Sie gilt für Dokumente aus einer Vorlage und für Rezepte mit und ohne Vorlage. Eingaben, Prüfungen, Platzhalter, Briefpapier, Format, Abstände, Bausteine und Schrift sind dieselben wie beim Erzeugen. Jede Seite trägt den Schriftzug „VORSCHAU“. Fehlt eine Pflichtangabe oder schlägt eine Prüfung fehl, erscheint eine deutsche Meldung im Formular und der Dialog bleibt zu. Die Vorschau speichert weder Dokument noch Datei noch AuditEvent. Schließen führt zum unverändert ausgefüllten Formular zurück. Wie das Erzeugen steht sie jedem angemeldeten Mitarbeiter offen.
 
+**E-Mail-Vorlagen**
+
+Unter Administration → Vorlagen gibt es je ausgehender Mail-Art genau eine Vorlage: Rechnung, Stornorechnung, Zahlungserinnerung, Code für den Rechnungsdownload, Terminerinnerung, Anamnese-Zuweisung, Portal-Einladung, Portal-Anmeldecode, Mitarbeiter-Anmeldecode, Passwort zurücksetzen und SMTP-Testmail. Weitere Vorlagen lassen sich nicht anlegen. Nur die Rolle Administrator pflegt sie.
+
+Änderbar sind der Betreff (eine Zeile, 1 bis 200 Zeichen) und der Text (1 bis 5000 Zeichen). Hat die Mail einen festen Baustein, gibt es zusätzlich einen optionalen Text danach mit höchstens 5000 Zeichen. Bei Rechnungen, Stornorechnungen und Zahlungserinnerungen steht er zwischen Übersicht und Schaltfläche, sonst nach dem Code oder der Schaltfläche. Alles ist reiner Text. Eine Leerzeile trennt Absätze, Zeilenumbrüche bleiben erhalten. HTML wird nicht ausgewertet, sondern maskiert.
+
+Das Layout aus Abschnitt 3.8 bleibt fest. Code samt Gültigkeit, Link, Schaltfläche und Rechnungsübersicht setzt immer das Layout ein. Sie sind keine Platzhalter und können deshalb nicht fehlen. Pflichtplatzhalter gibt es nicht. Die Debug-Kennzeichnung im Betreff und am Anfang der Mail bleibt unverändert.
+
+Platzhalter je Mail-Art:
+
+- alle: `{{praxis.name}}`, `{{praxis.adresse}}`
+- zusätzlich `{{patient.name}}` bei Rechnung, Stornorechnung, Zahlungserinnerung, Terminerinnerung, Anamnese-Zuweisung und Portal-Einladung
+- Rechnung, Stornorechnung, Zahlungserinnerung: `{{rechnung.nummer}}`, `{{rechnung.datum}}`, `{{rechnung.betrag}}`
+- Rechnung und Zahlungserinnerung: `{{rechnung.faellig}}`; Rechnung und Stornorechnung: `{{rechnung.titel}}`
+- Stornorechnung: `{{storno.ursprungsnummer}}`, `{{storno.ursprungsdatum}}`
+- Terminerinnerung: `{{termin.titel}}`, `{{termin.beginn}}`, `{{termin.ort}}`
+- Anamnese-Zuweisung: `{{anamnese.name}}`
+
+Leerzeichen innerhalb der Klammern sind erlaubt. Ein unbekannter oder unvollständiger Platzhalter verhindert das Speichern. Ein leerer Wert wird zur leeren Zeichenkette. Eine Zeile mit `{{termin.ort}}` entfällt, wenn der Termin keinen Ort hat.
+
+Ohne eigene Vorlage gelten unverändert die bisherigen Standardtexte. Entspricht der gespeicherte Inhalt dem Standard, gilt das als keine eigene Vorlage. Bei einer eigenen Vorlage enthalten Text- und HTML-Teil denselben Inhalt in derselben Reihenfolge. „Auf Standard zurücksetzen“ entfernt die eigene Vorlage nach einer Rückfrage. „Vorschau“ zeigt den aktuellen Entwurf mit Beispieldaten und den gepflegten Praxisdaten, ohne zu speichern oder zu versenden. Lässt sich eine eigene Vorlage beim Versand nicht laden oder anwenden, geht der Standardtext hinaus. Eine Änderung gilt für künftige Mails; bereits versendete oder abgelegte Mails bleiben unberührt. Speichern und Zurücksetzen schreiben ein AuditEvent.
+
 Rechnungspositionsvorlagen, die GebüH-Automatik und die Lagerverwaltung gehören nicht zu dieser Fassung.
 
 ### 3.10 Statistiken
@@ -703,7 +725,7 @@ Speichern der Formatgröße, der Abstände und Bausteine, Upload und Entfernen s
 
 Eingabefelder, Auswahlfelder und das Wochentags-Raster der Kalenderzeiten einschließlich „geschlossen“ speichern mit einem „Speichern“ je Abschnitt. Das gilt auch für Formatgröße und Maße unter Briefpapier (gemeinsam), für die Schriftfamilie unter Schriften und für den Titel eines gespeicherten Dokuments. Eigenständige Schalter wie Aktiv, Portal-Freigabe, Zeitplan, Versand-Debugmodus und die Schalter unter Administration → Rechnungseinstellungen speichern sofort.
 
-Liegen auf einer Einstellungsseite der Administration, in einem Dokumenttitel oder in einem Formular zum Anlegen oder Ändern von Patienten, Sitzungen, Terminen und Therapieplänen oder zum Ausstellen einer Rechnung ungespeicherte Änderungen, fragt die Anwendung vor dem Verlassen der Seite, vor „Zurück“, vor dem Abbrechen und vor dem Wechsel des Tabs nach. Erst die Bestätigung verwirft die Änderungen. Vorbelegte Werte gelten nicht als Änderung.
+Liegen auf einer Einstellungsseite der Administration, in einer E-Mail-Vorlage, in einem Dokumenttitel oder in einem Formular zum Anlegen oder Ändern von Patienten, Sitzungen, Terminen und Therapieplänen oder zum Ausstellen einer Rechnung ungespeicherte Änderungen, fragt die Anwendung vor dem Verlassen der Seite, vor „Zurück“, vor dem Abbrechen und vor dem Wechsel des Tabs nach. Erst die Bestätigung verwirft die Änderungen. Vorbelegte Werte gelten nicht als Änderung.
 
 Nach erfolgreichem Speichern oder Anlegen in diesen Formularen und nach dem Ausstellen einer Rechnung erscheint ohne Rückfrage eine kurze Bestätigung.
 
@@ -747,7 +769,7 @@ Leere Listen zeigen anstelle eines leeren Tabellenkopfs einen einheitlichen Leer
 ## 5. Offene Punkte / nächste Entscheidungen
 
 1. CalDAV-Client: Anbindung an bestehende (z. B. Nextcloud, Google, Apple, grommunio)? - Ja!
-2. Vorlagen für Terminerinnerungen.
+2. Vorlagen für Terminerinnerungen. - Ja, als E-Mail-Vorlage in Abschnitt 3.9.
 
 ---
 
@@ -759,6 +781,7 @@ Leere Listen zeigen anstelle eines leeren Tabellenkopfs einen einheitlichen Leer
 
 - Felder im Anamnese-Editor sind einklappbar, „Speichern“ läuft mit. Die Detailseite zeigt Status, Link-Gültigkeit und kurze Antworten in zwei Spalten. Der Link eines zugewiesenen Bogens lässt sich nach Rückfrage mit Empfängeradresse erneut senden.
 - Die Seiten Versand-Debugmodus und SMTP erklären ihre Wirkung und das Ziel der Testmail.
+- Betreff und Text aller ausgehenden Mails lassen sich unter Vorlagen als reiner Text mit Platzhaltern anpassen, mit Vorschau und Zurücksetzen. Code, Link, Schaltfläche und Übersicht setzt weiter das Layout ein.
 
 ### 0.39 – 30. Dezember 2026
 

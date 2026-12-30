@@ -10,6 +10,7 @@ import { DocumentLetterheadPage } from './administration/DocumentLetterheadPage'
 import { FontsPage } from './administration/FontsPage';
 import { CaldavPage } from './administration/CaldavPage';
 import { applyAppIcon } from './layout/app-icon';
+import { MailTemplatePage } from './templates/MailTemplatePage';
 import { MailDebugPage } from './administration/MailDebugPage';
 import { PracticePage } from './administration/PracticePage';
 import { SmtpPage } from './administration/SmtpPage';
@@ -124,6 +125,7 @@ export function App() {
             <Route path="/administration/benutzer" element={<UserAdminPage />} />
             <Route path="/administration/vorlagen" element={<DocumentTemplateListPage />} />
             <Route path="/administration/vorlagen/neu" element={<DocumentTemplateFormPage />} />
+            <Route path="/administration/vorlagen/e-mail/:kind" element={<MailTemplatePage />} />
             <Route
               path="/administration/vorlagen/:templateId"
               element={<DocumentTemplateFormPage />}

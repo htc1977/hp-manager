@@ -1,3 +1,4 @@
+import { withTemplate, type TemplatedMail } from '../mail/mail-template';
 import { escapeHtml, mailButton, mailFacts } from '../mail/mail-layout';
 import {
   cancellationNote,
@@ -15,7 +16,7 @@ export function invoiceMail(input: {
   title: string;
   grossAmount: string;
   url: string;
-}): { subject: string; text: string; html: string } {
+}): TemplatedMail {
   const greeting = greet(input.patientName);
   const amount = euro(input.grossAmount);
   const text = [
@@ -38,7 +39,28 @@ export function invoiceMail(input: {
       ['Titel', input.title],
     ],
   )}<p>Für den Download senden wir einen Code an diese E-Mail-Adresse.</p>${mailButton(input.url, 'Rechnung herunterladen')}`;
-  return { subject: `Rechnung ${input.number}`, text, html };
+  return withTemplate(
+    { subject: `Rechnung ${input.number}`, text, html },
+    {
+      kind: 'invoice',
+      values: {
+        'patient.name': input.patientName.trim(),
+        'rechnung.nummer': input.number,
+        'rechnung.datum': germanDate(input.issuedOn),
+        'rechnung.betrag': amount,
+        'rechnung.faellig': germanDate(input.dueOn),
+        'rechnung.titel': input.title,
+      },
+      facts: [
+        ['Nummer', input.number],
+        ['Datum', germanDate(input.issuedOn)],
+        ['Betrag', amount],
+        ['Fällig', germanDate(input.dueOn)],
+        ['Titel', input.title],
+      ],
+      action: { url: input.url, label: 'Rechnung herunterladen' },
+    },
+  );
 }
 
 export function cancellationMail(input: {
@@ -49,7 +71,7 @@ export function cancellationMail(input: {
   grossAmount: string;
   url: string;
   cancellation: InvoiceCancellation;
-}): { subject: string; text: string; html: string } {
+}): TemplatedMail {
   const greeting = greet(input.patientName);
   const amount = euro(input.grossAmount);
   const note = cancellationNote(input.cancellation);
@@ -72,7 +94,28 @@ export function cancellationMail(input: {
       ['Titel', input.title],
     ],
   )}<p>Für den Download senden wir einen Code an diese E-Mail-Adresse.</p>${mailButton(input.url, 'Stornorechnung herunterladen')}`;
-  return { subject: `Stornorechnung ${input.number}`, text, html };
+  return withTemplate(
+    { subject: `Stornorechnung ${input.number}`, text, html },
+    {
+      kind: 'invoice_cancellation',
+      values: {
+        'patient.name': input.patientName.trim(),
+        'rechnung.nummer': input.number,
+        'rechnung.datum': germanDate(input.issuedOn),
+        'rechnung.betrag': amount,
+        'rechnung.titel': input.title,
+        'storno.ursprungsnummer': input.cancellation.originalNumber,
+        'storno.ursprungsdatum': germanDate(input.cancellation.originalIssuedOn),
+      },
+      facts: [
+        ['Nummer', input.number],
+        ['Datum', germanDate(input.issuedOn)],
+        ['Betrag', amount],
+        ['Titel', input.title],
+      ],
+      action: { url: input.url, label: 'Stornorechnung herunterladen' },
+    },
+  );
 }
 
 export function reminderMail(input: {
@@ -82,7 +125,7 @@ export function reminderMail(input: {
   dueOn: string;
   grossAmount: string;
   url: string;
-}): { subject: string; text: string; html: string } {
+}): TemplatedMail {
   const greeting = greet(input.patientName);
   const amount = euro(input.grossAmount);
   const text = [
@@ -102,7 +145,26 @@ export function reminderMail(input: {
       ['Fällig', germanDate(input.dueOn)],
     ],
   )}<p>Die Rechnung laden Sie hier herunter:</p>${mailButton(input.url, 'Rechnung herunterladen')}`;
-  return { subject: `Zahlungserinnerung zu Rechnung ${input.number}`, text, html };
+  return withTemplate(
+    { subject: `Zahlungserinnerung zu Rechnung ${input.number}`, text, html },
+    {
+      kind: 'payment_reminder',
+      values: {
+        'patient.name': input.patientName.trim(),
+        'rechnung.nummer': input.number,
+        'rechnung.datum': germanDate(input.issuedOn),
+        'rechnung.betrag': amount,
+        'rechnung.faellig': germanDate(input.dueOn),
+      },
+      facts: [
+        ['Nummer', input.number],
+        ['Datum', germanDate(input.issuedOn)],
+        ['Betrag', amount],
+        ['Fällig', germanDate(input.dueOn)],
+      ],
+      action: { url: input.url, label: 'Rechnung herunterladen' },
+    },
+  );
 }
 
 function greet(name: string): string {

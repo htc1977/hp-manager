@@ -715,3 +715,15 @@ model PrivacySettings {
 
   @@map("privacy_settings")
 }
+
+/// Eigener Text einer Mail-Art. Ohne Zeile gilt der Standardtext.
+model MailTemplate {
+  id        Int      @id @default(autoincrement())
+  kind      String   @unique(map: "mail_template_kind") @db.VarChar(40)
+  subject   String   @db.VarChar(200)
+  body      String   @db.Text
+  closing   String   @db.Text
+  updatedAt DateTime @map("updated_at")
+
+  @@map("mail_template")
+}

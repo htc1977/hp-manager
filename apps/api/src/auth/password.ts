@@ -1,3 +1,4 @@
+import { withTemplate, type TemplatedMail } from '../mail/mail-template';
 import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
 import { mailButton } from '../mail/mail-layout';
 
@@ -80,7 +81,7 @@ export function resetTokenUsable(
   return token.usedAt === null && token.expiresAt.getTime() > now.getTime();
 }
 
-export function passwordResetMail(url: string): { subject: string; text: string; html: string } {
+export function passwordResetMail(url: string): TemplatedMail {
   const text = [
     'Guten Tag,',
     '',
@@ -92,7 +93,10 @@ export function passwordResetMail(url: string): { subject: string; text: string;
     'Wenn Sie das nicht waren, ignorieren Sie diese E-Mail.',
   ].join('\n');
   const html = `<p>Guten Tag,</p><p>für Ihr Konto wurde ein neues Passwort angefordert. Der Link gilt 15 Minuten und nur einmal.</p>${mailButton(url, 'Passwort zurücksetzen')}<p>Wenn Sie das nicht waren, ignorieren Sie diese E-Mail.</p>`;
-  return { subject: 'Passwort zurücksetzen', text, html };
+  return withTemplate(
+    { subject: 'Passwort zurücksetzen', text, html },
+    { kind: 'password_reset', action: { url, label: 'Passwort zurücksetzen' } },
+  );
 }
 
 function scryptKey(

@@ -3,6 +3,7 @@ import type { EditorConfig } from './editor';
 
 export { APP_VERSION } from './app-version';
 export * from './list-sort';
+export * from './mail-templates';
 export {
   DEFAULT_EDITOR_FORMATS,
   DEFAULT_INVOICE_EDITOR_FORMATS,

@@ -9,7 +9,7 @@
     "predev": "pnpm --filter @hp/shared build",
     "build": "tsc -p tsconfig.json --noEmit && vite build",
     "preview": "vite preview",
-    "test": "pnpm --filter @hp/shared build && tsx --test src/administration/letterhead-form.test.ts src/administration/smtp-hint.test.ts src/anamnesis/view.test.ts src/appointments/format.test.ts src/auth/session-expiry.test.ts src/components/list-state.test.ts src/components/unsaved-guard.test.ts src/components/validation.test.ts src/documents/pdf-embed.test.ts src/editor/editor.test.ts src/invoices/invoice-status.test.ts src/invoices/line-text.test.ts src/layout/contrast.test.ts src/layout/navigation.test.ts src/patients/overview.test.ts src/patients/tabs.test.ts src/sessions/format.test.ts src/statistics/dashboard-state.test.ts"
+    "test": "pnpm --filter @hp/shared build && tsx --test src/administration/letterhead-form.test.ts src/administration/smtp-hint.test.ts src/anamnesis/view.test.ts src/appointments/format.test.ts src/auth/session-expiry.test.ts src/components/list-state.test.ts src/components/unsaved-guard.test.ts src/components/validation.test.ts src/documents/pdf-embed.test.ts src/editor/editor.test.ts src/invoices/invoice-status.test.ts src/invoices/line-text.test.ts src/layout/contrast.test.ts src/layout/navigation.test.ts src/patients/overview.test.ts src/patients/tabs.test.ts src/sessions/format.test.ts src/statistics/dashboard-state.test.ts src/templates/mail-template.test.ts"
   },
   "dependencies": {
     "@hp/shared": "workspace:*",

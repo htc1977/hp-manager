@@ -42,6 +42,7 @@ export const PAGE_TITLES: Record<string, string> = {
   '/administration/benutzer': 'Benutzer',
   '/administration/vorlagen': 'Vorlagen',
   '/administration/vorlagen/neu': 'Vorlage anlegen',
+  '/administration/vorlagen/e-mail/:kind': 'E-Mail-Vorlage bearbeiten',
   '/administration/vorlagen/:templateId': 'Vorlage bearbeiten',
   '/administration/anamnese-vorlagen': 'Anamnese-Vorlagen',
   '/administration/anamnese-vorlagen/neu': 'Anamnese-Vorlage anlegen',

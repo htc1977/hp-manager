@@ -77,3 +77,11 @@
   background-color: var(--color-secondary);
   color: var(--color-on-secondary);
 }
+
+.hp-editor form input {
+  width: min(20rem, calc(100vw - 5rem));
+}
+
+.hp-editor [data-radix-popper-content-wrapper] > div {
+  max-width: calc(100vw - 1rem);
+}

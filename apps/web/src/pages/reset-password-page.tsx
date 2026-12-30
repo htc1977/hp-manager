@@ -52,9 +52,11 @@ export function ResetPasswordPage() {
               Der Link gilt 15 Minuten und nur einmal.
             </p>
             {token.length === 0 ? (
-              <p className="mt-4 text-sm text-red-800">Der Link ist ungültig oder abgelaufen.</p>
+              <p className="mt-4 text-sm text-danger-text">
+                Der Link ist ungültig oder abgelaufen.
+              </p>
             ) : null}
-            {error ? <p className="mt-4 text-sm text-red-800">{error}</p> : null}
+            {error ? <p className="mt-4 text-sm text-danger-text">{error}</p> : null}
             <div data-field="">
               <label className="mt-6 block text-sm font-semibold" htmlFor="password">
                 <FieldLabel>Neues Passwort</FieldLabel>

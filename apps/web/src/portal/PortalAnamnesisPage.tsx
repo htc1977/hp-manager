@@ -66,8 +66,8 @@ export function PortalAnamnesisPage() {
       title: 'Bogen abschließen?',
       description:
         empty.length > 0
-          ? `Noch leer: ${empty.join(', ')}. Die Angaben gehen an die Praxis. Sie können den Bogen danach weiter ändern.`
-          : 'Die Angaben gehen an die Praxis. Sie können den Bogen danach weiter ändern.',
+          ? `Noch leer: ${empty.join(', ')}. Ihre Angaben im Bogen „${sheet.templateName}“ gehen an die Praxis. Sie können den Bogen danach weiter ändern.`
+          : `Ihre Angaben im Bogen „${sheet.templateName}“ gehen an die Praxis. Sie können den Bogen danach weiter ändern.`,
       confirmLabel: 'Abschließen und senden',
     });
     if (!accepted) return;

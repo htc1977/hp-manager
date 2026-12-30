@@ -2,6 +2,7 @@ import { canErasePatients, type PatientDeletion } from '@hp/shared';
 import { ApiError, api } from '../api';
 import { useAuth } from '../auth/auth-context';
 import { useConfirm } from '../components/confirm-dialog';
+import { DangerAction } from '../components/danger-action';
 import { formatGermanDate, formatGermanTimestamp } from '../patients/format';
 
 export function PatientDeletionPanel({
@@ -25,13 +26,6 @@ export function PatientDeletionPanel({
   if (!deletion && !canErase) return null;
 
   async function request() {
-    const accepted = await confirm({
-      title: 'Löschung vormerken?',
-      description: `${patientName} wird inaktiv. Die Daten bleiben bis zum Fristende lesbar und werden danach vom Löschlauf entfernt.`,
-      confirmLabel: 'Vormerken',
-      danger: true,
-    });
-    if (!accepted) return;
     try {
       await api(`/api/patients/${patientId}/deletion`, { method: 'POST' });
       onChanged();
@@ -43,7 +37,7 @@ export function PatientDeletionPanel({
   async function revoke() {
     const accepted = await confirm({
       title: 'Vormerkung aufheben?',
-      description: 'Der Patient bleibt inaktiv und kann wieder aktiviert werden.',
+      description: `${patientName} bleibt inaktiv und kann wieder aktiviert werden.`,
       confirmLabel: 'Aufheben',
     });
     if (!accepted) return;
@@ -68,9 +62,16 @@ export function PatientDeletionPanel({
           lässt sich die Vormerkung aufheben.
         </p>
         <div className="head-actions">
-          <button type="button" className="button danger" onClick={request}>
-            Löschung vormerken
-          </button>
+          <DangerAction
+            label="Löschung vormerken"
+            filled
+            confirm={{
+              title: 'Löschung vormerken?',
+              description: `${patientName} wird inaktiv. Die Daten bleiben bis zum Fristende lesbar und werden danach vom Löschlauf gelöscht.`,
+              confirmLabel: 'Vormerken',
+            }}
+            onConfirm={request}
+          />
         </div>
       </section>
     );

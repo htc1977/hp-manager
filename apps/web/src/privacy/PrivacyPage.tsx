@@ -13,7 +13,7 @@ import { EmptyState, focusField } from '../components/empty-state';
 import { ListLoading } from '../components/list-controls';
 import { useUnsavedChanges } from '../components/unsaved-changes';
 import { useAuth } from '../auth/auth-context';
-import { useConfirm } from '../components/confirm-dialog';
+import { DangerAction } from '../components/danger-action';
 import { formatGermanDate, formatGermanTimestamp } from '../patients/format';
 import { FieldLabel, ValidatedForm, UnitInput } from '../components/validated-form';
 import { retentionYears } from '../components/validation';
@@ -27,7 +27,6 @@ const emptyProcessor: ProcessorWrite = {
 
 export function PrivacyPage() {
   const { user } = useAuth();
-  const confirm = useConfirm();
   const admin = user ? canAdminister(user.role) : false;
   const canErase = user ? canErasePatients(user.role) : false;
   const [settings, setSettings] = useState<PrivacySettings | null>(null);
@@ -109,14 +108,6 @@ export function PrivacyPage() {
   }
 
   async function purge() {
-    const accepted = await confirm({
-      title: 'Löschlauf starten?',
-      description:
-        'Vorgemerkte Patienten, deren Frist abgelaufen ist, werden endgültig entfernt. Das Protokoll bleibt.',
-      confirmLabel: 'Löschlauf starten',
-      danger: true,
-    });
-    if (!accepted) return;
     setError(null);
     try {
       const result = await api<PurgeResult>('/api/privacy/purge', { method: 'POST' });
@@ -170,13 +161,6 @@ export function PrivacyPage() {
   }
 
   async function removeProcessor(row: ProcessorRecord) {
-    const accepted = await confirm({
-      title: 'Verarbeiter entfernen?',
-      description: row.name,
-      confirmLabel: 'Entfernen',
-      danger: true,
-    });
-    if (!accepted) return;
     try {
       await api(`/api/admin/processors/${row.id}`, { method: 'DELETE' });
       setProcessors((current) => current.filter((item) => item.id !== row.id));
@@ -186,7 +170,7 @@ export function PrivacyPage() {
       }
     } catch (caught: unknown) {
       setError(
-        caught instanceof ApiError ? caught.message : 'Der Verarbeiter wurde nicht entfernt.',
+        caught instanceof ApiError ? caught.message : 'Der Verarbeiter wurde nicht gelöscht.',
       );
     }
   }
@@ -255,14 +239,18 @@ export function PrivacyPage() {
                   : `${dueCount} vorgemerkte Patienten sind fällig.`}
             </p>
             <div className="form-actions">
-              <button
-                type="button"
-                className="button danger"
+              <DangerAction
+                kind="delete"
+                label="Löschlauf starten"
+                filled
                 disabled={dueCount === 0}
-                onClick={() => void purge()}
-              >
-                Löschlauf starten
-              </button>
+                confirm={{
+                  title: 'Löschlauf starten?',
+                  description:
+                    'Vorgemerkte Patienten, deren Frist abgelaufen ist, werden endgültig gelöscht. Das Protokoll bleibt.',
+                }}
+                onConfirm={purge}
+              />
             </div>
           </section>
         ) : null}
@@ -429,13 +417,15 @@ export function PrivacyPage() {
                             >
                               Ändern
                             </button>
-                            <button
-                              type="button"
-                              className="button danger-ghost"
-                              onClick={() => removeProcessor(row)}
-                            >
-                              Entfernen
-                            </button>
+                            <DangerAction
+                              kind="delete"
+                              iconFor={row.name}
+                              confirm={{
+                                title: 'Verarbeiter löschen?',
+                                description: `Der Verarbeiter „${row.name}“ wird endgültig aus der Liste der Auftragsverarbeitung gelöscht.`,
+                              }}
+                              onConfirm={() => removeProcessor(row)}
+                            />
                           </div>
                         </td>
                       ) : null}

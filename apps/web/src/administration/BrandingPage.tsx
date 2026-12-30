@@ -9,12 +9,11 @@ import {
   type BrandingColors,
   type BrandingSettings,
 } from '@hp/shared';
-import { Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiError, api } from '../api';
 import { useSavedBaseline } from '../components/unsaved-changes';
 import { DropZone } from '../components/drop-zone';
-import { IconAction } from '../components/icon-action';
+import { DangerAction } from '../components/danger-action';
 import { applyAppIcon } from '../layout/app-icon';
 import { applySavedBrandingColors, logoSrc, useBranding } from '../layout/branding';
 import { FieldLabel, ValidatedForm } from '../components/validated-form';
@@ -172,7 +171,7 @@ export function BrandingPage() {
       );
     } catch (caught) {
       setError(
-        caught instanceof ApiError ? caught.message : 'Das Icon konnte nicht entfernt werden.',
+        caught instanceof ApiError ? caught.message : 'Das Icon konnte nicht gelöscht werden.',
       );
     }
   }
@@ -185,7 +184,7 @@ export function BrandingPage() {
       toast.success('Textmarke wiederhergestellt.');
     } catch (caught) {
       setError(
-        caught instanceof ApiError ? caught.message : 'Das Logo konnte nicht entfernt werden.',
+        caught instanceof ApiError ? caught.message : 'Das Logo konnte nicht gelöscht werden.',
       );
     }
   }
@@ -227,9 +226,15 @@ export function BrandingPage() {
           {mark ? (
             <div className="logo-current">
               <img src={mark} alt="" />
-              <IconAction danger label="Logo entfernen" onClick={() => void removeLogo()}>
-                <Trash2 aria-hidden className="size-4" />
-              </IconAction>
+              <DangerAction
+                kind="delete"
+                iconFor="Logo"
+                confirm={{
+                  title: 'Logo löschen?',
+                  description: `Das Praxis-Logo wird gelöscht und Sidebar und Anmeldung zeigen wieder die Textmarke${iconFromLogo ? '. Auch das daraus erzeugte App-Icon entfällt' : ''}.`,
+                }}
+                onConfirm={removeLogo}
+              />
             </div>
           ) : (
             <p className="muted">Ohne eigenes Logo gilt die Textmarke in Sidebar und Anmeldung.</p>
@@ -255,9 +260,15 @@ export function BrandingPage() {
                 alt=""
               />
               {iconFromLogo ? null : (
-                <IconAction danger label="Icon entfernen" onClick={() => void removeIcon()}>
-                  <Trash2 aria-hidden className="size-4" />
-                </IconAction>
+                <DangerAction
+                  kind="delete"
+                  iconFor="App-Icon"
+                  confirm={{
+                    title: 'App-Icon löschen?',
+                    description: `Das eigene App-Icon wird gelöscht und ${logoPresent ? 'das App-Icon entsteht wieder aus dem Logo' : 'es gilt wieder das mitgelieferte Zeichen'}.`,
+                  }}
+                  onConfirm={removeIcon}
+                />
               )}
             </div>
           ) : (
@@ -338,14 +349,17 @@ export function BrandingPage() {
             />
           </div>
           <div className="form-actions">
-            <button
-              type="button"
-              className="button ghost"
+            <DangerAction
+              label="Auf Standard zurücksetzen"
               disabled={saving || loading}
-              onClick={() => void saveColors({ ...DEFAULT_BRANDING_COLORS })}
-            >
-              Auf Standard zurücksetzen
-            </button>
+              confirm={{
+                title: 'Farben auf Standard zurücksetzen?',
+                description:
+                  'Alle eingestellten Farben der Oberfläche werden sofort durch die Standardfarben ersetzt.',
+                confirmLabel: 'Zurücksetzen',
+              }}
+              onConfirm={() => saveColors({ ...DEFAULT_BRANDING_COLORS })}
+            />
             <button
               type="button"
               className="button"

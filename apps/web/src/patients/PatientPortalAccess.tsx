@@ -30,7 +30,7 @@ export function PatientPortalAccess({ patientId }: { patientId: number }) {
     if (status?.state === 'invited') {
       const accepted = await confirm({
         title: 'Einladung erneut senden?',
-        description: 'Der bisherige Link wird ungültig. Der Patient erhält eine neue Mail.',
+        description: `Der bisherige Link an ${status.email} wird ungültig. Der Patient erhält eine neue Mail.`,
         confirmLabel: 'Erneut senden',
       });
       if (!accepted) return;

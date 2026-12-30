@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { useAuth } from '../auth/auth-context';
 import { BackButton } from '../components/back-button';
 import { patientTabPath } from '../patients/tabs';
-import { useConfirm } from '../components/confirm-dialog';
+import { DangerAction } from '../components/danger-action';
 import { formatGermanDate, formatGermanTimestamp } from '../patients/format';
 import { SessionBillingSwitch } from './SessionBillingSwitch';
 import { SessionForm } from './SessionForm';
@@ -16,7 +16,6 @@ import { formatSessionTiming, sessionAuditLines, sessionInvoicePath } from './fo
 export function SessionDetailPage() {
   const { id, sessionId } = useParams();
   const navigate = useNavigate();
-  const confirm = useConfirm();
   const { user } = useAuth();
   const [session, setSession] = useState<SessionDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -53,13 +52,6 @@ export function SessionDetailPage() {
 
   async function onDelete() {
     if (!session) return;
-    const confirmed = await confirm({
-      title: 'Sitzung löschen?',
-      description: `Die Sitzung vom ${formatGermanDate(session.date)} wird entfernt. Das bleibt im Änderungsprotokoll.`,
-      confirmLabel: 'Löschen',
-      danger: true,
-    });
-    if (!confirmed) return;
     try {
       await api(`/api/sessions/${session.id}`, { method: 'DELETE' });
       navigate(patientTabPath(session.patientId, 'sitzungen'), { replace: true });
@@ -130,9 +122,14 @@ export function SessionDetailPage() {
         <>
           <SessionMarkdown content={session.content} keepBreaks />
           <div className="form-actions">
-            <button type="button" className="button danger-ghost" onClick={() => void onDelete()}>
-              Löschen
-            </button>
+            <DangerAction
+              kind="delete"
+              confirm={{
+                title: 'Sitzung löschen?',
+                description: `Die Sitzung von ${session.patientName} am ${formatGermanDate(session.date)} wird endgültig gelöscht. Das bleibt im Änderungsprotokoll.`,
+              }}
+              onConfirm={onDelete}
+            />
             {invoicePath ? (
               <Link className="button ghost" to={invoicePath}>
                 Rechnung erstellen

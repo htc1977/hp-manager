@@ -26,7 +26,7 @@
   --accentSolidHover: color-mix(in srgb, var(--color-accent) 88%, black);
   --accentText: var(--color-accent);
   --accentTextContrast: var(--color-on-input);
-  --error-color: var(--color-danger);
+  --error-color: var(--color-danger-text);
 }
 
 .editor-frame {

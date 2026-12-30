@@ -6,7 +6,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { UnsavedGuard, hasChanged, snapshot } from '../components/unsaved-guard';
 import { changeContent, contentToSave, isTooLong, openContent } from '../editor/editor-content';
 import { InvoiceLineText } from './InvoiceLineText';
-import { lineTextError, priceUnit, roundingHint } from './line-text';
+import {
+  isUntouchedLine,
+  lineTextError,
+  priceUnit,
+  removeLineDescription,
+  roundingHint,
+} from './line-text';
 import { MailChoice } from './MailChoice';
 
 const render = (text: string, markdown: boolean) =>
@@ -88,5 +94,42 @@ describe('Rechnungsformular', () => {
     assert.match(html, /disabled=""/);
     assert.doesNotMatch(html, /checked=""/);
     assert.match(html, /keine gültige E-Mail-Adresse/);
+  });
+});
+
+describe('Position entfernen', () => {
+  const empty = {
+    text: '',
+    quantity: '1',
+    unit: 'Stück',
+    unitPrice: '',
+    vat: false,
+    sessionNoteId: null,
+  };
+
+  it('fragt nur bei einer leeren, unberührten Position nicht nach', () => {
+    assert.equal(isUntouchedLine(empty), true);
+    for (const change of [
+      { text: 'Beratung' },
+      { unitPrice: '80' },
+      { quantity: '2' },
+      { unit: 'Std.' },
+      { vat: true },
+      { sessionNoteId: 4 },
+    ]) {
+      assert.equal(isUntouchedLine({ ...empty, ...change }), false);
+    }
+  });
+
+  it('nennt die Position und die Folge', () => {
+    assert.equal(
+      removeLineDescription({ ...empty, text: 'Erste\nBeratung' }, 2),
+      'Position 2 „Erste Beratung“ wird mit allen Eingaben aus diesem Rechnungsentwurf entfernt.',
+    );
+    assert.match(
+      removeLineDescription({ ...empty, sessionNoteId: 4 }, 1),
+      /^Position 1 wird .*abrechenbar\.$/,
+    );
+    assert.match(removeLineDescription({ ...empty, text: 'a'.repeat(100) }, 1), /a{60} …“/);
   });
 });

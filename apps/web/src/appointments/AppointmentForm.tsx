@@ -133,11 +133,9 @@ export function AppointmentForm({
     try {
       if (conflicts.length > 0) {
         const accepted = await confirm({
-          title: 'Termin überschneidet sich',
-          description:
-            'Der Zeitraum kollidiert mit einem bestehenden Termin. Der Termin kann trotzdem gespeichert werden.',
+          title: 'Überschneidenden Termin speichern?',
+          description: `Der Termin „${value.title}“ überschneidet sich mit einem bestehenden Termin. Beide belegen danach denselben Zeitraum.`,
           confirmLabel: 'Trotzdem speichern',
-          cancelLabel: 'Abbrechen',
         });
         if (!accepted) return;
       }

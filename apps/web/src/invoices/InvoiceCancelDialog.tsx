@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { INVOICE_CANCELLATION_REASON_MAX, type InvoiceDetail } from '@hp/shared';
 import { ApiError, api } from '../api';
+import { openConfirmDialog } from '../components/confirm-dialog';
 import { formatMoney } from './format';
 import { MailChoice } from './MailChoice';
 
@@ -14,6 +15,7 @@ export function InvoiceCancelDialog({
   onCancelled: (cancellation: InvoiceDetail, sent: boolean) => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
   const [reason, setReason] = useState('');
   const [send, setSend] = useState(false);
   const [pending, setPending] = useState(false);
@@ -21,8 +23,7 @@ export function InvoiceCancelDialog({
   const hasSessions = invoice.lines.some((line) => line.sessionNoteId !== null);
 
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (dialog && !dialog.open) dialog.showModal();
+    openConfirmDialog(dialogRef, cancelRef);
   }, []);
 
   function close() {
@@ -106,7 +107,13 @@ export function InvoiceCancelDialog({
           />
         </div>
         <div className="form-actions">
-          <button type="button" className="button ghost" disabled={pending} onClick={close}>
+          <button
+            ref={cancelRef}
+            type="button"
+            className="button ghost"
+            disabled={pending}
+            onClick={close}
+          >
             Abbrechen
           </button>
           <button type="submit" className="button danger" disabled={pending}>

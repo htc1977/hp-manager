@@ -59,6 +59,28 @@ describe('Abgeleitete Kontrastfarben', () => {
     });
   }
 
+  for (const [name, colors] of Object.entries(palettes)) {
+    it(`halten Fehler- und Gefahrenflächen lesbar: ${name}`, () => {
+      const derived = deriveContrastColors(colors);
+      for (const surface of [derived.dangerSurface, derived.dangerSurfaceHover]) {
+        assert.ok(contrastRatio(derived.onDangerSurface, surface) >= TEXT_CONTRAST, surface);
+        assert.ok(contrastRatio(derived.dangerSurfaceText, surface) >= TEXT_CONTRAST, surface);
+      }
+      for (const surface of [derived.dangerSurface, colors.card]) {
+        assert.ok(contrastRatio(derived.dangerSurfaceLine, surface) >= UI_CONTRAST, surface);
+      }
+    });
+  }
+
+  it('leiten Gefahrenflächen aus der Farbe für Löschaktionen ab', () => {
+    const standard = deriveContrastColors(DEFAULT_BRANDING_COLORS);
+    const blue = deriveContrastColors({ ...DEFAULT_BRANDING_COLORS, danger: '#1d4e89' });
+    assert.equal(blue.onDangerSurface, '#1d4e89');
+    assert.notEqual(blue.dangerSurface, standard.dangerSurface);
+    assert.notEqual(blue.dangerSurfaceHover, standard.dangerSurfaceHover);
+    assert.notEqual(blue.dangerSurfaceLine, standard.dangerSurfaceLine);
+  });
+
   it('behalten ausreichend kontrastreiche Farben bei', () => {
     const derived = deriveContrastColors(DEFAULT_BRANDING_COLORS);
     assert.equal(derived.accentText, DEFAULT_BRANDING_COLORS.accent);

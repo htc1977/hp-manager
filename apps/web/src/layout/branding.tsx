@@ -64,6 +64,11 @@ export function applyBrandingColors(colors: BrandingColors) {
   root.style.setProperty('--color-input-line', derived.inputLine);
   root.style.setProperty('--color-accent-text', derived.accentText);
   root.style.setProperty('--color-danger-text', derived.dangerText);
+  root.style.setProperty('--color-danger-surface', derived.dangerSurface);
+  root.style.setProperty('--color-danger-surface-hover', derived.dangerSurfaceHover);
+  root.style.setProperty('--color-on-danger-surface', derived.onDangerSurface);
+  root.style.setProperty('--color-danger-surface-text', derived.dangerSurfaceText);
+  root.style.setProperty('--color-danger-surface-line', derived.dangerSurfaceLine);
   root.style.setProperty('--color-switch-off', derived.switchOff);
   root.style.setProperty('--color-switch-off-knob', derived.switchOffKnob);
   root.style.setProperty('--color-switch-on', derived.switchOn);

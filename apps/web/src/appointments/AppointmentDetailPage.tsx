@@ -11,7 +11,7 @@ import { ApiError, api } from '../api';
 import { publishTasksChanged } from './task-count';
 import { toast } from 'sonner';
 import { BackButton } from '../components/back-button';
-import { useConfirm } from '../components/confirm-dialog';
+import { DangerButton, useDangerConfirm } from '../components/danger-action';
 import { AppointmentForm } from './AppointmentForm';
 import { StatusPill } from './AppointmentListPage';
 import { auditLines, formatAppointmentRange, formatBerlinDateTime, toBerlinInput } from './format';
@@ -21,7 +21,7 @@ export function AppointmentDetailPage() {
   const { id } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const confirm = useConfirm();
+  const confirm = useDangerConfirm();
   const flashed = (location.state as { syncWarning?: string | null } | null)?.syncWarning ?? null;
   const [appointment, setAppointment] = useState<AppointmentDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -94,12 +94,11 @@ export function AppointmentDetailPage() {
 
   async function onCancel(event: FormEvent) {
     event.preventDefault();
-    const accepted = await confirm({
+    if (!appointment) return;
+    const accepted = await confirm('other', {
       title: 'Termin absagen?',
-      description:
-        'Der Termin bleibt sichtbar, belegt den Kalender nicht mehr und wird aus dem verbundenen Kalender entfernt.',
+      description: `Der Termin „${appointment.title}“ (${formatAppointmentRange(appointment.startsAt, appointment.endsAt)}) bleibt sichtbar, belegt den Kalender nicht mehr und wird aus dem verbundenen Kalender entfernt.`,
       confirmLabel: 'Absagen',
-      danger: true,
     });
     if (!accepted) return;
     setBusy(true);
@@ -212,20 +211,12 @@ export function AppointmentDetailPage() {
                     >
                       Abbrechen
                     </button>
-                    <button type="submit" className="button" disabled={busy}>
-                      Absagen
-                    </button>
+                    <DangerButton type="submit" label="Absagen" disabled={busy} />
                   </div>
                 </ValidatedForm>
               ) : (
                 <div className="form-actions">
-                  <button
-                    type="button"
-                    className="button ghost"
-                    onClick={() => setCancelling(true)}
-                  >
-                    Termin absagen
-                  </button>
+                  <DangerButton label="Termin absagen" onClick={() => setCancelling(true)} />
                 </div>
               )}
             </>

@@ -1,3 +1,4 @@
+import { Trash2 } from 'lucide-react';
 import {
   createContext,
   useCallback,
@@ -6,16 +7,31 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from 'react';
 
 export type ConfirmOptions = {
-  title: string;
-  description?: string;
+  /** Titel als Frage. */
+  title: `${string}?`;
+  /** Nennt das betroffene Objekt und die Folge. */
+  description: string;
   confirmLabel?: string;
   cancelLabel?: string;
   /** Bestätigen in der Farbe für Löschaktionen. */
   danger?: boolean;
+  /** Mülleimer vor der Bestätigung. */
+  trash?: boolean;
 };
+
+/** Öffnet einen Bestätigungsdialog und setzt den ersten Fokus auf „Abbrechen“. */
+export function openConfirmDialog(
+  dialog: RefObject<HTMLDialogElement | null>,
+  cancel: RefObject<HTMLButtonElement | null>,
+) {
+  if (!dialog.current || dialog.current.open) return;
+  dialog.current.showModal();
+  cancel.current?.focus();
+}
 
 const ConfirmContext = createContext<((options: ConfirmOptions) => Promise<boolean>) | null>(null);
 
@@ -24,6 +40,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState<ConfirmOptions | null>(null);
   const resolver = useRef<((value: boolean) => void) | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
 
   const confirm = useCallback((options: ConfirmOptions) => {
     return new Promise<boolean>((resolve) => {
@@ -42,9 +59,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    if (!pending) return;
-    const dialog = dialogRef.current;
-    if (dialog && !dialog.open) dialog.showModal();
+    if (pending) openConfirmDialog(dialogRef, cancelRef);
   }, [pending]);
 
   return (
@@ -55,6 +70,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
           ref={dialogRef}
           className="modal modal-confirm"
           aria-labelledby="confirm-title"
+          aria-describedby="confirm-description"
           onCancel={(event) => {
             event.preventDefault();
             settle(false);
@@ -77,9 +93,16 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
               ×
             </button>
           </header>
-          <p className="muted">{pending.description ?? 'Bitte bestätigen oder abbrechen.'}</p>
+          <p className="muted" id="confirm-description">
+            {pending.description}
+          </p>
           <div className="form-actions">
-            <button type="button" className="button ghost" onClick={() => settle(false)}>
+            <button
+              ref={cancelRef}
+              type="button"
+              className="button ghost"
+              onClick={() => settle(false)}
+            >
               {pending.cancelLabel ?? 'Abbrechen'}
             </button>
             <button
@@ -87,6 +110,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
               className={pending.danger ? 'button danger' : 'button'}
               onClick={() => settle(true)}
             >
+              {pending.trash ? <Trash2 aria-hidden className="size-4" /> : null}
               {pending.confirmLabel ?? 'Bestätigen'}
             </button>
           </div>

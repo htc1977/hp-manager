@@ -8,13 +8,12 @@ import {
 import { ApiError, api } from '../api';
 import { EmptyState } from '../components/empty-state';
 import { useAuth } from '../auth/auth-context';
-import { useConfirm } from '../components/confirm-dialog';
+import { DangerAction } from '../components/danger-action';
 import { formatGermanTimestamp } from '../patients/format';
 import { FieldLabel, ValidatedForm } from '../components/validated-form';
 
 export function PatientConsents({ patientId, locked }: { patientId: number; locked: boolean }) {
   const { user } = useAuth();
-  const confirm = useConfirm();
   const canDelete = user ? canDeleteConsents(user.role) : false;
   const [rows, setRows] = useState<ConsentRecord[] | null>(null);
   const [subject, setSubject] = useState('');
@@ -59,13 +58,6 @@ export function PatientConsents({ patientId, locked }: { patientId: number; lock
   }
 
   async function remove(row: ConsentRecord) {
-    const accepted = await confirm({
-      title: 'Einwilligung löschen',
-      description: `„${row.subject}“ wird gelöscht.`,
-      confirmLabel: 'Löschen',
-      danger: true,
-    });
-    if (!accepted) return;
     setError(null);
     try {
       await api(`/api/patients/${patientId}/consents/${row.id}`, { method: 'DELETE' });
@@ -162,13 +154,17 @@ export function PatientConsents({ patientId, locked }: { patientId: number; lock
                   <td>{row.actor}</td>
                   {canDelete && !locked ? (
                     <td className="actions">
-                      <button
-                        type="button"
-                        className="button danger-ghost"
-                        onClick={() => void remove(row)}
-                      >
-                        Löschen
-                      </button>
+                      <div className="row-actions">
+                        <DangerAction
+                          kind="delete"
+                          iconFor={row.subject}
+                          confirm={{
+                            title: 'Einwilligung löschen?',
+                            description: `Die Einwilligung „${row.subject}“ (Version ${row.version}) wird endgültig aus der Akte gelöscht.`,
+                          }}
+                          onConfirm={() => remove(row)}
+                        />
+                      </div>
                     </td>
                   ) : null}
                 </tr>

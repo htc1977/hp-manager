@@ -15,6 +15,7 @@ import { Link } from 'react-router';
 import { ApiError, api } from '../api';
 import { useFormGuard } from '../components/unsaved-changes';
 import { useAuth } from '../auth/auth-context';
+import { DangerAction } from '../components/danger-action';
 import { Switch } from '../components/switch';
 import { PdfPreview } from '../documents/PdfPreview';
 import { formatGermanDate } from '../patients/format';
@@ -22,7 +23,13 @@ import { PatientFilter, type PatientChoice } from '../sessions/PatientFilter';
 import { MarkdownEditor } from '../editor/MarkdownEditor';
 import { formatMoney } from './format';
 import { InvoiceIssueDialog } from './InvoiceIssueDialog';
-import { lineTextError, priceUnit, roundingHint } from './line-text';
+import {
+  isUntouchedLine,
+  lineTextError,
+  priceUnit,
+  removeLineDescription,
+  roundingHint,
+} from './line-text';
 import { FieldLabel, ValidatedForm, FieldProxy, UnitInput } from '../components/validated-form';
 import { CHOICE_MESSAGE } from '../components/validation';
 
@@ -348,18 +355,21 @@ export function InvoiceForm({
           <article key={line.key} className="field-card">
             <div className="field-card-head">
               <strong>Position {index + 1}</strong>
-              <button
-                type="button"
-                className="button danger-ghost"
-                onClick={() =>
+              <DangerAction
+                kind="remove"
+                accessibleLabel={`Position ${index + 1} entfernen`}
+                skipConfirm={isUntouchedLine(line)}
+                confirm={{
+                  title: 'Position entfernen?',
+                  description: removeLineDescription(line, index + 1),
+                }}
+                onConfirm={() =>
                   setLines((current) => {
                     const next = current.filter((item) => item.key !== line.key);
                     return next.length > 0 ? next : [emptyLine()];
                   })
                 }
-              >
-                Entfernen
-              </button>
+              />
             </div>
             <div className="form-grid flat sized">
               <MarkdownEditor

@@ -39,7 +39,7 @@ export function ForgotPasswordPage() {
           Geben Sie die E-Mail-Adresse Ihres Kontos ein. Der Link in der Mail gilt 15 Minuten.
         </p>
         {notice ? <p className="mt-6 text-sm leading-6">{notice}</p> : null}
-        {error ? <p className="mt-6 text-sm text-red-800">{error}</p> : null}
+        {error ? <p className="mt-6 text-sm text-danger-text">{error}</p> : null}
         {notice ? null : (
           <>
             <div data-field="">

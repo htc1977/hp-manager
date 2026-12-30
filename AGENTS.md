@@ -10,7 +10,7 @@ Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migr
 
 ## Maßgebliche Quelle
 
-- [SPEC.md](SPEC.md) ist die fachliche Quelle. Der aktuelle Stand ist **Spec 0.41**.
+- [SPEC.md](SPEC.md) ist die fachliche Quelle. Der aktuelle Stand ist **Spec 0.42**.
 - Weicht Code von der Spec ab, gilt die Spec. Eine bewusste Änderung wird zuerst in der Spec beschrieben, im Changelog eingetragen und mit einer höheren Spec-Version versehen.
 - Spec-Version und Anwendungsversion sind unabhängig. Die Anwendung folgt Semantic Versioning. Die erste produktive Version ist **1.0.0**. Jede veröffentlichte Anwendungsversion bekommt einen Eintrag in `CHANGELOG.md`.
 
@@ -58,6 +58,12 @@ Grundlage ist `apps/web/src/index.css`. Keine Einzelfixes je Seite und keine Inl
 - Jeder inhaltliche Abschnitt ist ein `.panel` mit `<h2>` und gleichmäßigem `--panel-pad`.
 - Eingaben, Auswahlfelder und Buttons teilen `--control-height` (38 px).
 - Buttons: `.button` primär, `.button.ghost` sekundär, `.button.danger-ghost` für Löschen und Entfernen neben anderen Aktionen, `.button.danger` nur für Bestätigungen und abgesetzte Gefahrenbereiche. Speichern steht rechts in `.form-actions`. Zeilenaktionen stehen in `.row-actions` unter der Spalte „Aktionen“.
+- `.field-grow` wächst nur in die Breite. Die Breitenbasis gilt ausschließlich in Zeilen-Containern, in Spalten bestimmt der Inhalt die Höhe.
+- Löschen und Zurücksetzen auf Standard nur mit Bestätigungsdialog. Auslöser und Bestätigung kommen aus `apps/web/src/components/danger-action.tsx` (`DangerAction`, für Formulare und eigene Dialoge `DangerButton` und `useDangerConfirm`) und nutzen die Farbe „Löschaktionen“.
+- In Listen, Tabellenzeilen und Karten ist der Auslöser ein Mülleimer-Symbol mit Tooltip, `aria-label` und 38 px Klickfläche. Auf Detailseiten, in Formularen und in Dialogen steht der Mülleimer vor dem Text.
+- „Löschen“ gilt für gespeicherte Daten, „Entfernen“ für Zeilen in ungespeicherten Formularen. Nur eine leere, unberührte Rechnungsposition darf ohne Rückfrage verschwinden. „Löschung vormerken“, „Löschlauf starten“, „Stornieren“, „Absagen“, „Zurücksetzen“ und „Verwerfen“ behalten ihren Text im Gefahrenstil. Abmelden, „Vormerkung aufheben“, „Einladung erneut senden“, „Filter zurücksetzen“ und Einstellungsschalter bleiben neutral.
+- Bestätigungsdialoge: Titel als Frage, betroffenes Objekt und Folge im Text, × im Kopf, dann „Abbrechen“ und Bestätigung. Der erste Fokus liegt auf „Abbrechen“ (`openConfirmDialog`). Escape und „Abbrechen“ ändern nichts.
+- Fehler- und Gefahrenfarben kommen aus `--color-danger-text` und den daraus abgeleiteten Flächen. Keine festen Rottöne.
 - Farben kommen aus dem Erscheinungsbild. Kontrastfarben leitet `apps/web/src/layout/contrast.ts` ab: mindestens 4,5:1 für Text, 3:1 für Bedienelemente.
 - Formulare mit „Speichern“ nutzen `useFormGuard` oder `useUnsavedChanges`. Vor dem Weiterleiten nach dem Speichern `useReleaseUnsaved` aufrufen.
 

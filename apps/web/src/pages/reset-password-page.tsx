@@ -47,7 +47,7 @@ export function ResetPasswordPage() {
           </p>
         ) : (
           <>
-            <p className="mt-2 text-sm leading-6 text-ink/80">
+            <p className="mt-2 text-sm leading-6 text-muted">
               Der Link gilt 15 Minuten und nur einmal.
             </p>
             {token.length === 0 ? (
@@ -65,7 +65,7 @@ export function ResetPasswordPage() {
               required
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              className="mt-1 w-full rounded-md border border-input-line bg-input text-on-input px-3 py-2"
+              className="mt-1 w-full rounded-md border border-input-line bg-input text-on-input px-3 py-1"
             />
             <label className="mt-4 block text-sm font-semibold" htmlFor="passwordRepeat">
               Passwort wiederholen
@@ -78,7 +78,7 @@ export function ResetPasswordPage() {
               required
               value={passwordRepeat}
               onChange={(event) => setPasswordRepeat(event.target.value)}
-              className="mt-1 w-full rounded-md border border-input-line bg-input text-on-input px-3 py-2"
+              className="mt-1 w-full rounded-md border border-input-line bg-input text-on-input px-3 py-1"
             />
             <Button className="mt-6 w-full" type="submit" disabled={pending || token.length === 0}>
               {pending ? 'Wird gespeichert …' : 'Passwort setzen'}
@@ -86,7 +86,7 @@ export function ResetPasswordPage() {
           </>
         )}
         <p className="mt-4 text-center text-sm">
-          <Link className="font-semibold text-accent" to="/login">
+          <Link className="font-semibold text-accent-text" to="/login">
             Zur Anmeldung
           </Link>
         </p>

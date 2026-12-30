@@ -34,7 +34,7 @@ export function ForgotPasswordPage() {
         onSubmit={onSubmit}
       >
         <h1 className="text-2xl font-semibold">Passwort vergessen</h1>
-        <p className="mt-2 text-sm leading-6 text-ink/80">
+        <p className="mt-2 text-sm leading-6 text-muted">
           Geben Sie die E-Mail-Adresse Ihres Kontos ein. Der Link in der Mail gilt 15 Minuten.
         </p>
         {notice ? <p className="mt-6 text-sm leading-6">{notice}</p> : null}
@@ -52,7 +52,7 @@ export function ForgotPasswordPage() {
               required
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              className="mt-1 w-full rounded-md border border-input-line bg-input text-on-input px-3 py-2"
+              className="mt-1 w-full rounded-md border border-input-line bg-input text-on-input px-3 py-1"
             />
             <Button className="mt-6 w-full" type="submit" disabled={pending}>
               {pending ? 'Wird gesendet …' : 'Link senden'}
@@ -60,7 +60,7 @@ export function ForgotPasswordPage() {
           </>
         )}
         <p className="mt-4 text-center text-sm">
-          <Link className="font-semibold text-accent" to="/login">
+          <Link className="font-semibold text-accent-text" to="/login">
             Zur Anmeldung
           </Link>
         </p>

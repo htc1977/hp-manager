@@ -5,7 +5,7 @@ const variants = {
   primary: 'bg-accent text-white enabled:hover:bg-accent/90',
   secondary:
     'border border-line bg-secondary text-on-secondary enabled:hover:bg-[color-mix(in_srgb,var(--color-on-secondary)_8%,var(--color-secondary))]',
-  ghost: 'text-ink hover:bg-paper',
+  ghost: 'text-text hover:bg-paper',
 } as const;
 
 export function Button({

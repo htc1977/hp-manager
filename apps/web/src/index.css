@@ -549,7 +549,7 @@ input.otp-input {
 }
 
 :where(.sections, .stack) > *,
-:where(.sections, .stack) > :is(.panel, .banner, .form-actions, .toolbar, .field-stack) {
+:is(.sections, .stack) > :is(.panel, .banner, .form-actions, .toolbar, .field-stack) {
   margin-block: 0;
 }
 
@@ -627,13 +627,14 @@ dialog.modal.modal-confirm {
   font-size: 1.15rem;
 }
 
-.panel h2:not(.markdown h2) {
+.panel h2:where(:not(.markdown h2)) {
   margin: 0 0 var(--stack-gap);
   font-size: 1.15rem;
   font-weight: 600;
 }
 
-.stack > h2 {
+.panel.stack > h2,
+.panel-head > h2 {
   margin: 0;
 }
 

@@ -310,7 +310,7 @@ function BrandMark({ small = false, menu = false }: { small?: boolean; menu?: bo
           <img className="brand-logo" src={src} alt="" />
         </span>
       ) : small ? null : (
-        <p className="text-sm font-semibold uppercase tracking-[0.08em] text-accent">Praxis</p>
+        <p className="text-sm font-semibold uppercase tracking-[0.08em] text-accent-text">Praxis</p>
       )}
       {small && src ? null : (
         <p
@@ -359,7 +359,7 @@ function SideNav({
           <button
             type="button"
             className={`mt-3 flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-left text-xs font-semibold uppercase tracking-[0.08em] hover:bg-paper ${
-              adminHere ? 'text-accent' : 'text-ink/80'
+              adminHere ? 'text-accent-text' : 'text-muted'
             }`}
             aria-expanded={adminOpen}
             aria-controls={id}
@@ -376,7 +376,7 @@ function SideNav({
             {groups.map((group) => (
               <div key={group.label} className="flex flex-col gap-1">
                 {collapsed || !adminOnly ? null : (
-                  <p className="mt-2 px-3 text-[0.7rem] font-semibold uppercase tracking-[0.08em] text-ink/80">
+                  <p className="mt-2 px-3 text-[0.7rem] font-semibold uppercase tracking-[0.08em] text-muted">
                     {group.label}
                   </p>
                 )}
@@ -417,7 +417,7 @@ function NavItem({
       className={({ isActive }) =>
         `flex items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold ${
           collapsed ? 'justify-center' : ''
-        } ${isActive ? 'bg-paper text-accent' : 'text-ink hover:bg-paper'}`
+        } ${isActive ? 'bg-paper text-accent-text' : 'text-text hover:bg-paper'}`
       }
     >
       <Icon className="size-4 shrink-0" />
@@ -461,7 +461,7 @@ function Account({
     <div className="mt-auto border-t border-line px-4 py-2.5">
       <p className="truncate text-sm">
         <span className="font-semibold">{userName}</span>
-        <span className="text-xs text-ink/70"> · {role}</span>
+        <span className="text-xs text-muted"> · {role}</span>
       </p>
       <div className="mt-2 flex gap-2">
         <Button variant="secondary" className="flex-1 py-1.5" onClick={onProfile}>

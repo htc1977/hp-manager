@@ -40,7 +40,7 @@ export function DialogHeader({ className, ...props }: ComponentProps<'div'>) {
 export function DialogTitle({ className, ...props }: ComponentProps<typeof DialogPrimitive.Title>) {
   return (
     <DialogPrimitive.Title
-      className={twMerge('text-lg font-semibold text-ink', className)}
+      className={twMerge('text-lg font-semibold text-text', className)}
       {...props}
     />
   );
@@ -52,7 +52,7 @@ export function DialogDescription({
 }: ComponentProps<typeof DialogPrimitive.Description>) {
   return (
     <DialogPrimitive.Description
-      className={twMerge('text-sm leading-6 text-ink/80', className)}
+      className={twMerge('text-sm leading-6 text-muted', className)}
       {...props}
     />
   );

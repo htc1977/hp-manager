@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { InvoiceDetail, InvoiceSetup } from '@hp/shared';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { ApiError, api } from '../api';
@@ -12,10 +12,16 @@ export function InvoiceFormPage() {
   const release = useReleaseUnsaved();
   const [params] = useSearchParams();
   const initialPatientId = Number(params.get('patientId') ?? '');
-  const initialSessionIds = (params.get('sessions') ?? '')
-    .split(',')
-    .map((value) => Number(value))
-    .filter((value) => Number.isInteger(value) && value > 0);
+  const requestedSessions = params.get('sessions') ?? '';
+  // Stabil, damit ein erneutes Rendern die vorbelegten Positionen nicht zurücksetzt.
+  const initialSessionIds = useMemo(
+    () =>
+      requestedSessions
+        .split(',')
+        .map((value) => Number(value))
+        .filter((value) => Number.isInteger(value) && value > 0),
+    [requestedSessions],
+  );
   const [setup, setSetup] = useState<InvoiceSetup | null>(null);
   const [error, setError] = useState<string | null>(null);
 

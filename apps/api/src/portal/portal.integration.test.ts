@@ -7,6 +7,7 @@ import { after, before, describe, it } from 'node:test';
 import type {
   AnamnesisDetail,
   AnamnesisRecord,
+  PatientDetail,
   PatientRecord,
   PortalAnamnesis,
   PortalPrincipal,
@@ -167,6 +168,17 @@ describe('Anamnese im Portal', { concurrency: 1 }, () => {
       await fetch(`${base}/api/anamneses/${anamnesis.id}`, { headers: { cookie: pair(cookie) } })
     ).json()) as AnamnesisDetail;
     assert.equal(beforeFinish.versions.length, 0);
+    const indicators = async () =>
+      (
+        (await (
+          await fetch(`${base}/api/patients/${patient.id}`, { headers: { cookie: pair(cookie) } })
+        ).json()) as PatientDetail
+      ).indicators;
+    const pending = await indicators();
+    assert.equal(pending.openAnamneses, 1);
+    assert.deepEqual(pending.openAnamnesisItems, [
+      { id: anamnesis.id, templateName: 'Portalbogen' },
+    ]);
 
     const finished = await send(
       `/api/portal/anamneses/${anamnesis.id}/finish`,
@@ -181,6 +193,7 @@ describe('Anamnese im Portal', { concurrency: 1 }, () => {
       await fetch(`${base}/api/anamneses/${anamnesis.id}`, { headers: { cookie: pair(cookie) } })
     ).json()) as AnamnesisDetail;
     assert.equal(firstVersion.versions.length, 1);
+    assert.equal((await indicators()).openAnamneses, 0);
     assert.equal(firstVersion.versions[0]?.answers.f1, 'Druck im Kopf');
     assert.equal(firstVersion.answers.f2, 'schlecht');
 

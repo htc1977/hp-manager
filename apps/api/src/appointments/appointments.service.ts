@@ -58,6 +58,7 @@ export type AppointmentListQuery = {
   patientId: number | null;
   status: AppointmentStatus | 'all';
   page: number;
+  direction?: 'asc' | 'desc';
 };
 
 export type TaskListQuery = {
@@ -128,7 +129,7 @@ export class AppointmentsService {
           ...appointmentInclude,
           tasks: { where: { status: 'open' }, select: { id: true }, take: 1 },
         },
-        orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+        orderBy: [{ startsAt: query.direction ?? 'asc' }, { id: query.direction ?? 'asc' }],
         skip: (query.page - 1) * APPOINTMENT_PAGE_SIZE,
         take: APPOINTMENT_PAGE_SIZE,
       });

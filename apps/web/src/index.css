@@ -1203,13 +1203,6 @@ fieldset.choice legend {
   }
 }
 
-fieldset.plain-fields {
-  border: 0;
-  margin: 0;
-  padding: 0;
-  min-inline-size: 0;
-}
-
 .kpi {
   background: var(--color-card);
   border: 1px solid var(--color-line);
@@ -2228,10 +2221,6 @@ td.excerpt {
     padding-left: 0.45rem;
     padding-right: 0.45rem;
   }
-}
-
-.audit-access {
-  margin-top: 1rem;
 }
 
 .document-card .document-meta {
@@ -4048,4 +4037,57 @@ table.data.ruled :is(th, td) {
 table.data.ruled tbody tr:last-child > td {
   border-bottom: 0;
   padding-bottom: var(--space-5);
+}
+
+/* Übersicht der Patientenakte. */
+.overview-cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr));
+}
+
+.overview-cards .kpi {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.overview-cards a {
+  color: var(--color-accent-text);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+.overview-cards a:hover {
+  text-decoration-thickness: 2px;
+}
+
+.kpi p.overview-value {
+  font-size: 1.15rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.facts .fact-wide {
+  grid-column: 1 / -1;
+}
+
+.facts .pre {
+  white-space: pre-wrap;
+}
+
+.panel.danger-zone {
+  border-color: var(--color-danger-text);
+}
+
+.sections > .panel.danger-zone {
+  margin-top: var(--section-gap);
+}
+
+.audit-day h3 {
+  margin: var(--space-2) 0;
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+
+.audit-day li {
+  overflow-wrap: anywhere;
 }

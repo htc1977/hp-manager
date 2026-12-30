@@ -202,6 +202,9 @@ describe('Patienten', { concurrency: 1 }, () => {
     assert.equal(body.indicators.openInvoices, 0);
     assert.equal(body.indicators.lastSession, null);
     assert.equal(body.indicators.nextAppointment, null);
+    assert.equal(body.indicators.openInvoiceAmount, '0.00');
+    assert.equal(body.indicators.previousAppointment, null);
+    assert.equal(body.indicators.openAnamneses, 0);
   });
 
   it('findet einen Teil des Namens oder der E-Mail', async () => {

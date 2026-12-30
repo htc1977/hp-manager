@@ -64,7 +64,12 @@ export class AppointmentsController {
     @Query('status') status?: string,
     @Query('upcoming') upcoming?: string,
     @Query('page') page?: string,
+    @Query('dir') dir?: string,
   ) {
+    const direction = dir?.trim() || 'asc';
+    if (direction !== 'asc' && direction !== 'desc') {
+      throw new BadRequestException('Die Sortierung ist ungültig.');
+    }
     const parsedStatus = appointmentStatusOrAll(status?.trim() || 'all');
     if (!parsedStatus) throw new BadRequestException('Der Status ist ungültig.');
     const fromDate = bound(from, 'start');
@@ -82,6 +87,7 @@ export class AppointmentsController {
       patientId: optionalId(patientId),
       status: parsedStatus,
       page: pageNumber(page),
+      direction,
     });
   }
 

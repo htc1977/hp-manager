@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import type {
   AppointmentCalendarResponse,
+  AppointmentListResponse,
   AppointmentRecord,
   AppointmentTaskListResponse,
   CaldavJobOverview,
@@ -158,6 +159,52 @@ describe('CalDAV-Termine', { concurrency: 1 }, () => {
       await fetch(`${base}/api/patients/${patient.id}`, { headers: { cookie: pair(cookie) } })
     ).json()) as PatientDetail;
     assert.equal(detail.indicators.nextAppointment, null);
+  });
+
+  it('liefert nächsten und letzten Termin und sortiert vergangene absteigend', async () => {
+    const cookie = await adminCookie();
+    await ensureCalendar(cookie);
+    const patient = await createPatient(cookie, 'Ida Verlauf', 'ida.verlauf@praxis.test');
+    const at = async (title: string, iso: string, status = 'confirmed') => {
+      const created = await createAppointment(cookie, patient.id, title);
+      const startsAt = new Date(iso);
+      await prisma.appointment.update({
+        where: { id: created.id },
+        data: { startsAt, endsAt: new Date(startsAt.getTime() + 1_800_000), status },
+      });
+      return created.id;
+    };
+    const older = await at('Alt', '2020-01-10T09:00:00.000Z');
+    const last = await at('Letzter', '2020-02-10T09:00:00.000Z');
+    const cancelled = await at('Abgesagt', '2020-03-10T09:00:00.000Z', 'cancelled');
+    const next = await at('Nächster', '2090-01-10T09:00:00.000Z');
+    const later = await at('Später', '2090-02-10T09:00:00.000Z');
+    const get = (url: string) => fetch(`${base}${url}`, { headers: { cookie: pair(cookie) } });
+    const ids = async (query: string) =>
+      (
+        (await (
+          await get(`/api/appointments?patientId=${patient.id}&${query}`)
+        ).json()) as AppointmentListResponse
+      ).items.map((item) => item.id);
+
+    const { indicators } = (await (
+      await get(`/api/patients/${patient.id}`)
+    ).json()) as PatientDetail;
+    assert.deepEqual(indicators.upcomingAppointment, {
+      id: next,
+      title: 'Nächster',
+      startsAt: '2090-01-10T09:00:00.000Z',
+    });
+    assert.deepEqual(indicators.previousAppointment, {
+      id: last,
+      title: 'Letzter',
+      startsAt: '2020-02-10T09:00:00.000Z',
+    });
+    assert.deepEqual(await ids(''), [next, later]);
+    assert.deepEqual(await ids('upcoming=false&dir=desc&to=2020-12-31'), [cancelled, last, older]);
+    assert.deepEqual(await ids('upcoming=false&dir=desc'), [later, next, cancelled, last, older]);
+    assert.equal((await get('/api/appointments?dir=quer')).status, 400);
+    await prisma.appointment.deleteMany({ where: { patientId: patient.id } });
   });
 
   it('liefert die Wochenansicht mit überlappenden Terminen ohne gelöschte', async () => {

@@ -5,6 +5,7 @@ import {
   documentTab,
   patientTabPath,
   tabFades,
+  tabOf,
   tabScrollEdges,
   tabScrollLeft,
 } from './tabs';
@@ -17,6 +18,7 @@ describe('Patienten-Tabs', () => {
         'stammdaten',
         'termine',
         'sitzungen',
+        'rechnungen',
         'anamnesen',
         'therapieplaene',
         'rezepte',
@@ -25,6 +27,16 @@ describe('Patienten-Tabs', () => {
         'aenderungen',
       ],
     );
+  });
+
+  it('öffnet die Übersicht auch über bisherige Links', () => {
+    assert.equal(PATIENT_TABS[0].label, 'Übersicht');
+    assert.equal(tabOf(null, ''), 'stammdaten');
+    assert.equal(tabOf('stammdaten', ''), 'stammdaten');
+    assert.equal(tabOf('unbekannt', ''), 'stammdaten');
+    assert.equal(tabOf('rechnungen', ''), 'rechnungen');
+    assert.equal(tabOf('dokumente', ''), 'dokumente');
+    assert.equal(tabOf(null, '#sitzungen'), 'sitzungen');
   });
 
   it('führt in den passenden Tab', () => {

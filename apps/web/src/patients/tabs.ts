@@ -1,7 +1,9 @@
 export const PATIENT_TABS = [
-  { key: 'stammdaten', label: 'Stammdaten und Kennzahlen' },
+  // Der Schlüssel bleibt, damit bisherige Links weiter gelten.
+  { key: 'stammdaten', label: 'Übersicht' },
   { key: 'termine', label: 'Termine' },
   { key: 'sitzungen', label: 'Sitzungen' },
+  { key: 'rechnungen', label: 'Rechnungen' },
   { key: 'anamnesen', label: 'Anamnesen' },
   { key: 'therapieplaene', label: 'Therapiepläne' },
   { key: 'rezepte', label: 'Rezepte' },
@@ -11,6 +13,11 @@ export const PATIENT_TABS = [
 ] as const;
 
 export type PatientTab = (typeof PATIENT_TABS)[number]['key'];
+
+export function tabOf(value: string | null, hash: string): PatientTab {
+  if (hash === '#sitzungen') return 'sitzungen';
+  return PATIENT_TABS.find((item) => item.key === value)?.key ?? 'stammdaten';
+}
 
 export function patientTabPath(id: number | string, tab: PatientTab): string {
   return `/patienten/${id}?tab=${tab}`;

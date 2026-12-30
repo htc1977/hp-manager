@@ -1862,25 +1862,6 @@ tr.diff-changed {
   margin-top: var(--section-gap);
 }
 
-.logo-current {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-1);
-}
-
-.logo-current img {
-  height: 2.6rem;
-  width: auto;
-  max-width: 12rem;
-  object-fit: contain;
-}
-
-.logo-current img.app-icon-preview {
-  width: 2.6rem;
-  height: 2.6rem;
-}
-
 .drop-zone {
   display: flex;
   flex-direction: column;
@@ -3207,6 +3188,83 @@ div[data-field] > input + .field-error {
 
 .drop-zone.compact > .button {
   margin-left: auto;
+}
+
+/* Einzelnes Feld mit „Speichern“ in derselben Zeile. */
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3) var(--space-4);
+}
+
+.inline-form > .form-grid {
+  flex: 1 1 20rem;
+  min-width: 0;
+}
+
+.inline-form > .form-actions {
+  margin-left: auto;
+  padding: 0;
+}
+
+/* Ablagefläche als Zeile mit Vorschau. */
+.drop-zone.row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  width: 100%;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+  cursor: default;
+}
+
+.drop-zone-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 6rem;
+  height: 3.5rem;
+  padding: var(--space-1);
+  border-radius: 0.35rem;
+  background: color-mix(in srgb, var(--color-text) 5%, var(--color-card));
+  color: var(--color-muted);
+}
+
+.drop-zone-preview > img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.drop-zone-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.drop-zone.row .drop-zone-label {
+  font-size: 1rem;
+  color: var(--color-text);
+}
+
+@media (max-width: 640px) {
+  .drop-zone.row {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .drop-zone-preview {
+    width: 4rem;
+  }
+
+  .drop-zone.row > .row-actions {
+    grid-column: 1 / -1;
+  }
 }
 
 .measure-groups {

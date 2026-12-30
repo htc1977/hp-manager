@@ -286,6 +286,16 @@ function defaultMeasures(page: PageMm): DocumentBlockMeasures {
   };
 }
 
+/**
+ * Fester Schwellwert für den Hinweis zum Inhaltsbeginn der Folgeseiten: der voreingestellte
+ * obere Abstand der Kopfbausteine (Adressfeld bzw. Patientenblock und Datum) dieses Formats.
+ * Auf DIN A4 sind das 53 mm. Eingestellte Maße ändern ihn nicht.
+ */
+export function defaultHeadTopMm(page: PageMm): number {
+  const { addressYMm, patientYMm, dateYMm } = defaultMeasures(page);
+  return Math.min(addressYMm, patientYMm, dateYMm);
+}
+
 /** Flächen der aktiven Bausteine der ersten Seite. */
 export function documentBlocks(layout: DocumentBlocks, page: PageMm) {
   const type = documentTypography(page);
@@ -632,6 +642,17 @@ export function copyDocumentMeasures<T extends DocumentLayout>(
     bottomGapFollowMm: invoice.bottomGapFollowMm,
     pageNumberXMm: invoice.pageNumberXMm,
     pageNumberYMm: invoice.pageNumberYMm,
+  };
+}
+
+/** Setzt alle Maße auf die Voreinstellung. Format und aktive Bausteine bleiben. */
+export function resetDocumentMeasures(
+  layout: DocumentLetterheadLayout,
+  reused = false,
+): DocumentLetterheadLayout {
+  return {
+    ...layout,
+    ...defaultDocumentLayout(layout.kind, documentPageSizeMm(layout), pickSwitches(layout), reused),
   };
 }
 

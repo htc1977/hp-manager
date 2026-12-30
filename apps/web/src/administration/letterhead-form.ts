@@ -1,5 +1,6 @@
 import {
   DOCUMENT_TEMPLATE_KINDS,
+  defaultHeadTopMm,
   documentPageSizeMm,
   documentTemplateKindLabel,
   pageSizeMm,
@@ -12,6 +13,7 @@ import {
   type MeasureRange,
   sameDocumentFormat,
 } from '@hp/shared';
+import type { ConfirmDetail } from '../components/confirm-dialog';
 
 export type Sheet = 'first' | 'follow';
 export type KindTab = DocumentTemplateKind | 'invoice';
@@ -182,9 +184,6 @@ type ContentMeasures = {
   bottomGapFollowMm: number;
 };
 
-/** Ab diesem Unterschied gilt der Inhaltsbeginn der Folgeseiten als deutlich höher. */
-export const FOLLOW_TOP_TOLERANCE_MM = 10;
-
 export function followSheetHint(stored: StoredSheets, sheet: Sheet): string | null {
   if (
     sheet !== 'follow' ||
@@ -198,11 +197,41 @@ export function followSheetHint(stored: StoredSheets, sheet: Sheet): string | nu
   );
 }
 
-export function followTopWarning(stored: StoredSheets, measures: ContentMeasures): string | null {
+/** Warnt, wenn der Inhalt der Folgeseiten oberhalb des festen Schwellwerts des Formats beginnt. */
+export function followTopWarning(
+  stored: StoredSheets,
+  { contentTopFollowMm }: { contentTopFollowMm: number },
+  page: { widthMm: number; heightMm: number },
+): string | null {
   if (!reusesFirstLetterhead(stored.letterheadFirst, stored.letterheadFollow)) return null;
-  const { contentTopFirstMm: first, contentTopFollowMm: follow } = measures;
-  if (first - follow < FOLLOW_TOP_TOLERANCE_MM) return null;
-  return `Der Inhalt der Folgeseiten beginnt bei ${formatMm(follow)} mm und damit deutlich über dem der ersten Seite (${formatMm(first)} mm). Er kann im Kopfbereich des übernommenen Briefpapiers liegen.`;
+  const threshold = defaultHeadTopMm(page);
+  if (!(Math.round(contentTopFollowMm * 100) / 100 < threshold)) return null;
+  return `Der Inhalt der Folgeseiten beginnt bei ${formatMm(contentTopFollowMm)} mm und damit oberhalb von ${formatMm(threshold)} mm, wo auf diesem Format üblicherweise die Kopfbausteine beginnen. Er kann im Kopfbereich des übernommenen Briefpapiers liegen.`;
+}
+
+/** Maße, die das Zurücksetzen ändert, mit bisherigem und neuem Wert. */
+export function resetChanges<K extends string>(
+  fields: ReadonlyArray<readonly [K, string]>,
+  draft: Record<K, string>,
+  defaults: Record<K, number>,
+): ConfirmDetail[] {
+  return fields.flatMap(([key, label]) => {
+    const after = formatMm(defaults[key]);
+    if (parseMm(draft[key]) === parseMm(after)) return [];
+    const entered = parseMm(draft[key]);
+    const before = Number.isFinite(entered)
+      ? `${formatMm(entered)} mm`
+      : draft[key].trim() || 'leer';
+    return [{ label, before, after: `${after} mm` }];
+  });
+}
+
+export function resetDescription(kind: KindTab, format: string): string {
+  const kept =
+    kind === 'invoice'
+      ? 'Briefpapier und Format bleiben unverändert.'
+      : 'Briefpapier, Format und die Auswahl der Bausteine bleiben unverändert.';
+  return `Diese Maße für „${kindTabLabel(kind)}“ (${format}) werden im Formular auf die Voreinstellungen gesetzt. Gespeichert wird erst mit „Speichern“. ${kept} Bereits erzeugte PDFs ändern sich nicht.`;
 }
 
 export function pageNumberHint(

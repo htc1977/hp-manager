@@ -10,11 +10,15 @@ import {
   type RefObject,
 } from 'react';
 
+export type ConfirmDetail = { label: string; before: string; after: string };
+
 export type ConfirmOptions = {
   /** Titel als Frage. */
   title: `${string}?`;
   /** Nennt das betroffene Objekt und die Folge. */
   description: string;
+  /** Betroffene Werte, etwa bisheriger und neuer Stand. */
+  details?: readonly ConfirmDetail[];
   confirmLabel?: string;
   cancelLabel?: string;
   /** Bestätigen in der Farbe für Löschaktionen. */
@@ -96,6 +100,19 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
           <p className="muted" id="confirm-description">
             {pending.description}
           </p>
+          {pending.details && pending.details.length > 0 ? (
+            <dl className="confirm-details" tabIndex={0} aria-label="Betroffene Werte">
+              {pending.details.map((detail) => (
+                <div key={detail.label}>
+                  <dt>{detail.label}</dt>
+                  <dd>
+                    {detail.before} <span aria-hidden="true">→</span>
+                    <span className="sr-only">wird zu</span> <strong>{detail.after}</strong>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
           <div className="form-actions">
             <button
               ref={cancelRef}

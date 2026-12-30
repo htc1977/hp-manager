@@ -2,6 +2,8 @@ import { ChevronRight } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { LetterheadKind, LetterheadPageChoice, MeasureRange } from '@hp/shared';
+import { toast } from 'sonner';
+import type { ConfirmDetail } from '../components/confirm-dialog';
 import { DangerAction } from '../components/danger-action';
 import { DropZone } from '../components/drop-zone';
 import {
@@ -13,6 +15,7 @@ import {
   measureError,
   measureRangeText,
   replaceHint,
+  resetDescription,
   sheetStatus,
   uploadLabel,
   type KindTab,
@@ -232,6 +235,12 @@ export type SheetActions = {
   onCopyAll: () => void;
 };
 
+export type MeasureReset = {
+  format: string;
+  changes: ConfirmDetail[];
+  onReset: () => void;
+};
+
 /** Gemeinsamer Aufbau für alle Dokumentarten. */
 export function LetterheadFrame({
   actions,
@@ -245,10 +254,12 @@ export function LetterheadFrame({
   error,
   onSave,
   warning,
+  reset,
   children,
 }: {
   actions: SheetActions;
   warning?: string | null;
+  reset: MeasureReset;
   format: ReactNode;
   tools?: ReactNode;
   preview: ReactNode;
@@ -327,7 +338,23 @@ export function LetterheadFrame({
         <form className="panel stack" noValidate onSubmit={submit}>
           <div className="panel-head">
             <h2>Maße</h2>
-            {tools}
+            <div className="head-actions">
+              {tools}
+              <DangerAction
+                label="Maße auf Standard zurücksetzen"
+                disabled={saving || busy || reset.changes.length === 0}
+                confirm={{
+                  title: 'Maße auf Standard zurücksetzen?',
+                  description: resetDescription(actions.kind, reset.format),
+                  details: reset.changes,
+                  confirmLabel: 'Zurücksetzen',
+                }}
+                onConfirm={() => {
+                  reset.onReset();
+                  toast.info('Maße auf Standard zurückgesetzt. Bitte speichern.');
+                }}
+              />
+            </div>
           </div>
           <div className="measure-groups">{children}</div>
           <div className="sticky-actions stack">

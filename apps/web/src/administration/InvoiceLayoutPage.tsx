@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import {
   INVOICE_PAGE_SIZES,
   defaultLayoutFor,
+  invoicePageSizeLabel,
   isInvoicePageSize,
   layoutError,
   layoutRanges,
@@ -15,7 +16,14 @@ import { toast } from 'sonner';
 import { ApiError, api } from '../api';
 import { useUnsavedChanges } from '../components/unsaved-changes';
 import { InvoiceLayoutPreview } from './InvoiceLayoutPreview';
-import { followTopWarning, fromDraft, pageNumberHint, sameDraft, toDraft } from './letterhead-form';
+import {
+  followTopWarning,
+  fromDraft,
+  pageNumberHint,
+  resetChanges,
+  sameDraft,
+  toDraft,
+} from './letterhead-form';
 import {
   LetterheadFrame,
   MeasureField,
@@ -66,7 +74,8 @@ const GROUPS: Array<{ title: string; fields: ReadonlyArray<readonly [Key, string
   },
 ];
 
-const KEYS = GROUPS.flatMap((group) => group.fields.map(([key]) => key));
+const FIELDS = GROUPS.flatMap((group) => group.fields);
+const KEYS = FIELDS.map(([key]) => key);
 
 /** Benennt die Maße in Meldungen so wie im Formular. */
 function readable(message: string | null): string | null {
@@ -108,6 +117,8 @@ export function InvoiceLayoutEditor({
   const shown = KEYS.every((key) => Number.isFinite(layout[key])) ? layout : view.layout;
   const size = pageSizeMm(shown.pageSize);
   const ranges = layoutRanges(pageSize);
+  const reused = reusesFirstLetterhead(view.letterheadFirst, view.letterheadFollow);
+  const defaults = defaultLayoutFor(pageSize, reused);
 
   function apply(next: InvoiceLayout) {
     setPageSize(next.pageSize);
@@ -120,15 +131,7 @@ export function InvoiceLayoutEditor({
     setPageSize(next);
     setError(null);
     if (layoutError({ ...layout, pageSize: next }))
-      setDraft(
-        toDraft(
-          defaultLayoutFor(
-            next,
-            reusesFirstLetterhead(view.letterheadFirst, view.letterheadFollow),
-          ),
-          KEYS,
-        ),
-      );
+      setDraft(toDraft(defaultLayoutFor(next, reused), KEYS));
   }
 
   async function save() {
@@ -154,7 +157,12 @@ export function InvoiceLayoutEditor({
   return (
     <LetterheadFrame
       actions={actions}
-      warning={followTopWarning(view, shown)}
+      warning={followTopWarning(view, shown, size)}
+      reset={{
+        format: invoicePageSizeLabel(pageSize),
+        changes: resetChanges(FIELDS, draft, defaults),
+        onReset: () => apply(defaults),
+      }}
       dirty={dirty}
       saving={saving}
       problem={problem}

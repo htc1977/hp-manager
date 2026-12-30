@@ -128,6 +128,7 @@ describe('Einheitliche Verwendung', () => {
       'Für alle Dokumentarten übernehmen',
       'Löschlauf starten',
       'Löschung vormerken',
+      'Maße auf Standard zurücksetzen',
       'Stornieren',
       'Termin absagen',
       'Zahlung zurücksetzen',

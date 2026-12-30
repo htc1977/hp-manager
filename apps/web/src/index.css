@@ -689,6 +689,34 @@ dialog.modal.modal-confirm {
   padding-right: 1.1rem;
 }
 
+/* Liste betroffener Werte in einer Rückfrage. Bei vielen Werten scrollt nur die Liste. */
+.confirm-details {
+  max-height: min(20rem, 45dvh);
+  margin: var(--space-3) var(--space-4) 0;
+  overflow-y: auto;
+  border: 1px solid var(--color-line);
+  border-radius: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.confirm-details > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+}
+
+.confirm-details > div + div {
+  border-top: 1px solid var(--color-line);
+}
+
+.confirm-details dd {
+  margin: 0 0 0 auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .page h2 {
   margin: var(--space-6) 0 var(--space-3);
   font-size: 1.15rem;

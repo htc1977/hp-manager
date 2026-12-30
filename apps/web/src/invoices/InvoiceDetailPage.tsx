@@ -1,11 +1,5 @@
 import { useEffect, useState } from 'react';
-import {
-  canIssueInvoices,
-  cancellationStatusLabel,
-  paymentStatusLabel,
-  reminderStatusLabel,
-  type InvoiceDetail,
-} from '@hp/shared';
+import { canIssueInvoices, type InvoiceDetail } from '@hp/shared';
 import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ApiError, api } from '../api';
@@ -14,8 +8,10 @@ import { BackButton } from '../components/back-button';
 import { useConfirm } from '../components/confirm-dialog';
 import { formatGermanDate } from '../patients/format';
 import { formatMoney, formatQuantity } from './format';
+import { InvoiceBadge } from './InvoiceBadge';
 import { InvoiceCancelDialog } from './InvoiceCancelDialog';
 import { InvoiceLineText } from './InvoiceLineText';
+import { cancellationBadge, deliveryText, paymentBadge, reminderBadge } from './invoice-status';
 
 export function InvoiceDetailPage() {
   const { id } = useParams();
@@ -27,6 +23,7 @@ export function InvoiceDetailPage() {
   const [cancelling, setCancelling] = useState(false);
   const canIssue = user ? canIssueInvoices(user.role) : false;
   const cancellation = invoice?.cancellationStatus ?? null;
+  const reminded = invoice ? reminderBadge(invoice) : null;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -169,7 +166,7 @@ export function InvoiceDetailPage() {
       {error ? <p className="banner error">{error}</p> : null}
       {!invoice && !error ? <p>Rechnung wird geladen …</p> : null}
       {invoice ? (
-        <>
+        <div className="sections">
           {cancellation && invoice.cancellationLink ? (
             <p className="banner note">
               {cancellation === 'cancelled' ? (
@@ -197,162 +194,177 @@ export function InvoiceDetailPage() {
               ) : null}
             </p>
           ) : null}
-          <dl className="facts">
-            {cancellation ? (
+          <section className="panel stack">
+            <h2>Rechnungsdaten</h2>
+            <dl className="facts columns">
               <div>
-                <dt>Status</dt>
-                <dd>{cancellationStatusLabel(cancellation)}</dd>
+                <dt>Patient</dt>
+                <dd>
+                  <Link to={`/patienten/${invoice.patientId}`}>{invoice.patientName}</Link>
+                </dd>
               </div>
-            ) : null}
-            <div>
-              <dt>Praxis</dt>
-              <dd>
-                {invoice.parties.practice.name}, {invoice.parties.practice.street},{' '}
-                {invoice.parties.practice.postalCode} {invoice.parties.practice.city}
-              </dd>
-            </div>
-            <div>
-              <dt>Patient</dt>
-              <dd>
-                <Link to={`/patienten/${invoice.patientId}`}>{invoice.patientName}</Link>
-              </dd>
-            </div>
-            <div>
-              <dt>Datum</dt>
-              <dd>{formatGermanDate(invoice.issuedOn)}</dd>
-            </div>
-            {cancellation !== 'cancellation' ? (
-              <>
+              <div>
+                <dt>Datum</dt>
+                <dd>{formatGermanDate(invoice.issuedOn)}</dd>
+              </div>
+              {cancellation ? (
                 <div>
-                  <dt>Fällig</dt>
-                  <dd>{formatGermanDate(invoice.dueOn)}</dd>
-                </div>
-                <div>
-                  <dt>Zahlung</dt>
+                  <dt>Status</dt>
                   <dd>
-                    {paymentStatusLabel(invoice.paymentStatus)}
-                    {invoice.paidOn ? ` am ${formatGermanDate(invoice.paidOn)}` : ''}
+                    <InvoiceBadge badge={cancellationBadge(cancellation)} />
                   </dd>
                 </div>
-                <div>
-                  <dt>Zahlungserinnerung</dt>
-                  <dd>{reminderStatusLabel(invoice.reminderStatus)}</dd>
-                </div>
-              </>
-            ) : null}
-          </dl>
-          <div className="table-wrap invoice-lines">
-            <table className="data">
-              <thead>
-                <tr>
-                  <th>Text</th>
-                  <th>Menge</th>
-                  <th className="num">Einzelpreis</th>
-                  <th>USt.</th>
-                  <th className="num">Netto</th>
-                </tr>
-              </thead>
-              <tbody>
-                {invoice.lines.map((line) => (
-                  <tr key={line.id}>
-                    <InvoiceLineText text={line.text} markdown={line.textMarkdown} />
-                    <td>
-                      {formatQuantity(line.quantity, line.unit)} {line.unit}
-                    </td>
-                    <td className="num">{formatMoney(line.unitPrice)}</td>
-                    <td>{line.vat ? '19 %' : '0 %'}</td>
-                    <td className="num">{formatMoney(line.lineNet)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <dl className="invoice-totals">
-            {invoice.totals.exemptNet !== '0.00' ? (
+              ) : null}
+              {cancellation !== 'cancellation' ? (
+                <>
+                  <div>
+                    <dt>Fällig</dt>
+                    <dd>{formatGermanDate(invoice.dueOn)}</dd>
+                  </div>
+                  <div>
+                    <dt>{cancellation === 'cancelled' ? 'Zahlung (bei Storno)' : 'Zahlung'}</dt>
+                    <dd>
+                      <InvoiceBadge badge={paymentBadge(invoice.paymentStatus)} />
+                      {invoice.paidOn ? ` am ${formatGermanDate(invoice.paidOn)}` : ''}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Zahlungserinnerung</dt>
+                    <dd>{reminded ? <InvoiceBadge badge={reminded} /> : '— (entfällt)'}</dd>
+                  </div>
+                </>
+              ) : null}
               <div>
-                <dt>Netto steuerfrei</dt>
-                <dd>{formatMoney(invoice.totals.exemptNet)}</dd>
+                <dt>Versand</dt>
+                <dd>{deliveryText(invoice.lastSentAt)}</dd>
               </div>
-            ) : null}
-            {invoice.totals.taxableNet !== '0.00' ? (
-              <>
-                <div>
-                  <dt>Netto 19 %</dt>
-                  <dd>{formatMoney(invoice.totals.taxableNet)}</dd>
-                </div>
-                <div>
-                  <dt>Umsatzsteuer 19 %</dt>
-                  <dd>{formatMoney(invoice.totals.vatAmount)}</dd>
-                </div>
-              </>
-            ) : null}
-            <div className="is-total">
-              <dt>Gesamtbetrag</dt>
-              <dd>{formatMoney(invoice.totals.grossAmount)}</dd>
+              <div>
+                <dt>Praxis</dt>
+                <dd>
+                  {invoice.parties.practice.name}, {invoice.parties.practice.street},{' '}
+                  {invoice.parties.practice.postalCode} {invoice.parties.practice.city}
+                </dd>
+              </div>
+            </dl>
+          </section>
+          <section className="panel stack">
+            <h2>Positionen</h2>
+            <div className="table-wrap invoice-lines">
+              <table className="data">
+                <thead>
+                  <tr>
+                    <th>Text</th>
+                    <th className="num">Menge</th>
+                    <th className="num">Einzelpreis</th>
+                    <th className="num">USt.</th>
+                    <th className="num">Netto</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {invoice.lines.map((line) => (
+                    <tr key={line.id}>
+                      <InvoiceLineText text={line.text} markdown={line.textMarkdown} />
+                      <td className="num">
+                        {formatQuantity(line.quantity, line.unit)} {line.unit}
+                      </td>
+                      <td className="num">{formatMoney(line.unitPrice)}</td>
+                      <td className="num">{line.vat ? '19 %' : '0 %'}</td>
+                      <td className="num">{formatMoney(line.lineNet)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          </dl>
-          {invoice.taxNote ? <p className="invoice-note">{invoice.taxNote}</p> : null}
-          <p className="invoice-link">
-            Download für den Patienten: <a href={downloadUrl}>{downloadUrl}</a>
-          </p>
-          <div className="form-actions">
-            <button type="button" className="button ghost" onClick={() => void copyLink()}>
-              Link kopieren
-            </button>
-            {canIssue && cancellation !== 'cancelled' ? (
-              <button
-                type="button"
-                className="button ghost"
-                disabled={pending}
-                onClick={() => void resend()}
-              >
-                {cancellation === 'cancellation'
-                  ? 'Stornorechnung senden'
-                  : 'Rechnung erneut senden'}
-              </button>
-            ) : null}
-          </div>
-          {canIssue && !cancellation ? (
+            <dl className="invoice-totals">
+              {invoice.totals.exemptNet !== '0.00' ? (
+                <div>
+                  <dt>Netto steuerfrei</dt>
+                  <dd>{formatMoney(invoice.totals.exemptNet)}</dd>
+                </div>
+              ) : null}
+              {invoice.totals.taxableNet !== '0.00' ? (
+                <>
+                  <div>
+                    <dt>Netto 19 %</dt>
+                    <dd>{formatMoney(invoice.totals.taxableNet)}</dd>
+                  </div>
+                  <div>
+                    <dt>Umsatzsteuer 19 %</dt>
+                    <dd>{formatMoney(invoice.totals.vatAmount)}</dd>
+                  </div>
+                </>
+              ) : null}
+              <div className="is-total">
+                <dt>Gesamtbetrag</dt>
+                <dd>{formatMoney(invoice.totals.grossAmount)}</dd>
+              </div>
+            </dl>
+            {invoice.taxNote ? <p>{invoice.taxNote}</p> : null}
+          </section>
+          <section className="panel stack">
+            <h2>Versand und Aktionen</h2>
+            <p className="invoice-link">
+              Download für den Patienten: <a href={downloadUrl}>{downloadUrl}</a>
+            </p>
             <div className="form-actions">
-              {invoice.paymentStatus === 'open' ? (
-                <button
-                  type="button"
-                  className="button"
-                  disabled={pending}
-                  onClick={() => void setPayment('paid')}
-                >
-                  Als bezahlt markieren
-                </button>
-              ) : (
+              <button type="button" className="button ghost" onClick={() => void copyLink()}>
+                Link kopieren
+              </button>
+              {canIssue && cancellation !== 'cancelled' ? (
                 <button
                   type="button"
                   className="button ghost"
                   disabled={pending}
-                  onClick={() => void setPayment('open')}
+                  onClick={() => void resend()}
                 >
-                  Zahlung zurücksetzen
-                </button>
-              )}
-              {invoice.paymentStatus === 'open' && invoice.reminderStatus !== 'done' ? (
-                <button
-                  type="button"
-                  className="button ghost"
-                  disabled={pending}
-                  onClick={() => void remind()}
-                >
-                  Zahlungserinnerung senden
+                  {cancellation === 'cancellation'
+                    ? 'Stornorechnung senden'
+                    : 'Rechnung erneut senden'}
                 </button>
               ) : null}
-              <button
-                type="button"
-                className="button danger-ghost"
-                disabled={pending}
-                onClick={() => setCancelling(true)}
-              >
-                Stornieren
-              </button>
             </div>
-          ) : null}
+            {canIssue && !cancellation ? (
+              <div className="form-actions">
+                {invoice.paymentStatus === 'open' ? (
+                  <button
+                    type="button"
+                    className="button"
+                    disabled={pending}
+                    onClick={() => void setPayment('paid')}
+                  >
+                    Als bezahlt markieren
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="button ghost"
+                    disabled={pending}
+                    onClick={() => void setPayment('open')}
+                  >
+                    Zahlung zurücksetzen
+                  </button>
+                )}
+                {invoice.paymentStatus === 'open' && invoice.reminderStatus !== 'done' ? (
+                  <button
+                    type="button"
+                    className="button ghost"
+                    disabled={pending}
+                    onClick={() => void remind()}
+                  >
+                    Zahlungserinnerung senden
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="button danger-ghost"
+                  disabled={pending}
+                  onClick={() => setCancelling(true)}
+                >
+                  Stornieren
+                </button>
+              </div>
+            ) : null}
+          </section>
           {cancelling ? (
             <InvoiceCancelDialog
               invoice={invoice}
@@ -360,7 +372,7 @@ export function InvoiceDetailPage() {
               onCancelled={onCancelled}
             />
           ) : null}
-        </>
+        </div>
       ) : null}
     </section>
   );

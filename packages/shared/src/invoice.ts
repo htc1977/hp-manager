@@ -16,6 +16,14 @@ export function reminderStatusLabel(key: string): string {
   return REMINDER_STATUSES.find((item) => item.key === key)?.label ?? key;
 }
 
+/** Angezeigter Erinnerungsstand. Bei einer bezahlten Rechnung gilt die Erinnerung als erledigt. */
+export function shownReminderStatus(invoice: {
+  paymentStatus: string;
+  reminderStatus: ReminderStatus;
+}): ReminderStatus {
+  return invoice.paymentStatus === 'paid' ? 'done' : invoice.reminderStatus;
+}
+
 export const PAYMENT_STATUSES = [
   { key: 'open', label: 'offen' },
   { key: 'paid', label: 'bezahlt' },
@@ -143,6 +151,10 @@ export interface InvoiceListItem {
 export interface InvoiceListResponse {
   items: InvoiceListItem[];
   total: number;
+  /** Bruttosumme aller Treffer ohne stornierte Rechnungen und Stornorechnungen. */
+  sumAmount: string;
+  /** Zahl der Treffer, die nicht in die Summe eingehen. */
+  excludedCount: number;
   page: number;
   pageSize: number;
 }
@@ -173,6 +185,8 @@ export interface InvoiceDetail {
   totals: InvoiceTotals;
   smallBusiness: boolean;
   taxNote: string;
+  /** Zeitpunkt der letzten Rechnungs- oder Storno-Mail. */
+  lastSentAt: string | null;
   /** Pfad ohne Host, zum Beispiel `/rechnung/…`. */
   downloadPath: string;
   /** Vollständige Adresse für den Patienten. */

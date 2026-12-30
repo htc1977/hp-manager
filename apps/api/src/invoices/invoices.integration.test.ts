@@ -1042,6 +1042,49 @@ describe('Formatierte Positionstexte', { concurrency: 1 }, () => {
   });
 });
 
+describe('Summe und Versandstatus', { concurrency: 1 }, () => {
+  it('summiert alle Treffer ohne Stornierungen', async () => {
+    const cookie = await adminCookie();
+    const patient = await createPatient(cookie, 'Ida Summe', 'ida.summe@praxis.test');
+    const list = (filter = '') =>
+      read<InvoiceListResponse>(`/api/invoices?patientId=${patient.id}${filter}`, cookie);
+    const empty = await list();
+    assert.equal(empty.sumAmount, '0.00');
+    assert.equal(empty.excludedCount, 0);
+
+    await issue(cookie, invoiceBody(patient.id, [line({ unitPrice: '0.10' })]));
+    const paid = await issue(cookie, invoiceBody(patient.id, [line({ unitPrice: '0.20' })]));
+    await cancel(cookie, (await issue(cookie, invoiceBody(patient.id))).id);
+    const all = await list();
+    assert.equal(all.total, 4);
+    assert.equal(all.sumAmount, '0.30');
+    assert.equal(all.excludedCount, 2);
+    assert.equal((await list('&page=2')).sumAmount, '0.30');
+    assert.equal((await list('&payment=open')).sumAmount, '0.30');
+    assert.equal((await list('&payment=cancelled')).sumAmount, '0.00');
+
+    await send(`/api/invoices/${paid.id}/payment`, cookie, 'PATCH', { status: 'paid' });
+    assert.equal((await list('&reminder=open')).sumAmount, '0.10');
+    assert.equal((await list('&reminder=done')).sumAmount, '0.20');
+    assert.equal((await list('&reminder=done&payment=open')).total, 0);
+    const stored = await read<InvoiceDetail>(`/api/invoices/${paid.id}`, cookie);
+    assert.equal(stored.reminderStatus, 'open');
+  });
+
+  it('nennt den letzten Versand aus dem Verlauf', async () => {
+    const cookie = await adminCookie();
+    const patient = await createPatient(cookie, 'Jan Verlauf', 'jan.verlauf@praxis.test');
+    const invoice = await issue(cookie, invoiceBody(patient.id));
+    assert.ok(invoice.lastSentAt);
+    const storno = await cancel(cookie, invoice.id);
+    assert.equal(storno.lastSentAt, null);
+    const sent = await send(`/api/invoices/${storno.id}/resend`, cookie, 'POST', undefined, base);
+    assert.ok(((await sent.json()) as InvoiceDetail).lastSentAt);
+    const other = await issue(cookie, invoiceBody(patient.id));
+    assert.ok((await cancel(cookie, other.id, { send: true })).lastSentAt);
+  });
+});
+
 function line(values: Record<string, unknown>) {
   return {
     text: 'Heilbehandlung',

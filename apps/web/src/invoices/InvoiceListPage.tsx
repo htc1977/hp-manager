@@ -4,10 +4,7 @@ import {
   PAYMENT_STATUSES,
   REMINDER_STATUSES,
   canIssueInvoices,
-  cancellationStatusLabel,
   isInvoiceStatusFilter,
-  paymentStatusLabel,
-  reminderStatusLabel,
   todayInBerlin,
   type InvoiceListResponse,
   type InvoiceStatusFilter,
@@ -19,6 +16,14 @@ import { useAuth } from '../auth/auth-context';
 import { isCompleteDate, isOrderedRange } from '../date-filter';
 import { formatGermanDate } from '../patients/format';
 import { formatMoney } from './format';
+import { InvoiceBadge } from './InvoiceBadge';
+import {
+  capitalize,
+  hasActiveFilters,
+  listPaymentBadge,
+  listSummary,
+  reminderBadge,
+} from './invoice-status';
 
 export function InvoiceListPage() {
   const { user } = useAuth();
@@ -67,6 +72,18 @@ export function InvoiceListPage() {
   }, [page, patientId, q, payment, reminder, from, to]);
 
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+  const filtered = hasActiveFilters({ patientId, q, payment, reminder, from, to });
+  const summary = data ? listSummary(data) : null;
+
+  function resetFilters() {
+    setQ('');
+    setPayment('all');
+    setReminder('all');
+    setFrom('');
+    setTo('');
+    setPage(1);
+    setParams(new URLSearchParams(), { replace: true });
+  }
 
   return (
     <section className="page">
@@ -81,17 +98,19 @@ export function InvoiceListPage() {
           </Link>
         ) : null}
       </header>
-      <div className="toolbar">
-        <input
-          type="search"
-          aria-label="Suche nach Nummer oder Patient"
-          placeholder="Nummer oder Patient"
-          value={q}
-          onChange={(event) => {
-            setQ(event.target.value);
-            setPage(1);
-          }}
-        />
+      <div className="toolbar compact">
+        <label className="field toolbar-search">
+          Suche
+          <input
+            type="search"
+            placeholder="Nummer oder Patient"
+            value={q}
+            onChange={(event) => {
+              setQ(event.target.value);
+              setPage(1);
+            }}
+          />
+        </label>
         <label className="field">
           Zahlung
           <select
@@ -106,10 +125,10 @@ export function InvoiceListPage() {
               setParams(copy, { replace: true });
             }}
           >
-            <option value="all">alle</option>
+            <option value="all">Alle</option>
             {[...PAYMENT_STATUSES, ...CANCELLATION_STATUSES].map((item) => (
               <option key={item.key} value={item.key}>
-                {item.label}
+                {capitalize(item.label)}
               </option>
             ))}
           </select>
@@ -123,10 +142,10 @@ export function InvoiceListPage() {
               setPage(1);
             }}
           >
-            <option value="all">alle</option>
+            <option value="all">Alle</option>
             {REMINDER_STATUSES.map((item) => (
               <option key={item.key} value={item.key}>
-                {item.label}
+                {capitalize(item.label)}
               </option>
             ))}
           </select>
@@ -153,62 +172,73 @@ export function InvoiceListPage() {
             }}
           />
         </label>
+        {filtered ? (
+          <button type="button" className="button ghost" onClick={resetFilters}>
+            Filter zurücksetzen
+          </button>
+        ) : null}
       </div>
       {error ? <p className="banner error">{error}</p> : null}
       {!data && !error ? <p>Rechnungen werden geladen …</p> : null}
       {!error && data && data.items.length === 0 ? (
         <p className="muted">Keine Rechnungen in dieser Auswahl.</p>
       ) : null}
-      {data && data.items.length > 0 ? (
-        <div className="table-wrap">
-          <table className="data">
-            <thead>
-              <tr>
-                <th className="nowrap">Nummer</th>
-                <th className="nowrap">Datum</th>
-                <th className="nowrap">Fällig</th>
-                <th>Patient</th>
-                <th>Titel</th>
-                <th className="num">Betrag</th>
-                <th>Zahlung</th>
-                <th>Erinnerung</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.items.map((item) => {
-                const overdue =
-                  !item.cancellationStatus && item.paymentStatus === 'open' && item.dueOn < today;
-                return (
-                  <tr key={item.id} className={overdue ? 'is-overdue' : undefined}>
-                    <td className="nowrap">
-                      <Link to={`/rechnungen/${item.id}`}>{item.number}</Link>
-                    </td>
-                    <td className="nowrap">{formatGermanDate(item.issuedOn)}</td>
-                    <td className="nowrap">
-                      {item.cancellationStatus === 'cancellation'
-                        ? '—'
-                        : formatGermanDate(item.dueOn)}
-                    </td>
-                    <td className="truncate" title={item.patientName}>
-                      <Link to={`/patienten/${item.patientId}`}>{item.patientName}</Link>
-                    </td>
-                    <td className="truncate" title={item.title}>
-                      {item.title}
-                    </td>
-                    <td className="num">{formatMoney(item.grossAmount)}</td>
-                    <td>
-                      {item.cancellationStatus
-                        ? cancellationStatusLabel(item.cancellationStatus)
-                        : paymentStatusLabel(item.paymentStatus)}
-                    </td>
-                    <td>
-                      {item.cancellationStatus ? '—' : reminderStatusLabel(item.reminderStatus)}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+      {data && summary && data.items.length > 0 ? (
+        <div className="stack">
+          <p className="list-summary" role="status">
+            <span>{summary.count}</span>
+            <span>
+              Summe <strong>{summary.sum}</strong>
+              {summary.note ? <span className="muted"> ({summary.note})</span> : null}
+            </span>
+          </p>
+          <div className="table-wrap">
+            <table className="data dense">
+              <thead>
+                <tr>
+                  <th className="nowrap">Nummer</th>
+                  <th className="nowrap">Datum</th>
+                  <th className="nowrap">Fällig</th>
+                  <th>Patient</th>
+                  <th>Titel</th>
+                  <th className="num">Betrag</th>
+                  <th>Zahlung</th>
+                  <th>Erinnerung</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.items.map((item) => {
+                  const overdue =
+                    !item.cancellationStatus && item.paymentStatus === 'open' && item.dueOn < today;
+                  const reminded = reminderBadge(item);
+                  return (
+                    <tr key={item.id} className={overdue ? 'is-overdue' : undefined}>
+                      <td className="nowrap-fit">
+                        <Link to={`/rechnungen/${item.id}`}>{item.number}</Link>
+                      </td>
+                      <td className="nowrap">{formatGermanDate(item.issuedOn)}</td>
+                      <td className="nowrap">
+                        {item.cancellationStatus === 'cancellation'
+                          ? '—'
+                          : formatGermanDate(item.dueOn)}
+                      </td>
+                      <td className="truncate" title={item.patientName}>
+                        <Link to={`/patienten/${item.patientId}`}>{item.patientName}</Link>
+                      </td>
+                      <td className="truncate" title={item.title}>
+                        {item.title}
+                      </td>
+                      <td className="num">{formatMoney(item.grossAmount)}</td>
+                      <td>
+                        <InvoiceBadge badge={listPaymentBadge(item)} />
+                      </td>
+                      <td>{reminded ? <InvoiceBadge badge={reminded} /> : '—'}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       ) : null}
       {data && data.total > data.pageSize ? (

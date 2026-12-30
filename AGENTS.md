@@ -10,7 +10,7 @@ Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migr
 
 ## Maßgebliche Quelle
 
-- [SPEC.md](SPEC.md) ist die fachliche Quelle. Der aktuelle Stand ist **Spec 0.35**.
+- [SPEC.md](SPEC.md) ist die fachliche Quelle. Der aktuelle Stand ist **Spec 0.36**.
 - Weicht Code von der Spec ab, gilt die Spec. Eine bewusste Änderung wird zuerst in der Spec beschrieben, im Changelog eingetragen und mit einer höheren Spec-Version versehen.
 - Spec-Version und Anwendungsversion sind unabhängig. Die Anwendung folgt Semantic Versioning. Die erste produktive Version ist **1.0.0**. Jede veröffentlichte Anwendungsversion bekommt einen Eintrag in `CHANGELOG.md`.
 

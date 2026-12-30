@@ -534,6 +534,7 @@ export {
   REMINDER_STATUSES,
   canIssueInvoices,
   reminderStatusLabel,
+  shownReminderStatus,
   PAYMENT_STATUSES,
   paymentStatusLabel,
   type BillableSession,

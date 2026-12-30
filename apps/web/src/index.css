@@ -701,6 +701,23 @@ a.row-link:hover,
   min-width: 12rem;
 }
 
+.toolbar.compact {
+  gap: var(--space-3);
+}
+
+.toolbar > .toolbar-search {
+  flex: 1 1 10rem;
+  min-width: 10rem;
+}
+
+.list-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+  font-variant-numeric: tabular-nums;
+}
+
 .toolbar label.field {
   display: flex;
   flex-direction: column;
@@ -967,6 +984,16 @@ a.text-link {
   color: #6a4b16;
 }
 
+.pill.good {
+  background: #e1efe6;
+  color: #1f5239;
+}
+
+.pill.info {
+  background: #dfe9f3;
+  color: #23486b;
+}
+
 .pill.bad {
   background: #f8ece8;
   color: #8d3b32;
@@ -991,6 +1018,20 @@ a.text-link {
 
 .facts dd {
   margin: 0.15rem 0 0;
+}
+
+/* Höchstens drei Spalten, je nach Platz zwei oder eine. */
+.facts.columns {
+  --facts-gap: var(--space-6);
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, max(13rem, calc((100% - 2 * var(--facts-gap)) / 3))), 1fr)
+  );
+  gap: var(--space-3) var(--facts-gap);
+}
+
+.facts.columns dd {
+  overflow-wrap: anywhere;
 }
 
 .facts dd.pre {
@@ -1993,8 +2034,9 @@ aside .brand-logo-frame.is-small .brand-logo {
   margin-top: 0;
 }
 
-.invoice-lines {
-  margin-top: 1.2rem;
+.invoice-lines table.data .num {
+  width: 1%;
+  padding-left: var(--space-6);
 }
 
 .invoice-lines tr:has(> td.line-text) > td {
@@ -2025,9 +2067,9 @@ aside .brand-logo-frame.is-small .brand-logo {
   padding-top: 0.4rem;
 }
 
-.invoice-note,
-.invoice-link {
-  margin-top: 1rem;
+.stack > .invoice-totals {
+  align-self: flex-end;
+  width: 100%;
 }
 
 .invoice-link a {
@@ -2056,6 +2098,25 @@ table.data td.truncate {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Breite Tabellen: schmalere Abstände, lange Kennungen dürfen umbrechen. */
+table.data.dense :is(th, td) {
+  padding-left: var(--space-2);
+  padding-right: var(--space-2);
+}
+
+table.data.dense :is(th, td):first-child {
+  padding-left: var(--space-3);
+}
+
+table.data.dense :is(th, td):last-child {
+  padding-right: var(--space-3);
+}
+
+table.data td.nowrap-fit {
+  min-width: 8.5rem;
+  overflow-wrap: anywhere;
 }
 
 td.excerpt-lines {

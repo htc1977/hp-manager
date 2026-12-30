@@ -12,6 +12,7 @@ import {
   displayHours,
   giroCodeText,
   hoursQuantity,
+  lastSentAt,
   negateInvoice,
   normalizeDecimal,
   plainLineText,
@@ -578,5 +579,32 @@ describe('Sitzungsabrechnung', () => {
     assert.equal(draft.unit, 'Sitzung');
     assert.equal(priced.lines[0]?.quantity, '1');
     assert.equal(priced.grossAmount, '95.00');
+  });
+});
+
+describe('Letzter Versand', () => {
+  const early = new Date('2026-12-01T10:00:00Z');
+  const late = new Date('2026-12-02T10:00:00Z');
+
+  it('nimmt den neuesten Versand und übergeht andere Änderungen', () => {
+    assert.equal(
+      lastSentAt([
+        { at: new Date(), after: { paymentStatus: 'paid' } },
+        { at: late, after: { resent: true } },
+        { at: early, after: { number: 'RE-1', sent: true } },
+      ]),
+      late,
+    );
+    assert.equal(lastSentAt([{ at: early, after: { number: 'RE-1', sent: true } }]), early);
+  });
+
+  it('liefert ohne Versand nichts', () => {
+    assert.equal(lastSentAt([{ at: early, after: { number: 'RE-1', sent: false } }]), null);
+    assert.equal(lastSentAt([{ at: early, after: null }]), null);
+    assert.equal(lastSentAt([]), null);
+  });
+
+  it('wertet frühere Ausstellungen als versendet', () => {
+    assert.equal(lastSentAt([{ at: early, after: { number: 'RE-1' } }]), early);
   });
 });

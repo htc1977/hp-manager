@@ -49,6 +49,7 @@ import {
   formatQuantity,
   giroCodeText,
   LINE_TEXT_MAX,
+  lastSentAt,
   negateInvoice,
   practiceError,
   priceInvoice,
@@ -151,14 +152,18 @@ export class InvoicesService {
       const where: Prisma.InvoiceWhereInput = {};
       if (query.patientId !== null) where.patientId = query.patientId;
       if (query.reminder !== 'all') {
-        where.reminderStatus = query.reminder;
-        where.AND = [ACTIVE_INVOICE];
+        // Wie `shownReminderStatus`: Bei bezahlten Rechnungen gilt die Erinnerung als erledigt.
+        const shown: Prisma.InvoiceWhereInput =
+          query.reminder === 'done'
+            ? { OR: [{ reminderStatus: 'done' }, { paymentStatus: 'paid' }] }
+            : { reminderStatus: query.reminder, paymentStatus: { not: 'paid' } };
+        where.AND = [ACTIVE_INVOICE, shown];
       }
       if (query.payment === 'cancelled') where.cancelledBy = { isNot: null };
       else if (query.payment === 'cancellation') where.cancelsInvoiceId = { not: null };
       else if (query.payment !== 'all') {
         where.paymentStatus = query.payment;
-        where.AND = [ACTIVE_INVOICE];
+        where.AND = [...(Array.isArray(where.AND) ? where.AND : []), ACTIVE_INVOICE];
       }
       if (query.q.trim().length > 0) {
         const term = query.q.trim();
@@ -173,8 +178,13 @@ export class InvoicesService {
         if (query.from) where.issuedOn.gte = parseDateOnly(query.from);
         if (query.to) where.issuedOn.lte = parseDateOnly(query.to);
       }
-      const [total, rows] = await Promise.all([
+      const [total, counted, rows] = await Promise.all([
         this.prisma.invoice.count({ where }),
+        this.prisma.invoice.aggregate({
+          where: { AND: [where, ACTIVE_INVOICE] },
+          _sum: { grossAmount: true },
+          _count: { _all: true },
+        }),
         this.prisma.invoice.findMany({
           where,
           include: {
@@ -202,6 +212,8 @@ export class InvoicesService {
           cancellationStatus: cancellationStatusOf(row),
         })),
         total,
+        sumAmount: (counted._sum.grossAmount ?? new Prisma.Decimal(0)).toFixed(2),
+        excludedCount: total - counted._count._all,
         page: query.page,
         pageSize: INVOICE_PAGE_SIZE,
       };
@@ -1276,6 +1288,11 @@ export class InvoicesService {
       },
     });
     if (!row) throw new NotFoundException('Rechnung nicht gefunden.');
+    const events = await db.auditEvent.findMany({
+      where: { entityType: INVOICE_ENTITY, entityId: String(id) },
+      select: { at: true, after: true },
+      orderBy: [{ at: 'desc' }, { id: 'desc' }],
+    });
     const parties = readParties(row.parties);
     const linked = row.cancelsInvoice ?? row.cancelledBy;
     const lines: InvoiceLineRecord[] = row.lines.map((line) => ({
@@ -1322,6 +1339,7 @@ export class InvoicesService {
       },
       smallBusiness: row.smallBusiness,
       taxNote: taxNote(row.smallBusiness, exemptNet !== '0.00', taxableNet !== '0.00'),
+      lastSentAt: lastSentAt(events)?.toISOString() ?? null,
       downloadPath: `/rechnung/${row.downloadToken}`,
       downloadUrl: this.downloadUrl(row.downloadToken),
     };

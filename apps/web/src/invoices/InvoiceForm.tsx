@@ -366,8 +366,8 @@ export function InvoiceForm({
                   required
                 />
               </label>
-              <p className="muted field-medium">Betrag {lineAmount(line)}</p>
-              <div className="field-medium">
+              <p className="muted field-short">Betrag {lineAmount(line)}</p>
+              <div className="field-short">
                 <Switch
                   checked={!vatLocked && line.vat}
                   disabled={vatLocked}

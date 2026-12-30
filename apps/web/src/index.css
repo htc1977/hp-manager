@@ -926,6 +926,8 @@ fieldset.plain-fields {
 
 .segmented {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   border: 1px solid var(--color-line);
   border-radius: 0.45rem;
   overflow: hidden;
@@ -2427,7 +2429,7 @@ a.kpi-link {
   width: 100%;
 }
 
-.form-grid.sized p.field-medium {
+.form-grid.sized p.field-short {
   margin: 0;
   padding-bottom: 0.4rem;
 }

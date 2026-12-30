@@ -274,11 +274,17 @@ export function DocumentLayoutEditor({
       }
     >
       <MeasureGroup
-        title={switches.recipientBlock === 'patient' ? 'Patientenblock' : 'Adressfeld'}
+        title={
+          switches.recipientBlock === 'patient'
+            ? 'Patientenblock'
+            : switches.recipientBlock === 'none'
+              ? 'Adressfeld / Patientenblock'
+              : 'Adressfeld'
+        }
         status={switches.recipientBlock === 'none' ? 'Aus' : 'An'}
         open
       >
-        <div className="form-grid flat measure-grid">
+        <div className="form-grid flat inline-select">
           <label>
             Angaben zum Patienten
             <select
@@ -307,7 +313,7 @@ export function DocumentLayoutEditor({
       <MeasureGroup
         title="Datum"
         status={
-          [switches.dateEnabled && 'Datum', switches.kindEnabled && 'Dokumentart']
+          [switches.dateEnabled && 'An', switches.kindEnabled && 'mit Dokumentart']
             .filter(Boolean)
             .join(', ') || 'Aus'
         }
@@ -331,7 +337,7 @@ export function DocumentLayoutEditor({
         ])}
       </MeasureGroup>
       <MeasureGroup title="Seitenzahl" status={numbering?.label}>
-        <div className="form-grid flat measure-grid">
+        <div className="form-grid flat inline-select">
           <label>
             Seitenzahl anzeigen
             <select

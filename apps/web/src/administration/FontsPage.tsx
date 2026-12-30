@@ -243,6 +243,7 @@ export function FontsPage() {
           <section className="panel stack">
             <h2>Schriften hochladen</h2>
             <DropZone
+              compact
               label="Schriftdateien hochladen"
               hint="TTF oder OTF hier ablegen oder auswählen. Höchstens 2 MB je Datei."
               accept=".ttf,.otf,font/ttf,font/otf,application/font-sfnt"

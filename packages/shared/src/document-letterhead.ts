@@ -761,7 +761,7 @@ export function sanitizeHiddenBlocks<T extends DocumentBlocks>(layout: T, page: 
 }
 
 /**
- * Wechselt das Format. Gültige Maße bleiben erhalten, sonst gelten die
+ * Wechselt das Format. Angepasste, gültige Maße bleiben erhalten, sonst gelten die
  * Voreinstellungen des neuen Formats mit denselben aktiven Bausteinen.
  */
 export function resizeDocumentLayout(
@@ -769,14 +769,19 @@ export function resizeDocumentLayout(
   target: Pick<DocumentLetterheadLayout, 'pageSize' | 'customWidthMm' | 'customHeightMm'>,
 ): DocumentLetterheadLayout {
   const candidate = { ...layout, ...target };
-  if (!documentLetterheadError(candidate)) return candidate;
   const page = documentPageSizeMm(candidate);
   const valid = (value: number) =>
     Number.isFinite(value) &&
     value >= DOCUMENT_CUSTOM_SIZE_MIN_MM &&
     value <= DOCUMENT_CUSTOM_SIZE_MAX_MM;
   if (!valid(page.widthMm) || !valid(page.heightMm)) return candidate;
-  return { ...candidate, ...defaultDocumentLayout(layout.kind, page, pickSwitches(layout)) };
+  const switches = pickSwitches(layout);
+  const previous = defaultDocumentLayout(layout.kind, documentPageSizeMm(layout), switches);
+  const untouched = [...DOCUMENT_SPACING_KEYS, ...DOCUMENT_BLOCK_KEYS].every(
+    (key) => layout[key] === previous[key],
+  );
+  if (!untouched && !documentLetterheadError(candidate)) return candidate;
+  return { ...candidate, ...defaultDocumentLayout(layout.kind, page, switches) };
 }
 
 export function roundDocumentLetterhead(

@@ -596,7 +596,7 @@ Es gibt eine kompakte Upload-Fläche. Der Umschalter „Erste Seite / Folgeseite
 
 Links stehen die Maße in einklappbaren Gruppen je Baustein: Adressfeld (bzw. Patientenblock), Datum bzw. Datenblock, Inhalt und Ränder, Seitenzahl, bei Rechnungen zusätzlich GiroCode und Tabelle. Jedes Feld trägt die Einheit mm. Abgeschaltete Bausteine blenden ihre Maße aus. Rechts steht die Vorschau, höchstens so hoch wie der sichtbare Bereich und beim Scrollen mitlaufend. Ein Klick vergrößert sie. Auf schmalen Bildschirmen steht sie unter den Maßen.
 
-Ein gemeinsamer Button „Speichern“ übernimmt Format und Maße und ist nur bei Änderungen aktiv. Vor dem Verlassen und vor dem Wechsel der Art mit ungespeicherten Änderungen fragt die Anwendung nach. Upload und Entfernen wirken sofort. Passen die Maße nach einem Formatwechsel nicht mehr, setzt die Oberfläche die Voreinstellungen des neuen Formats ein.
+Ein gemeinsamer Button „Speichern“ übernimmt Format und Maße und ist nur bei Änderungen aktiv. Vor dem Verlassen und vor dem Wechsel der Art mit ungespeicherten Änderungen fragt die Anwendung nach. Upload und Entfernen wirken sofort. Passen die Maße nach einem Formatwechsel nicht mehr oder galten bei Brief, Attest, Einverständnis und Rezept noch die Voreinstellungen, setzt die Oberfläche die Voreinstellungen des neuen Formats ein.
 
 **Formatgröße**
 

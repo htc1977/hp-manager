@@ -1185,7 +1185,7 @@ fieldset.plain-fields {
 .layout-preview {
   position: sticky;
   top: var(--space-4);
-  width: min(30rem, 34vw, calc(max(16rem, 100dvh - 22rem) * var(--ratio)));
+  width: min(30rem, 34vw, calc(max(16rem, 100dvh - 19rem) * var(--ratio)));
 }
 
 .layout-zoom {
@@ -1208,7 +1208,7 @@ fieldset.plain-fields {
 
 .layout-zoomed {
   align-self: center;
-  width: min(100%, max(36rem, calc((100dvh - 8rem) * var(--ratio))));
+  width: min(100%, calc(max(20rem, 100dvh - 8rem) * var(--ratio)));
 }
 
 .sheet {
@@ -2771,6 +2771,10 @@ a.kpi-link {
   text-align: left;
 }
 
+.drop-zone.compact > .muted {
+  font-size: 0.85rem;
+}
+
 .drop-zone.compact > .button {
   margin-left: auto;
 }
@@ -2802,7 +2806,7 @@ a.kpi-link {
 }
 
 .measure-group > .stack {
-  padding: var(--space-1) 0 var(--space-4);
+  padding: 0 0 var(--space-3);
 }
 
 .measure-status {
@@ -2816,12 +2820,14 @@ a.kpi-link {
   align-items: end;
 }
 
-.form-grid.inline-measures {
+.form-grid.inline-measures,
+.form-grid.inline-select {
   display: flex;
   flex-wrap: wrap;
 }
 
-.form-grid.inline-measures label {
+.form-grid.inline-measures label,
+.form-grid.inline-select label {
   flex-direction: row;
   align-items: center;
   gap: var(--space-2);
@@ -2856,9 +2862,23 @@ a.kpi-link {
   position: sticky;
   bottom: 0;
   z-index: 1;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
   margin-bottom: calc(-1 * var(--panel-pad));
   padding: var(--space-2) 0 var(--space-3);
   background: var(--color-card);
+}
+
+.sticky-actions > .banner {
+  flex: 1 1 14rem;
+  padding: var(--space-2) var(--space-3);
+  font-size: 0.85rem;
+}
+
+html:has(.sticky-actions) {
+  scroll-padding-bottom: 7rem;
 }
 
 .sheet-bg.is-pdf {
@@ -2868,13 +2888,14 @@ a.kpi-link {
 
 .sheet-status {
   position: absolute;
-  inset: auto 0 var(--space-4);
+  inset: 50% 0 auto;
   z-index: 1;
   margin: 0 auto;
   width: fit-content;
   max-width: 90%;
   padding: var(--space-1) var(--space-2);
   border-radius: 0.35rem;
+  border: 1px solid #d9d3cb;
   background: #fff;
   color: #4a433c;
   font-size: 0.8rem;

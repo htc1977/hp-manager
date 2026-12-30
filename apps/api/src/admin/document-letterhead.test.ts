@@ -179,6 +179,15 @@ describe('Briefpapier', () => {
     });
     assert.equal(documentLetterheadError(next), null);
     assert.equal(next.kindEnabled, true);
+    const rx = resizeDocumentLayout(defaultDocumentLetterhead('prescription'), {
+      pageSize: 'a6',
+      customWidthMm: null,
+      customHeightMm: null,
+    });
+    assert.equal(
+      rx.patientYMm,
+      defaultDocumentLayout('prescription', { widthMm: 105, heightMm: 148 }).patientYMm,
+    );
   });
 });
 

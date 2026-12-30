@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
+  INVOICE_LINE_TEXT_MAX,
   canAdminister,
   displayHoursDe,
   hoursQuantity,
@@ -17,11 +18,15 @@ import { Switch } from '../components/switch';
 import { PdfPreview } from '../documents/PdfPreview';
 import { formatGermanDate } from '../patients/format';
 import { PatientFilter, type PatientChoice } from '../sessions/PatientFilter';
+import { MarkdownEditor } from '../editor/MarkdownEditor';
 import { formatMoney } from './format';
+import { lineTextError } from './line-text';
 
 export type DraftLine = {
   key: string;
   text: string;
+  /** Vorschlag aus der Sitzung. */
+  proposal?: string;
   quantity: string;
   unit: string;
   unitPrice: string;
@@ -84,6 +89,7 @@ export function InvoiceForm({
   const [sessions, setSessions] = useState<BillableSession[]>([]);
   const [selected, setSelected] = useState<number[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [checked, setChecked] = useState(false);
   const [saving, setSaving] = useState(false);
   const vatLocked = settings.smallBusiness || !settings.allowPositionVat;
   const practiceReady = practiceReadyOf(practice);
@@ -193,6 +199,11 @@ export function InvoiceForm({
       setError('Die Praxisdaten fehlen. Bitte unter Administration pflegen.');
       return;
     }
+    setError(null);
+    if (lineTextError(lines)) {
+      setChecked(true);
+      return;
+    }
     const accepted = await confirm({
       title: 'Rechnung ausstellen?',
       description: `Die Rechnung wird mit ${formatMoney(totals.gross)} ausgestellt und versendet.`,
@@ -213,6 +224,7 @@ export function InvoiceForm({
     }
   }
 
+  const textError = checked ? lineTextError(lines) : null;
   const taken = new Set(
     lines.flatMap((line) => (line.sessionNoteId === null ? [] : [line.sessionNoteId])),
   );
@@ -328,15 +340,17 @@ export function InvoiceForm({
               </button>
             </div>
             <div className="form-grid flat sized">
-              <label className="field-full">
-                Text
-                <textarea
-                  value={line.text}
-                  onChange={(event) => updateLine(line.key, { text: event.target.value })}
-                  required
-                  rows={3}
-                />
-              </label>
+              <MarkdownEditor
+                area="rechnungen"
+                className="field-full"
+                label="Text"
+                accessibleLabel={`Text der Position ${index + 1}`}
+                compact
+                initial={line.text}
+                acceptedProposal={line.proposal}
+                maxLength={INVOICE_LINE_TEXT_MAX}
+                onChange={(text) => updateLine(line.key, { text })}
+              />
               {line.sessionNoteId !== null ? (
                 <fieldset className="field-full billing-mode">
                   <legend>Abrechnungsart</legend>
@@ -446,11 +460,21 @@ export function InvoiceForm({
           <dd>{formatMoney(totals.gross)}</dd>
         </div>
       </dl>
+      {checked && textError ? (
+        <p className="banner error" role="alert">
+          {textError}
+        </p>
+      ) : null}
       <div className="form-actions">
         <PdfPreview
           path="/api/invoices/preview"
           title="Vorschau der Rechnung"
           disabled={saving}
+          validate={() => {
+            const invalid = patientId !== '' && lineTextError(lines) !== null;
+            setChecked(invalid);
+            return !invalid;
+          }}
           body={() => (patientId === '' ? 'Der Patient fehlt.' : previewBody(draftOf(patientId)))}
         />
         <button className="button" type="submit" disabled={saving || !practiceReady}>
@@ -467,6 +491,7 @@ function sessionLine(session: BillableSession, settings: InvoiceSettings): Draft
   return {
     key: nextKey(),
     text: session.text,
+    proposal: session.text,
     quantity: mode === 'time' ? displayHoursDe(draft.quantity) : draft.quantity,
     unit: draft.unit,
     unitPrice: defaultPrice(mode, settings),

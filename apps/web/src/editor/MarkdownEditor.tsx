@@ -9,43 +9,60 @@ const RichMarkdownEditor = lazy(loadEditor);
 const LOAD_ERROR =
   'Der Editor konnte nicht geladen werden. Der Inhalt lässt sich hier als Markdown bearbeiten.';
 
+let pendingConfig: Promise<EditorConfig> | null = null;
+
+/** Mehrere Editoren auf einer Seite teilen sich eine laufende Abfrage. */
+function loadConfig(): Promise<EditorConfig> {
+  pendingConfig ??= api<EditorConfig>('/api/editor-config').finally(() => {
+    pendingConfig = null;
+  });
+  return pendingConfig;
+}
+
 /** Gemeinsames Feld „Inhalt“ für Markdown. Der Editor selbst wird erst hier nachgeladen. */
 export function MarkdownEditor({
   area,
   initial = '',
   maxLength,
   className,
+  label = 'Inhalt',
+  accessibleLabel = label,
+  compact = false,
+  acceptedProposal,
   onChange,
 }: {
   area: EditorArea;
   initial?: string;
   maxLength: number;
   className: string;
+  label?: string;
+  accessibleLabel?: string;
+  /** Niedrige Darstellung für mehrere Felder untereinander. */
+  compact?: boolean;
+  /** Text, der auch über der Grenze gilt, solange er unverändert ist. */
+  acceptedProposal?: string;
   onChange?: (content: string) => void;
 }) {
+  const field = { maxLength, compact, acceptedProposal, label: accessibleLabel, onChange };
   const [formats, setFormats] = useState<EditorFormat[] | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    const controller = new AbortController();
+    let active = true;
     loadEditor().catch(() => setFailed(true));
-    api<EditorConfig>('/api/editor-config', { signal: controller.signal })
-      .then((config) => setFormats(config[area]))
-      .catch((caught: unknown) => {
-        if (caught instanceof DOMException && caught.name === 'AbortError') return;
-        setFailed(true);
+    loadConfig()
+      .then((config) => {
+        if (active) setFormats(config[area]);
+      })
+      .catch(() => {
+        if (active) setFailed(true);
       });
-    return () => controller.abort();
+    return () => {
+      active = false;
+    };
   }, [area]);
 
-  const fallback = (
-    <MarkdownFallback
-      initial={initial}
-      maxLength={maxLength}
-      hint={LOAD_ERROR}
-      onChange={onChange}
-    />
-  );
+  const fallback = <MarkdownFallback initial={initial} hint={LOAD_ERROR} {...field} />;
   const loading = (
     <>
       <input type="hidden" name="content" value={initial} />
@@ -54,8 +71,12 @@ export function MarkdownEditor({
   );
 
   return (
-    <div className={`${className} editor-field`} role="group" aria-label="Inhalt">
-      <span className="editor-label">Inhalt</span>
+    <div
+      className={`${className} editor-field${compact ? ' compact' : ''}`}
+      role="group"
+      aria-label={accessibleLabel}
+    >
+      <span className="editor-label">{label}</span>
       {failed ? (
         fallback
       ) : formats === null ? (
@@ -63,12 +84,7 @@ export function MarkdownEditor({
       ) : (
         <EditorBoundary fallback={fallback}>
           <Suspense fallback={loading}>
-            <RichMarkdownEditor
-              initial={initial}
-              formats={formats}
-              maxLength={maxLength}
-              onChange={onChange}
-            />
+            <RichMarkdownEditor initial={initial} formats={formats} {...field} />
           </Suspense>
         </EditorBoundary>
       )}

@@ -1,8 +1,15 @@
-import { displayHours, hoursQuantity, timeLineNetCents } from '@hp/shared';
+import {
+  DEFAULT_INVOICE_EDITOR_FORMATS,
+  INVOICE_LINE_TEXT_MAX,
+  displayHours,
+  hoursQuantity,
+  timeLineNetCents,
+  type EditorFormat,
+} from '@hp/shared';
+import { markdownToPlainText, restrictMarkdown } from '../markdown/markdown';
 import { formatDateOnly, parseDateOnly } from '../patients/patient-rules';
-import { stripMarkdown } from '../sessions/session-rules';
 
-export const LINE_TEXT_MAX = 2_000;
+export const LINE_TEXT_MAX = INVOICE_LINE_TEXT_MAX;
 export const LINE_COUNT_MAX = 40;
 export const VAT_PERCENT = 19;
 
@@ -18,6 +25,8 @@ export type VatMode = {
 
 export type DraftLine = {
   text: string;
+  /** True, wenn der Text der unveränderte Vorschlag aus der Sitzung ist. */
+  unchangedProposal?: boolean;
   quantity: string;
   unit: string;
   unitPrice: string;
@@ -29,6 +38,8 @@ export type DraftLine = {
 
 export type PricedLine = {
   text: string;
+  /** Ohne Kennzeichen ist der Text reiner Text wie in früher ausgestellten Rechnungen. */
+  textMarkdown?: boolean;
   quantity: string;
   unit: string;
   unitPrice: string;
@@ -104,23 +115,19 @@ export function invoiceNumber(year: number, sequence: number): string {
   return `RE-${year}-${String(sequence).padStart(4, '0')}`;
 }
 
-export function plainSessionText(content: string): string {
-  return stripMarkdown(content.replace(/```[\s\S]*?```/g, ' '), '')
-    .replace(/\s+/g, ' ')
-    .trim();
+/** Positionstext für reine Textausgaben. */
+export function plainLineText(line: Pick<PricedLine, 'text' | 'textMarkdown'>): string {
+  return line.textMarkdown ? markdownToPlainText(line.text) : line.text;
 }
 
-/** Vorschlag für die übernommene Position. Datum und Dauer bleiben in der Beschreibung. */
-export function sessionPositionText(input: {
-  date: string;
-  durationMinutes: number;
-  content: string;
-}): string {
-  const plain = plainSessionText(input.content);
+/** Vorschlag für die übernommene Position als Markdown. Der Inhalt wird nie gekürzt. */
+export function sessionPositionText(
+  input: { date: string; durationMinutes: number; content: string },
+  formats: readonly EditorFormat[] = DEFAULT_INVOICE_EDITOR_FORMATS,
+): string {
+  const body = restrictMarkdown(input.content, formats);
   const head = `Behandlung am ${germanDate(input.date)} (${input.durationMinutes} Min.)`;
-  const text = plain.length > 0 ? `${head}. ${plain}` : `${head}.`;
-  if (text.length <= LINE_TEXT_MAX) return text;
-  return `${text.slice(0, LINE_TEXT_MAX - 1).trimEnd()}…`;
+  return body.length > 0 ? `${head}\n\n${body}` : head;
 }
 
 export { displayHours, hoursQuantity };
@@ -182,8 +189,12 @@ export function priceInvoice(lines: DraftLine[], mode: VatMode): PricedInvoice |
   const priced: PricedLine[] = [];
   for (const [index, line] of lines.entries()) {
     const label = `Position ${index + 1}`;
-    const text = line.text.trim();
-    if (text.length === 0 || text.length > LINE_TEXT_MAX) {
+    const text = line.text.replace(/\r\n?/g, '\n').trim();
+    if (
+      text.length === 0 ||
+      (text.length > LINE_TEXT_MAX && !line.unchangedProposal) ||
+      markdownToPlainText(text).length === 0
+    ) {
       return `${label}: der Text fehlt oder ist zu lang.`;
     }
     const billingMode =
@@ -223,6 +234,7 @@ export function priceInvoice(lines: DraftLine[], mode: VatMode): PricedInvoice |
         : divRoundHalfAway(quantity.micro * unitPrice.cents, 1_000_000n);
     priced.push({
       text,
+      textMarkdown: true,
       quantity: formatQuantity(quantity.canonical),
       unit,
       unitPrice: formatCents(unitPrice.cents),

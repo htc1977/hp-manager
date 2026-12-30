@@ -15,6 +15,7 @@ import { useConfirm } from '../components/confirm-dialog';
 import { formatGermanDate } from '../patients/format';
 import { formatMoney, formatQuantity } from './format';
 import { InvoiceCancelDialog } from './InvoiceCancelDialog';
+import { InvoiceLineText } from './InvoiceLineText';
 
 export function InvoiceDetailPage() {
   const { id } = useParams();
@@ -254,7 +255,7 @@ export function InvoiceDetailPage() {
               <tbody>
                 {invoice.lines.map((line) => (
                   <tr key={line.id}>
-                    <td className="pre">{line.text}</td>
+                    <InvoiceLineText text={line.text} markdown={line.textMarkdown} />
                     <td>
                       {formatQuantity(line.quantity, line.unit)} {line.unit}
                     </td>

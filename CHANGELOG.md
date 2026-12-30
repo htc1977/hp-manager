@@ -2,6 +2,14 @@
 
 Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist 1.0.0.
 
+## 0.8.0 – 30. Dezember 2026
+
+- Rechnungspositionen übernehmen den Sitzungstext vollständig, mehrzeilig und mit Formatierung. (#149)
+- Der Positionstext wird in einem kompakten Editor bearbeitet. Die erlaubten Formate stehen in `config.yaml` unter `editor.rechnungen`, standardmäßig fett, kursiv und Listen. (#149)
+- Die Grenze von 2.000 Zeichen je Position entfällt. Positionstexte dürfen jetzt 30.000 Zeichen haben. (#149)
+- Rechnungsdetail, PDF-Vorschau, PDF und Stornorechnung zeigen die Formatierung. Lange Positionen laufen über Seitenumbrüche. (#149)
+- ZUGFeRD-XML und YAML enthalten den Positionstext ohne Markdown-Zeichen. Bereits ausgestellte Rechnungen bleiben unverändert. (#149)
+
 ## 0.7.0 – 30. Dezember 2026
 
 - Eine abgelaufene Anmeldung führt mit deutschem Hinweis zur Anmeldeseite. Nach erneuter Anmeldung öffnet sich wieder die zuvor geöffnete Seite. (#151)

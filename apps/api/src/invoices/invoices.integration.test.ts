@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { todayInBerlin, type StatisticsReport } from '@hp/shared';
+import { load } from 'js-yaml';
 import type {
   BillableSession,
   InvoiceDetail,
@@ -26,7 +27,8 @@ import { MAIL_DEBUG_DIR } from '../mail/smtp-mailer';
 import { SESSION_COOKIE } from '../auth/session.middleware';
 import { pdfPlainText } from '../documents/document-pdf';
 import { PortalContentService } from '../portal/portal-content.service';
-import { germanDate } from './invoice-rules';
+import { pdfTexts } from '../markdown/pdf-texts.test-helper';
+import { LINE_TEXT_MAX, germanDate } from './invoice-rules';
 
 const password = 'korr3ktes-passwort';
 const dbPassword = 'hp-local-dev';
@@ -923,6 +925,120 @@ describe('Vorschau', { concurrency: 1 }, () => {
     assert.equal((await send(path, await loginAs('assistent'), 'POST', body, base)).status, 403);
     assert.equal((await send(path, '', 'POST', body, base)).status, 401);
     await preview(await loginAs('heilpraktiker'), body);
+  });
+});
+
+describe('Formatierte Positionstexte', { concurrency: 1 }, () => {
+  async function offer(cookie: string, patientId: number, content: string) {
+    const created = await send(`/api/patients/${patientId}/sessions`, cookie, 'POST', {
+      date: '2026-06-01',
+      durationMinutes: 50,
+      content,
+    });
+    assert.equal(created.status, 201, await created.clone().text());
+    const session = (await created.json()) as SessionRecord;
+    const offered = await read<BillableSession[]>(
+      `/api/invoices/billable-sessions?patientId=${patientId}`,
+      cookie,
+    );
+    const match = offered.find((item) => item.id === session.id);
+    assert.ok(match);
+    return line({ text: match.text, sessionNoteId: session.id, billingMode: 'flat' });
+  }
+
+  async function preview(cookie: string, body: unknown): Promise<Buffer> {
+    const response = await send('/api/invoices/preview', cookie, 'POST', body, base);
+    assert.equal(response.status, 200, await response.clone().text());
+    return Buffer.from(await response.arrayBuffer());
+  }
+
+  const archived = async (id: number) => {
+    const row = await prisma.invoice.findUniqueOrThrow({ where: { id } });
+    const yaml = load(readFileSync(row.yamlPath, 'utf8')) as { items: { label: string }[] };
+    return { pdf: readFileSync(row.pdfPath), labels: yaml.items.map((item) => item.label) };
+  };
+
+  it('übernimmt Formatierung in Vorschau, Detail, PDF, Portal und Storno', async () => {
+    const cookie = await adminCookie();
+    await send('/api/admin/mail-debug', cookie, 'PUT', { enabled: false });
+    const patient = await createPatient(cookie, 'Gesa Format', 'gesa.format@praxis.test');
+    const content = 'Erster **fetter** Absatz\n\nZweiter Absatz\n\n- eins\n- zwei';
+    const taken = await offer(cookie, patient.id, content);
+    assert.equal(taken.text, `Behandlung am 01.06.2026 (50 Min.)\n\n${content}`);
+    const body = invoiceBody(patient.id, [taken]);
+    const shown = await preview(cookie, body);
+    const invoice = await issue(cookie, body);
+    const storno = await cancel(cookie, invoice.id);
+    const file = await app.get(PortalContentService).invoicePdf(patient.id, invoice.id);
+    const chunks: Buffer[] = [];
+    for await (const chunk of file.getStream()) chunks.push(Buffer.from(chunk));
+    const pdfs = [shown, Buffer.concat(chunks)];
+    for (const item of [invoice, storno]) {
+      const detail = await read<InvoiceDetail>(`/api/invoices/${item.id}`, cookie);
+      assert.equal(detail.lines[0]?.text, taken.text);
+      assert.equal(detail.lines[0]?.textMarkdown, true);
+      const stored = await archived(item.id);
+      assert.deepEqual(stored.labels, [
+        'Behandlung am 01.06.2026 (50 Min.)\n\nErster fetter Absatz\n\nZweiter Absatz\n\n• eins\n• zwei',
+      ]);
+      pdfs.push(stored.pdf);
+    }
+    for (const pdf of pdfs) {
+      const texts = pdfTexts(pdf);
+      assert.equal(texts.find((item) => item.text.trim() === 'fetter')?.font, 'Helvetica-Bold');
+      assert.equal(texts.filter((item) => item.text === '•').length, 2);
+    }
+  });
+
+  it('verarbeitet 40 lange Positionen in Vorschau, Ausstellung und Storno', async () => {
+    const cookie = await adminCookie();
+    const patient = await createPatient(cookie, 'Hugo Lang', 'hugo.lang@praxis.test');
+    const content = `${'Übung für Rücken '.repeat(1200).slice(0, 19_990)} Schluss`.trim();
+    const taken = await offer(cookie, patient.id, content);
+    assert.ok(taken.text.endsWith(content));
+    const filler = `${'Übung für Rücken '.repeat(2000).slice(0, LINE_TEXT_MAX - 10)} Ende`;
+    const lines = [taken, ...Array.from({ length: 39 }, () => line({ text: filler }))];
+    const body = invoiceBody(patient.id, lines);
+    assert.ok(Buffer.byteLength(JSON.stringify(body)) > 1024 * 1024);
+    const check = (pdf: Buffer) => {
+      const text = pdfPlainText(pdf);
+      assert.match(text, /Schluss/);
+      assert.equal(text.split('Ende').length - 1, 39);
+      assert.match(text, /Seite 100/);
+    };
+    check(await preview(cookie, body));
+    const invoice = await issue(cookie, body);
+    assert.deepEqual(
+      invoice.lines.map((item) => item.text),
+      lines.map((item) => item.text),
+    );
+    check((await archived(invoice.id)).pdf);
+    const storno = await cancel(cookie, invoice.id);
+    assert.equal(storno.lines[39]?.text, filler);
+    check((await archived(storno.id)).pdf);
+
+    const tooLong = invoiceBody(patient.id, [line({ text: 'a'.repeat(LINE_TEXT_MAX + 1) })]);
+    assert.equal((await send('/api/invoices', cookie, 'POST', tooLong, base)).status, 422);
+  });
+
+  it('behandelt früher ausgestellte Positionen auch im Storno als reinen Text', async () => {
+    const cookie = await adminCookie();
+    const patient = await createPatient(cookie, 'Ida Alt', 'ida.alt@praxis.test');
+    const text = '# Alt **kein** Fett';
+    const invoice = await issue(cookie, invoiceBody(patient.id, [line({ text })]));
+    await prisma.invoiceLine.updateMany({
+      where: { invoiceId: invoice.id },
+      data: { textMarkdown: false },
+    });
+    const storno = await cancel(cookie, invoice.id);
+    for (const id of [invoice.id, storno.id]) {
+      const detail = await read<InvoiceDetail>(`/api/invoices/${id}`, cookie);
+      assert.equal(detail.lines[0]?.text, text);
+      assert.equal(detail.lines[0]?.textMarkdown, false);
+    }
+    const stored = await archived(storno.id);
+    assert.deepEqual(stored.labels, [text]);
+    assert.ok(pdfPlainText(stored.pdf).includes(text));
   });
 });
 

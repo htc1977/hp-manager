@@ -36,9 +36,11 @@ describe('Konfiguration', () => {
     assert.equal(config.database.password, 'geheim');
   });
 
+  const invoice = ['listen', 'fett', 'kursiv'];
+
   it('erlaubt ohne Editor-Abschnitt alle Standardformate', () => {
     const all = ['ueberschriften', 'listen', 'fett', 'kursiv', 'links'];
-    const expected = { sitzungen: all, therapieplaene: all };
+    const expected = { sitzungen: all, therapieplaene: all, rechnungen: invoice };
     assert.deepEqual(parseConfigYaml(sample, 'test').editor, expected);
     assert.deepEqual(parseConfigYaml(`${sample}editor:\n`, 'test').editor, expected);
     assert.deepEqual(parseConfigYaml(`${sample}editor:\n  sitzungen:\n`, 'test').editor, expected);
@@ -53,7 +55,14 @@ describe('Konfiguration', () => {
       `${sample}editor:\n  sitzungen: [kursiv, fett, fett]\n  therapieplaene: []\n`,
       'test',
     );
-    assert.deepEqual(config.editor, { sitzungen: ['fett', 'kursiv'], therapieplaene: [] });
+    assert.deepEqual(config.editor, {
+      sitzungen: ['fett', 'kursiv'],
+      therapieplaene: [],
+      rechnungen: invoice,
+    });
+    const own = parseConfigYaml(`${sample}editor:\n  rechnungen: [fett]\n`, 'test');
+    assert.deepEqual(own.editor.rechnungen, ['fett']);
+    assert.equal(own.editor.sitzungen.length, 5);
     const partial = parseConfigYaml(`${sample}editor:\n  therapieplaene: [listen]\n`, 'test');
     assert.equal(partial.editor.sitzungen.length, 5);
     assert.deepEqual(partial.editor.therapieplaene, ['listen']);

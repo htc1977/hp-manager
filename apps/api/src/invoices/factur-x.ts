@@ -3,6 +3,7 @@ import {
   cancellationNote,
   formatCents,
   negateAmount,
+  plainLineText,
   signedCents,
   type InvoiceCancellation,
   type PricedLine,
@@ -160,7 +161,7 @@ function lineXml(line: PricedLine, position: number): string {
   return [
     '<ram:IncludedSupplyChainTradeLineItem>',
     `<ram:AssociatedDocumentLineDocument><ram:LineID>${position}</ram:LineID></ram:AssociatedDocumentLineDocument>`,
-    `<ram:SpecifiedTradeProduct><ram:Name>${escapeXml(line.text)}</ram:Name></ram:SpecifiedTradeProduct>`,
+    `<ram:SpecifiedTradeProduct><ram:Name>${escapeXml(plainLineText(line))}</ram:Name></ram:SpecifiedTradeProduct>`,
     '<ram:SpecifiedLineTradeAgreement>',
     `<ram:NetPriceProductTradePrice><ram:ChargeAmount>${line.unitPrice}</ram:ChargeAmount></ram:NetPriceProductTradePrice>`,
     '</ram:SpecifiedLineTradeAgreement>',

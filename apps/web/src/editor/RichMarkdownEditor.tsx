@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { EditorFormat } from '@hp/shared';
 import {
   addComposerChild$,
@@ -16,6 +16,7 @@ import {
   type MDXEditorMethods,
   type RealmPlugin,
   type ToMarkdownOptions,
+  type Translation,
 } from '@mdxeditor/editor';
 import '@mdxeditor/editor/style.css';
 import './editor.css';
@@ -23,7 +24,7 @@ import { changeContent, contentToSave, openContent } from './editor-content';
 import { editorSupports } from './editor-markdown';
 import { HEADING_LEVELS, editorPlugin, isAllowedLink } from './editor-plugin';
 import { germanTranslation } from './editor-translation';
-import { MarkdownFallback } from './MarkdownFallback';
+import { MarkdownFallback, TooLong, type EditorFieldProps } from './MarkdownFallback';
 
 const TO_MARKDOWN: ToMarkdownOptions = {
   bullet: '-',
@@ -34,7 +35,11 @@ const TO_MARKDOWN: ToMarkdownOptions = {
   extensions: [],
 };
 
-function buildPlugins(formats: readonly EditorFormat[], onReady: () => void): RealmPlugin[] {
+function buildPlugins(
+  formats: readonly EditorFormat[],
+  compact: boolean,
+  onReady: () => void,
+): RealmPlugin[] {
   const has = (format: EditorFormat) => formats.includes(format);
   const toggles: ('Bold' | 'Italic')[] = [];
   if (has('fett')) toggles.push('Bold');
@@ -48,7 +53,7 @@ function buildPlugins(formats: readonly EditorFormat[], onReady: () => void): Re
     toolbarPlugin({
       toolbarContents: () => (
         <>
-          <UndoRedo />
+          {compact ? null : <UndoRedo />}
           {has('ueberschriften') ? <BlockTypeSelect /> : null}
           {toggles.length > 0 ? <BoldItalicUnderlineToggles options={toggles} /> : null}
           {has('listen') ? <ListsToggle options={['bullet', 'number']} /> : null}
@@ -71,22 +76,34 @@ export default function RichMarkdownEditor({
   initial,
   formats,
   maxLength,
+  label,
+  compact = false,
+  acceptedProposal,
   onChange,
-}: {
+}: EditorFieldProps & {
   initial: string;
   formats: readonly EditorFormat[];
-  maxLength: number;
-  onChange?: (content: string) => void;
 }) {
   const [failed, setFailed] = useState(() => !editorSupports(initial));
   const [content, setContent] = useState(initial);
   const state = useRef(openContent(initial));
   const editor = useRef<MDXEditorMethods>(null);
   const [plugins] = useState(() =>
-    buildPlugins(formats, () => {
+    buildPlugins(formats, compact, () => {
       const normalized = editor.current?.getMarkdown();
       if (normalized !== undefined) state.current = changeContent(state.current, normalized, true);
     }),
+  );
+
+  const translation = useMemo<Translation>(
+    () =>
+      label === undefined
+        ? germanTranslation
+        : (key, fallback, values) =>
+            key === 'contentArea.editableMarkdown'
+              ? label
+              : germanTranslation(key, fallback, values),
+    [label],
   );
 
   if (failed) {
@@ -95,6 +112,9 @@ export default function RichMarkdownEditor({
         initial={content}
         onChange={onChange}
         maxLength={maxLength}
+        label={label}
+        compact={compact}
+        acceptedProposal={acceptedProposal}
         hint="Dieser Inhalt enthält Formatierung, die der Editor nicht darstellen kann. Er lässt sich hier als Markdown bearbeiten."
       />
     );
@@ -114,7 +134,7 @@ export default function RichMarkdownEditor({
           className="hp-editor"
           contentEditableClassName="markdown editor-content"
           toMarkdownOptions={TO_MARKDOWN}
-          translation={germanTranslation}
+          translation={translation}
           suppressHtmlProcessing
           onError={() => setFailed(true)}
           onChange={(markdown, initialNormalize) => {
@@ -127,9 +147,7 @@ export default function RichMarkdownEditor({
         {/* Eine Textarea statt eines versteckten Inputs, damit Zeilenumbrüche erhalten bleiben. */}
         <textarea name="content" value={content} readOnly hidden />
       </div>
-      {content.trim().length > maxLength ? (
-        <p className="banner error">Der Inhalt ist zu lang (höchstens {maxLength} Zeichen).</p>
-      ) : null}
+      <TooLong content={content} maxLength={maxLength} acceptedProposal={acceptedProposal} />
     </>
   );
 }

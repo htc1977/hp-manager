@@ -48,6 +48,7 @@ import {
   addCalendarDays,
   formatQuantity,
   giroCodeText,
+  LINE_TEXT_MAX,
   negateInvoice,
   practiceError,
   priceInvoice,
@@ -126,11 +127,10 @@ export class InvoicesService {
           id: row.id,
           date,
           durationMinutes: row.durationMinutes,
-          text: sessionPositionText({
-            date,
-            durationMinutes: row.durationMinutes,
-            content: row.content,
-          }),
+          text: sessionPositionText(
+            { date, durationMinutes: row.durationMinutes, content: row.content },
+            this.config.editor.rechnungen,
+          ),
           quantity: '1',
           unit: 'Sitzung',
         };
@@ -370,6 +370,17 @@ export class InvoicesService {
       line.unit = expected.unit;
       line.billingMode = mode;
       line.durationMinutes = session.durationMinutes;
+      if (line.text.length > LINE_TEXT_MAX) {
+        const proposal = sessionPositionText(
+          {
+            date: formatDateOnly(session.occurredOn),
+            durationMinutes: session.durationMinutes,
+            content: session.content,
+          },
+          this.config.editor.rechnungen,
+        );
+        line.unchangedProposal = line.text.trim() === proposal;
+      }
     }
     const priced = priceInvoice(draft, settings);
     if (typeof priced === 'string') throw new UnprocessableEntityException(priced);
@@ -459,6 +470,7 @@ export class InvoicesService {
     const priced = negateInvoice({
       lines: original.lines.map((line) => ({
         text: line.text,
+        textMarkdown: line.textMarkdown,
         quantity: formatQuantity(line.quantity.toFixed(6)),
         unit: line.unit,
         unitPrice: line.unitPrice.toFixed(2),
@@ -548,6 +560,7 @@ export class InvoicesService {
                   create: priced.lines.map((line, index) => ({
                     position: index + 1,
                     text: line.text,
+                    textMarkdown: line.textMarkdown === true,
                     quantity: line.quantity,
                     unit: line.unit,
                     unitPrice: line.unitPrice,
@@ -998,6 +1011,7 @@ export class InvoicesService {
               create: input.priced.lines.map((line, index) => ({
                 position: index + 1,
                 text: line.text,
+                textMarkdown: line.textMarkdown === true,
                 quantity: line.quantity,
                 unit: line.unit,
                 unitPrice: line.unitPrice,
@@ -1268,6 +1282,7 @@ export class InvoicesService {
       id: line.id,
       position: line.position,
       text: line.text,
+      textMarkdown: line.textMarkdown,
       quantity: formatQuantity(line.quantity.toFixed(6)),
       unit: line.unit,
       unitPrice: line.unitPrice.toFixed(2),

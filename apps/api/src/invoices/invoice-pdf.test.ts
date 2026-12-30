@@ -13,6 +13,7 @@ import {
 import PDFDocumentKit from 'pdfkit';
 import { pdfPlainText } from '../documents/document-pdf';
 import { registerPdfFonts, type PdfFontFiles } from '../documents/pdf-fonts';
+import { pdfTexts } from '../markdown/pdf-texts.test-helper';
 import { columnLayout, renderInvoicePdf, type InvoicePdfInput } from './invoice-pdf';
 
 const sample: InvoicePdfInput = {
@@ -175,6 +176,75 @@ describe('Rechnungs-PDF', () => {
     expected.forEach((millimetres, index) => {
       assert.ok(Math.abs((columns[index]?.width ?? 0) - mmToPt(millimetres)) < 0.05);
     });
+  });
+
+  const formatted = (text: string, textMarkdown = true) =>
+    sample.lines.map((line) => ({ ...line, text, textMarkdown }));
+
+  it('zeigt die Formatierung in PDF, Vorschau und Stornorechnung', async () => {
+    const lines = formatted('Kopf\n\nErster **fetter** Absatz\nzweite Zeile\n\n- Punkt *schräg*');
+    const cancellation = { originalNumber: 'RE-1', originalIssuedOn: '2026-12-01', reason: null };
+    for (const extra of [{}, { preview: true }, { cancellation }]) {
+      const texts = pdfTexts(await renderInvoicePdf({ ...sample, ...extra, lines }));
+      const find = (text: string) => {
+        const hit = texts.find((item) => item.text.trim() === text);
+        assert.ok(hit, text);
+        return hit;
+      };
+      assert.equal(find('fetter').font, 'Helvetica-Bold');
+      assert.equal(find('schräg').font, 'Helvetica-Oblique');
+      assert.equal(find('Erster').font, 'Helvetica');
+      assert.ok(find('Kopf').y > find('Erster').y);
+      assert.ok(find('Erster').y > find('zweite Zeile').y);
+      assert.ok(find('Punkt').x > find('•').x);
+      assert.equal(find('0 %').y, find('Kopf').y);
+      assert.ok(!texts.some((item) => item.text.includes('*')));
+    }
+  });
+
+  it('lässt reinen Text früherer Rechnungen unverändert', async () => {
+    const text = '# Alt **kein** Fett *';
+    const cancellation = { originalNumber: 'RE-1', originalIssuedOn: '2026-12-01', reason: null };
+    const texts = pdfTexts(
+      await renderInvoicePdf({ ...sample, cancellation, lines: formatted(text, false) }),
+    );
+    assert.equal(texts.find((item) => item.text === text)?.font, 'Helvetica');
+  });
+
+  it('führt lange Positionen über mehrere Seiten innerhalb des Inhaltsbereichs', async () => {
+    const words = Array.from({ length: 2400 }, (_, index) => `w${index}ö`);
+    const text = words
+      .map((word, index) => (index % 10 === 0 ? `**${word}**` : word))
+      .join(' ')
+      .slice(0, 20_000);
+    const count = text.split(' ').length - 1;
+    for (const layout of [DEFAULT_INVOICE_LAYOUT, smallestA4TableLayout()]) {
+      const page = pageSizeMm(layout.pageSize);
+      const left = mmToPt(CONTENT_LEFT_MM);
+      const [column] = columnLayout(left, mmToPt(layout.contentRightMm) - left);
+      const lines = [...formatted(text), ...formatted('Danach')];
+      const texts = pdfTexts(await renderInvoicePdf({ ...sample, layout, lines }));
+      const body = texts.filter((item) => /^w\d/.test(item.text));
+      assert.ok((body[body.length - 1]?.page ?? 0) >= 3);
+      const joined = body.map((item) => item.text).join(' ');
+      for (let index = 0; index < count; index += 1) {
+        assert.ok(joined.includes(`w${index}ö`), `w${index}ö fehlt`);
+      }
+      const doc = new PDFDocumentKit({ size: 'A4', margin: 0 });
+      for (const item of body) {
+        const top = mmToPt(item.page === 0 ? layout.contentTopFirstMm : layout.contentTopFollowMm);
+        const bottom = mmToPt(item.page === 0 ? layout.bottomGapFirstMm : layout.bottomGapFollowMm);
+        assert.ok(item.y >= bottom, `unter dem Rand: ${item.y}`);
+        assert.ok(mmToPt(page.heightMm) - item.y >= top, 'über dem Rand');
+        doc.font(item.font).fontSize(item.size);
+        assert.ok(item.x >= column.x - 0.01);
+        assert.ok(item.x + doc.widthOfString(item.text) <= column.x + column.width + 0.5);
+      }
+      doc.end();
+      assert.equal(texts.filter((item) => item.text === '0 %').length, 2);
+      assert.ok(texts.some((item) => item.text === 'Danach'));
+      assert.ok(texts.some((item) => item.text === 'Gesamtbetrag'));
+    }
   });
 
   it('lässt 99.999,99 € einzeilig in der Betragsspalte', () => {

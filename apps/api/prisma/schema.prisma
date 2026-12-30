@@ -572,6 +572,11 @@ model Invoice {
   yamlPath       String    @map("yaml_path") @db.VarChar(500)
   downloadToken  String    @unique @map("download_token") @db.VarChar(36)
   createdAt      DateTime  @map("created_at")
+  /// Nur an einer Stornorechnung: das stornierte Original.
+  cancelsInvoiceId   Int?     @unique @map("cancels_invoice_id")
+  cancelsInvoice     Invoice? @relation("InvoiceCancellation", fields: [cancelsInvoiceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cancelledBy        Invoice? @relation("InvoiceCancellation")
+  cancellationReason String?  @map("cancellation_reason") @db.VarChar(500)
   lines          InvoiceLine[]
   downloadCodes  InvoiceDownloadCode[]
   downloadSessions InvoiceDownloadSession[]
@@ -598,6 +603,8 @@ model InvoiceLine {
   durationMinutes  Int?         @map("duration_minutes")
   sessionNoteId    Int?         @unique @map("session_note_id")
   sessionNote   SessionNote? @relation(fields: [sessionNoteId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  /// Verlauf: durch Stornierung gelöste Sitzung. Ohne Fremdschlüssel, damit die Sitzung löschbar bleibt.
+  cancelledSessionNoteId Int? @map("cancelled_session_note_id")
 
   @@index([invoiceId, position], map: "invoice_line_invoice")
   @@map("invoice_line")

@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.29 (Stand: 30. Dezember 2026)
+SPEC Version: 0.30 (Stand: 30. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -107,6 +107,7 @@ Abrechnung:
 
 - Status `unbilled` (nicht abgerechnet) oder `billed` (abgerechnet). Eine neue Sitzung ist nicht abgerechnet, solange der Status nicht ausdrücklich gesetzt wird.
 - Der Status kann auf abgerechnet oder zurück auf nicht abgerechnet gesetzt werden. Die Ausstellung einer Rechnung mit dieser Sitzung setzt den Status auf abgerechnet. Die Sitzung gehört danach höchstens einer Rechnung. Eine zweite Übernahme wird abgelehnt und nicht mehr angeboten, auch wenn der Status danach wieder auf nicht abgerechnet gestellt wird.
+- Die Stornierung einer Rechnung (Abschnitt 3.4) setzt jede übernommene Sitzung wieder auf nicht abgerechnet und löst die Zuordnung. Die Sitzung lässt sich danach erneut abrechnen. Die Positionen der stornierten Rechnung und der Stornorechnung behalten die Kennung der Sitzung als Verlauf, und der Änderungsverlauf der Sitzung nennt die stornierte Rechnung.
 
 Listen:
 
@@ -277,7 +278,7 @@ Die technische Strecke folgt OIM: PDF mit Briefbogen und GiroCode, YAML-Archiv, 
 
 **Aussteller und Berechtigung**
 
-Die Praxis ist die Ausstellerin. Name, Straße, PLZ und Ort stehen auf der Rechnung. E-Mail und Telefon der Praxis sind optional. Die Praxisdaten pflegt nur die Administration, nicht das Rechnungsformular. Administrator und Heilpraktiker stellen aus und versenden Erinnerungen. Der Assistent sieht Rechnungen und lädt die PDF, stellt aber nicht aus und erinnert nicht. Fehlen Name, Straße, PLZ oder Ort, lehnt die Ausstellung ab und verweist auf die Praxisdaten.
+Die Praxis ist die Ausstellerin. Name, Straße, PLZ und Ort stehen auf der Rechnung. E-Mail und Telefon der Praxis sind optional. Die Praxisdaten pflegt nur die Administration, nicht das Rechnungsformular. Administrator und Heilpraktiker stellen aus, stornieren und versenden Erinnerungen. Der Assistent sieht Rechnungen und lädt die PDF, stellt aber nicht aus, storniert nicht und erinnert nicht. Fehlen Name, Straße, PLZ oder Ort, lehnt die Ausstellung ab und verweist auf die Praxisdaten.
 
 **Rechnung**
 
@@ -285,7 +286,7 @@ Eine Rechnung gehört zu einem aktiven Patienten mit gültiger E-Mail. Die Patie
 
 **Position**
 
-Eine Position hat Text, Menge, Einheit und Einzelpreis. Der Einzelpreis ist netto, mit zwei Nachkommastellen, nicht negativ. Die Menge ist größer als null und hat höchstens sechs Nachkommastellen. Komma und Punkt gelten als Dezimaltrennzeichen. Die Einheit hat höchstens 20 Zeichen. Fehlt sie, gilt „Stück“. Die PDF gibt die Menge mit deutschem Dezimalkomma aus.
+Eine Position hat Text, Menge, Einheit und Einzelpreis. Der Einzelpreis ist netto, mit zwei Nachkommastellen, nicht negativ. Nur die Stornorechnung trägt negative Beträge. Die Menge ist größer als null und hat höchstens sechs Nachkommastellen. Komma und Punkt gelten als Dezimaltrennzeichen. Die Einheit hat höchstens 20 Zeichen. Fehlt sie, gilt „Stück“. Die PDF gibt die Menge mit deutschem Dezimalkomma aus.
 
 Eine Position kann eine nicht abgerechnete Sitzung desselben Patienten übernehmen. Mehrere Sitzungen desselben Patienten dürfen auf einer Rechnung stehen; jede Sitzung ist eine eigene Position mit eigener Abrechnungsart. Das Formular zeigt die offenen Sitzungen mit Kontrollkästchen und „Alle auswählen“. „Ausgewählte übernehmen“ legt je gewählter Sitzung eine Position an. Die Sitzungsliste am Patienten und die Übersicht nicht abgerechneter Sitzungen können ausgewählte Sitzungen eines Patienten an die Rechnungserstellung übergeben. Sitzungen verschiedener Patienten lassen sich dort nicht gemeinsam abrechnen.
 
@@ -307,7 +308,7 @@ Das YAML hat Version 1 und enthält Aussteller, Patient, Positionen, Steuersätz
 
 **Download**
 
-Der Link ist öffentlich, ohne Mitarbeiter-Anmeldung, und gilt für genau diese Rechnung. Der Aufruf sendet einen sechsstelligen Code an die Rechnungs-E-Mail, ohne weiteren Schritt. Die Seite nennt die maskierte Adresse und die Gültigkeit und nimmt den Code entgegen. Der Code gilt 15 Minuten. Ein neuer Code in der ersten Minute ersetzt den laufenden nicht; die Seite weist dann darauf hin, dass bereits ein Code gesendet wurde. „Neuen Code anfordern“ steht erst nach dieser Sperrzeit zur Verfügung. Fünf Fehlversuche sperren ihn. Danach ist die PDF herunterladbar, für 30 Minuten in diesem Browser. Im Versand-Debugmodus liegt auch die Code-Mail unter `/_debug/` und geht nicht an die Patientenadresse.
+Der Link ist öffentlich, ohne Mitarbeiter-Anmeldung, und gilt für genau diese Rechnung. Der Aufruf sendet einen sechsstelligen Code an die Rechnungs-E-Mail, ohne weiteren Schritt. Die Seite nennt die maskierte Adresse und die Gültigkeit und nimmt den Code entgegen. Der Code gilt 15 Minuten. Ein neuer Code in der ersten Minute ersetzt den laufenden nicht; die Seite weist dann darauf hin, dass bereits ein Code gesendet wurde. „Neuen Code anfordern“ steht erst nach dieser Sperrzeit zur Verfügung. Fünf Fehlversuche sperren ihn. Danach ist die PDF herunterladbar, für 30 Minuten in diesem Browser. Im Versand-Debugmodus liegt auch die Code-Mail unter `/_debug/` und geht nicht an die Patientenadresse. Nach dem richtigen Code zeigt die Seite eine stornierte Rechnung als „storniert“. Die Stornorechnung hat einen eigenen Download-Link und ist dort als „Stornorechnung“ gekennzeichnet.
 
 **Zahlung**
 
@@ -317,11 +318,23 @@ Der Zahlungsstatus ist offen oder bezahlt. Eine neue Rechnung ist offen. „Als 
 
 Der Status der Zahlungserinnerung ist offen, gesendet oder erledigt. Eine neue Rechnung ist offen. Der manuelle Versand setzt den Status auf gesendet und verschickt eine Mail, im Debugmodus nur die Ablage. Erledigt schließt nur die Erinnerung, nicht die Zahlung. Eine Erinnerung an eine bezahlte Rechnung oder an eine erledigte Erinnerung wird abgelehnt. Die Detailseite zeigt den zuletzt gesendeten Stand und erlaubt, die Rechnung erneut zu senden. Der Download-Link erscheint mit der vollständigen Adresse und lässt sich kopieren.
 
+**Stornierung**
+
+„Stornieren“ auf der Detailseite öffnet einen Dialog mit Rückfrage, einem optionalen Grund von höchstens 500 Zeichen und dem Kontrollkästchen „Stornorechnung an den Patienten senden“, das standardmäßig aus ist. Eine Rechnung lässt sich nur einmal und nur vollständig stornieren. Eine zweite Stornierung, eine Teilstornierung und das Stornieren einer Stornorechnung werden abgelehnt. Auch eine bezahlte Rechnung lässt sich stornieren. Der Dialog weist dann darauf hin, dass eine Rückzahlung außerhalb der Anwendung erfolgt.
+
+Die Stornierung erzeugt eine Stornorechnung mit der nächsten Nummer aus demselben Nummernkreis und dem heutigen Tag in Europe/Berlin als Ausstellungsdatum. Sie übernimmt Titel, Parteien, Kleingewerbe-Kennzeichen und alle Positionen des Originals. Die Menge bleibt, Einzelpreis, Zeilensumme und alle Summen sind negativ. Sie trägt den Hinweis „Storno zu Rechnung {Nummer} vom {Datum}“ und den Grund, falls angegeben. Die PDF folgt dem aktuellen Rechnungslayout, trägt die Aufschrift „Stornorechnung“ und enthält weder GiroCode noch Fälligkeit noch Zahlungsaufforderung. PDF und YAML werden wie bei einer Rechnung archiviert. Das YAML nennt Original und Grund. Ist ZUGFeRD aktiv, hängt `factur-x.xml` mit dem Typ 384 (korrigierte Rechnung), negativen Mengen und Summen, positivem Einzelpreis nach EN 16931 und dem Verweis auf das Original an der PDF.
+
+Das Original, seine PDF und sein YAML bleiben unverändert. Es gilt als „storniert“ und verweist auf die Stornorechnung; die Stornorechnung verweist zurück. Zahlungs- und Erinnerungsstatus des Originals bleiben auf dem Stand vor der Stornierung. An stornierte Rechnungen und an Stornorechnungen gehen keine Zahlungserinnerungen, und Zahlungs- und Erinnerungsstatus lassen sich dort nicht mehr ändern. Eine stornierte Rechnung wird nicht erneut gesendet. Die Stornorechnung lässt sich mit der Storno-Mail erneut senden.
+
+Übernommene Sitzungen werden wieder abrechenbar (Abschnitt 3.2).
+
+Nur mit gesetztem Kontrollkästchen geht die Storno-Mail mit dem Download-Link an die aktuelle E-Mail-Adresse des Patienten, im Debugmodus nur in die Ablage. Sie folgt dem Aufbau der Rechnungsmail. Schlägt der Versand fehl, wird nicht storniert. Ohne Versand braucht die Stornierung weder SMTP noch eine gültige E-Mail. Die Stornierung ist auch bei einem deaktivierten Patienten möglich.
+
 **Liste**
 
-Die Rechnungsliste sucht nach Nummer und Patientenname, filtert nach Zahlungsstatus, Erinnerungsstatus und Zeitraum und zeigt das Fälligkeitsdatum. Überfällige unbezahlte Rechnungen sind hervorgehoben. Die Kachel „Offene Rechnungen“ auf der Übersicht öffnet die Liste mit dem Filter Zahlungsstatus offen.
+Die Rechnungsliste sucht nach Nummer und Patientenname, filtert nach Zahlungsstatus, Erinnerungsstatus und Zeitraum und zeigt das Fälligkeitsdatum. Überfällige unbezahlte Rechnungen sind hervorgehoben. Die Kachel „Offene Rechnungen“ auf der Übersicht öffnet die Liste mit dem Filter Zahlungsstatus offen. Stornierte Rechnungen stehen in der Spalte Zahlung als „storniert“, Stornorechnungen als „Stornorechnung“. Der Filter Zahlung bietet beide Werte an. Die Filter offen und bezahlt sowie die Filter nach Erinnerungsstatus lassen beide aus. Beide werden nicht als überfällig hervorgehoben.
 
-Ausstellung, Zahlungswechsel, Erinnerungswechsel und die Abrechnung der übernommenen Sitzung schreiben ein AuditEvent.
+Ausstellung, Stornierung, Zahlungswechsel, Erinnerungswechsel sowie die Abrechnung und die Freigabe der übernommenen Sitzung schreiben ein AuditEvent.
 
 ### 3.5 Patientenportal
 
@@ -362,7 +375,7 @@ Der einmalige Link aus der Zuweisung (Abschnitt 3.2) bleibt. Er meldet genau die
 Das Portal zeigt nur Daten dieses Patienten.
 
 - Termine: Titel, Beginn, Ende und Ort, mit Wochentag. Kommende Termine stehen zuerst, der nächste ist hervorgehoben. Vergangene Termine stehen darunter eingeklappt, der neueste zuerst. Interne Notizen, Aufgaben und Kalenderdaten erscheinen nicht. Extern gelöschte und abgesagte Termine erscheinen nicht. Kein Anlegen und kein Ändern.
-- Rechnungen: Nummer, Ausstellungsdatum, Titel und Bruttobetrag. Die PDF lässt sich herunterladen, ohne den Code aus Abschnitt 3.4. Eine fremde oder unbekannte Rechnung wird abgelehnt. Der öffentliche Download mit Code bleibt bestehen.
+- Rechnungen: Nummer, Ausstellungsdatum, Titel und Bruttobetrag. Eine stornierte Rechnung ist als „storniert“ gekennzeichnet. Die Stornorechnung steht mit der Kennzeichnung „Stornorechnung“ ebenfalls in der Liste. Die PDF lässt sich herunterladen, ohne den Code aus Abschnitt 3.4. Eine fremde oder unbekannte Rechnung wird abgelehnt. Der öffentliche Download mit Code bleibt bestehen.
 - Dokumente: nur freigegebene, auch Rezepte. Die Liste zeigt, wo möglich, eine Vorschau: das Bild, die erste PDF-Seite oder den Anfang von Text und Markdown. PDF, Text und Markdown lassen sich im Browser anzeigen, PNG und JPEG als Bild. Die Datei lässt sich weiter herunterladen. Ein nicht freigegebenes oder fremdes Dokument wird abgelehnt.
 - Anamnesen: wie in Abschnitt 3.2.
 
@@ -457,8 +470,8 @@ Rechnungspositionsvorlagen, die GebüH-Automatik und die Lagerverwaltung gehöre
 
 Die Übersicht zeigt jedem angemeldeten Mitarbeiter die Kennzahlen und drei Grafiken. Der Filter ist das Kalenderjahr. Voreinstellung ist das heutige Jahr in Europe/Berlin. Ein ungültiges Jahr wird abgelehnt.
 
-- Umsatz des gewählten Jahres und Umsatz gesamt. Beides ist die Summe der Bruttobeträge ausgestellter Rechnungen. Das Jahr ist das Rechnungsdatum. Der Gesamtumsatz hängt nicht am Filter.
-- Offene Rechnungen: Anzahl und Bruttosumme aller Rechnungen mit Zahlungsstatus offen. Beides ist der aktuelle Stand und hängt nicht am Jahr. Die Kachel öffnet die gefilterte Rechnungsliste.
+- Umsatz des gewählten Jahres und Umsatz gesamt. Beides ist die Summe der Bruttobeträge ausgestellter Rechnungen. Das Jahr ist das Rechnungsdatum. Der Gesamtumsatz hängt nicht am Filter. Stornierte Rechnungen und Stornorechnungen zählen nicht mit, auch nicht im Umsatz je Monat. Die Stornorechnung wird nicht zusätzlich abgezogen.
+- Offene Rechnungen: Anzahl und Bruttosumme aller Rechnungen mit Zahlungsstatus offen, ohne stornierte Rechnungen und Stornorechnungen. Dasselbe gilt für die Zahl offener Rechnungen am Patienten. Beides ist der aktuelle Stand und hängt nicht am Jahr. Die Kachel öffnet die gefilterte Rechnungsliste.
 - Auslastung des gewählten Jahres in Prozent mit einer Nachkommastelle. Gebuchte Minuten geteilt durch die Kapazität. Ein Termin zählt mit der Dauer von Beginn bis Ende. Die Dauer zählt im Monat des Beginns. Extern gelöschte und abgesagte Termine zählen nicht. Bei einem extern geänderten Termin zählt die vorgeschlagene Zeit, sonst die bestätigte. Die Kapazität ist die Wochenkapazität in Minuten mal die Tage des Zeitraums, geteilt durch 7. Die Voreinstellung sind 2400 Minuten je Woche. Der Administrator stellt 60 bis 10080 Minuten ein. Ohne gebuchte Minuten ist die Auslastung 0.
 - Häufige Behandlungen: die Titel der Termine im gewählten Jahr, ohne Groß- und Kleinschreibung zusammengefasst, die acht häufigsten. Bei gleicher Anzahl entscheidet der Titel. Extern gelöschte und abgesagte Termine zählen nicht. Ein leerer Titel zählt nicht.
 
@@ -590,6 +603,12 @@ Der Anamnese-Bogen bleibt unverändert: Im Portal wird jede Änderung sofort ges
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.30 – 30. Dezember 2026
+
+- Rechnungen lassen sich einmal vollständig stornieren. Es entsteht eine Stornorechnung mit eigener Nummer und negativen Beträgen, auf Wunsch per Mail.
+- Übernommene Sitzungen werden durch die Stornierung wieder abrechenbar.
+- Stornierte Rechnungen und Stornorechnungen zählen weder als Umsatz noch als offene Rechnungen. Portal und Download kennzeichnen sie.
 
 ### 0.29 – 30. Dezember 2026
 

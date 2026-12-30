@@ -1,3 +1,4 @@
+import type { CancellationStatus } from './invoice';
 import type { DocumentOrigin, DocumentTemplateKind } from './documents';
 
 /** Termin, wie ihn das Portal zeigt. Ohne Notiz, Aufgabe und Kalenderdaten. */
@@ -16,6 +17,7 @@ export interface PortalInvoice {
   issuedOn: string;
   title: string;
   grossAmount: string;
+  cancellationStatus: CancellationStatus | null;
 }
 
 /** Freigegebenes Dokument im Portal. */

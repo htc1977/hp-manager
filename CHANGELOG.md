@@ -2,6 +2,12 @@
 
 Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist 1.0.0.
 
+## 0.4.0 – 30. Dezember 2026
+
+- Rechnungen lassen sich stornieren. Es entsteht eine Stornorechnung mit der nächsten Nummer und negativen Beträgen, auf Wunsch per Mail an den Patienten. (#134)
+- Übernommene Sitzungen sind nach der Stornierung wieder abrechenbar. (#134)
+- Stornierte Rechnungen und Stornorechnungen zählen weder als Umsatz noch als offene Rechnungen und erhalten keine Zahlungserinnerungen. Liste, Portal und Download kennzeichnen sie. (#134)
+
 ## 0.3.0 – 30. Dezember 2026
 
 - Eingaben und Auswahlfelder in der Administration und der Dokumenttitel werden mit „Speichern“ übernommen. Schalter speichern weiter sofort. Vor dem Verlassen mit ungespeicherten Änderungen kommt eine Rückfrage. (#127)

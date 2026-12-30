@@ -138,7 +138,12 @@ export class PatientsService {
         deletion: toDeletion(row),
         indicators: {
           openInvoices: await this.prisma.invoice.count({
-            where: { patientId: id, paymentStatus: 'open' },
+            where: {
+              patientId: id,
+              paymentStatus: 'open',
+              cancelsInvoiceId: null,
+              cancelledBy: { is: null },
+            },
           }),
           lastSession: latest?.date ?? null,
           nextAppointment: nextAppointmentAt(appointments),

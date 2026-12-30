@@ -21,7 +21,14 @@ import {
   type PdfFonts,
 } from '../documents/pdf-fonts';
 import { underlayLetterhead } from '../documents/pdf-underlay';
-import { formatEuro, germanDate, type PricedLine } from './invoice-rules';
+import {
+  cancellationNote,
+  formatEuro,
+  germanDate,
+  signedCents,
+  type InvoiceCancellation,
+  type PricedLine,
+} from './invoice-rules';
 
 const GIRO_HINT =
   'GiroCode für die Überweisung. Mit der Banking-App scannen, Betrag und Verwendungszweck werden übernommen.';
@@ -45,6 +52,7 @@ export type InvoicePdfInput = {
   letterheadFirst?: LetterheadFile | null;
   letterheadFollow?: LetterheadFile | null;
   fontFiles?: PdfFontFiles | null;
+  cancellation?: InvoiceCancellation;
 };
 
 type DrawInput = InvoicePdfInput & { layout: InvoiceLayout; fonts: PdfFonts };
@@ -54,14 +62,15 @@ export async function renderInvoicePdf(input: InvoicePdfInput): Promise<Buffer> 
   const layout = input.layout ?? DEFAULT_INVOICE_LAYOUT;
   const page = pageSizeMm(layout.pageSize);
   const pageSize: [number, number] = [mmToPt(page.widthMm), mmToPt(page.heightMm)];
-  const qr = input.giroText
-    ? await QRCode.toBuffer(input.giroText, {
-        errorCorrectionLevel: 'M',
-        margin: 0,
-        width: 280,
-        color: { dark: '#000000', light: '#ffffff' },
-      })
-    : null;
+  const qr =
+    input.giroText && !input.cancellation
+      ? await QRCode.toBuffer(input.giroText, {
+          errorCorrectionLevel: 'M',
+          margin: 0,
+          width: 280,
+          color: { dark: '#000000', light: '#ffffff' },
+        })
+      : null;
   const first = input.letterheadFirst ?? null;
   const follow = input.letterheadFollow ?? first;
   const content = await pdfBuffer(
@@ -138,8 +147,21 @@ function draw(
   };
 
   startPage();
+  if (input.cancellation) {
+    doc.font(fonts.bold).fontSize(14).fillColor('#000000');
+    doc.text('Stornorechnung', left, doc.y, { width });
+    doc.moveDown(0.3);
+  }
   doc.font(fonts.bold).fontSize(12).fillColor('#000000');
   doc.text(input.title, left, doc.y, { width });
+  if (input.cancellation) {
+    doc.moveDown(0.3);
+    doc.font(fonts.regular).fontSize(9);
+    doc.text(cancellationNote(input.cancellation), left, doc.y, { width });
+    if (input.cancellation.reason) {
+      doc.text(`Grund: ${input.cancellation.reason}`, left, doc.y, { width });
+    }
+  }
   doc.moveDown(0.45);
   drawTableHeader(doc, input, left, width);
   drawTable(doc, input, left, width, ensure);
@@ -154,7 +176,7 @@ function draw(
       .text(input.taxNote, left, doc.y, { width });
     doc.fillColor('#000000');
   }
-  drawPayment(doc, input, qr, left, width, layout, ensure);
+  if (!input.cancellation) drawPayment(doc, input, qr, left, width, layout, ensure);
 }
 
 function drawLetterhead(
@@ -221,11 +243,17 @@ function drawHead(doc: PDFKit.PDFDocument, input: DrawInput, layout: InvoiceLayo
   }
   doc.restore();
 
-  const meta: Array<[string, string]> = [
-    ['Rechnung', input.number],
-    ['Datum', germanDate(input.issuedOn)],
-    ['Fällig', germanDate(input.dueOn)],
-  ];
+  const meta: Array<[string, string]> = input.cancellation
+    ? [
+        ['Stornorechnung', input.number],
+        ['Datum', germanDate(input.issuedOn)],
+        ['Zu Rechnung', input.cancellation.originalNumber],
+      ]
+    : [
+        ['Rechnung', input.number],
+        ['Datum', germanDate(input.issuedOn)],
+        ['Fällig', germanDate(input.dueOn)],
+      ];
   doc.font(fonts.regular).fontSize(8);
   let labelWidth = 0;
   let valueWidth = 0;
@@ -474,9 +502,7 @@ function drawUnit(
 }
 
 function euro(amount: string): string {
-  const [whole, fraction = '00'] = amount.split('.');
-  const cents = BigInt(whole || '0') * 100n + BigInt(fraction.padEnd(2, '0').slice(0, 2));
-  return formatEuro(cents);
+  return formatEuro(signedCents(amount));
 }
 
 function pdfBuffer(

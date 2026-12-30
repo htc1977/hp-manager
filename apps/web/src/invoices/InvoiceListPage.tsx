@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
 import {
+  CANCELLATION_STATUSES,
   PAYMENT_STATUSES,
   REMINDER_STATUSES,
   canIssueInvoices,
+  cancellationStatusLabel,
+  isInvoiceStatusFilter,
   paymentStatusLabel,
   reminderStatusLabel,
   todayInBerlin,
   type InvoiceListResponse,
-  type PaymentStatus,
+  type InvoiceStatusFilter,
   type ReminderStatus,
 } from '@hp/shared';
 import { Link, useSearchParams } from 'react-router';
@@ -22,10 +25,9 @@ export function InvoiceListPage() {
   const [params, setParams] = useSearchParams();
   const patientId = params.get('patientId') ?? '';
   const [q, setQ] = useState(params.get('q') ?? '');
-  const [payment, setPayment] = useState<PaymentStatus | 'all'>(
-    params.get('payment') === 'open' || params.get('payment') === 'paid'
-      ? (params.get('payment') as PaymentStatus)
-      : 'all',
+  const requested = params.get('payment');
+  const [payment, setPayment] = useState<InvoiceStatusFilter | 'all'>(
+    isInvoiceStatusFilter(requested) ? requested : 'all',
   );
   const [reminder, setReminder] = useState<ReminderStatus | 'all'>('all');
   const [from, setFrom] = useState('');
@@ -94,7 +96,7 @@ export function InvoiceListPage() {
           <select
             value={payment}
             onChange={(event) => {
-              const next = event.target.value as PaymentStatus | 'all';
+              const next = event.target.value as InvoiceStatusFilter | 'all';
               setPayment(next);
               setPage(1);
               const copy = new URLSearchParams(params);
@@ -104,7 +106,7 @@ export function InvoiceListPage() {
             }}
           >
             <option value="all">alle</option>
-            {PAYMENT_STATUSES.map((item) => (
+            {[...PAYMENT_STATUSES, ...CANCELLATION_STATUSES].map((item) => (
               <option key={item.key} value={item.key}>
                 {item.label}
               </option>
@@ -173,14 +175,19 @@ export function InvoiceListPage() {
             </thead>
             <tbody>
               {data.items.map((item) => {
-                const overdue = item.paymentStatus === 'open' && item.dueOn < today;
+                const overdue =
+                  !item.cancellationStatus && item.paymentStatus === 'open' && item.dueOn < today;
                 return (
                   <tr key={item.id} className={overdue ? 'is-overdue' : undefined}>
                     <td className="nowrap">
                       <Link to={`/rechnungen/${item.id}`}>{item.number}</Link>
                     </td>
                     <td className="nowrap">{formatGermanDate(item.issuedOn)}</td>
-                    <td className="nowrap">{formatGermanDate(item.dueOn)}</td>
+                    <td className="nowrap">
+                      {item.cancellationStatus === 'cancellation'
+                        ? '—'
+                        : formatGermanDate(item.dueOn)}
+                    </td>
                     <td className="truncate" title={item.patientName}>
                       <Link to={`/patienten/${item.patientId}`}>{item.patientName}</Link>
                     </td>
@@ -188,8 +195,14 @@ export function InvoiceListPage() {
                       {item.title}
                     </td>
                     <td className="num">{formatMoney(item.grossAmount)}</td>
-                    <td>{paymentStatusLabel(item.paymentStatus)}</td>
-                    <td>{reminderStatusLabel(item.reminderStatus)}</td>
+                    <td>
+                      {item.cancellationStatus
+                        ? cancellationStatusLabel(item.cancellationStatus)
+                        : paymentStatusLabel(item.paymentStatus)}
+                    </td>
+                    <td>
+                      {item.cancellationStatus ? '—' : reminderStatusLabel(item.reminderStatus)}
+                    </td>
                   </tr>
                 );
               })}

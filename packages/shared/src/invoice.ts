@@ -25,7 +25,29 @@ export function paymentStatusLabel(key: string): string {
   return PAYMENT_STATUSES.find((item) => item.key === key)?.label ?? key;
 }
 
-/** Ausstellung und Erinnerung. Der Assistent sieht Rechnungen und stellt sie nicht aus. */
+export const INVOICE_CANCELLATION_REASON_MAX = 500;
+
+/** `cancelled`: storniertes Original. `cancellation`: die Stornorechnung selbst. */
+export const CANCELLATION_STATUSES = [
+  { key: 'cancelled', label: 'storniert' },
+  { key: 'cancellation', label: 'Stornorechnung' },
+] as const;
+
+export type CancellationStatus = (typeof CANCELLATION_STATUSES)[number]['key'];
+
+export type InvoiceStatusFilter = PaymentStatus | CancellationStatus;
+
+export function isInvoiceStatusFilter(
+  value: string | null | undefined,
+): value is InvoiceStatusFilter {
+  return [...PAYMENT_STATUSES, ...CANCELLATION_STATUSES].some((item) => item.key === value);
+}
+
+export function cancellationStatusLabel(key: CancellationStatus): string {
+  return CANCELLATION_STATUSES.find((item) => item.key === key)?.label ?? key;
+}
+
+/** Ausstellung, Stornierung und Erinnerung. Der Assistent sieht Rechnungen und stellt sie nicht aus. */
 export function canIssueInvoices(role: string): boolean {
   return role === 'administrator' || role === 'heilpraktiker';
 }
@@ -86,6 +108,8 @@ export interface InvoiceLineRecord {
   vat: boolean;
   lineNet: string;
   sessionNoteId: number | null;
+  /** Sitzung, deren Zuordnung durch eine Stornierung gelöst wurde. */
+  cancelledSessionNoteId: number | null;
   billingMode: 'flat' | 'time' | null;
   durationMinutes: number | null;
 }
@@ -109,6 +133,7 @@ export interface InvoiceListItem {
   reminderStatus: ReminderStatus;
   paymentStatus: PaymentStatus;
   paidOn: string | null;
+  cancellationStatus: CancellationStatus | null;
 }
 
 export interface InvoiceListResponse {
@@ -116,6 +141,12 @@ export interface InvoiceListResponse {
   total: number;
   page: number;
   pageSize: number;
+}
+
+export interface InvoiceLink {
+  id: number;
+  number: string;
+  issuedOn: string;
 }
 
 export interface InvoiceDetail {
@@ -129,6 +160,10 @@ export interface InvoiceDetail {
   reminderStatus: ReminderStatus;
   paymentStatus: PaymentStatus;
   paidOn: string | null;
+  cancellationStatus: CancellationStatus | null;
+  /** Am Original die Stornorechnung, an der Stornorechnung das Original. */
+  cancellationLink: InvoiceLink | null;
+  cancellationReason: string | null;
   parties: InvoiceParties;
   lines: InvoiceLineRecord[];
   totals: InvoiceTotals;

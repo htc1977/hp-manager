@@ -1,6 +1,6 @@
 import type { InvoiceParties } from '@hp/shared';
 import { dump } from 'js-yaml';
-import type { PricedLine } from './invoice-rules';
+import { cancellationNote, type InvoiceCancellation, type PricedLine } from './invoice-rules';
 
 /**
  * YAML Version 1. Beträge bleiben Zeichenketten, damit die Nachkommastellen erhalten bleiben.
@@ -22,11 +22,12 @@ export function invoiceYaml(input: {
   iban: string;
   bic: string;
   accountHolder: string;
+  cancellation?: InvoiceCancellation;
 }): string {
   const document = {
     version: 1,
     setup: {
-      type: 'invoice',
+      type: input.cancellation ? 'cancellation' : 'invoice',
       number: input.number,
       sequence: input.sequence,
       date: input.issuedOn,
@@ -36,6 +37,16 @@ export function invoiceYaml(input: {
       tax_note: input.taxNote,
       currency: 'EUR',
     },
+    ...(input.cancellation
+      ? {
+          cancellation: {
+            original_number: input.cancellation.originalNumber,
+            original_date: input.cancellation.originalIssuedOn,
+            note: cancellationNote(input.cancellation),
+            reason: input.cancellation.reason,
+          },
+        }
+      : {}),
     practice: {
       name: input.parties.practice.name,
       street: input.parties.practice.street,

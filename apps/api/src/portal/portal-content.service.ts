@@ -9,7 +9,7 @@ import {
 } from '@hp/shared';
 import { APP_CONFIG } from '../config/app-config';
 import { readStoredDocument } from '../documents/documents.service';
-import { fileOf } from '../invoices/invoices.service';
+import { cancellationStatusOf, fileOf } from '../invoices/invoices.service';
 import { formatDateOnly } from '../patients/patient-rules';
 import { withDatabase } from '../prisma/database';
 import { PrismaService } from '../prisma/prisma.service';
@@ -49,6 +49,8 @@ export class PortalContentService {
           issuedOn: true,
           title: true,
           grossAmount: true,
+          cancelsInvoiceId: true,
+          cancelledBy: { select: { id: true } },
         },
       });
       return rows.map((row) => ({
@@ -57,6 +59,7 @@ export class PortalContentService {
         issuedOn: formatDateOnly(row.issuedOn),
         title: row.title,
         grossAmount: row.grossAmount.toFixed(2),
+        cancellationStatus: cancellationStatusOf(row),
       }));
     });
   }

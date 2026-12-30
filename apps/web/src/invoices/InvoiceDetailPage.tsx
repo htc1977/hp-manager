@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   canIssueInvoices,
+  cancellationStatusLabel,
   paymentStatusLabel,
   reminderStatusLabel,
   type InvoiceDetail,
@@ -13,6 +14,7 @@ import { BackButton } from '../components/back-button';
 import { useConfirm } from '../components/confirm-dialog';
 import { formatGermanDate } from '../patients/format';
 import { formatMoney, formatQuantity } from './format';
+import { InvoiceCancelDialog } from './InvoiceCancelDialog';
 
 export function InvoiceDetailPage() {
   const { id } = useParams();
@@ -21,10 +23,14 @@ export function InvoiceDetailPage() {
   const [invoice, setInvoice] = useState<InvoiceDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const canIssue = user ? canIssueInvoices(user.role) : false;
+  const cancellation = invoice?.cancellationStatus ?? null;
 
   useEffect(() => {
     const controller = new AbortController();
+    setError(null);
+    setCancelling(false);
     api<InvoiceDetail>(`/api/invoices/${id}`, { signal: controller.signal })
       .then(setInvoice)
       .catch((caught: unknown) => {
@@ -64,7 +70,9 @@ export function InvoiceDetailPage() {
     try {
       const next = await api<InvoiceDetail>(`/api/invoices/${id}/resend`, { method: 'POST' });
       setInvoice(next);
-      toast.success('Rechnung erneut gesendet.');
+      toast.success(
+        cancellation === 'cancellation' ? 'Stornorechnung gesendet.' : 'Rechnung erneut gesendet.',
+      );
     } catch (caught: unknown) {
       setError(caught instanceof ApiError ? caught.message : 'Die Rechnung wurde nicht gesendet.');
     } finally {
@@ -100,6 +108,35 @@ export function InvoiceDetailPage() {
     }
   }
 
+  function onCancelled(created: InvoiceDetail, sent: boolean) {
+    setCancelling(false);
+    setError(null);
+    // Der Hinweis auf die Stornierung steht am Seitenanfang.
+    document.querySelector('.page-head')?.scrollIntoView();
+    setInvoice((current) =>
+      current
+        ? {
+            ...current,
+            cancellationStatus: 'cancelled',
+            cancellationLink: {
+              id: created.id,
+              number: created.number,
+              issuedOn: created.issuedOn,
+            },
+            cancellationReason: created.cancellationReason,
+            lines: current.lines.map((line) => ({
+              ...line,
+              sessionNoteId: null,
+              cancelledSessionNoteId: line.sessionNoteId,
+            })),
+          }
+        : current,
+    );
+    toast.success(
+      `Rechnung storniert. Stornorechnung ${created.number} ${sent ? 'erstellt und gesendet' : 'erstellt'}.`,
+    );
+  }
+
   async function copyLink() {
     try {
       await navigator.clipboard.writeText(downloadUrl);
@@ -132,7 +169,40 @@ export function InvoiceDetailPage() {
       {!invoice && !error ? <p>Rechnung wird geladen …</p> : null}
       {invoice ? (
         <>
+          {cancellation && invoice.cancellationLink ? (
+            <p className="banner note">
+              {cancellation === 'cancelled' ? (
+                <>
+                  Diese Rechnung ist <strong>storniert</strong>. Stornorechnung:{' '}
+                  <Link to={`/rechnungen/${invoice.cancellationLink.id}`}>
+                    {invoice.cancellationLink.number}
+                  </Link>{' '}
+                  vom {formatGermanDate(invoice.cancellationLink.issuedOn)}.
+                </>
+              ) : (
+                <>
+                  <strong>Stornorechnung</strong>: Storno zu Rechnung{' '}
+                  <Link to={`/rechnungen/${invoice.cancellationLink.id}`}>
+                    {invoice.cancellationLink.number}
+                  </Link>{' '}
+                  vom {formatGermanDate(invoice.cancellationLink.issuedOn)}.
+                </>
+              )}
+              {invoice.cancellationReason ? (
+                <>
+                  <br />
+                  Grund: {invoice.cancellationReason}
+                </>
+              ) : null}
+            </p>
+          ) : null}
           <dl className="facts">
+            {cancellation ? (
+              <div>
+                <dt>Status</dt>
+                <dd>{cancellationStatusLabel(cancellation)}</dd>
+              </div>
+            ) : null}
             <div>
               <dt>Praxis</dt>
               <dd>
@@ -150,21 +220,25 @@ export function InvoiceDetailPage() {
               <dt>Datum</dt>
               <dd>{formatGermanDate(invoice.issuedOn)}</dd>
             </div>
-            <div>
-              <dt>Fällig</dt>
-              <dd>{formatGermanDate(invoice.dueOn)}</dd>
-            </div>
-            <div>
-              <dt>Zahlung</dt>
-              <dd>
-                {paymentStatusLabel(invoice.paymentStatus)}
-                {invoice.paidOn ? ` am ${formatGermanDate(invoice.paidOn)}` : ''}
-              </dd>
-            </div>
-            <div>
-              <dt>Zahlungserinnerung</dt>
-              <dd>{reminderStatusLabel(invoice.reminderStatus)}</dd>
-            </div>
+            {cancellation !== 'cancellation' ? (
+              <>
+                <div>
+                  <dt>Fällig</dt>
+                  <dd>{formatGermanDate(invoice.dueOn)}</dd>
+                </div>
+                <div>
+                  <dt>Zahlung</dt>
+                  <dd>
+                    {paymentStatusLabel(invoice.paymentStatus)}
+                    {invoice.paidOn ? ` am ${formatGermanDate(invoice.paidOn)}` : ''}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Zahlungserinnerung</dt>
+                  <dd>{reminderStatusLabel(invoice.reminderStatus)}</dd>
+                </div>
+              </>
+            ) : null}
           </dl>
           <div className="table-wrap invoice-lines">
             <table className="data">
@@ -224,18 +298,20 @@ export function InvoiceDetailPage() {
             <button type="button" className="button ghost" onClick={() => void copyLink()}>
               Link kopieren
             </button>
-            {canIssue ? (
+            {canIssue && cancellation !== 'cancelled' ? (
               <button
                 type="button"
                 className="button ghost"
                 disabled={pending}
                 onClick={() => void resend()}
               >
-                Rechnung erneut senden
+                {cancellation === 'cancellation'
+                  ? 'Stornorechnung senden'
+                  : 'Rechnung erneut senden'}
               </button>
             ) : null}
           </div>
-          {canIssue ? (
+          {canIssue && !cancellation ? (
             <div className="form-actions">
               {invoice.paymentStatus === 'open' ? (
                 <button
@@ -266,7 +342,22 @@ export function InvoiceDetailPage() {
                   Zahlungserinnerung senden
                 </button>
               ) : null}
+              <button
+                type="button"
+                className="button danger"
+                disabled={pending}
+                onClick={() => setCancelling(true)}
+              >
+                Stornieren
+              </button>
             </div>
+          ) : null}
+          {cancelling ? (
+            <InvoiceCancelDialog
+              invoice={invoice}
+              onClose={() => setCancelling(false)}
+              onCancelled={onCancelled}
+            />
           ) : null}
         </>
       ) : null}

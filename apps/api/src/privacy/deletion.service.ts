@@ -155,6 +155,7 @@ export class DeletionService {
           ]);
 
         await tx.invoiceLine.deleteMany({ where: { invoice: { patientId } } });
+        await tx.invoice.deleteMany({ where: { patientId, cancelsInvoiceId: { not: null } } });
         await tx.invoice.deleteMany({ where: { patientId } });
         await tx.appointmentTask.deleteMany({ where: { appointment: { patientId } } });
         await tx.appointment.deleteMany({ where: { patientId } });

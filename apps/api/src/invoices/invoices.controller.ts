@@ -18,8 +18,9 @@ import {
 } from '@nestjs/common';
 import {
   canIssueInvoices,
+  isInvoiceStatusFilter,
   type AppConfig,
-  type PaymentStatus,
+  type InvoiceStatusFilter,
   type ReminderStatus,
 } from '@hp/shared';
 import type { Request } from 'express';
@@ -29,6 +30,7 @@ import { APP_CONFIG } from '../config/app-config';
 import { parseDto } from '../http/parse-dto';
 import { requireAdministrator } from '../users/access';
 import {
+  InvoiceCancelDto,
   InvoiceCreateDto,
   InvoiceSettingsDto,
   PaymentStatusDto,
@@ -113,6 +115,18 @@ export class InvoicesController {
   @Get('invoices/:id/pdf')
   pdf(@Param('id', invoiceId) id: number) {
     return this.invoices.pdf(id);
+  }
+
+  @Post('invoices/:id/cancel')
+  @HttpCode(HttpStatus.CREATED)
+  async cancel(@Param('id', invoiceId) id: number, @Body() body: unknown, @Req() request: Request) {
+    requireIssuer(request);
+    return this.invoices.cancel(
+      id,
+      await parseDto(InvoiceCancelDto, body),
+      actorFrom(request),
+      pageBase(request, this.config),
+    );
   }
 
   @Post('invoices/:id/reminder')
@@ -211,9 +225,9 @@ function reminderFilter(value: string | undefined): ReminderStatus | 'all' {
   throw new BadRequestException('Der Status der Zahlungserinnerung ist ungültig.');
 }
 
-function paymentFilter(value: string | undefined): PaymentStatus | 'all' {
+function paymentFilter(value: string | undefined): InvoiceStatusFilter | 'all' {
   if (value === undefined || value.trim() === '' || value === 'all') return 'all';
-  if (value === 'open' || value === 'paid') return value;
+  if (isInvoiceStatusFilter(value)) return value;
   throw new BadRequestException('Der Zahlungsstatus ist ungültig.');
 }
 

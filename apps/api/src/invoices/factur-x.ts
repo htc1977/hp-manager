@@ -1,5 +1,12 @@
 import type { InvoiceParties } from '@hp/shared';
-import type { PricedLine } from './invoice-rules';
+import {
+  cancellationNote,
+  formatCents,
+  negateAmount,
+  signedCents,
+  type InvoiceCancellation,
+  type PricedLine,
+} from './invoice-rules';
 
 /** Profil EN 16931. Dieselbe Kennung wie in der OIM-Ausstellungsstrecke. */
 export const FACTURX_EN16931_GUIDELINE = 'urn:cen.eu:en16931:2017';
@@ -22,6 +29,8 @@ export type FacturXInput = {
   bic: string | null;
   accountHolder: string | null;
   vatId: string | null;
+  /** Stornorechnung: Typ 384 mit negativen Summen und Verweis auf das Original. */
+  cancellation?: InvoiceCancellation;
 };
 
 export function buildFacturX(input: FacturXInput): { xml: string; problems: string[] } {
@@ -65,17 +74,23 @@ function serialize(input: FacturXInput): string {
   ].join('');
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
-    '<rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100" xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">',
+    '<rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100" xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100"' +
+      (input.cancellation
+        ? ' xmlns:qdt="urn:un:unece:uncefact:data:standard:QualifiedDataType:100">'
+        : '>'),
     '<rsm:ExchangedDocumentContext>',
     `<ram:GuidelineSpecifiedDocumentContextParameter><ram:ID>${FACTURX_EN16931_GUIDELINE}</ram:ID></ram:GuidelineSpecifiedDocumentContextParameter>`,
     '</rsm:ExchangedDocumentContext>',
     '<rsm:ExchangedDocument>',
     `<ram:ID>${escapeXml(input.number)}</ram:ID>`,
-    '<ram:TypeCode>380</ram:TypeCode>',
+    `<ram:TypeCode>${input.cancellation ? '384' : '380'}</ram:TypeCode>`,
     `<ram:IssueDateTime><udt:DateTimeString format="102">${compact(input.issuedOn)}</udt:DateTimeString></ram:IssueDateTime>`,
+    input.cancellation ? notesXml(input.cancellation) : '',
     '</rsm:ExchangedDocument>',
     '<rsm:SupplyChainTradeTransaction>',
-    ...input.lines.map((line, index) => lineXml(line, index + 1)),
+    ...input.lines.map((line, index) =>
+      lineXml(input.cancellation ? reversedLine(line) : line, index + 1),
+    ),
     '<ram:ApplicableHeaderTradeAgreement>',
     partyXml(
       'SellerTradeParty',
@@ -103,9 +118,39 @@ function serialize(input: FacturXInput): string {
     `<ram:GrandTotalAmount>${input.grossAmount}</ram:GrandTotalAmount>`,
     `<ram:DuePayableAmount>${input.grossAmount}</ram:DuePayableAmount>`,
     '</ram:SpecifiedTradeSettlementHeaderMonetarySummation>',
+    input.cancellation ? referenceXml(input.cancellation) : '',
     '</ram:ApplicableHeaderTradeSettlement>',
     '</rsm:SupplyChainTradeTransaction>',
     '</rsm:CrossIndustryInvoice>',
+  ].join('');
+}
+
+/** EN 16931 (BR-27) verbietet negative Einzelpreise. Das Vorzeichen wandert in die Menge. */
+function reversedLine(line: PricedLine): PricedLine {
+  return {
+    ...line,
+    quantity: `-${line.quantity}`,
+    unitPrice: negateAmount(line.unitPrice),
+  };
+}
+
+function notesXml(cancellation: InvoiceCancellation): string {
+  const notes = [cancellationNote(cancellation)];
+  if (cancellation.reason) notes.push(`Grund: ${cancellation.reason}`);
+  return notes
+    .map(
+      (note) =>
+        `<ram:IncludedNote><ram:Content>${escapeXml(note)}</ram:Content></ram:IncludedNote>`,
+    )
+    .join('');
+}
+
+function referenceXml(cancellation: InvoiceCancellation): string {
+  return [
+    '<ram:InvoiceReferencedDocument>',
+    `<ram:IssuerAssignedID>${escapeXml(cancellation.originalNumber)}</ram:IssuerAssignedID>`,
+    `<ram:FormattedIssueDateTime><qdt:DateTimeString format="102">${compact(cancellation.originalIssuedOn)}</qdt:DateTimeString></ram:FormattedIssueDateTime>`,
+    '</ram:InvoiceReferencedDocument>',
   ].join('');
 }
 
@@ -220,15 +265,7 @@ function money(value: string): string {
 }
 
 function addMoney(left: string, right: string): string {
-  const cents = toCents(left) + toCents(right);
-  const whole = cents / 100n;
-  const fraction = (cents % 100n).toString().padStart(2, '0');
-  return `${whole}.${fraction}`;
-}
-
-function toCents(value: string): bigint {
-  const [whole, fraction = '00'] = value.split('.');
-  return BigInt(whole || '0') * 100n + BigInt(fraction.padEnd(2, '0').slice(0, 2));
+  return formatCents(signedCents(left) + signedCents(right));
 }
 
 function escapeXml(value: string): string {

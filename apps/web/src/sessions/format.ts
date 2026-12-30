@@ -7,6 +7,7 @@ const fieldOrder = [
   'startsAt',
   'endsAt',
   'billingStatus',
+  'invoiceNumber',
   'patientId',
   'content',
 ] as const;
@@ -17,6 +18,7 @@ const fieldLabels: Record<(typeof fieldOrder)[number], string> = {
   startsAt: 'Start',
   endsAt: 'Ende',
   billingStatus: 'Abrechnung',
+  invoiceNumber: 'Rechnung',
   patientId: 'Patient',
   content: 'Inhalt',
 };
@@ -42,6 +44,9 @@ export function sessionAuditLines(event: SessionAuditChange): string[] {
     .filter((key) => present.has(key))
     .map((key) => {
       if (key === 'content') return 'Inhalt geändert';
+      if (key === 'invoiceNumber') {
+        return `Rechnung ${showField(key, event.before?.[key])} storniert`;
+      }
       return `${fieldLabels[key]}: ${showField(key, event.before?.[key])} → ${showField(key, event.after?.[key])}`;
     });
   return lines.length > 0 ? lines : ['Änderung'];

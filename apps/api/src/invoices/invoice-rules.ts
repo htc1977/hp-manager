@@ -48,6 +48,46 @@ export type PricedInvoice = {
   taxNote: string;
 };
 
+/** Bezug einer Stornorechnung auf ihr Original. */
+export type InvoiceCancellation = {
+  originalNumber: string;
+  originalIssuedOn: string;
+  reason: string | null;
+};
+
+export function cancellationNote(input: InvoiceCancellation): string {
+  return `Storno zu Rechnung ${input.originalNumber} vom ${germanDate(input.originalIssuedOn)}`;
+}
+
+/** Kehrt das Vorzeichen eines gespeicherten Betrags um. Null bleibt ohne Vorzeichen. */
+export function negateAmount(value: string): string {
+  return formatCents(-signedCents(value));
+}
+
+/** Liest einen gespeicherten Betrag mit Vorzeichen in Cent. */
+export function signedCents(value: string): bigint {
+  const negative = value.startsWith('-');
+  const [whole, fraction = '00'] = (negative ? value.slice(1) : value).split('.');
+  const cents = BigInt(whole || '0') * 100n + BigInt(fraction.padEnd(2, '0').slice(0, 2));
+  return negative ? -cents : cents;
+}
+
+/** Dieselben Positionen mit negativen Beträgen und Summen. Die Menge bleibt. */
+export function negateInvoice(invoice: PricedInvoice): PricedInvoice {
+  return {
+    ...invoice,
+    lines: invoice.lines.map((line) => ({
+      ...line,
+      unitPrice: negateAmount(line.unitPrice),
+      lineNet: negateAmount(line.lineNet),
+    })),
+    exemptNet: negateAmount(invoice.exemptNet),
+    taxableNet: negateAmount(invoice.taxableNet),
+    vatAmount: negateAmount(invoice.vatAmount),
+    grossAmount: negateAmount(invoice.grossAmount),
+  };
+}
+
 export function germanDate(iso: string): string {
   const [year, month, day] = iso.split('-');
   if (!year || !month || !day) return iso;

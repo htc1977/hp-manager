@@ -1,5 +1,11 @@
 import { escapeHtml, mailButton, mailFacts } from '../mail/mail-layout';
-import { formatEuro, germanDate } from './invoice-rules';
+import {
+  cancellationNote,
+  formatEuro,
+  germanDate,
+  signedCents,
+  type InvoiceCancellation,
+} from './invoice-rules';
 
 export function invoiceMail(input: {
   patientName: string;
@@ -33,6 +39,40 @@ export function invoiceMail(input: {
     ],
   )}<p>Für den Download senden wir einen Code an diese E-Mail-Adresse.</p>${mailButton(input.url, 'Rechnung herunterladen')}`;
   return { subject: `Rechnung ${input.number}`, text, html };
+}
+
+export function cancellationMail(input: {
+  patientName: string;
+  number: string;
+  issuedOn: string;
+  title: string;
+  grossAmount: string;
+  url: string;
+  cancellation: InvoiceCancellation;
+}): { subject: string; text: string; html: string } {
+  const greeting = greet(input.patientName);
+  const amount = euro(input.grossAmount);
+  const note = cancellationNote(input.cancellation);
+  const intro = `Ihre Stornorechnung ${input.number} vom ${germanDate(input.issuedOn)} über ${amount} stellen wir über den sicheren Download bereit.`;
+  const text = [
+    greeting,
+    '',
+    intro,
+    note,
+    `Titel: ${input.title}`,
+    '',
+    'Für den Download senden wir einen Code an diese E-Mail-Adresse.',
+    input.url,
+  ].join('\n');
+  const html = `<p>${escapeHtml(greeting)}</p><p>${escapeHtml(intro)}</p><p>${escapeHtml(note)}</p>${mailFacts(
+    [
+      ['Nummer', input.number],
+      ['Datum', germanDate(input.issuedOn)],
+      ['Betrag', amount],
+      ['Titel', input.title],
+    ],
+  )}<p>Für den Download senden wir einen Code an diese E-Mail-Adresse.</p>${mailButton(input.url, 'Stornorechnung herunterladen')}`;
+  return { subject: `Stornorechnung ${input.number}`, text, html };
 }
 
 export function reminderMail(input: {
@@ -71,7 +111,5 @@ function greet(name: string): string {
 }
 
 function euro(amount: string): string {
-  const [whole, fraction = '00'] = amount.split('.');
-  const cents = BigInt(whole || '0') * 100n + BigInt(fraction.padEnd(2, '0').slice(0, 2));
-  return formatEuro(cents);
+  return formatEuro(signedCents(amount));
 }

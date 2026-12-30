@@ -15,12 +15,14 @@ import {
   invoiceNumberUsesYear,
   type AppConfig,
   type BillableSession,
+  type CancellationStatus,
   type InvoiceDetail,
   type InvoiceLineRecord,
   type InvoiceListResponse,
   type InvoiceParties,
   type InvoicePractice,
   type InvoiceSettings,
+  type InvoiceStatusFilter,
   type PaymentStatus,
   type ReminderStatus,
 } from '@hp/shared';
@@ -39,27 +41,45 @@ import { PrismaService } from '../prisma/prisma.service';
 import { embedFacturXXml } from './embed-factur-x';
 import { buildFacturX } from './factur-x';
 import { invoiceArchivePath, removeArchiveFiles, writeArchiveFile } from './invoice-archive';
-import { invoiceMail, reminderMail } from './invoice-mail';
+import { cancellationMail, invoiceMail, reminderMail } from './invoice-mail';
 import { renderInvoicePdf } from './invoice-pdf';
 import {
   addCalendarDays,
   formatQuantity,
   giroCodeText,
+  negateInvoice,
   practiceError,
   priceInvoice,
   sessionLineDraft,
   sessionPositionText,
   taxNote,
   type DraftLine,
+  type InvoiceCancellation,
   type PricedInvoice,
 } from './invoice-rules';
 import { InvoiceSettingsService } from './invoice-settings.service';
 import { invoiceYaml } from './invoice-yaml';
-import type { InvoiceCreateDto } from './dto/invoice.dto';
+import type { InvoiceCancelDto, InvoiceCreateDto } from './dto/invoice.dto';
 
 const INVOICE_ENTITY = 'invoice';
 const SESSION_ENTITY = 'session_note';
 const PRACTICE_ENTITY = 'practice';
+/** Die Stornierung schreibt Dateien und versendet in derselben Transaktion. */
+const CANCEL_TIMEOUT_MS = 60_000;
+
+/** Weder storniert noch selbst eine Stornorechnung. */
+export const ACTIVE_INVOICE: Prisma.InvoiceWhereInput = {
+  cancelsInvoiceId: null,
+  cancelledBy: { is: null },
+};
+
+export function cancellationStatusOf(row: {
+  cancelsInvoiceId: number | null;
+  cancelledBy: { id: number } | null;
+}): CancellationStatus | null {
+  if (row.cancelsInvoiceId !== null) return 'cancellation';
+  return row.cancelledBy ? 'cancelled' : null;
+}
 
 type IssuedRow = {
   id: number;
@@ -120,7 +140,7 @@ export class InvoicesService {
   list(query: {
     patientId: number | null;
     reminder: ReminderStatus | 'all';
-    payment: PaymentStatus | 'all';
+    payment: InvoiceStatusFilter | 'all';
     q: string;
     from: string | null;
     to: string | null;
@@ -129,8 +149,16 @@ export class InvoicesService {
     return withDatabase(async () => {
       const where: Prisma.InvoiceWhereInput = {};
       if (query.patientId !== null) where.patientId = query.patientId;
-      if (query.reminder !== 'all') where.reminderStatus = query.reminder;
-      if (query.payment !== 'all') where.paymentStatus = query.payment;
+      if (query.reminder !== 'all') {
+        where.reminderStatus = query.reminder;
+        where.AND = [ACTIVE_INVOICE];
+      }
+      if (query.payment === 'cancelled') where.cancelledBy = { isNot: null };
+      else if (query.payment === 'cancellation') where.cancelsInvoiceId = { not: null };
+      else if (query.payment !== 'all') {
+        where.paymentStatus = query.payment;
+        where.AND = [ACTIVE_INVOICE];
+      }
       if (query.q.trim().length > 0) {
         const term = query.q.trim();
         where.OR = [
@@ -148,7 +176,10 @@ export class InvoicesService {
         this.prisma.invoice.count({ where }),
         this.prisma.invoice.findMany({
           where,
-          include: { patient: { select: { name: true } } },
+          include: {
+            patient: { select: { name: true } },
+            cancelledBy: { select: { id: true } },
+          },
           orderBy: [{ issuedOn: 'desc' }, { id: 'desc' }],
           skip: (query.page - 1) * INVOICE_PAGE_SIZE,
           take: INVOICE_PAGE_SIZE,
@@ -167,6 +198,7 @@ export class InvoicesService {
           reminderStatus: row.reminderStatus as ReminderStatus,
           paymentStatus: row.paymentStatus as PaymentStatus,
           paidOn: row.paidOn ? formatDateOnly(row.paidOn) : null,
+          cancellationStatus: cancellationStatusOf(row),
         })),
         total,
         page: query.page,
@@ -340,6 +372,265 @@ export class InvoicesService {
     return this.detail(issued.id);
   }
 
+  /** Storniert eine Rechnung vollständig und liefert die neue Stornorechnung. */
+  async cancel(
+    id: number,
+    input: InvoiceCancelDto,
+    actor: string,
+    pageBase: string,
+  ): Promise<InvoiceDetail> {
+    const send = input.send === true;
+    const reason = input.reason?.trim() || null;
+    const load = (db: PrismaService | Prisma.TransactionClient) =>
+      db.invoice.findUnique({
+        where: { id },
+        include: {
+          patient: { select: { name: true, email: true } },
+          lines: { orderBy: { position: 'asc' } },
+          cancelledBy: { select: { id: true } },
+        },
+      });
+    const original = await withDatabase(() => load(this.prisma));
+    if (!original) throw new NotFoundException('Rechnung nicht gefunden.');
+    assertCancellable(cancellationStatusOf(original));
+    const debug = await this.mailer.debugEnabled();
+    const recipient = original.patient.email.trim();
+    if (send) {
+      if (!/^https?:\/\/[^/\s]+(?::\d+)?$/i.test(pageBase)) {
+        throw new UnprocessableEntityException('Die Adresse für den Download-Link fehlt.');
+      }
+      if (!usablePatientEmail(recipient)) {
+        throw new UnprocessableEntityException(
+          'Der Patient hat keine gültige E-Mail-Adresse. Die Rechnung wurde nicht storniert.',
+        );
+      }
+      if (!debug) {
+        try {
+          await this.mailer.assertConfigured();
+        } catch (error) {
+          throw new UnprocessableEntityException(smtpFailureText(error));
+        }
+      }
+    }
+    const settings: InvoiceSettings = {
+      ...(await this.settings.read()),
+      smallBusiness: original.smallBusiness,
+    };
+    const parties = readParties(original.parties);
+    const exemptNet = original.exemptNet.toFixed(2);
+    const taxableNet = original.taxableNet.toFixed(2);
+    const priced = negateInvoice({
+      lines: original.lines.map((line) => ({
+        text: line.text,
+        quantity: formatQuantity(line.quantity.toFixed(6)),
+        unit: line.unit,
+        unitPrice: line.unitPrice.toFixed(2),
+        vat: line.vat,
+        lineNet: line.lineNet.toFixed(2),
+        sessionNoteId: line.sessionNoteId,
+          billingMode:
+          line.billingMode === 'flat' || line.billingMode === 'time' ? line.billingMode : null,
+        durationMinutes: line.durationMinutes,
+      })),
+      exemptNet,
+      taxableNet,
+      vatAmount: original.vatAmount.toFixed(2),
+      grossAmount: original.grossAmount.toFixed(2),
+      taxNote: taxNote(original.smallBusiness, exemptNet !== '0.00', taxableNet !== '0.00'),
+    });
+    const cancellation: InvoiceCancellation = {
+      originalNumber: original.number,
+      originalIssuedOn: formatDateOnly(original.issuedOn),
+      reason,
+    };
+    const issuedOn = berlinToday();
+    if (settings.zugferdEnabled) {
+      const probe = buildFacturX({
+        number: 'RE-0000-0000',
+        issuedOn,
+        dueOn: issuedOn,
+        parties,
+        ...priced,
+        smallBusiness: settings.smallBusiness,
+        iban: settings.iban || null,
+        bic: settings.bic || null,
+        accountHolder: settings.accountHolder || null,
+        vatId: settings.vatId || null,
+        cancellation,
+      });
+      if (probe.problems.length > 0) {
+        throw new UnprocessableEntityException(probe.problems[0] ?? 'ZUGFeRD ist unvollständig.');
+      }
+    }
+
+    const files: string[] = [];
+    let createdId: number;
+    try {
+      createdId = await withDatabase(() =>
+        this.prisma.$transaction(
+          async (tx) => {
+            // Sperrt das Original, damit eine gleichzeitige Stornierung wartet.
+            await tx.$queryRaw`SELECT id FROM invoice WHERE id = ${id} FOR UPDATE`;
+            const current = await load(tx);
+            if (!current) throw new NotFoundException('Rechnung nicht gefunden.');
+            assertCancellable(cancellationStatusOf(current));
+            const year = todayYear(issuedOn);
+            const sequenceYear = invoiceNumberUsesYear(settings.numberPattern) ? year : 0;
+            const sequence = await nextSequence(tx, sequenceYear, settings.numberStart);
+            const number = formatInvoiceNumber(settings.numberPattern, issuedOn, sequence);
+            if (!number) {
+              throw new UnprocessableEntityException('Die Rechnungsnummer ist ungültig.');
+            }
+            const archive = { root: this.config.paths.invoices, debug, year, number };
+            const pdfPath = invoiceArchivePath({ ...archive, extension: 'pdf' });
+            const yamlPath = invoiceArchivePath({ ...archive, extension: 'yaml' });
+            const token = randomUUID();
+            const created = await tx.invoice.create({
+              data: {
+                patientId: current.patientId,
+                number,
+                sequence,
+                issuedOn: parseDateOnly(issuedOn),
+                dueOn: parseDateOnly(issuedOn),
+                title: current.title,
+                reminderStatus: 'open',
+                paymentStatus: 'open',
+                exemptNet: priced.exemptNet,
+                taxableNet: priced.taxableNet,
+                vatAmount: priced.vatAmount,
+                grossAmount: priced.grossAmount,
+                smallBusiness: current.smallBusiness,
+                parties: parties as unknown as Prisma.InputJsonValue,
+                pdfPath,
+                yamlPath,
+                downloadToken: token,
+                createdAt: new Date(),
+                cancelsInvoiceId: id,
+                cancellationReason: reason,
+                lines: {
+                  create: priced.lines.map((line, index) => ({
+                    position: index + 1,
+                    text: line.text,
+                    quantity: line.quantity,
+                    unit: line.unit,
+                    unitPrice: line.unitPrice,
+                    vat: line.vat,
+                    lineNet: line.lineNet,
+                    sessionNoteId: null,
+                    cancelledSessionNoteId: line.sessionNoteId,
+                    billingMode: line.billingMode,
+                    durationMinutes: line.durationMinutes,
+                  })),
+                },
+              },
+            });
+            const sessionIds: number[] = [];
+            for (const line of current.lines) {
+              if (line.sessionNoteId === null) continue;
+              const sessionId = line.sessionNoteId;
+              sessionIds.push(sessionId);
+              await tx.invoiceLine.update({
+                where: { id: line.id },
+                data: { sessionNoteId: null, cancelledSessionNoteId: sessionId },
+              });
+              const session = await tx.sessionNote.findUniqueOrThrow({
+                where: { id: sessionId },
+                select: { billingStatus: true },
+              });
+              await tx.sessionNote.update({
+                where: { id: sessionId },
+                data: { billingStatus: 'unbilled', updatedAt: new Date() },
+              });
+              await tx.auditEvent.create({
+                data: {
+                  actor,
+                  at: new Date(),
+                  entityType: SESSION_ENTITY,
+                  entityId: String(sessionId),
+                  before: { billingStatus: session.billingStatus, invoiceNumber: current.number },
+                  after: { billingStatus: 'unbilled', invoiceNumber: null },
+                },
+              });
+            }
+            await tx.auditEvent.create({
+              data: {
+                actor,
+                at: new Date(),
+                entityType: INVOICE_ENTITY,
+                entityId: String(id),
+                before: { cancellationStatus: null },
+                after: {
+                  cancellationStatus: 'cancelled',
+                  cancellationNumber: number,
+                  cancellationReason: reason,
+                  sessionIds: sessionIds.join(','),
+                },
+              },
+            });
+            await tx.auditEvent.create({
+              data: {
+                actor,
+                at: new Date(),
+                entityType: INVOICE_ENTITY,
+                entityId: String(created.id),
+                before: Prisma.JsonNull,
+                after: {
+                  number,
+                  patientId: String(current.patientId),
+                  title: current.title,
+                  grossAmount: priced.grossAmount,
+                  cancelsNumber: current.number,
+                  cancellationReason: reason,
+                  sent: send,
+                },
+              },
+            });
+            files.push(pdfPath, yamlPath);
+            try {
+              await this.writeFiles({
+                issued: { id: created.id, number, token, sessionIds, pdfPath, yamlPath },
+                title: current.title,
+                issuedOn,
+                dueOn: issuedOn,
+                parties,
+                priced,
+                settings,
+                debug,
+                cancellation,
+              });
+              if (send) {
+                const message = cancellationMail({
+                  patientName: parties.patient.name || current.patient.name,
+                  number,
+                  issuedOn,
+                  title: current.title,
+                  grossAmount: priced.grossAmount,
+                  url: `${pageBase}/rechnung/${token}`,
+                  cancellation,
+                });
+                await this.mailer.sendOutgoing({ to: recipient, ...message }, 'rechnung');
+              }
+            } catch (error) {
+              throw new UnprocessableEntityException(
+                `${smtpFailureText(error)} Die Rechnung wurde nicht storniert.`,
+              );
+            }
+            return created.id;
+          },
+          { timeout: CANCEL_TIMEOUT_MS },
+        ),
+      );
+    } catch (error) {
+      if (files.length > 0) await removeArchiveFiles(files);
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        const again = await withDatabase(() => load(this.prisma));
+        if (again) assertCancellable(cancellationStatusOf(again));
+      }
+      throw error;
+    }
+    return this.detail(createdId);
+  }
+
   async remind(id: number, actor: string, pageBase: string): Promise<InvoiceDetail> {
     if (!/^https?:\/\/[^/\s]+(?::\d+)?$/i.test(pageBase)) {
       throw new UnprocessableEntityException('Die Adresse für den Download-Link fehlt.');
@@ -347,10 +638,14 @@ export class InvoicesService {
     const row = await withDatabase(() =>
       this.prisma.invoice.findUnique({
         where: { id },
-        include: { patient: { select: { name: true, email: true } } },
+        include: {
+          patient: { select: { name: true, email: true } },
+          cancelledBy: { select: { id: true } },
+        },
       }),
     );
     if (!row) throw new NotFoundException('Rechnung nicht gefunden.');
+    assertActive(cancellationStatusOf(row));
     if (row.paymentStatus === 'paid') {
       throw new UnprocessableEntityException('Die Rechnung ist bereits bezahlt.');
     }
@@ -401,12 +696,17 @@ export class InvoicesService {
     const row = await withDatabase(() =>
       this.prisma.invoice.findUnique({
         where: { id },
-        include: { patient: { select: { name: true, email: true } } },
+        include: {
+          patient: { select: { name: true, email: true } },
+          cancelledBy: { select: { id: true } },
+          cancelsInvoice: { select: { number: true, issuedOn: true } },
+        },
       }),
     );
     if (!row) throw new NotFoundException('Rechnung nicht gefunden.');
+    if (row.cancelledBy) assertActive('cancelled');
     const parties = readParties(row.parties);
-    const message = invoiceMail({
+    const content = {
       patientName: parties.patient.name || row.patient.name,
       number: row.number,
       issuedOn: formatDateOnly(row.issuedOn),
@@ -414,7 +714,17 @@ export class InvoicesService {
       title: row.title,
       grossAmount: row.grossAmount.toFixed(2),
       url: `${pageBase}/rechnung/${row.downloadToken}`,
-    });
+    };
+    const message = row.cancelsInvoice
+      ? cancellationMail({
+          ...content,
+          cancellation: {
+            originalNumber: row.cancelsInvoice.number,
+            originalIssuedOn: formatDateOnly(row.cancelsInvoice.issuedOn),
+            reason: row.cancellationReason,
+          },
+        })
+      : invoiceMail(content);
     try {
       await this.mailer.sendOutgoing({ to: row.patient.email, ...message }, 'rechnung');
     } catch (error) {
@@ -440,9 +750,15 @@ export class InvoicesService {
       this.prisma.$transaction(async (tx) => {
         const row = await tx.invoice.findUnique({
           where: { id },
-          select: { paymentStatus: true, paidOn: true },
+          select: {
+            paymentStatus: true,
+            paidOn: true,
+            cancelsInvoiceId: true,
+            cancelledBy: { select: { id: true } },
+          },
         });
         if (!row) throw new NotFoundException('Rechnung nicht gefunden.');
+        assertActive(cancellationStatusOf(row));
         if (row.paymentStatus === status) return;
         const paidOn = status === 'paid' ? parseDateOnly(berlinToday()) : null;
         await tx.invoice.update({
@@ -472,9 +788,14 @@ export class InvoicesService {
       this.prisma.$transaction(async (tx) => {
         const row = await tx.invoice.findUnique({
           where: { id },
-          select: { reminderStatus: true },
+          select: {
+            reminderStatus: true,
+            cancelsInvoiceId: true,
+            cancelledBy: { select: { id: true } },
+          },
         });
         if (!row) throw new NotFoundException('Rechnung nicht gefunden.');
+        assertActive(cancellationStatusOf(row));
         if (row.reminderStatus === 'done') return;
         await tx.invoice.update({ where: { id }, data: { reminderStatus: 'done' } });
         await tx.auditEvent.create({
@@ -684,23 +1005,29 @@ export class InvoicesService {
     priced: PricedInvoice;
     settings: InvoiceSettings;
     debug: boolean;
+    cancellation?: InvoiceCancellation;
   }): Promise<void> {
     const parties: InvoiceParties = {
       practice: input.parties.practice,
       patient: input.parties.patient,
     };
-    const stored = await this.prisma.invoice.findUnique({
-      where: { id: input.issued.id },
-      select: { parties: true },
-    });
+    // Die Stornorechnung liegt noch in der offenen Transaktion.
+    const stored = input.cancellation
+      ? null
+      : await this.prisma.invoice.findUnique({
+          where: { id: input.issued.id },
+          select: { parties: true },
+        });
     const issuedParties = stored ? readParties(stored.parties) : parties;
-    const giro = giroCodeText({
-      bic: input.settings.bic,
-      accountHolder: input.settings.accountHolder || issuedParties.practice.name,
-      iban: input.settings.iban,
-      grossAmount: input.priced.grossAmount,
-      reference: input.issued.number,
-    });
+    const giro = input.cancellation
+      ? null
+      : giroCodeText({
+          bic: input.settings.bic,
+          accountHolder: input.settings.accountHolder || issuedParties.practice.name,
+          iban: input.settings.iban,
+          grossAmount: input.priced.grossAmount,
+          reference: input.issued.number,
+        });
     const [layout, letterheads, fontFiles] = await Promise.all([
       this.layouts.layout(),
       this.layouts.letterheads(),
@@ -725,6 +1052,7 @@ export class InvoicesService {
       letterheadFirst: letterheads.first,
       letterheadFollow: letterheads.follow,
       fontFiles,
+      cancellation: input.cancellation,
     });
     if (input.settings.zugferdEnabled) {
       const factur = buildFacturX({
@@ -742,11 +1070,16 @@ export class InvoicesService {
         bic: input.settings.bic || null,
         accountHolder: input.settings.accountHolder || null,
         vatId: input.settings.vatId || null,
+        cancellation: input.cancellation,
       });
       if (factur.problems.length > 0) {
         throw new Error(factur.problems[0] ?? 'ZUGFeRD ist unvollständig.');
       }
-      pdf = await embedFacturXXml(pdf, factur.xml, `Rechnung ${input.issued.number}`);
+      pdf = await embedFacturXXml(
+        pdf,
+        factur.xml,
+        `${input.cancellation ? 'Stornorechnung' : 'Rechnung'} ${input.issued.number}`,
+      );
     }
     const yaml = invoiceYaml({
       number: input.issued.number,
@@ -765,6 +1098,7 @@ export class InvoicesService {
       iban: input.settings.iban,
       bic: input.settings.bic,
       accountHolder: input.settings.accountHolder,
+      cancellation: input.cancellation,
     });
     await writeArchiveFile(input.issued.pdfPath, pdf);
     await writeArchiveFile(input.issued.yamlPath, yaml);
@@ -864,10 +1198,15 @@ export class InvoicesService {
       include: {
         patient: { select: { name: true } },
         lines: { orderBy: { position: 'asc' } },
+        cancelsInvoice: { select: { id: true, number: true, issuedOn: true } },
+        cancelledBy: {
+          select: { id: true, number: true, issuedOn: true, cancellationReason: true },
+        },
       },
     });
     if (!row) throw new NotFoundException('Rechnung nicht gefunden.');
     const parties = readParties(row.parties);
+    const linked = row.cancelsInvoice ?? row.cancelledBy;
     const lines: InvoiceLineRecord[] = row.lines.map((line) => ({
       id: line.id,
       position: line.position,
@@ -878,6 +1217,7 @@ export class InvoicesService {
       vat: line.vat,
       lineNet: line.lineNet.toFixed(2),
       sessionNoteId: line.sessionNoteId,
+      cancelledSessionNoteId: line.cancelledSessionNoteId,
       billingMode:
         line.billingMode === 'flat' || line.billingMode === 'time' ? line.billingMode : null,
       durationMinutes: line.durationMinutes,
@@ -895,6 +1235,11 @@ export class InvoicesService {
       reminderStatus: row.reminderStatus as ReminderStatus,
       paymentStatus: row.paymentStatus as PaymentStatus,
       paidOn: row.paidOn ? formatDateOnly(row.paidOn) : null,
+      cancellationStatus: cancellationStatusOf(row),
+      cancellationLink: linked
+        ? { id: linked.id, number: linked.number, issuedOn: formatDateOnly(linked.issuedOn) }
+        : null,
+      cancellationReason: row.cancellationReason ?? row.cancelledBy?.cancellationReason ?? null,
       parties,
       lines,
       totals: {
@@ -925,6 +1270,22 @@ export async function fileOf(path: string, number: string): Promise<StreamableFi
     type: 'application/pdf',
     disposition: `attachment; filename="${number}.pdf"`,
   });
+}
+
+function assertCancellable(status: CancellationStatus | null): void {
+  if (status === 'cancellation') {
+    throw new UnprocessableEntityException('Eine Stornorechnung lässt sich nicht stornieren.');
+  }
+  if (status === 'cancelled') throw new ConflictException('Die Rechnung ist bereits storniert.');
+}
+
+function assertActive(status: CancellationStatus | null): void {
+  if (status === 'cancellation') {
+    throw new UnprocessableEntityException('Für eine Stornorechnung ist das nicht möglich.');
+  }
+  if (status === 'cancelled') {
+    throw new UnprocessableEntityException('Die Rechnung ist storniert.');
+  }
 }
 
 function normalizePractice(input: InvoicePractice): InvoicePractice {

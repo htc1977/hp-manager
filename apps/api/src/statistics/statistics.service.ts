@@ -6,6 +6,7 @@ import {
   type StatisticsReport,
 } from '@hp/shared';
 import { Prisma } from '@prisma/client';
+import { ACTIVE_INVOICE } from '../invoices/invoices.service';
 import { formatDateOnly } from '../patients/patient-rules';
 import { withDatabase } from '../prisma/database';
 import { PrismaService } from '../prisma/prisma.service';
@@ -43,6 +44,7 @@ export class StatisticsService {
       const selected = year ?? Number(todayInBerlin().slice(0, 4));
       const [invoices, appointments, settings] = await Promise.all([
         this.prisma.invoice.findMany({
+          where: ACTIVE_INVOICE,
           select: { issuedOn: true, grossAmount: true, reminderStatus: true, paymentStatus: true },
         }),
         this.prisma.appointment.findMany({

@@ -62,6 +62,29 @@ const sample: InvoicePdfInput = {
 };
 
 describe('Rechnungs-PDF', () => {
+  it('beschriftet die Stornorechnung ohne GiroCode und Zahlungsaufforderung', async () => {
+    const pdf = await renderInvoicePdf({
+      ...sample,
+      number: 'RE-2026-0002',
+      lines: sample.lines.map((line) => ({ ...line, unitPrice: '-0.50', lineNet: '-0.50' })),
+      exemptNet: '-0.50',
+      grossAmount: '-0.50',
+      giroText: 'BCD\n002',
+      cancellation: {
+        originalNumber: 'RE-2026-0001',
+        originalIssuedOn: '2026-12-01',
+        reason: 'Tippfehler',
+      },
+    });
+    const text = pdfPlainText(pdf);
+    assert.match(text, /Stornorechnung/);
+    assert.match(text, /Storno zu Rechnung RE-2026-0001 vom 01\.12\.2026/);
+    assert.match(text, /Grund: Tippfehler/);
+    assert.match(text, /-0,50/);
+    assert.doesNotMatch(text, /GiroCode|berweisen|07\.01\.2027/);
+    assert.doesNotMatch(pdf.toString('latin1'), /\/Subtype \/Image/);
+  });
+
   it('setzt das Adressfeld an die gespeicherte Höhe', async () => {
     const low = await renderInvoicePdf({
       ...sample,

@@ -6,10 +6,10 @@ import {
   UnauthorizedException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import type { AppConfig } from '@hp/shared';
+import type { AppConfig, CancellationStatus } from '@hp/shared';
 import type { Response } from 'express';
 import { APP_CONFIG } from '../config/app-config';
-import { fileOf } from '../invoices/invoices.service';
+import { cancellationStatusOf, fileOf } from '../invoices/invoices.service';
 import { SmtpMailer } from '../mail/smtp-mailer';
 import { withDatabase } from '../prisma/database';
 import { PrismaService } from '../prisma/prisma.service';
@@ -94,7 +94,13 @@ export class DownloadService {
     token: string,
     code: string,
     response: Response,
-  ): Promise<{ ready: true; number: string; title: string; grossAmount: string }> {
+  ): Promise<{
+    ready: true;
+    number: string;
+    title: string;
+    grossAmount: string;
+    cancellationStatus: CancellationStatus | null;
+  }> {
     const invoice = await this.invoiceByToken(token);
     const now = new Date();
     const result = await withDatabase(() =>
@@ -155,13 +161,20 @@ export class DownloadService {
       number: invoice.number,
       title: invoice.title,
       grossAmount: invoice.grossAmount,
+      cancellationStatus: invoice.cancellationStatus,
     };
   }
 
   async session(
     cookieHeader: string | undefined,
     token: string,
-  ): Promise<{ ready: boolean; number?: string; title?: string; grossAmount?: string }> {
+  ): Promise<{
+    ready: boolean;
+    number?: string;
+    title?: string;
+    grossAmount?: string;
+    cancellationStatus?: CancellationStatus | null;
+  }> {
     const invoice = await this.invoiceByToken(token);
     const open = await this.sessionOpen(cookieHeader, invoice.id);
     if (!open) return { ready: false };
@@ -170,6 +183,7 @@ export class DownloadService {
       number: invoice.number,
       title: invoice.title,
       grossAmount: invoice.grossAmount,
+      cancellationStatus: invoice.cancellationStatus,
     };
   }
 
@@ -189,13 +203,17 @@ export class DownloadService {
     number: string;
     title: string;
     grossAmount: string;
+    cancellationStatus: CancellationStatus | null;
     email: string;
     pdfPath: string;
   }> {
     const row = await withDatabase(() =>
       this.prisma.invoice.findUnique({
         where: { downloadToken: token },
-        include: { patient: { select: { email: true } } },
+        include: {
+          patient: { select: { email: true } },
+          cancelledBy: { select: { id: true } },
+        },
       }),
     );
     if (!row) throw new NotFoundException(DOWNLOAD_MESSAGES.invalidLink);
@@ -204,6 +222,7 @@ export class DownloadService {
       number: row.number,
       title: row.title,
       grossAmount: row.grossAmount.toFixed(2),
+      cancellationStatus: cancellationStatusOf(row),
       email: row.patient.email,
       pdfPath: row.pdfPath,
     };

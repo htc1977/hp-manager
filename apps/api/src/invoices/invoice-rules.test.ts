@@ -3,11 +3,13 @@ import { displayHoursDe } from '@hp/shared';
 import { describe, it } from 'node:test';
 import { embedFacturXXml } from './embed-factur-x';
 import { buildFacturX, FACTURX_EN16931_GUIDELINE } from './factur-x';
+import { cancellationMail } from './invoice-mail';
 import { renderInvoicePdf } from './invoice-pdf';
 import {
   displayHours,
   giroCodeText,
   hoursQuantity,
+  negateInvoice,
   normalizeDecimal,
   plainSessionText,
   priceInvoice,
@@ -266,6 +268,94 @@ describe('Rechnungssummen', () => {
     });
     const embedded = await embedFacturXXml(visual, built.xml, 'Rechnung RE-2026-0001');
     assert.match(embedded.toString('latin1'), /factur-x\.xml/);
+  });
+
+  it('schreibt die Stornorechnung mit negativen Beträgen in Factur-X und Mail', () => {
+    const priced = priceInvoice(
+      [
+        {
+          text: 'Behandlung',
+          quantity: '2',
+          unit: 'Stück',
+          unitPrice: '0.25',
+          vat: false,
+          sessionNoteId: null,
+        },
+        {
+          text: 'Öl',
+          quantity: '1',
+          unit: 'Stück',
+          unitPrice: '10.10',
+          vat: true,
+          sessionNoteId: null,
+        },
+      ],
+      openVat,
+    ) as PricedInvoice;
+    const reversed = negateInvoice(priced);
+    assert.equal(reversed.exemptNet, '-0.50');
+    assert.equal(reversed.vatAmount, '-1.92');
+    assert.equal(reversed.grossAmount, '-12.52');
+    assert.equal(reversed.lines[0]?.unitPrice, '-0.25');
+    assert.equal(reversed.lines[0]?.quantity, '2');
+    const cancellation = {
+      originalNumber: 'RE-2026-0001',
+      originalIssuedOn: '2026-12-01',
+      reason: 'A & B',
+    };
+    const built = buildFacturX({
+      ...reversed,
+      number: 'RE-2026-0002',
+      issuedOn: '2026-12-15',
+      dueOn: '2026-12-15',
+      parties: {
+        practice: {
+          name: 'Praxis Nord',
+          street: 'Waldweg 1',
+          postalCode: '10115',
+          city: 'Berlin',
+          email: '',
+          phone: '',
+        },
+        patient: {
+          name: 'Mara Feld',
+          salutation: 'Frau',
+          street: 'Lindenweg',
+          houseNumber: '4',
+          postalCode: '10115',
+          city: 'Berlin',
+          email: 'mara.feld@praxis.test',
+        },
+      },
+      smallBusiness: false,
+      iban: null,
+      bic: null,
+      accountHolder: null,
+      vatId: null,
+      cancellation,
+    });
+    assert.match(built.xml, /<ram:TypeCode>384<\/ram:TypeCode>/);
+    assert.match(built.xml, /<ram:ChargeAmount>0\.25<\/ram:ChargeAmount>/);
+    assert.match(built.xml, /unitCode="C62">-2</);
+    assert.match(built.xml, /<ram:TaxBasisTotalAmount>-10\.60</);
+    assert.match(built.xml, /<ram:GrandTotalAmount>-12\.52</);
+    assert.match(built.xml, /<ram:IssuerAssignedID>RE-2026-0001</);
+    assert.match(built.xml, /Grund: A &amp; B/);
+
+    const mail = cancellationMail({
+      patientName: 'Mara Feld',
+      number: 'RE-2026-0002',
+      issuedOn: '2026-12-15',
+      title: 'Behandlung',
+      grossAmount: reversed.grossAmount,
+      url: 'https://praxis.test/rechnung/abc',
+      cancellation,
+    });
+    assert.equal(mail.subject, 'Stornorechnung RE-2026-0002');
+    assert.match(mail.text, /-12,52 €/);
+    assert.match(mail.text, /Storno zu Rechnung RE-2026-0001 vom 01\.12\.2026/);
+    assert.match(mail.html, /https:\/\/praxis\.test\/rechnung\/abc/);
+    assert.doesNotMatch(mail.text, /Zahlbar/);
   });
 });
 

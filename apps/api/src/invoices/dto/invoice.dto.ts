@@ -13,6 +13,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { INVOICE_CANCELLATION_REASON_MAX } from '@hp/shared';
 import { LINE_COUNT_MAX } from '../invoice-rules';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
@@ -185,4 +186,16 @@ export class ReminderDoneDto {
 export class PaymentStatusDto {
   @IsString()
   status!: string;
+}
+
+export class InvoiceCancelDto {
+  @Transform(blankToNull)
+  @IsOptional()
+  @IsString()
+  @MaxLength(INVOICE_CANCELLATION_REASON_MAX)
+  reason?: string | null;
+
+  @IsOptional()
+  @IsBoolean()
+  send?: boolean;
 }

@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
+import { todayInBerlin, type StatisticsReport } from '@hp/shared';
 import type {
   BillableSession,
   InvoiceDetail,
@@ -23,6 +24,9 @@ import { databaseUrl } from '../prisma/database-url';
 import { DOWNLOAD_COOKIE } from '../download/download-rules';
 import { MAIL_DEBUG_DIR } from '../mail/smtp-mailer';
 import { SESSION_COOKIE } from '../auth/session.middleware';
+import { pdfPlainText } from '../documents/document-pdf';
+import { PortalContentService } from '../portal/portal-content.service';
+import { germanDate } from './invoice-rules';
 
 const password = 'korr3ktes-passwort';
 const dbPassword = 'hp-local-dev';
@@ -404,6 +408,409 @@ describe('Rechnungen', { concurrency: 1 }, () => {
     assert.equal(rejected.status, 403);
   });
 });
+
+describe('Stornierung', { concurrency: 1 }, () => {
+  it('erzeugt eine Stornorechnung mit nächster Nummer und negativen Beträgen', async () => {
+    const cookie = await adminCookie();
+    await send('/api/admin/mail-debug', cookie, 'PUT', { enabled: false });
+    const patient = await createPatient(cookie, 'Ute Storno', 'ute.storno@praxis.test');
+    const original = await issue(
+      cookie,
+      invoiceBody(patient.id, [
+        line({ text: 'Heilbehandlung', unitPrice: '100.00' }),
+        line({ text: 'Pflegeöl', quantity: '2', unitPrice: '10.50', vat: true }),
+      ]),
+    );
+    assert.equal(original.cancellationStatus, null);
+    const rowBefore = await prisma.invoice.findUniqueOrThrow({ where: { id: original.id } });
+    const pdfBefore = readFileSync(rowBefore.pdfPath);
+    const yamlBefore = readFileSync(rowBefore.yamlPath);
+    sink.messages.length = 0;
+
+    const storno = await cancel(cookie, original.id, { reason: 'Falscher Betrag' });
+    assert.equal(sink.messages.length, 0);
+    const row = await prisma.invoice.findUniqueOrThrow({ where: { id: storno.id } });
+    assert.equal(row.sequence, rowBefore.sequence + 1);
+    assert.equal(
+      storno.number,
+      rowBefore.number.replace(/\d{4}$/, String(row.sequence).padStart(4, '0')),
+    );
+    assert.equal(storno.issuedOn, todayInBerlin());
+    assert.deepEqual(storno.totals, {
+      exemptNet: '-100.00',
+      taxableNet: '-21.00',
+      vatAmount: '-3.99',
+      grossAmount: '-124.99',
+    });
+    assert.deepEqual(
+      storno.lines.map((item) => [item.text, item.quantity, item.unitPrice, item.lineNet]),
+      [
+        ['Heilbehandlung', '1', '-100.00', '-100.00'],
+        ['Pflegeöl', '2', '-10.50', '-21.00'],
+      ],
+    );
+    assert.equal(storno.taxNote, original.taxNote);
+    assert.equal(storno.cancellationStatus, 'cancellation');
+    assert.equal(storno.cancellationReason, 'Falscher Betrag');
+    assert.deepEqual(storno.cancellationLink, {
+      id: original.id,
+      number: original.number,
+      issuedOn: original.issuedOn,
+    });
+
+    const pdf = readFileSync(row.pdfPath);
+    const text = pdfPlainText(pdf);
+    assert.match(text, /Stornorechnung/);
+    assert.ok(
+      text.includes(`Storno zu Rechnung ${original.number} vom ${germanDate(original.issuedOn)}`),
+    );
+    assert.match(text, /Falscher Betrag/);
+    assert.match(text, /-124,99/);
+    assert.match(pdfBefore.toString('latin1'), /\/Subtype \/Image/);
+    assert.doesNotMatch(pdf.toString('latin1'), /\/Subtype \/Image/);
+    const yaml = readFileSync(row.yamlPath, 'utf8');
+    assert.match(yaml, /type: cancellation/);
+    assert.ok(yaml.includes(`original_number: ${original.number}`));
+    assert.match(yaml, /gross: "-124\.99"|gross: -124\.99/);
+
+    const marked = await read<InvoiceDetail>(`/api/invoices/${original.id}`, cookie);
+    assert.equal(marked.cancellationStatus, 'cancelled');
+    assert.equal(marked.cancellationReason, 'Falscher Betrag');
+    assert.deepEqual(marked.cancellationLink, {
+      id: storno.id,
+      number: storno.number,
+      issuedOn: storno.issuedOn,
+    });
+    assert.deepEqual(
+      { ...marked, cancellationStatus: null, cancellationLink: null, cancellationReason: null },
+      original,
+    );
+    assert.deepEqual(
+      await prisma.invoice.findUniqueOrThrow({ where: { id: original.id } }),
+      rowBefore,
+    );
+    assert.ok(readFileSync(rowBefore.pdfPath).equals(pdfBefore));
+    assert.ok(readFileSync(rowBefore.yamlPath).equals(yamlBefore));
+
+    const audit = await prisma.auditEvent.findMany({
+      where: { entityType: 'invoice', entityId: String(original.id) },
+      orderBy: { id: 'desc' },
+    });
+    assert.equal(
+      (audit[0]?.after as { cancellationNumber?: string }).cancellationNumber,
+      storno.number,
+    );
+
+    const list = async (filter: string) =>
+      (
+        await read<InvoiceListResponse>(`/api/invoices?patientId=${patient.id}${filter}`, cookie)
+      ).items.map((item) => [item.id, item.cancellationStatus]);
+    assert.deepEqual(await list(''), [
+      [storno.id, 'cancellation'],
+      [original.id, 'cancelled'],
+    ]);
+    assert.deepEqual(await list('&payment=cancelled'), [[original.id, 'cancelled']]);
+    assert.deepEqual(await list('&payment=cancellation'), [[storno.id, 'cancellation']]);
+    assert.deepEqual(await list('&payment=open'), []);
+    assert.deepEqual(await list('&reminder=open'), []);
+
+    const portal = await app.get(PortalContentService).invoices(patient.id);
+    assert.deepEqual(
+      portal.map((item) => [item.id, item.cancellationStatus]),
+      [
+        [storno.id, 'cancellation'],
+        [original.id, 'cancelled'],
+      ],
+    );
+    await app.get(PortalContentService).invoicePdf(patient.id, storno.id);
+
+    for (const [invoice, status] of [
+      [original, 'cancelled'],
+      [storno, 'cancellation'],
+    ] as const) {
+      const token = invoice.downloadPath.split('/').pop() ?? '';
+      sink.messages.length = 0;
+      await fetch(`${base}/api/download/${token}/code`, { method: 'POST' });
+      const code = sink.messages.join('\n').match(/lautet (\d{6})/)?.[1] ?? '';
+      const verified = await fetch(`${base}/api/download/${token}/verify`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ code }),
+      });
+      assert.equal(verified.status, 200, await verified.clone().text());
+      assert.equal(
+        ((await verified.json()) as { cancellationStatus: string }).cancellationStatus,
+        status,
+      );
+      const downloadCookie = pair(
+        setCookies(verified).find((value) => value.startsWith(`${DOWNLOAD_COOKIE}=`)) ?? '',
+      );
+      const session = await read<{ cancellationStatus: string }>(
+        `/api/download/${token}/session`,
+        downloadCookie,
+      );
+      assert.equal(session.cancellationStatus, status);
+      const file = await send(`/api/download/${token}/pdf`, downloadCookie, 'GET');
+      assert.equal(file.status, 200);
+    }
+  });
+
+  it('lehnt zweite Stornierung, Teilstornierung und Storno einer Stornorechnung ab', async () => {
+    const cookie = await adminCookie();
+    const patient = await createPatient(cookie, 'Vera Doppelt', 'vera.doppelt@praxis.test');
+    const original = await issue(cookie, invoiceBody(patient.id));
+    const partial = await send(`/api/invoices/${original.id}/cancel`, cookie, 'POST', {
+      lines: [original.lines[0]?.id],
+    });
+    assert.equal(partial.status, 400);
+    const results = await Promise.all([
+      send(`/api/invoices/${original.id}/cancel`, cookie, 'POST', {}),
+      send(`/api/invoices/${original.id}/cancel`, cookie, 'POST', {}),
+    ]);
+    assert.deepEqual(results.map((result) => result.status).sort(), [201, 409]);
+    const storno = (await results.find((result) => result.status === 201)?.json()) as InvoiceDetail;
+    assert.equal(storno.cancellationReason, null);
+    const again = await send(`/api/invoices/${original.id}/cancel`, cookie, 'POST', {});
+    assert.equal(again.status, 409);
+    const nested = await send(`/api/invoices/${storno.id}/cancel`, cookie, 'POST', {});
+    assert.equal(nested.status, 422);
+    const missing = await send('/api/invoices/999999/cancel', cookie, 'POST', {});
+    assert.equal(missing.status, 404);
+    assert.equal(await prisma.invoice.count({ where: { patientId: patient.id } }), 2);
+  });
+
+  it('gibt übernommene Sitzungen wieder frei und behält den Verlauf', async () => {
+    const cookie = await adminCookie();
+    const patient = await createPatient(cookie, 'Willi Frei', 'willi.frei@praxis.test');
+    const session = await createSession(cookie, patient.id);
+    const body = invoiceBody(patient.id, [
+      line({ unit: 'Sitzung', sessionNoteId: session.id, billingMode: 'flat' }),
+    ]);
+    const original = await issue(cookie, body);
+    const storno = await cancel(cookie, original.id);
+    const stored = await prisma.sessionNote.findUniqueOrThrow({ where: { id: session.id } });
+    assert.equal(stored.billingStatus, 'unbilled');
+    const marked = await read<InvoiceDetail>(`/api/invoices/${original.id}`, cookie);
+    assert.equal(marked.lines[0]?.sessionNoteId, null);
+    assert.equal(marked.lines[0]?.cancelledSessionNoteId, session.id);
+    assert.equal(storno.lines[0]?.sessionNoteId, null);
+    assert.equal(storno.lines[0]?.cancelledSessionNoteId, session.id);
+    const audit = await prisma.auditEvent.findMany({
+      where: { entityType: 'session_note', entityId: String(session.id) },
+      orderBy: { id: 'desc' },
+    });
+    assert.deepEqual(audit[0]?.before, { billingStatus: 'billed', invoiceNumber: original.number });
+    const offered = await read<BillableSession[]>(
+      `/api/invoices/billable-sessions?patientId=${patient.id}`,
+      cookie,
+    );
+    assert.ok(offered.some((item) => item.id === session.id));
+    const next = await issue(cookie, body);
+    assert.equal(next.lines[0]?.sessionNoteId, session.id);
+  });
+
+  it('zählt stornierte Rechnungen und Stornorechnungen nicht in der Statistik', async () => {
+    const cookie = await adminCookie();
+    const patient = await createPatient(cookie, 'Xenia Zahl', 'xenia.zahl@praxis.test');
+    const start = await read<StatisticsReport>('/api/statistics', cookie);
+    const open = await issue(cookie, invoiceBody(patient.id));
+    const paid = await issue(cookie, invoiceBody(patient.id));
+    await send(`/api/invoices/${paid.id}/payment`, cookie, 'PATCH', { status: 'paid' });
+    const during = await read<StatisticsReport>('/api/statistics', cookie);
+    assert.equal(during.openInvoices, start.openInvoices + 1);
+    assert.notEqual(during.revenueTotal, start.revenueTotal);
+    // Ein Original aus einem früheren Jahr zeigt, dass die Stornorechnung nichts abzieht.
+    const earlier = await issue(cookie, invoiceBody(patient.id));
+    await prisma.invoice.update({
+      where: { id: earlier.id },
+      data: { issuedOn: new Date('2020-05-05T00:00:00Z') },
+    });
+    for (const invoice of [open, paid, earlier]) await cancel(cookie, invoice.id);
+    assert.deepEqual(await read<StatisticsReport>('/api/statistics', cookie), start);
+    const detail = await read<PatientDetail>(`/api/patients/${patient.id}`, cookie);
+    assert.equal(detail.indicators.openInvoices, 0);
+    const kept = await read<InvoiceDetail>(`/api/invoices/${paid.id}`, cookie);
+    assert.equal(kept.cancellationStatus, 'cancelled');
+    assert.equal(kept.paymentStatus, 'paid');
+  });
+
+  it('versendet keine Zahlungserinnerung an stornierte und Stornorechnungen', async () => {
+    const cookie = await adminCookie();
+    const patient = await createPatient(cookie, 'Yara Ruhe', 'yara.ruhe@praxis.test');
+    const original = await issue(cookie, invoiceBody(patient.id));
+    const storno = await cancel(cookie, original.id);
+    sink.messages.length = 0;
+    for (const invoice of [original, storno]) {
+      const path = `/api/invoices/${invoice.id}`;
+      assert.equal((await send(`${path}/reminder`, cookie, 'POST', undefined, base)).status, 422);
+      assert.equal(
+        (await send(`${path}/payment`, cookie, 'PATCH', { status: 'paid' })).status,
+        422,
+      );
+    }
+    assert.equal(
+      (await send(`/api/invoices/${original.id}/resend`, cookie, 'POST', undefined, base)).status,
+      422,
+    );
+    assert.equal(sink.messages.length, 0);
+    const resent = await send(`/api/invoices/${storno.id}/resend`, cookie, 'POST', undefined, base);
+    assert.equal(resent.status, 200);
+    assert.match(sink.messages.join('\n'), /Subject: Stornorechnung/);
+  });
+
+  it('sendet die Storno-Mail nur auf Wunsch und storniert bei Versandfehler nicht', async () => {
+    const cookie = await adminCookie();
+    const patient = await createPatient(cookie, 'Zoe Mail', 'zoe.mail@praxis.test');
+    const session = await createSession(cookie, patient.id);
+    const original = await issue(
+      cookie,
+      invoiceBody(patient.id, [
+        line({ unit: 'Sitzung', sessionNoteId: session.id, billingMode: 'flat' }),
+      ]),
+    );
+    const smtp = {
+      host: '127.0.0.1',
+      port: sink.port,
+      secure: false,
+      user: 'mailer',
+      password: 'mail-geheim',
+      fromAddress: 'praxis@praxis.test',
+      fromName: 'Praxis Nord',
+    };
+    assert.equal((await send('/api/admin/smtp', cookie, 'PUT', { ...smtp, port: 1 })).status, 200);
+    try {
+      const failed = await send(
+        `/api/invoices/${original.id}/cancel`,
+        cookie,
+        'POST',
+        { send: true },
+        base,
+      );
+      assert.equal(failed.status, 422);
+    } finally {
+      await send('/api/admin/smtp', cookie, 'PUT', smtp);
+    }
+    assert.deepEqual(await read<InvoiceDetail>(`/api/invoices/${original.id}`, cookie), original);
+    const stored = await prisma.sessionNote.findUniqueOrThrow({ where: { id: session.id } });
+    assert.equal(stored.billingStatus, 'billed');
+
+    sink.messages.length = 0;
+    const storno = await cancel(cookie, original.id, { send: true });
+    assert.equal(sink.messages.length, 1);
+    assert.match(sink.messages[0] ?? '', /zoe\.mail@praxis\.test/);
+    assert.match(sink.messages[0] ?? '', /Subject: Stornorechnung/);
+    assert.ok((sink.messages[0] ?? '').includes(storno.downloadPath));
+
+    const other = await issue(cookie, invoiceBody(patient.id));
+    await send('/api/admin/mail-debug', cookie, 'PUT', { enabled: true });
+    try {
+      sink.messages.length = 0;
+      mkdirSync(MAIL_DEBUG_DIR, { recursive: true });
+      const before = new Set(readdirSync(MAIL_DEBUG_DIR));
+      const debugged = await cancel(cookie, other.id, { send: true });
+      assert.equal(sink.messages.length, 0);
+      const mail = readdirSync(MAIL_DEBUG_DIR)
+        .filter((name) => !before.has(name))
+        .map((name) => readFileSync(join(MAIL_DEBUG_DIR, name), 'utf8'))
+        .join('\n');
+      assert.ok(mail.includes(debugged.downloadPath));
+      const year = debugged.issuedOn.slice(0, 4);
+      assert.ok(
+        readdirSync(join(scratch, 'invoices', '_debug', year)).includes(`${debugged.number}.yaml`),
+      );
+    } finally {
+      await send('/api/admin/mail-debug', cookie, 'PUT', { enabled: false });
+    }
+  });
+
+  it('hängt ZUGFeRD an die Stornorechnung', async () => {
+    const cookie = await adminCookie();
+    const patient = await createPatient(cookie, 'Anke Zug', 'anke.zug@praxis.test');
+    const original = await issue(cookie, invoiceBody(patient.id));
+    await prisma.invoiceSettings.updateMany({ data: { zugferdEnabled: true } });
+    try {
+      const storno = await cancel(cookie, original.id);
+      const row = await prisma.invoice.findUniqueOrThrow({ where: { id: storno.id } });
+      assert.match(readFileSync(row.pdfPath).toString('latin1'), /factur-x\.xml/);
+    } finally {
+      await prisma.invoiceSettings.updateMany({ data: { zugferdEnabled: false } });
+    }
+  });
+
+  it('erlaubt die Stornierung dem Heilpraktiker und verwehrt sie dem Assistenten', async () => {
+    const cookie = await adminCookie();
+    const patient = await createPatient(cookie, 'Ben Recht', 'ben.recht@praxis.test');
+    const original = await issue(cookie, invoiceBody(patient.id));
+    const roles = await read<RoleItem[]>('/api/roles', cookie);
+    const loginAs = async (key: string) => {
+      const username = `storno-${key}`;
+      const user = await send('/api/users', cookie, 'POST', {
+        username,
+        displayName: username,
+        email: `${username}@praxis.test`,
+        password,
+        passwordRepeat: password,
+        roleId: roles.find((role) => role.key === key)?.id,
+      });
+      assert.equal(user.status, 201, await user.clone().text());
+      const login = await fetch(`${base}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      return setCookies(login).find((value) => value.startsWith(`${SESSION_COOKIE}=`)) ?? '';
+    };
+    const assistant = await loginAs('assistent');
+    const rejected = await send(`/api/invoices/${original.id}/cancel`, assistant, 'POST', {});
+    assert.equal(rejected.status, 403);
+    const storno = await cancel(await loginAs('heilpraktiker'), original.id);
+    assert.equal(storno.cancellationStatus, 'cancellation');
+  });
+});
+
+function line(values: Record<string, unknown>) {
+  return {
+    text: 'Heilbehandlung',
+    quantity: '1',
+    unit: 'Stück',
+    unitPrice: '80.00',
+    vat: false,
+    sessionNoteId: null,
+    ...values,
+  };
+}
+
+async function read<T>(path: string, cookie: string): Promise<T> {
+  const response = await send(path, cookie, 'GET');
+  assert.equal(response.status, 200, await response.clone().text());
+  return (await response.json()) as T;
+}
+
+async function issue(cookie: string, body: unknown): Promise<InvoiceDetail> {
+  const response = await send('/api/invoices', cookie, 'POST', body, base);
+  assert.equal(response.status, 201, await response.clone().text());
+  return (await response.json()) as InvoiceDetail;
+}
+
+async function cancel(
+  cookie: string,
+  id: number,
+  body: { reason?: string; send?: boolean } = {},
+): Promise<InvoiceDetail> {
+  const response = await send(`/api/invoices/${id}/cancel`, cookie, 'POST', body, base);
+  assert.equal(response.status, 201, await response.clone().text());
+  return (await response.json()) as InvoiceDetail;
+}
+
+async function createSession(cookie: string, patientId: number): Promise<SessionRecord> {
+  const response = await send(`/api/patients/${patientId}/sessions`, cookie, 'POST', {
+    date: '2026-06-01',
+    durationMinutes: 50,
+    content: 'Wärmflasche und Ruhe',
+  });
+  assert.equal(response.status, 201);
+  return (await response.json()) as SessionRecord;
+}
 
 function invoiceBody(
   patientId: number,

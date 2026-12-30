@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  cancellationStatusLabel,
   documentCanPreview,
   documentTemplateKindLabel,
   type PortalAnamnesisItem,
@@ -119,6 +120,11 @@ function Invoices() {
               <span className="muted">
                 {formatGermanDate(item.issuedOn)} · {euro(item.grossAmount)}
               </span>
+              {item.cancellationStatus ? (
+                <span>
+                  <span className="pill">{cancellationStatusLabel(item.cancellationStatus)}</span>
+                </span>
+              ) : null}
             </div>
             <button
               type="button"

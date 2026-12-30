@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import type { CancellationStatus } from '@hp/shared';
 import { useParams } from 'react-router';
 import { ApiError, api } from '../api';
 import { formatMoney } from './format';
@@ -9,6 +10,7 @@ type SessionView = {
   number?: string;
   title?: string;
   grossAmount?: string;
+  cancellationStatus?: CancellationStatus | null;
 };
 
 const COOLDOWN_MS = 60_000;
@@ -89,12 +91,22 @@ export function InvoiceDownloadPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-paper px-4 py-10">
       <section className="w-full max-w-md rounded-lg border border-line bg-card p-8 shadow-sm">
-        <h1 className="text-2xl font-semibold">Rechnung herunterladen</h1>
+        <h1 className="text-2xl font-semibold">
+          {session?.cancellationStatus === 'cancellation'
+            ? 'Stornorechnung herunterladen'
+            : 'Rechnung herunterladen'}
+        </h1>
         {error ? <p className="banner error">{error}</p> : null}
         {message ? <p className="banner note">{message}</p> : null}
         {!session ? <p>Link wird geprüft …</p> : null}
         {session?.ready ? (
           <>
+            {session.cancellationStatus === 'cancelled' ? (
+              <p className="banner note">Diese Rechnung ist storniert.</p>
+            ) : null}
+            {session.cancellationStatus === 'cancellation' ? (
+              <p className="banner note">Stornorechnung</p>
+            ) : null}
             <p>
               {session.number}
               {session.title ? ` · ${session.title}` : ''}

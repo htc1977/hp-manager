@@ -2188,7 +2188,7 @@ aside .brand-logo-frame.is-small .brand-logo {
   display: block;
 }
 
-.invoice-lines table.data .num {
+table.data.invoice-lines .num {
   width: 1%;
   padding-left: var(--space-6);
 }
@@ -3702,6 +3702,14 @@ html:has(.sticky-actions) {
     content: attr(data-label) / '';
     color: var(--color-muted);
     font-size: 0.85rem;
+  }
+
+  /* Längerer Text steht in voller Breite unter seiner Beschriftung. */
+  table.data.cards tbody td.card-block {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
+    gap: var(--space-1);
+    margin-bottom: var(--space-2);
   }
 
   table.data.cards tbody tr.is-overdue td[data-label]::before {

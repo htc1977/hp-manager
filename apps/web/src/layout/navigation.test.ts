@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { NOT_FOUND_TITLE, PAGE_TITLES, adminNavOpen, documentTitle, pageTitle } from './navigation';
+import {
+  NOT_FOUND_TITLE,
+  PAGE_TITLES,
+  adminNavOpen,
+  documentTitle,
+  pageTitle,
+  restoreDrawerFocus,
+} from './navigation';
 
 describe('Seitentitel', () => {
   it('verbindet Seitenname und Anwendungsname', () => {
@@ -54,5 +61,33 @@ describe('Administration in der Navigation', () => {
     const closed = { pathname: '/administration/smtp', open: false };
     assert.equal(adminNavOpen('/administration/smtp', closed), false);
     assert.equal(adminNavOpen('/administration/praxis', closed), true);
+  });
+});
+
+describe('Fokus nach dem Schließen des Menüs', () => {
+  function run(navigated: boolean, asking = false) {
+    const calls: string[] = [];
+    const target = (name: string) => ({ focus: () => calls.push(name) }) as unknown as HTMLElement;
+    restoreDrawerFocus(navigated, { trigger: target('menu'), content: target('content'), asking });
+    return calls;
+  }
+
+  it('kehrt nach Escape oder „Schließen“ zu „Menü öffnen“ zurück', () => {
+    assert.deepEqual(run(false), ['menu']);
+  });
+
+  it('geht nach einer Auswahl in den Inhalt', () => {
+    assert.deepEqual(run(true), ['content']);
+  });
+
+  it('lässt eine offene Rückfrage unberührt', () => {
+    assert.deepEqual(run(true, true), []);
+  });
+
+  it('ist im Menü angebunden', () => {
+    const shell = readFileSync(new URL('./shell.tsx', import.meta.url), 'utf8');
+    assert.match(shell, /ref=\{menuButton\}[^>]*aria-label="Menü öffnen"/);
+    assert.match(shell, /onCloseAutoFocus=\{onMenuClosed\}/);
+    assert.match(shell, /onNavigate=\{leaveMenu\}/);
   });
 });

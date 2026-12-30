@@ -41,7 +41,13 @@ import { useConfirmLeave } from '../components/unsaved-changes';
 import { Button } from '../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../components/ui/dialog';
 import { logoSrc, useBranding } from './branding';
-import { DRAWER_QUERY, adminNavOpen, isAdminPath, type AdminNavChoice } from './navigation';
+import {
+  DRAWER_QUERY,
+  adminNavOpen,
+  isAdminPath,
+  restoreDrawerFocus,
+  type AdminNavChoice,
+} from './navigation';
 
 export const SIDEBAR_STORAGE_KEY = 'hp.sidebar-collapsed';
 
@@ -119,6 +125,8 @@ export function Shell() {
   const confirm = useConfirm();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const menuNavigated = useRef(false);
   const [collapsed, setCollapsed] = useState(() => readFlag(SIDEBAR_STORAGE_KEY));
   const { pathname } = useLocation();
   const [adminChoice, setAdminChoice] = useState<AdminNavChoice>(null);
@@ -192,6 +200,22 @@ export function Shell() {
     document.getElementById('main-content')?.focus();
   }
 
+  function leaveMenu() {
+    menuNavigated.current = true;
+    setMenuOpen(false);
+  }
+
+  function onMenuClosed(event: Event) {
+    // Das Menü hat keinen Radix-Auslöser, deshalb setzen wir den Fokus selbst.
+    event.preventDefault();
+    restoreDrawerFocus(menuNavigated.current, {
+      trigger: menuButton.current,
+      content: document.getElementById('main-content'),
+      asking: document.querySelector('dialog[open]') !== null,
+    });
+    menuNavigated.current = false;
+  }
+
   async function onLogout() {
     const confirmed = await confirm({
       title: 'Sitzung beenden?',
@@ -233,10 +257,14 @@ export function Shell() {
       <div className="flex min-h-screen min-w-0 flex-col">
         <header className="app-topbar items-center border-b border-line bg-card">
           <button
+            ref={menuButton}
             type="button"
             className="icon-button"
             aria-label="Menü öffnen"
-            onClick={() => setMenuOpen(true)}
+            onClick={() => {
+              menuNavigated.current = false;
+              setMenuOpen(true);
+            }}
           >
             <Menu className="size-5" aria-hidden />
           </button>
@@ -252,7 +280,10 @@ export function Shell() {
         </main>
       </div>
       <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
-        <DialogContent className="app-drawer left-0 top-0 flex h-full max-h-none w-72 max-w-[90vw] translate-x-0 translate-y-0 flex-col overflow-hidden rounded-none p-0">
+        <DialogContent
+          onCloseAutoFocus={onMenuClosed}
+          className="app-drawer left-0 top-0 flex h-full max-h-none w-72 max-w-[90vw] translate-x-0 translate-y-0 flex-col overflow-hidden rounded-none p-0"
+        >
           <DialogTitle className="sr-only">Navigation</DialogTitle>
           <DialogDescription className="sr-only">Seiten der Anwendung</DialogDescription>
           <div className="brand-head is-menu">
@@ -266,14 +297,14 @@ export function Shell() {
             adminOnly={isAdmin}
             openTasks={openTasks}
             onToggleAdmin={toggleAdmin}
-            onNavigate={() => setMenuOpen(false)}
+            onNavigate={leaveMenu}
           />
           <div className="drawer-account">
             <Button
               variant="secondary"
               className="w-full"
               onClick={() => {
-                setMenuOpen(false);
+                leaveMenu();
                 navigate('/profil');
               }}
             >

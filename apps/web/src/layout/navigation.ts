@@ -84,3 +84,16 @@ export function adminNavOpen(pathname: string, choice: AdminNavChoice): boolean 
 
 /** Unterhalb von 1024 px wird die Sidebar zum einklappbaren Menü. */
 export const DRAWER_QUERY = '(width < 1024px)';
+
+/**
+ * Setzt den Fokus nach dem Schließen des Menüs: nach einer Auswahl in den Inhalt,
+ * sonst zurück auf den Menü-Button. Eine offene Rückfrage behält ihren Fokus.
+ */
+export function restoreDrawerFocus(
+  navigated: boolean,
+  targets: { trigger: HTMLElement | null; content: HTMLElement | null; asking?: boolean },
+): void {
+  if (targets.asking) return;
+  if (navigated) targets.content?.focus({ preventScroll: true });
+  else targets.trigger?.focus();
+}

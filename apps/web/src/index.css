@@ -691,6 +691,8 @@ dialog.modal.modal-confirm {
 
 /* Liste betroffener Werte in einer Rückfrage. Bei vielen Werten scrollt nur die Liste. */
 .confirm-details {
+  /* Hält die unsichtbaren Texte im Scrollbereich, sonst scrollt der ganze Dialog. */
+  position: relative;
   max-height: min(20rem, 45dvh);
   margin: var(--space-3) var(--space-4) 0;
   overflow-y: auto;

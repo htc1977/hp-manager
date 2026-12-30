@@ -1,6 +1,6 @@
 import { ChevronRight } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import type { LetterheadKind, LetterheadPageChoice, MeasureRange } from '@hp/shared';
 import { toast } from 'sonner';
 import type { ConfirmDetail } from '../components/confirm-dialog';
@@ -272,6 +272,7 @@ export function LetterheadFrame({
   children: ReactNode;
 }) {
   const [zoomed, setZoomed] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
   const { stored, sheet, busy } = actions;
   const hint = followSheetHint(stored, sheet);
   const present = (sheet === 'first' ? stored.letterheadFirst : stored.letterheadFollow) !== null;
@@ -335,7 +336,7 @@ export function LetterheadFrame({
         ) : null}
       </Panel>
       <div className="layout-admin">
-        <form className="panel stack" noValidate onSubmit={submit}>
+        <form ref={formRef} className="panel stack" noValidate onSubmit={submit}>
           <div className="panel-head">
             <h2>Maße</h2>
             <div className="head-actions">
@@ -350,7 +351,13 @@ export function LetterheadFrame({
                   confirmLabel: 'Zurücksetzen',
                 }}
                 onConfirm={() => {
-                  reset.onReset();
+                  flushSync(reset.onReset);
+                  // Der Auslöser ist jetzt gesperrt. Der Fokus geht zum nächsten Schritt.
+                  const form = formRef.current;
+                  const save = form?.querySelector<HTMLElement>('button[type="submit"]:enabled');
+                  (save ?? form?.querySelector<HTMLElement>('summary'))?.focus({
+                    preventScroll: true,
+                  });
                   toast.info('Maße auf Standard zurückgesetzt. Bitte speichern.');
                 }}
               />

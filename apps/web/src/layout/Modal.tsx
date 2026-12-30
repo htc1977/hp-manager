@@ -34,11 +34,14 @@ export function ModalProvider({ children }: { children: ReactNode }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const confirmLeave = useConfirmLeave();
   const asking = useRef(false);
+  const closing = useRef(false);
 
   const closeModal = useCallback(() => {
     const dialog = dialogRef.current;
-    if (dialog?.open) dialog.close();
-    else setModal(null);
+    if (dialog?.open) {
+      closing.current = true;
+      dialog.close();
+    } else setModal(null);
   }, []);
 
   /** Schließen durch den Benutzer fragt bei ungespeicherten Eingaben nach. */
@@ -51,6 +54,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
   }, [confirmLeave, closeModal]);
 
   const openModal = useCallback((request: ModalRequest) => {
+    closing.current = false;
     setModal(request);
   }, []);
 
@@ -68,12 +72,29 @@ export function ModalProvider({ children }: { children: ReactNode }) {
           ref={dialogRef}
           className="modal"
           aria-labelledby="modal-title"
-          onCancel={(event) => {
-            // Escape schließt sonst sofort. Die Rückfrage entscheidet, ob der Dialog zugeht.
+          onKeyDown={(event) => {
+            // Abgefangenes Escape löst kein natives Schließen aus, das der Browser
+            // nach mehreren Versuchen erzwingen würde.
+            if (event.key !== 'Escape' || event.defaultPrevented) return;
             event.preventDefault();
             void requestClose();
           }}
-          onClose={() => setModal(null)}
+          onCancel={(event) => {
+            // Lässt sich das Schließen nicht aufhalten, übernimmt onClose.
+            if (!event.cancelable) return;
+            event.preventDefault();
+            void requestClose();
+          }}
+          onClose={(event) => {
+            if (closing.current) {
+              closing.current = false;
+              setModal(null);
+              return;
+            }
+            // Hat der Browser trotzdem geschlossen, bleibt der Dialog bis zur Entscheidung offen.
+            if (!event.currentTarget.open) event.currentTarget.showModal();
+            void requestClose();
+          }}
           onMouseDown={(event) => {
             if (event.target !== event.currentTarget) return;
             // Hält den Fokus im Feld, falls „Hier bleiben“ gewählt wird.

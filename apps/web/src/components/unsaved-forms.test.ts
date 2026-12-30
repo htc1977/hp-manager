@@ -162,6 +162,10 @@ describe('Geschützte Formulare', () => {
       modal,
       /onCancel=\{\(event\) => \{[^}]*preventDefault\(\);\s*void requestClose\(\);/,
     );
+    assert.match(
+      modal,
+      /onKeyDown=\{[\s\S]*?'Escape'[\s\S]*?preventDefault\(\);\s*void requestClose\(\);/,
+    );
     assert.match(modal, /onMouseDown=[\s\S]*?void requestClose\(\);/);
     assert.match(modal, /onClick=\{\(\) => void requestClose\(\)\}\s*aria-label="Schließen"/);
     assert.match(modal, /modal\.render\(closeModal\)/);

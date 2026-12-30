@@ -12,6 +12,7 @@ import { ChevronDown, ChevronUp, Trash2 } from 'lucide-react';
 import { ApiError } from '../api';
 import { useConfirm } from '../components/confirm-dialog';
 import { IconAction } from '../components/icon-action';
+import { FieldLabel, ValidatedForm } from '../components/validated-form';
 
 type DraftField = {
   key: string;
@@ -103,11 +104,11 @@ export function TemplateForm({
   }
 
   return (
-    <form onSubmit={onFormSubmit}>
+    <ValidatedForm onSubmit={onFormSubmit}>
       {error ? <p className="banner error">{error}</p> : null}
       <div className="form-grid flat sized">
         <label className="field-long">
-          Name
+          <FieldLabel>Name</FieldLabel>
           <input
             value={name}
             maxLength={ANAMNESIS_NAME_MAX}
@@ -145,7 +146,7 @@ export function TemplateForm({
             </div>
             <div className="form-grid flat sized">
               <label className="field-long">
-                Beschriftung
+                <FieldLabel>Beschriftung</FieldLabel>
                 <input
                   value={field.label}
                   maxLength={ANAMNESIS_LABEL_MAX}
@@ -154,7 +155,7 @@ export function TemplateForm({
                 />
               </label>
               <label className="field-medium">
-                Feldtyp
+                <FieldLabel>Feldtyp</FieldLabel>
                 <select
                   value={field.type}
                   onChange={(event) =>
@@ -178,9 +179,10 @@ export function TemplateForm({
               </label>
               {field.type === 'select' || field.type === 'multiselect' ? (
                 <label className="field-full">
-                  Möglichkeiten, eine je Zeile
+                  <FieldLabel>Möglichkeiten, eine je Zeile</FieldLabel>
                   <textarea
                     rows={4}
+                    required
                     maxLength={ANAMNESIS_OPTION_MAX * 30}
                     value={field.optionsText}
                     onChange={(event) => update(index, { optionsText: event.target.value })}
@@ -208,7 +210,7 @@ export function TemplateForm({
           {saving ? 'Speichert …' : submitLabel}
         </button>
       </div>
-    </form>
+    </ValidatedForm>
   );
 }
 

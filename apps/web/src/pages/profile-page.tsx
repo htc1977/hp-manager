@@ -9,6 +9,7 @@ import QRCode from 'qrcode';
 import { toast } from 'sonner';
 import { ApiError, api } from '../api';
 import { PasswordForm } from '../users/PasswordForm';
+import { FieldLabel, ValidatedForm } from '../components/validated-form';
 
 export function ProfilePage() {
   const [status, setStatus] = useState<StaffOtpStatus | null>(null);
@@ -241,7 +242,7 @@ export function ProfilePage() {
                   </button>
                 </div>
               ) : (
-                <form className="stack" onSubmit={confirm}>
+                <ValidatedForm className="stack" onSubmit={confirm}>
                   {setup.method === STAFF_OTP_TOTP ? (
                     <>
                       <p>
@@ -265,7 +266,7 @@ export function ProfilePage() {
                   )}
                   <div className="form-grid flat">
                     <label className="span-2">
-                      Bestätigungscode
+                      <FieldLabel>Bestätigungscode</FieldLabel>
                       <input
                         className="otp-input"
                         inputMode="numeric"
@@ -293,13 +294,13 @@ export function ProfilePage() {
                       Einmalpasswort aktivieren
                     </button>
                   </div>
-                </form>
+                </ValidatedForm>
               )}
               {status.enabled && !setup ? (
-                <form className="stack" onSubmit={disable}>
+                <ValidatedForm className="stack" onSubmit={disable}>
                   <div className="form-grid flat">
                     <label className="span-2">
-                      Passwort
+                      <FieldLabel>Passwort</FieldLabel>
                       <input
                         type="password"
                         autoComplete="current-password"
@@ -309,7 +310,7 @@ export function ProfilePage() {
                       />
                     </label>
                     <label className="span-2">
-                      Einmalpasswort-Code zum Abschalten
+                      <FieldLabel>Einmalpasswort-Code zum Abschalten</FieldLabel>
                       <input
                         className="otp-input"
                         inputMode="numeric"
@@ -327,7 +328,7 @@ export function ProfilePage() {
                       Einmalpasswort abschalten
                     </button>
                   </div>
-                </form>
+                </ValidatedForm>
               ) : null}
             </>
           )}

@@ -1,13 +1,28 @@
 import { useEffect, useState } from 'react';
-import { canIssueInvoices, type SessionListResponse } from '@hp/shared';
+import {
+  SESSION_SORT,
+  canIssueInvoices,
+  type SessionListResponse,
+  type SessionSortKey,
+} from '@hp/shared';
 import { Link } from 'react-router';
 import { ApiError, api } from '../api';
 import { useAuth } from '../auth/auth-context';
-import { isCompleteDate, isOrderedRange } from '../date-filter';
+import { CardSort, LinkRow, ListLoading, Pager, SortHeader } from '../components/list-controls';
+import {
+  countLabel,
+  fallbackPage,
+  readChoice,
+  readId,
+  withSort,
+  type SortOption,
+} from '../components/list-state';
+import { useDateParam, useListParams } from '../components/use-list-params';
+import { isOrderedRange } from '../date-filter';
 import { formatGermanDate } from '../patients/format';
 import { PatientFilter, type PatientChoice } from './PatientFilter';
-import { SessionBillingSwitch } from './SessionBillingSwitch';
-import { formatSessionTiming } from './format';
+import { CreateInvoiceAction, SessionBillingCell, SessionExcerpt } from './SessionListParts';
+import { formatSessionTiming, newInvoicePath } from './format';
 
 type BillingFilter = 'unbilled' | 'billed' | 'all';
 
@@ -17,12 +32,22 @@ const titles: Record<BillingFilter, string> = {
   all: 'Sitzungen',
 };
 
+const BILLING: readonly BillingFilter[] = ['unbilled', 'billed', 'all'];
+const DEFAULTS = { billing: 'unbilled' };
+const BY_DATE: SortOption<SessionSortKey> = { key: 'date', label: 'Datum', first: 'desc' };
+const BY_PATIENT: SortOption<SessionSortKey> = { key: 'patient', label: 'Patient', first: 'asc' };
+
 export function SessionListPage() {
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
-  const [billing, setBilling] = useState<BillingFilter>('unbilled');
-  const [patient, setPatient] = useState<PatientChoice | null>(null);
-  const [page, setPage] = useState(1);
+  const { params, update, page, setPage, sort, setSort } = useListParams(SESSION_SORT, DEFAULTS);
+  const fromField = useDateParam(params, 'from', update);
+  const toField = useDateParam(params, 'to', update);
+  const from = fromField.value;
+  const to = toField.value;
+  const billing = readChoice(params, 'billing', BILLING, 'unbilled');
+  const patientId = readId(params, 'patientId');
+  const [known, setKnown] = useState<PatientChoice | null>(null);
+  const patient: PatientChoice | null =
+    patientId === null ? null : { id: patientId, name: known?.id === patientId ? known.name : '…' };
   const [data, setData] = useState<SessionListResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -31,28 +56,31 @@ export function SessionListPage() {
   const { user } = useAuth();
   const canIssue = user ? canIssueInvoices(user.role) : false;
 
+  const request = withSort(new URLSearchParams({ billing, page: String(page) }), sort);
+  if (from) request.set('from', from);
+  if (to) request.set('to', to);
+  if (patientId !== null) request.set('patientId', String(patientId));
+  const path = `/api/sessions?${request}`;
+  const ordered = isOrderedRange(from, to);
+
   useEffect(() => {
-    if (!isCompleteDate(from) || !isCompleteDate(to)) return;
-    if (!isOrderedRange(from, to)) {
+    if (!ordered) {
       setData(null);
       setError('Der Zeitraum ist ungültig.');
       setLoading(false);
       return;
     }
     const controller = new AbortController();
-    const params = new URLSearchParams({
-      billing,
-      page: String(page),
-    });
-    if (from) params.set('from', from);
-    if (to) params.set('to', to);
-    if (patient) params.set('patientId', String(patient.id));
     setLoading(true);
     setError(null);
-    api<SessionListResponse>(`/api/sessions?${params}`, { signal: controller.signal })
+    api<SessionListResponse>(path, { signal: controller.signal })
       .then((result) => {
-        if (result.items.length === 0 && result.page > 1 && result.total > 0) {
-          setPage(result.page - 1);
+        if (patientId !== null) {
+          setKnown({ id: patientId, name: result.patientName ?? 'Unbekannter Patient' });
+        }
+        const last = fallbackPage(result);
+        if (last !== null) {
+          setPage(last);
           return;
         }
         setData(result);
@@ -70,39 +98,24 @@ export function SessionListPage() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [from, to, billing, patient, page, reloadKey]);
+  }, [path, ordered, patientId, reloadKey]);
 
   const total = data?.total ?? 0;
   const pageSize = data?.pageSize ?? 30;
-  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const mixed = mixedPatients(data?.items ?? [], selected);
 
   return (
     <section className="page">
       <header className="page-head">
         <div>
           <h1>{titles[billing]}</h1>
-          {error && !data ? null : (
-            <p className="muted">
-              {loading && !data ? 'Liste wird geladen …' : `${total} Sitzungen`}
-            </p>
-          )}
+          {data ? <p className="muted">{countLabel(total, 'Sitzung', 'Sitzungen')}</p> : null}
         </div>
         {canIssue ? (
-          <Link
-            className={invoiceHref(data?.items ?? [], selected) ? 'button' : 'button ghost'}
-            to={invoiceHref(data?.items ?? [], selected) ?? '/rechnungen/neu'}
-            aria-disabled={invoiceHref(data?.items ?? [], selected) === null}
-            onClick={(event) => {
-              if (!invoiceHref(data?.items ?? [], selected)) event.preventDefault();
-            }}
-          >
-            Rechnung erstellen
-          </Link>
+          <CreateInvoiceAction href={invoiceHref(data?.items ?? [], selected)} hint={!mixed} />
         ) : null}
       </header>
-      {mixedPatients(data?.items ?? [], selected) ? (
-        <p className="banner note">Bitte nur Sitzungen eines Patienten auswählen.</p>
-      ) : null}
+      {mixed ? <p className="banner note">Bitte nur Sitzungen eines Patienten auswählen.</p> : null}
       <div className="toolbar">
         <label className="field">
           Von
@@ -110,11 +123,8 @@ export function SessionListPage() {
             type="date"
             name="from"
             aria-label="Zeitraum von"
-            value={from}
-            onChange={(event) => {
-              setFrom(event.target.value);
-              setPage(1);
-            }}
+            value={fromField.input}
+            onChange={(event) => fromField.change(event.target.value)}
           />
         </label>
         <label className="field">
@@ -123,18 +133,15 @@ export function SessionListPage() {
             type="date"
             name="to"
             aria-label="Zeitraum bis"
-            value={to}
-            onChange={(event) => {
-              setTo(event.target.value);
-              setPage(1);
-            }}
+            value={toField.input}
+            onChange={(event) => toField.change(event.target.value)}
           />
         </label>
         <PatientFilter
           selected={patient}
           onSelect={(next) => {
-            setPatient(next);
-            setPage(1);
+            setKnown(next);
+            update({ patientId: next ? String(next.id) : '' });
           }}
         />
         <label className="field">
@@ -143,26 +150,25 @@ export function SessionListPage() {
             name="billing"
             aria-label="Abrechnungsstatus"
             value={billing}
-            onChange={(event) => {
-              setBilling(event.target.value as BillingFilter);
-              setPage(1);
-            }}
+            onChange={(event) => update({ billing: event.target.value })}
           >
             <option value="unbilled">nicht abgerechnet</option>
             <option value="billed">abgerechnet</option>
             <option value="all">alle</option>
           </select>
         </label>
+        <CardSort options={[BY_DATE, BY_PATIENT]} sort={sort} onSort={setSort} />
       </div>
       {error ? <p className="banner error">{error}</p> : null}
-      {error && !data ? null : (
+      {loading && !data ? <ListLoading>Liste wird geladen …</ListLoading> : null}
+      {!data ? null : (
         <div className="table-wrap cards">
-          <table className="data cards">
+          <table className="data cards list session-list">
             <thead>
               <tr>
                 {canIssue ? <th>Auswahl</th> : null}
-                <th>Datum</th>
-                <th>Patient</th>
+                <SortHeader option={BY_DATE} sort={sort} onSort={setSort} />
+                <SortHeader option={BY_PATIENT} sort={sort} onSort={setSort} />
                 <th>Zeit</th>
                 <th>Inhalt</th>
                 <th>Abrechnung</th>
@@ -170,9 +176,12 @@ export function SessionListPage() {
             </thead>
             <tbody>
               {(data?.items ?? []).map((session) => (
-                <tr key={session.id}>
+                <LinkRow
+                  key={session.id}
+                  to={`/patienten/${session.patientId}/sitzungen/${session.id}`}
+                >
                   {canIssue ? (
-                    <td className="card-select" data-label="Auswahl">
+                    <td className="card-select row-control" data-label="Auswahl">
                       {session.billingStatus === 'unbilled' ? (
                         <input
                           type="checkbox"
@@ -189,7 +198,7 @@ export function SessionListPage() {
                       ) : null}
                     </td>
                   ) : null}
-                  <td className="card-title">
+                  <td className="card-title nowrap">
                     <Link
                       className="row-link"
                       to={`/patienten/${session.patientId}/sitzungen/${session.id}`}
@@ -197,7 +206,7 @@ export function SessionListPage() {
                       {formatGermanDate(session.date)}
                     </Link>
                   </td>
-                  <td data-label="Patient">
+                  <td className="session-patient" data-label="Patient">
                     <Link className="row-link" to={`/patienten/${session.patientId}`}>
                       {session.patientName}
                     </Link>
@@ -205,16 +214,15 @@ export function SessionListPage() {
                   <td className="nowrap" data-label="Zeit">
                     {formatSessionTiming(session)}
                   </td>
-                  <td className="excerpt excerpt-lines">{session.excerpt}</td>
-                  <td data-label="Abrechnung">
-                    <SessionBillingSwitch
-                      id={session.id}
-                      billed={session.billingStatus === 'billed'}
+                  <SessionExcerpt text={session.excerpt} />
+                  <td className="row-control" data-label="Abrechnung">
+                    <SessionBillingCell
+                      session={session}
                       onChanged={() => setReloadKey((value) => value + 1)}
                       onError={setError}
                     />
                   </td>
-                </tr>
+                </LinkRow>
               ))}
               {!loading && !error && data?.items.length === 0 ? (
                 <tr>
@@ -227,44 +235,29 @@ export function SessionListPage() {
           </table>
         </div>
       )}
-      {total > pageSize ? (
-        <div className="pager">
-          <button
-            type="button"
-            className="button ghost"
-            disabled={page <= 1}
-            onClick={() => setPage((current) => Math.max(1, current - 1))}
-          >
-            Zurück
-          </button>
-          <p>
-            Seite {page} von {pages}
-          </p>
-          <button
-            type="button"
-            className="button ghost"
-            disabled={page >= pages}
-            onClick={() => setPage((current) => current + 1)}
-          >
-            Weiter
-          </button>
-        </div>
-      ) : null}
+      <Pager page={page} total={total} pageSize={pageSize} onPage={setPage} />
     </section>
   );
 }
 
 function mixedPatients(items: SessionListResponse['items'], selected: number[]): boolean {
   const patients = new Set(
-    items.filter((item) => selected.includes(item.id)).map((item) => item.patientId),
+    items
+      .filter((item) => item.billingStatus === 'unbilled' && selected.includes(item.id))
+      .map((item) => item.patientId),
   );
   return patients.size > 1;
 }
 
 function invoiceHref(items: SessionListResponse['items'], selected: number[]): string | null {
-  const chosen = items.filter((item) => selected.includes(item.id));
+  const chosen = items.filter(
+    (item) => item.billingStatus === 'unbilled' && selected.includes(item.id),
+  );
   const patients = new Set(chosen.map((item) => item.patientId));
-  if (chosen.length === 0 || patients.size !== 1) return null;
-  const patientId = chosen[0]?.patientId;
-  return `/rechnungen/neu?patientId=${patientId}&sessions=${chosen.map((item) => item.id).join(',')}`;
+  const [first] = chosen;
+  if (!first || patients.size !== 1) return null;
+  return newInvoicePath(
+    first.patientId,
+    chosen.map((item) => item.id),
+  );
 }

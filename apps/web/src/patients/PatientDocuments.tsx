@@ -11,6 +11,7 @@ import { DropZone } from '../components/drop-zone';
 import { PdfPreview } from '../documents/PdfPreview';
 import { practiceUnkept, previewTemplate } from '../template-preview';
 import { DocumentRows } from './DocumentRows';
+import { FieldLabel, ValidatedForm } from '../components/validated-form';
 
 const DOCUMENT_ACCEPT =
   'application/pdf,image/png,image/jpeg,text/plain,text/markdown,.pdf,.png,.jpg,.jpeg,.txt,.md,.markdown';
@@ -177,9 +178,9 @@ export function PatientDocuments({
         ) : templates.length === 0 ? (
           <p className="muted">Keine aktive Vorlage für Brief, Attest oder Einverständnis.</p>
         ) : (
-          <form className="form-grid flat" onSubmit={onGenerate}>
+          <ValidatedForm className="form-grid flat" onSubmit={onGenerate}>
             <label className="span-2">
-              Vorlage
+              <FieldLabel>Vorlage</FieldLabel>
               <select
                 value={templateId}
                 onChange={(event) => chooseTemplate(event.target.value)}
@@ -194,7 +195,7 @@ export function PatientDocuments({
               </select>
             </label>
             <label className="span-2">
-              Titel
+              <FieldLabel>Titel</FieldLabel>
               <input
                 value={generatedTitle}
                 onChange={(event) => setGeneratedTitle(event.target.value)}
@@ -203,7 +204,7 @@ export function PatientDocuments({
               />
             </label>
             <label className="span-2">
-              Zusatztext
+              <FieldLabel>Zusatztext</FieldLabel>
               <textarea value={extra} onChange={(event) => setExtra(event.target.value)} />
             </label>
             {selected && templateUsesExtraText(selected.body) ? (
@@ -231,7 +232,7 @@ export function PatientDocuments({
                 {pending ? 'Wird erzeugt …' : 'Dokument erzeugen'}
               </button>
             </div>
-          </form>
+          </ValidatedForm>
         )}
       </div>
       <div className="panel stack">

@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError, api } from '../api';
 import { AnamnesisFieldInputs } from '../anamnesis/AnamnesisForm';
 import { useConfirm } from '../components/confirm-dialog';
+import { RequiredHint } from '../components/validated-form';
 
 export function PortalAnamnesisPage() {
   const { id } = useParams();
@@ -137,6 +138,7 @@ export function PortalAnamnesisPage() {
       </p>
       {sheet ? (
         <div className="form-actions">
+          {sheet.fields.some((field) => field.required) ? <RequiredHint /> : null}
           <button
             type="button"
             className="button finish"

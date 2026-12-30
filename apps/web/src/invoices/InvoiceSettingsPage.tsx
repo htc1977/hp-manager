@@ -2,11 +2,13 @@ import { useEffect, useState, type FormEvent } from 'react';
 import {
   DEFAULT_INVOICE_NUMBER_PATTERN,
   DEFAULT_INVOICE_NUMBER_START,
+  displayHoursDe,
   type InvoiceSettings,
 } from '@hp/shared';
 import { ApiError, api } from '../api';
 import { useUnsavedChanges } from '../components/unsaved-changes';
 import { SwitchField } from '../components/switch';
+import { FieldLabel, ValidatedForm, UnitInput } from '../components/validated-form';
 
 const EMPTY: InvoiceSettings = {
   smallBusiness: false,
@@ -155,7 +157,7 @@ export function InvoiceSettingsPage() {
             onChange={(zugferdEnabled) => save({ ...settings, zugferdEnabled })}
           />
         </section>
-        <form
+        <ValidatedForm
           className="panel stack"
           onChange={track('billing')}
           onSubmit={(event) => {
@@ -175,7 +177,7 @@ export function InvoiceSettingsPage() {
           <h2>Abrechnung von Sitzungen</h2>
           <div className="form-grid flat sized">
             <label className="field-medium">
-              Standard-Abrechnungsart für Sitzungen
+              <FieldLabel>Standard-Abrechnungsart für Sitzungen</FieldLabel>
               <select
                 name="sessionBillingMode"
                 defaultValue={settings.sessionBillingMode}
@@ -186,22 +188,30 @@ export function InvoiceSettingsPage() {
               </select>
             </label>
             <label className="field-medium">
-              Standardpreis je Sitzung (netto)
-              <input
-                name="defaultSessionPrice"
-                defaultValue={settings.defaultSessionPrice ?? ''}
-                key={`flat-${settings.defaultSessionPrice ?? ''}`}
-                inputMode="decimal"
-              />
+              <FieldLabel>Standardpreis je Sitzung (netto)</FieldLabel>
+              <UnitInput unit="€">
+                <input
+                  name="defaultSessionPrice"
+                  pattern="\s*\d{1,7}([.,]\d{1,2})?\s*"
+                  data-pattern-message="Bitte einen Betrag wie 80,00 eingeben."
+                  defaultValue={priceText(settings.defaultSessionPrice)}
+                  key={`flat-${settings.defaultSessionPrice ?? ''}`}
+                  inputMode="decimal"
+                />
+              </UnitInput>
             </label>
             <label className="field-medium">
-              Standard-Stundensatz (netto)
-              <input
-                name="defaultHourlyRate"
-                defaultValue={settings.defaultHourlyRate ?? ''}
-                key={`hour-${settings.defaultHourlyRate ?? ''}`}
-                inputMode="decimal"
-              />
+              <FieldLabel>Standard-Stundensatz (netto)</FieldLabel>
+              <UnitInput unit="€/Std.">
+                <input
+                  name="defaultHourlyRate"
+                  pattern="\s*\d{1,7}([.,]\d{1,2})?\s*"
+                  data-pattern-message="Bitte einen Betrag wie 80,00 eingeben."
+                  defaultValue={priceText(settings.defaultHourlyRate)}
+                  key={`hour-${settings.defaultHourlyRate ?? ''}`}
+                  inputMode="decimal"
+                />
+              </UnitInput>
             </label>
           </div>
           <div className="form-actions">
@@ -209,22 +219,24 @@ export function InvoiceSettingsPage() {
               Abrechnung speichern
             </button>
           </div>
-        </form>
-        <form className="panel stack" onChange={track('numbering')} onSubmit={onNumbering}>
+        </ValidatedForm>
+        <ValidatedForm className="panel stack" onChange={track('numbering')} onSubmit={onNumbering}>
           <h2>Nummernkreis</h2>
           <div className="form-grid flat sized">
             <label className="field-long">
-              Muster des Nummernkreises
+              <FieldLabel>Muster des Nummernkreises</FieldLabel>
               <input
                 name="numberPattern"
+                required
                 defaultValue={settings.numberPattern}
                 key={`pattern-${settings.numberPattern}`}
               />
             </label>
             <label className="field-short">
-              Startnummer
+              <FieldLabel>Startnummer</FieldLabel>
               <input
                 name="numberStart"
+                required
                 type="number"
                 min={1}
                 max={999999}
@@ -242,23 +254,26 @@ export function InvoiceSettingsPage() {
               Nummernkreis speichern
             </button>
           </div>
-        </form>
-        <form className="panel stack" onChange={track('bank')} onSubmit={onBank}>
+        </ValidatedForm>
+        <ValidatedForm className="panel stack" onChange={track('bank')} onSubmit={onBank}>
           <h2>Zahlung und Bankverbindung</h2>
           <div className="form-grid flat sized">
             <label className="field-short">
-              Zahlungsziel in Tagen
-              <input
-                name="paymentTermDays"
-                type="number"
-                min={0}
-                max={365}
-                defaultValue={settings.paymentTermDays}
-                key={`days-${settings.paymentTermDays}`}
-              />
+              <FieldLabel>Zahlungsziel</FieldLabel>
+              <UnitInput unit="Tage">
+                <input
+                  name="paymentTermDays"
+                  required
+                  type="number"
+                  min={0}
+                  max={365}
+                  defaultValue={settings.paymentTermDays}
+                  key={`days-${settings.paymentTermDays}`}
+                />
+              </UnitInput>
             </label>
             <label className="field-long">
-              Kontoinhaber
+              <FieldLabel>Kontoinhaber</FieldLabel>
               <input
                 name="accountHolder"
                 defaultValue={settings.accountHolder}
@@ -266,15 +281,15 @@ export function InvoiceSettingsPage() {
               />
             </label>
             <label className="field-long">
-              IBAN
+              <FieldLabel>IBAN</FieldLabel>
               <input name="iban" defaultValue={settings.iban} key={settings.iban} />
             </label>
             <label className="field-medium">
-              BIC
+              <FieldLabel>BIC</FieldLabel>
               <input name="bic" defaultValue={settings.bic} key={settings.bic} />
             </label>
             <label className="field-medium">
-              USt-IdNr.
+              <FieldLabel>USt-IdNr.</FieldLabel>
               <input name="vatId" defaultValue={settings.vatId} key={settings.vatId} />
             </label>
           </div>
@@ -283,8 +298,12 @@ export function InvoiceSettingsPage() {
               Bankverbindung speichern
             </button>
           </div>
-        </form>
+        </ValidatedForm>
       </div>
     </section>
   );
+}
+
+function priceText(price: string | null): string {
+  return price ? displayHoursDe(price) : '';
 }

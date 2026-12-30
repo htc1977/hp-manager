@@ -13,8 +13,10 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
+import { PATIENT_SORT } from '@hp/shared';
 import type { Request } from 'express';
 import { actorFrom } from '../audit/actor';
+import { listSort } from '../http/list-sort';
 import { parseDto } from '../http/parse-dto';
 import { PatientActiveDto } from './dto/patient-active.dto';
 import { PatientWriteDto } from './dto/patient-write.dto';
@@ -38,11 +40,14 @@ export class PatientsController {
     @Query('q') q?: string,
     @Query('activeOnly') activeOnly?: string,
     @Query('page') page?: string,
+    @Query('sort') sort?: string,
+    @Query('dir') dir?: string,
   ) {
     return this.patients.list({
       q: typeof q === 'string' ? q : '',
       activeOnly: activeOnly !== 'false',
       page: pageNumber(page),
+      sort: listSort(PATIENT_SORT, sort, dir),
     });
   }
 

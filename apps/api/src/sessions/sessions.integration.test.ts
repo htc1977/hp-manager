@@ -427,6 +427,31 @@ describe('Sitzungen', { concurrency: 1 }, () => {
     assert.equal(second.items[0]?.excerpt, 'Eintrag 01');
   });
 
+  it('sortiert die Übersicht über den gesamten Bestand', async () => {
+    const cookie = await adminCookie();
+    const alma = await createPatient(cookie, 'Alma Sort', 'alma.sort@praxis.test');
+    const zeno = await createPatient(cookie, 'Zeno Sort', 'zeno.sort@praxis.test');
+    const old = await createSession(cookie, zeno.id, { date: '2020-03-01', durationMinutes: 20 });
+    const mid = await createSession(cookie, zeno.id, { date: '2020-03-02', durationMinutes: 20 });
+    for (let index = 0; index < 30; index += 1) {
+      await createSession(cookie, alma.id, { date: '2020-03-10', durationMinutes: 20 });
+    }
+    const get = (query: string) =>
+      fetch(`${base}/api/sessions?from=2020-03-01&to=2020-03-31&${query}`, {
+        headers: { cookie: pair(cookie) },
+      });
+    const list = async (query: string) => (await (await get(query)).json()) as SessionListResponse;
+    const ids = async (query: string) => (await list(query)).items.map((item) => item.id);
+    assert.deepEqual((await ids('sort=date&dir=asc')).slice(0, 2), [old.id, mid.id]);
+    assert.deepEqual((await ids('sort=patient&dir=desc')).slice(0, 2), [mid.id, old.id]);
+    assert.deepEqual(await ids('sort=patient&dir=asc&page=2'), [mid.id, old.id]);
+    const none = await list(`billing=billed&patientId=${zeno.id}`);
+    assert.equal(none.total, 0);
+    assert.equal(none.patientName, 'Zeno Sort');
+    assert.equal((await list('')).items[0]?.invoice, null);
+    assert.equal((await get('sort=content')).status, 400);
+  });
+
   it('liefert die Editor-Formate nur nach Anmeldung', async () => {
     assert.equal((await fetch(`${base}/api/editor-config`)).status, 401);
     const response = await send('/api/editor-config', await adminCookie(), 'GET');

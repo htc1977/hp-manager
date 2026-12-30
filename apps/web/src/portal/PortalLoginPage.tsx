@@ -3,6 +3,7 @@ import type { PortalPrincipal } from '@hp/shared';
 import { useNavigate, useSearchParams } from 'react-router';
 import { ApiError, api } from '../api';
 import { PORTAL_LOGIN_EMAIL_KEY, PortalChrome, PortalInvalidLink } from './PortalChrome';
+import { FieldLabel, ValidatedForm, RequiredHint } from '../components/validated-form';
 
 const pendingLogins = new Map<string, Promise<PortalPrincipal>>();
 
@@ -102,13 +103,13 @@ export function PortalLoginPage() {
             <p>Anmeldung läuft …</p>
           )
         ) : step === 'email' ? (
-          <form className="portal-form" onSubmit={onRequest}>
+          <ValidatedForm className="portal-form" onSubmit={onRequest}>
             <p className="muted">
               Geben Sie die E-Mail-Adresse ein, an die die Einladung ging. Wir senden einen Code.
             </p>
             {error ? <p className="banner error">{error}</p> : null}
             <label htmlFor="email">
-              E-Mail-Adresse
+              <FieldLabel>E-Mail-Adresse</FieldLabel>
               <input
                 id="email"
                 name="email"
@@ -119,12 +120,13 @@ export function PortalLoginPage() {
                 onChange={(event) => setEmail(event.target.value)}
               />
             </label>
+            <RequiredHint />
             <button className="button" type="submit" disabled={pending}>
               {pending ? 'Wird gesendet …' : 'Code senden'}
             </button>
-          </form>
+          </ValidatedForm>
         ) : (
-          <form className="portal-form" onSubmit={onSubmit}>
+          <ValidatedForm className="portal-form" onSubmit={onSubmit}>
             {notice ? <p className="banner note">{notice}</p> : null}
             <p>
               Code für {email}{' '}
@@ -143,19 +145,21 @@ export function PortalLoginPage() {
             <p className="muted">Sehen Sie auch im Spam-Ordner nach.</p>
             {error ? <p className="banner error">{error}</p> : null}
             <label htmlFor="code">
-              Einmalcode
+              <FieldLabel>Einmalcode</FieldLabel>
               <input
                 id="code"
                 name="code"
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 pattern="[0-9]{6}"
+                data-pattern-message="Bitte die sechs Ziffern des Codes eingeben."
                 maxLength={6}
                 required
                 value={code}
                 onChange={(event) => setCode(event.target.value)}
               />
             </label>
+            <RequiredHint />
             <button className="button" type="submit" disabled={pending}>
               {pending ? 'Wird angemeldet …' : 'Anmelden'}
             </button>
@@ -164,7 +168,7 @@ export function PortalLoginPage() {
                 Code erneut senden
               </button>
             </p>
-          </form>
+          </ValidatedForm>
         )}
       </section>
     </PortalChrome>

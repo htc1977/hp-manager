@@ -3,7 +3,14 @@ import { describe, it } from 'node:test';
 import {
   DEFAULT_INVOICE_LAYOUT,
   DOCUMENT_TEMPLATE_KIND_KEYS,
+  INVOICE_PAGE_SIZES,
   defaultDocumentLetterhead,
+  defaultLayoutFor,
+  documentLetterheadError,
+  documentMeasureRanges,
+  documentPageSizeMm,
+  layoutError,
+  layoutRanges,
   usedFontFaceIds,
   type PracticeFontInfo,
 } from '@hp/shared';
@@ -15,6 +22,8 @@ import {
   formatMm,
   pageNumberHint,
   ignoredPagesHint,
+  measureError,
+  measureRangeText,
   measureSources,
   parseMm,
   replaceHint,
@@ -130,5 +139,48 @@ describe('Hinweise zu Folgeseiten und Seitenzahl', () => {
       /bis 32 mm.*ab 277 mm.*Briefpapiers.*nicht geprüft/,
     );
     assert.match(pageNumberHint(measures, 297, 4, true), /bis 32 mm.*ab 272 mm.*nicht geprüft/);
+  });
+});
+
+describe('Spannen der Maße', () => {
+  it('zeigt die Spanne mit Komma und rundet die Obergrenze ab', () => {
+    assert.equal(measureRangeText({ min: 0, max: 171.9 }), '0 bis 171,9 mm');
+    assert.equal(measureRangeText({ min: 8, max: 100 / 3 }), '8 bis 33,33 mm');
+  });
+
+  it('markiert Werte außerhalb der Spanne', () => {
+    const range = { min: 0, max: 6 };
+    assert.equal(measureError('1,2', range), null);
+    assert.equal(measureError('6', range), null);
+    assert.equal(measureError('6,5', range), 'Erlaubt sind 0 bis 6 mm.');
+    assert.equal(measureError('', range), 'Bitte ein Maß eingeben.');
+    assert.equal(measureError('abc', range), 'Bitte eine Zahl eingeben.');
+  });
+
+  it('stimmt mit der Prüfung des Rechnungslayouts überein', () => {
+    for (const { key: size } of INVOICE_PAGE_SIZES) {
+      const layout = defaultLayoutFor(size);
+      for (const [key, range] of Object.entries(layoutRanges(size))) {
+        const value = layout[key as keyof typeof layout] as number;
+        assert.equal(measureError(formatMm(value), range), null, `${size} ${key}`);
+        assert.match(layoutError({ ...layout, [key]: range.max + 1 }) ?? '', /außerhalb/);
+        assert.match(layoutError({ ...layout, [key]: range.min - 1 }) ?? '', /außerhalb/);
+      }
+    }
+  });
+
+  it('stimmt mit der Prüfung der übrigen Dokumentarten überein', () => {
+    for (const kind of DOCUMENT_TEMPLATE_KIND_KEYS) {
+      const layout = defaultDocumentLetterhead(kind);
+      const ranges = documentMeasureRanges(layout, documentPageSizeMm(layout));
+      for (const key of ['contentTopFirstMm', 'marginLeftMm', 'marginRightMm'] as const) {
+        const range = ranges[key];
+        assert.equal(measureError(formatMm(layout[key]), range), null);
+        assert.match(
+          documentLetterheadError({ ...layout, [key]: range.max + 1 }) ?? '',
+          /außerhalb/,
+        );
+      }
+    }
   });
 });

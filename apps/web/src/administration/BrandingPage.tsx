@@ -17,6 +17,7 @@ import { DropZone } from '../components/drop-zone';
 import { IconAction } from '../components/icon-action';
 import { applyAppIcon } from '../layout/app-icon';
 import { applySavedBrandingColors, logoSrc, useBranding } from '../layout/branding';
+import { FieldLabel, ValidatedForm } from '../components/validated-form';
 
 const COLOR_FIELDS: Array<{ key: keyof BrandingColors; label: string }> = [
   { key: 'paper', label: 'Hintergrund' },
@@ -202,11 +203,11 @@ export function BrandingPage() {
       {error ? <p className="banner error">{error}</p> : null}
       {loading ? <p className="muted">Einstellungen werden geladen …</p> : null}
       <div className="sections">
-        <form className="panel stack" onSubmit={onSubmit}>
+        <ValidatedForm className="panel stack" onSubmit={onSubmit}>
           <h2>Anwendungsname</h2>
           <div className="form-grid flat sized">
             <label className="field-long">
-              Anwendungsname
+              <FieldLabel>Anwendungsname</FieldLabel>
               <input
                 value={appTitle}
                 maxLength={APP_TITLE_MAX}
@@ -220,7 +221,7 @@ export function BrandingPage() {
               {saving ? 'Speichert …' : 'Speichern'}
             </button>
           </div>
-        </form>
+        </ValidatedForm>
         <section className="panel stack">
           <h2>Praxis-Logo</h2>
           {mark ? (

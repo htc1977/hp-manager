@@ -6,6 +6,9 @@ import {
 } from '@nestjs/common';
 import {
   PATIENT_PAGE_SIZE,
+  PATIENT_SORT,
+  type ListSort,
+  type PatientSortKey,
   type PatientAuditChange,
   type PatientAuditKind,
   type PatientDeletion,
@@ -61,7 +64,16 @@ export type PatientListQuery = {
   q: string;
   activeOnly: boolean;
   page: number;
+  sort?: ListSort<PatientSortKey>;
 };
+
+function listOrder({
+  key,
+  direction,
+}: ListSort<PatientSortKey>): Prisma.PatientOrderByWithRelationInput[] {
+  if (key === 'name') return [{ name: direction }, { id: direction }];
+  return [{ [key]: direction }, { name: 'asc' }, { id: 'asc' }];
+}
 
 @Injectable()
 export class PatientsService {
@@ -73,7 +85,7 @@ export class PatientsService {
       const total = await this.prisma.patient.count({ where });
       const rows = await this.prisma.patient.findMany({
         where,
-        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        orderBy: listOrder(query.sort ?? PATIENT_SORT.fallback),
         skip: (query.page - 1) * PATIENT_PAGE_SIZE,
         take: PATIENT_PAGE_SIZE,
       });

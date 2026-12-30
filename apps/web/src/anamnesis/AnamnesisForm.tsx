@@ -9,6 +9,8 @@ import {
   type AnamnesisTemplateOption,
 } from '@hp/shared';
 import { ApiError } from '../api';
+import { FieldLabel, ValidatedForm, FieldProxy } from '../components/validated-form';
+import { pastDateError } from '../components/validation';
 
 export function AnamnesisForm({
   templates,
@@ -75,7 +77,7 @@ export function AnamnesisForm({
   }
 
   return (
-    <form onSubmit={onFormSubmit}>
+    <ValidatedForm onSubmit={onFormSubmit}>
       {error ? <p className="banner error">{error}</p> : null}
       <div className="form-grid flat">
         {locked ? (
@@ -84,7 +86,7 @@ export function AnamnesisForm({
           </p>
         ) : (
           <label className="span-2">
-            Vorlage
+            <FieldLabel>Vorlage</FieldLabel>
             <select
               value={templateId === 0 ? '' : String(templateId)}
               required
@@ -103,11 +105,13 @@ export function AnamnesisForm({
           </label>
         )}
         <label>
-          Datum
+          <FieldLabel>Datum</FieldLabel>
           <input
             type="date"
             value={date}
             required
+            min={ANAMNESIS_DATE_MIN}
+            data-error={pastDateError(date, todayInBerlin(), 'Das Datum') ?? undefined}
             onChange={(event) => setDate(event.target.value)}
           />
         </label>
@@ -128,7 +132,7 @@ export function AnamnesisForm({
           {saving ? 'Speichert …' : submitLabel}
         </button>
       </div>
-    </form>
+    </ValidatedForm>
   );
 }
 
@@ -165,8 +169,12 @@ function FieldInput({
   onChange: (value: string | string[]) => void;
   enforceRequired: boolean;
 }) {
-  const caption = field.required ? `${field.label} (Pflicht)` : field.label;
   const required = enforceRequired && field.required;
+  const caption = (
+    <FieldLabel required={field.required && (!enforceRequired || field.type === 'multiselect')}>
+      {field.label}
+    </FieldLabel>
+  );
   if (field.type === 'text') {
     return (
       <label className="span-2">
@@ -217,8 +225,13 @@ function FieldInput({
   }
   const selected = Array.isArray(value) ? value : [];
   return (
-    <fieldset className="span-2 choice">
+    <fieldset className="span-2 choice" data-field={required ? '' : undefined}>
       <legend>{caption}</legend>
+      {required ? (
+        <FieldProxy
+          error={selected.length === 0 ? 'Bitte mindestens einen Eintrag auswählen.' : null}
+        />
+      ) : null}
       {field.options.map((option) => (
         <label key={option} className="checkline">
           <input

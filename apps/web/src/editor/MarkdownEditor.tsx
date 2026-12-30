@@ -1,6 +1,8 @@
 import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
 import type { EditorArea, EditorConfig, EditorFormat } from '@hp/shared';
 import { api } from '../api';
+import { FieldLabel, FieldProxy } from '../components/validated-form';
+import { MISSING_MESSAGE } from '../components/validation';
 import { MarkdownFallback } from './MarkdownFallback';
 
 const loadEditor = () => import('./RichMarkdownEditor');
@@ -29,6 +31,7 @@ export function MarkdownEditor({
   accessibleLabel = label,
   compact = false,
   acceptedProposal,
+  content,
   onChange,
 }: {
   area: EditorArea;
@@ -41,6 +44,8 @@ export function MarkdownEditor({
   compact?: boolean;
   /** Text, der auch über der Grenze gilt, solange er unverändert ist. */
   acceptedProposal?: string;
+  /** Aktueller Inhalt eines Pflichtfelds. Ohne Angabe gilt das Feld nicht als Pflicht. */
+  content?: string;
   onChange?: (content: string) => void;
 }) {
   const field = { maxLength, compact, acceptedProposal, label: accessibleLabel, onChange };
@@ -75,8 +80,14 @@ export function MarkdownEditor({
       className={`${className} editor-field${compact ? ' compact' : ''}`}
       role="group"
       aria-label={accessibleLabel}
+      data-field={content === undefined ? undefined : ''}
     >
-      <span className="editor-label">{label}</span>
+      <span className="editor-label">
+        <FieldLabel required={content !== undefined}>{label}</FieldLabel>
+      </span>
+      {content === undefined ? null : (
+        <FieldProxy error={content.trim() ? null : MISSING_MESSAGE} />
+      )}
       {failed ? (
         fallback
       ) : formats === null ? (

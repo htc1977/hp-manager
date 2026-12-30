@@ -3,6 +3,7 @@ import type { DocumentTemplateOption, PatientDocumentItem } from '@hp/shared';
 import { ApiError, api } from '../api';
 import { PdfPreview } from '../documents/PdfPreview';
 import { DocumentRows } from './DocumentRows';
+import { FieldLabel, ValidatedForm } from '../components/validated-form';
 
 export function PatientPrescriptions({ patientId }: { patientId: number }) {
   const [items, setItems] = useState<PatientDocumentItem[] | null>(null);
@@ -71,9 +72,9 @@ export function PatientPrescriptions({ patientId }: { patientId: number }) {
     <section>
       <h2>Rezepte</h2>
       {error ? <p className="banner error">{error}</p> : null}
-      <form className="form-grid flat" onSubmit={onSubmit}>
+      <ValidatedForm className="form-grid flat" onSubmit={onSubmit}>
         <label className="span-2">
-          Vorlage
+          <FieldLabel>Vorlage</FieldLabel>
           <select value={templateId} onChange={(event) => setTemplateId(event.target.value)}>
             <option value="">Ohne Vorlage</option>
             {templates.map((item) => (
@@ -84,7 +85,7 @@ export function PatientPrescriptions({ patientId }: { patientId: number }) {
           </select>
         </label>
         <label className="span-2">
-          Titel
+          <FieldLabel>Titel</FieldLabel>
           <input
             value={title}
             onChange={(event) => setTitle(event.target.value)}
@@ -93,7 +94,7 @@ export function PatientPrescriptions({ patientId }: { patientId: number }) {
           />
         </label>
         <label className="span-2">
-          Text
+          <FieldLabel>Text</FieldLabel>
           <textarea
             value={text}
             onChange={(event) => setText(event.target.value)}
@@ -116,7 +117,7 @@ export function PatientPrescriptions({ patientId }: { patientId: number }) {
             {pending ? 'Wird erzeugt …' : 'Rezept erstellen'}
           </button>
         </div>
-      </form>
+      </ValidatedForm>
       {!items ? <p className="muted">Rezepte werden geladen …</p> : null}
       <DocumentRows
         patientId={patientId}

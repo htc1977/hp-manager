@@ -12,6 +12,7 @@ import { ApiError, api } from '../api';
 import { useSavedBaseline } from '../components/unsaved-changes';
 import { SwitchField } from '../components/switch';
 import { formatBerlinDateTime } from '../appointments/format';
+import { FieldLabel, ValidatedForm } from '../components/validated-form';
 
 const empty: CaldavSettingsView = {
   calendarUrl: '',
@@ -158,11 +159,11 @@ export function CaldavPage() {
       {!ready ? <p className="muted">Kalendereinstellungen werden geladen …</p> : null}
       {job ? (
         <div className="sections">
-          <form className="panel stack" onSubmit={onSubmit}>
+          <ValidatedForm className="panel stack" onSubmit={onSubmit}>
             <h2>Zugang</h2>
             <div className="form-grid flat sized">
               <label className="field-full">
-                CalDAV-Kalenderadresse
+                <FieldLabel>CalDAV-Kalenderadresse</FieldLabel>
                 <input
                   name="calendarUrl"
                   type="url"
@@ -183,7 +184,7 @@ export function CaldavPage() {
                 </span>
               </label>
               <label className="field-long">
-                Benutzer
+                <FieldLabel>Benutzer</FieldLabel>
                 <input
                   name="username"
                   autoComplete="off"
@@ -195,7 +196,7 @@ export function CaldavPage() {
                 />
               </label>
               <label className="field-long">
-                Passwort
+                <FieldLabel>Passwort</FieldLabel>
                 <input
                   name="password"
                   type="password"
@@ -206,7 +207,7 @@ export function CaldavPage() {
                 />
               </label>
               <label className="field-medium">
-                Rückblick für Import und Export
+                <FieldLabel>Rückblick für Import und Export</FieldLabel>
                 <select
                   name="lookbackDays"
                   value={settings.lookbackDays}
@@ -240,7 +241,7 @@ export function CaldavPage() {
                 {saving ? 'Speichert …' : 'Speichern'}
               </button>
             </div>
-          </form>
+          </ValidatedForm>
           <section className="panel stack">
             <h2>Abgleich</h2>
             <p className="muted">

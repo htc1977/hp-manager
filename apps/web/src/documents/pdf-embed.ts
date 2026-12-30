@@ -46,8 +46,10 @@ export function formError(form: HTMLFormElement): string | null {
   return fieldsError(fields);
 }
 
-/** Nur der direkte Text der Beschriftung, ohne Auswahlwerte und Einheiten. */
+/** Nur der Text der Beschriftung, ohne Auswahlwerte, Einheiten und Meldungen. */
 function labelOf(element: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement): string {
+  const named = element.labels?.[0]?.querySelector(':scope > .field-label')?.textContent?.trim();
+  if (named) return named;
   const nodes = Array.from(element.labels?.[0]?.childNodes ?? []);
   const text = nodes
     .filter((node) => node.nodeType === Node.TEXT_NODE)

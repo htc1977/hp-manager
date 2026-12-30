@@ -7,6 +7,7 @@ import {
   withFollowBelowHeader,
   type InvoiceLayout,
   type LetterheadKind,
+  type MeasureRange,
 } from './invoice-layout';
 
 export const DOCUMENT_PAGE_SIZES = [
@@ -662,16 +663,33 @@ export function documentSpacingError(layout: DocumentLetterheadLayout): string |
   return spacingProblem(layout, documentPageSizeMm(layout));
 }
 
+function spacingFields(page: PageMm): Array<[keyof DocumentSpacing, string, number, number]> {
+  return [
+    ['contentTopFirstMm', 'Inhaltsbeginn, erste Seite', 8, page.heightMm - 20],
+    ['contentTopFollowMm', 'Inhaltsbeginn, Folgeseiten', 8, page.heightMm - 20],
+    ['bottomGapFirstMm', 'Abstand zum Seitenende, erste Seite', 8, 80],
+    ['bottomGapFollowMm', 'Abstand zum Seitenende, Folgeseiten', 8, 80],
+    ['marginLeftMm', 'Rand links', 8, Math.min(40, page.widthMm / 3)],
+    ['marginRightMm', 'Rand rechts', 8, Math.min(40, page.widthMm / 3)],
+  ];
+}
+
+/** Dieselben Spannen, die `documentLetterheadError` auf diesem Format prüft. */
+export function documentMeasureRanges(
+  layout: DocumentBlocks,
+  page: PageMm,
+): Record<keyof (DocumentSpacing & DocumentBlockMeasures), MeasureRange> {
+  return Object.fromEntries([
+    ...spacingFields(page).map(([key, , min, max]) => [key, { min, max }]),
+    ...blockFields(layout, page).map(({ key, min, max }) => [key, { min, max }]),
+  ]) as Record<keyof (DocumentSpacing & DocumentBlockMeasures), MeasureRange>;
+}
+
 function spacingProblem(layout: DocumentSpacing, page: PageMm): string | null {
   if (page.widthMm <= 0 || page.heightMm <= 0) return null;
-  const fields: Array<[string, number, number, number]> = [
-    ['Inhaltsbeginn, erste Seite', layout.contentTopFirstMm, 8, page.heightMm - 20],
-    ['Inhaltsbeginn, Folgeseiten', layout.contentTopFollowMm, 8, page.heightMm - 20],
-    ['Abstand zum Seitenende, erste Seite', layout.bottomGapFirstMm, 8, 80],
-    ['Abstand zum Seitenende, Folgeseiten', layout.bottomGapFollowMm, 8, 80],
-    ['Rand links', layout.marginLeftMm, 8, Math.min(40, page.widthMm / 3)],
-    ['Rand rechts', layout.marginRightMm, 8, Math.min(40, page.widthMm / 3)],
-  ];
+  const fields = spacingFields(page).map(
+    ([key, label, min, max]) => [label, layout[key], min, max] as const,
+  );
   for (const [label, value, min, max] of fields) {
     if (!Number.isFinite(value)) return `${label} ist keine Zahl.`;
     const rounded = roundMm(value);

@@ -10,6 +10,7 @@ import {
   allowedDocumentPageSizes,
   copyDocumentMeasures,
   documentLetterheadError,
+  documentMeasureRanges,
   documentPageSizeMm,
   documentTypography,
   reusesFirstLetterhead,
@@ -81,6 +82,8 @@ function sameLayoutDraft(left: Draft, right: Draft): boolean {
   );
 }
 
+const EDGE_RANGE = { min: DOCUMENT_CUSTOM_SIZE_MIN_MM, max: DOCUMENT_CUSTOM_SIZE_MAX_MM };
+
 const validEdge = (value: number) =>
   value >= DOCUMENT_CUSTOM_SIZE_MIN_MM && value <= DOCUMENT_CUSTOM_SIZE_MAX_MM;
 
@@ -127,6 +130,7 @@ export function DocumentLayoutEditor({
   const problem = documentLetterheadError(layout);
   const shown = pageValid && KEYS.every((key) => Number.isFinite(layout[key])) ? layout : current;
   const size = documentPageSizeMm(shown);
+  const ranges = documentMeasureRanges(layout, size);
   const sources = pageValid ? measureSources(current.kind, page, kinds, invoice.layout) : [];
   const { switches } = draft;
   const dateActive = switches.dateEnabled || switches.kindEnabled;
@@ -199,6 +203,7 @@ export function DocumentLayoutEditor({
           key={key}
           label={label}
           value={draft.measures[key]}
+          range={ranges[key]}
           describedBy={key === 'pageNumberYMm' ? helpId : undefined}
           onChange={(value) => change({ ...draft, measures: { ...draft.measures, [key]: value } })}
         />
@@ -262,11 +267,13 @@ export function DocumentLayoutEditor({
               <MeasureField
                 label="Breite"
                 value={draft.width}
+                range={EDGE_RANGE}
                 onChange={(value) => changeEdge('width', value)}
               />
               <MeasureField
                 label="Höhe"
                 value={draft.height}
+                range={EDGE_RANGE}
                 onChange={(value) => changeEdge('height', value)}
               />
             </div>

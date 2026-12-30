@@ -1,12 +1,14 @@
 import { ChevronRight } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import type { LetterheadKind, LetterheadPageChoice } from '@hp/shared';
+import type { LetterheadKind, LetterheadPageChoice, MeasureRange } from '@hp/shared';
 import { DropZone } from '../components/drop-zone';
 import {
   defaultPageChoice,
   followSheetHint,
   ignoredPagesHint,
+  measureError,
+  measureRangeText,
   replaceHint,
   sheetStatus,
   uploadLabel,
@@ -158,27 +160,36 @@ export function PdfPagesDialog({
 export function MeasureField({
   label,
   value,
+  range,
   describedBy,
   onChange,
 }: {
   label: string;
   value: string;
+  range: MeasureRange;
   describedBy?: string;
   onChange: (value: string) => void;
 }) {
+  const id = useId();
+  const error = measureError(value, range);
   return (
-    <label className="measure-field">
-      {label}
+    <div className="measure-field">
+      <label htmlFor={id}>{label}</label>
       <span className="unit-input">
         <input
+          id={id}
           inputMode="decimal"
-          aria-describedby={describedBy}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy ? `${id}-range ${describedBy}` : `${id}-range`}
           value={value}
           onChange={(event) => onChange(event.target.value)}
         />
         <span aria-hidden="true">mm</span>
       </span>
-    </label>
+      <span className={error ? 'field-error' : 'field-help'} id={`${id}-range`}>
+        {error ?? measureRangeText(range)}
+      </span>
+    </div>
   );
 }
 
@@ -307,7 +318,7 @@ export function LetterheadFrame({
         ) : null}
       </div>
       <div className="layout-admin">
-        <form className="panel stack" onSubmit={submit}>
+        <form className="panel stack" noValidate onSubmit={submit}>
           <div className="panel-head">
             <h2>Maße</h2>
             {tools}

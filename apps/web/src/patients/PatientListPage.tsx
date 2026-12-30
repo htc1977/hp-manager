@@ -1,44 +1,47 @@
 import { useEffect, useState } from 'react';
-import type { PatientListResponse } from '@hp/shared';
+import { PATIENT_SORT, type PatientListResponse, type PatientSortKey } from '@hp/shared';
 import { Link } from 'react-router';
 import { ApiError, api } from '../api';
+import { CardSort, LinkRow, ListLoading, Pager, SortHeader } from '../components/list-controls';
+import { countLabel, fallbackPage, withSort, type SortOption } from '../components/list-state';
+import { useListParams, useParamInput } from '../components/use-list-params';
 import { PatientActiveSwitch } from './PatientActiveSwitch';
 import { formatGermanDate } from './format';
 
+const DEFAULTS = { activeOnly: 'true' };
+
+const COLUMNS: SortOption<PatientSortKey>[] = [
+  { key: 'name', label: 'Name', first: 'asc' },
+  { key: 'email', label: 'E-Mail', first: 'asc' },
+  { key: 'city', label: 'Ort', first: 'asc' },
+  { key: 'birthDate', label: 'Geburtsdatum', first: 'asc' },
+];
+
 export function PatientListPage() {
-  const [searchInput, setSearchInput] = useState('');
-  const [query, setQuery] = useState('');
-  const [activeOnly, setActiveOnly] = useState(true);
-  const [page, setPage] = useState(1);
+  const { params, update, page, setPage, sort, setSort } = useListParams(PATIENT_SORT, DEFAULTS);
+  const query = params.get('q') ?? '';
+  const activeOnly = params.get('activeOnly') !== 'false';
+  const search = useParamInput(query, (q) => update({ q }), 250);
+  const request = withSort(
+    new URLSearchParams({ activeOnly: String(activeOnly), page: String(page) }),
+    sort,
+  );
+  if (query.trim()) request.set('q', query.trim());
+  const path = `/api/patients?${request}`;
   const [data, setData] = useState<PatientListResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setQuery((current) => {
-        if (current === searchInput) return current;
-        setPage(1);
-        return searchInput;
-      });
-    }, 250);
-    return () => window.clearTimeout(timer);
-  }, [searchInput]);
-
-  useEffect(() => {
     const controller = new AbortController();
-    const params = new URLSearchParams({
-      activeOnly: activeOnly ? 'true' : 'false',
-      page: String(page),
-    });
-    if (query.trim()) params.set('q', query.trim());
     setLoading(true);
     setError(null);
-    api<PatientListResponse>(`/api/patients?${params}`, { signal: controller.signal })
+    api<PatientListResponse>(path, { signal: controller.signal })
       .then((result) => {
-        if (result.items.length === 0 && result.page > 1 && result.total > 0) {
-          setPage(result.page - 1);
+        const last = fallbackPage(result);
+        if (last !== null) {
+          setPage(last);
           return;
         }
         setData(result);
@@ -54,22 +57,17 @@ export function PatientListPage() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [query, activeOnly, page, reloadKey]);
+  }, [path, reloadKey]);
 
   const total = data?.total ?? 0;
   const pageSize = data?.pageSize ?? 30;
-  const pages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
     <section className="page">
       <header className="page-head">
         <div>
           <h1>Patienten</h1>
-          {error && !data ? null : (
-            <p className="muted">
-              {loading && !data ? 'Liste wird geladen …' : `${total} Patienten`}
-            </p>
-          )}
+          {data ? <p className="muted">{countLabel(total, 'Patient', 'Patienten')}</p> : null}
         </div>
         <Link className="button" to="/patienten/neu">
           Patient anlegen
@@ -81,38 +79,36 @@ export function PatientListPage() {
           name="q"
           aria-label="Suche nach Name oder E-Mail"
           placeholder="Name oder E-Mail"
-          value={searchInput}
-          onChange={(event) => setSearchInput(event.target.value)}
+          value={search.input}
+          onChange={(event) => search.change(event.target.value)}
         />
         <label className="checkline">
           <input
             type="checkbox"
             name="activeOnly"
             checked={activeOnly}
-            onChange={(event) => {
-              setActiveOnly(event.target.checked);
-              setPage(1);
-            }}
+            onChange={(event) => update({ activeOnly: String(event.target.checked) })}
           />
           Nur aktive
         </label>
+        <CardSort options={COLUMNS} sort={sort} onSort={setSort} />
       </div>
       {error ? <p className="banner error">{error}</p> : null}
-      {error && !data ? null : (
+      {loading && !data ? <ListLoading>Liste wird geladen …</ListLoading> : null}
+      {!data ? null : (
         <div className="table-wrap cards">
-          <table className="data cards">
+          <table className="data cards list">
             <thead>
               <tr>
-                <th>Name</th>
-                <th>E-Mail</th>
-                <th>Ort</th>
-                <th>Geburtsdatum</th>
+                {COLUMNS.map((option) => (
+                  <SortHeader key={option.key} option={option} sort={sort} onSort={setSort} />
+                ))}
                 <th>Aktiv</th>
               </tr>
             </thead>
             <tbody>
               {(data?.items ?? []).map((patient) => (
-                <tr key={patient.id}>
+                <LinkRow key={patient.id} to={`/patienten/${patient.id}`}>
                   <td className="card-title">
                     <Link className="row-link" to={`/patienten/${patient.id}`}>
                       {patient.name}
@@ -124,17 +120,18 @@ export function PatientListPage() {
                   <td data-label="E-Mail">{patient.email}</td>
                   <td data-label="Ort">{patient.city}</td>
                   <td data-label="Geburtsdatum">{formatGermanDate(patient.birthDate)}</td>
-                  <td data-label="Aktiv">
+                  <td className="row-control" data-label="Aktiv">
                     <PatientActiveSwitch
                       id={patient.id}
                       name={patient.name}
                       active={patient.active}
                       disabled={patient.pendingDeletion}
+                      undoable
                       onChanged={() => setReloadKey((value) => value + 1)}
                       onError={setError}
                     />
                   </td>
-                </tr>
+                </LinkRow>
               ))}
               {!loading && !error && data?.items.length === 0 ? (
                 <tr>
@@ -147,29 +144,7 @@ export function PatientListPage() {
           </table>
         </div>
       )}
-      {total > pageSize ? (
-        <div className="pager">
-          <button
-            type="button"
-            className="button ghost"
-            disabled={page <= 1}
-            onClick={() => setPage((current) => Math.max(1, current - 1))}
-          >
-            Zurück
-          </button>
-          <p>
-            Seite {page} von {pages}
-          </p>
-          <button
-            type="button"
-            className="button ghost"
-            disabled={page >= pages}
-            onClick={() => setPage((current) => current + 1)}
-          >
-            Weiter
-          </button>
-        </div>
-      ) : null}
+      <Pager page={page} total={total} pageSize={pageSize} onPage={setPage} />
     </section>
   );
 }

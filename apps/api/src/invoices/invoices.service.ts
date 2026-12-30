@@ -11,6 +11,10 @@ import {
 } from '@nestjs/common';
 import {
   INVOICE_PAGE_SIZE,
+  INVOICE_SORT,
+  compareInvoiceNumbers,
+  type InvoiceSortKey,
+  type ListSort,
   formatInvoiceNumber,
   invoiceNumberUsesYear,
   invoiceRecipient,
@@ -150,6 +154,7 @@ export class InvoicesService {
     from: string | null;
     to: string | null;
     page: number;
+    sort?: ListSort<InvoiceSortKey>;
   }): Promise<InvoiceListResponse> {
     return withDatabase(async () => {
       const where: Prisma.InvoiceWhereInput = {};
@@ -188,16 +193,7 @@ export class InvoicesService {
           _sum: { grossAmount: true },
           _count: { _all: true },
         }),
-        this.prisma.invoice.findMany({
-          where,
-          include: {
-            patient: { select: { name: true } },
-            cancelledBy: { select: { id: true } },
-          },
-          orderBy: [{ issuedOn: 'desc' }, { id: 'desc' }],
-          skip: (query.page - 1) * INVOICE_PAGE_SIZE,
-          take: INVOICE_PAGE_SIZE,
-        }),
+        this.listPage(where, query.page, query.sort ?? INVOICE_SORT.fallback),
       ]);
       return {
         items: rows.map((row) => ({
@@ -220,6 +216,37 @@ export class InvoicesService {
         page: query.page,
         pageSize: INVOICE_PAGE_SIZE,
       };
+    });
+  }
+
+  private async listPage(
+    where: Prisma.InvoiceWhereInput,
+    page: number,
+    { key, direction }: ListSort<InvoiceSortKey>,
+  ) {
+    const include = {
+      patient: { select: { name: true } },
+      cancelledBy: { select: { id: true } },
+    };
+    const skip = (page - 1) * INVOICE_PAGE_SIZE;
+    if (key === 'number') {
+      // Die Datenbank ordnet Ziffernfolgen nicht natürlich, deshalb wird hier über alle Treffer sortiert.
+      const all = await this.prisma.invoice.findMany({ where, select: { id: true, number: true } });
+      const sign = direction === 'asc' ? 1 : -1;
+      all.sort((a, b) => sign * (compareInvoiceNumbers(a.number, b.number) || a.id - b.id));
+      const ids = all.slice(skip, skip + INVOICE_PAGE_SIZE).map((row) => row.id);
+      const rows = await this.prisma.invoice.findMany({ where: { id: { in: ids } }, include });
+      return rows.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+    }
+    return this.prisma.invoice.findMany({
+      where,
+      include,
+      orderBy:
+        key === 'amount'
+          ? [{ grossAmount: direction }, { issuedOn: 'desc' }, { id: 'desc' }]
+          : [{ issuedOn: direction }, { id: direction }],
+      skip,
+      take: INVOICE_PAGE_SIZE,
     });
   }
 
@@ -1262,8 +1289,8 @@ export class InvoicesService {
               at: new Date(),
               entityType: SESSION_ENTITY,
               entityId: String(sessionId),
-              before: { billingStatus: 'unbilled' },
-              after: { billingStatus: 'billed' },
+              before: { billingStatus: 'unbilled', invoiceNumber: null },
+              after: { billingStatus: 'billed', invoiceNumber: input.number },
             },
           });
         }

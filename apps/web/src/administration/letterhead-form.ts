@@ -9,6 +9,7 @@ import {
   type InvoiceLayout,
   type LetterheadKind,
   type LetterheadPageChoice,
+  type MeasureRange,
   sameDocumentFormat,
 } from '@hp/shared';
 
@@ -37,6 +38,21 @@ export function formatMm(value: number | null): string {
 export function parseMm(value: string): number {
   const text = value.trim().replace(',', '.');
   return /^-?(\d+\.?\d*|\.\d+)$/.test(text) ? Number(text) : Number.NaN;
+}
+
+/** Zulässige Spanne. Eine krumme Obergrenze wird abgerundet, damit der gezeigte Wert gilt. */
+export function measureRangeText({ min, max }: MeasureRange): string {
+  const upper = Math.floor(max * 100 + 1e-6) / 100;
+  return `${formatMm(min)} bis ${formatMm(upper)} mm`;
+}
+
+/** Meldung zu einem Maß außerhalb seiner Spanne, geprüft wie in der API. */
+export function measureError(value: string, { min, max }: MeasureRange): string | null {
+  if (!value.trim()) return 'Bitte ein Maß eingeben.';
+  const parsed = parseMm(value);
+  if (!Number.isFinite(parsed)) return 'Bitte eine Zahl eingeben.';
+  const rounded = Math.round(parsed * 100) / 100;
+  return rounded < min || rounded > max ? `Erlaubt sind ${measureRangeText({ min, max })}.` : null;
 }
 
 export function toDraft<K extends string>(

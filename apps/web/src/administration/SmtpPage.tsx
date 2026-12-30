@@ -3,6 +3,7 @@ import { SMTP_PORTS, type SmtpSettingsView, type SmtpTestResult } from '@hp/shar
 import { toast } from 'sonner';
 import { ApiError, api } from '../api';
 import { useSavedBaseline } from '../components/unsaved-changes';
+import { FieldLabel, ValidatedForm } from '../components/validated-form';
 
 type Encryption = 'starttls' | 'tls' | 'none';
 
@@ -112,10 +113,10 @@ export function SmtpPage() {
         </div>
       </header>
       {error ? <p className="banner error">{error}</p> : null}
-      <form className="panel" onSubmit={onSubmit}>
+      <ValidatedForm className="panel" onSubmit={onSubmit}>
         <div className="form-grid flat sized">
           <label className="field-long">
-            Host
+            <FieldLabel>Host</FieldLabel>
             <input
               name="host"
               required
@@ -126,7 +127,7 @@ export function SmtpPage() {
             />
           </label>
           <label className="field-short">
-            Port
+            <FieldLabel>Port</FieldLabel>
             <select
               name="port"
               value={settings.port ?? 587}
@@ -140,7 +141,7 @@ export function SmtpPage() {
             </select>
           </label>
           <label className="field-medium">
-            Verschlüsselung
+            <FieldLabel>Verschlüsselung</FieldLabel>
             <select
               name="encryption"
               value={encryption}
@@ -152,7 +153,7 @@ export function SmtpPage() {
             </select>
           </label>
           <label className="field-long">
-            Benutzer
+            <FieldLabel>Benutzer</FieldLabel>
             <input
               name="user"
               autoComplete="off"
@@ -164,7 +165,7 @@ export function SmtpPage() {
             />
           </label>
           <label className="field-long">
-            Passwort
+            <FieldLabel>Passwort</FieldLabel>
             <input
               name="password"
               type="password"
@@ -175,7 +176,7 @@ export function SmtpPage() {
             />
           </label>
           <label className="field-long">
-            Absenderadresse
+            <FieldLabel>Absenderadresse</FieldLabel>
             <input
               name="fromAddress"
               type="email"
@@ -186,7 +187,7 @@ export function SmtpPage() {
             />
           </label>
           <label className="field-long">
-            Absendername
+            <FieldLabel>Absendername</FieldLabel>
             <input
               name="fromName"
               value={settings.fromName}
@@ -217,7 +218,7 @@ export function SmtpPage() {
             {saving ? 'Speichert …' : 'Speichern'}
           </button>
         </div>
-      </form>
+      </ValidatedForm>
     </section>
   );
 }

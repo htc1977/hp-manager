@@ -13,6 +13,8 @@ import { useUnsavedChanges } from '../components/unsaved-changes';
 import { useAuth } from '../auth/auth-context';
 import { useConfirm } from '../components/confirm-dialog';
 import { formatGermanDate, formatGermanTimestamp } from '../patients/format';
+import { FieldLabel, ValidatedForm, UnitInput } from '../components/validated-form';
+import { retentionYears } from '../components/validation';
 
 const emptyProcessor: ProcessorWrite = {
   name: '',
@@ -199,30 +201,43 @@ export function PrivacyPage() {
       {notice ? <p className="banner note">{notice}</p> : null}
       <div className="sections">
         {admin && settings ? (
-          <form className="panel stack" onSubmit={saveSettings}>
+          <ValidatedForm className="panel stack" onSubmit={saveSettings}>
             <h2>Aufbewahrungsfrist</h2>
             <div className="form-grid flat sized">
-              <label className="field-short">
-                Aufbewahrung in Tagen
-                <input
-                  name="retentionDays"
-                  type="number"
-                  min={1}
-                  max={36500}
-                  required
-                  value={settings.retentionDays}
-                  onChange={(event) =>
-                    setSettings({ ...settings, retentionDays: Number(event.target.value) })
-                  }
-                />
+              <label className="field-medium">
+                <FieldLabel>Aufbewahrung</FieldLabel>
+                <UnitInput unit="Tage">
+                  <input
+                    name="retentionDays"
+                    step={1}
+                    aria-describedby="retention-help"
+                    type="number"
+                    min={1}
+                    max={36500}
+                    required
+                    value={settings.retentionDays || ''}
+                    onChange={(event) =>
+                      setSettings({ ...settings, retentionDays: Number(event.target.value) })
+                    }
+                  />
+                </UnitInput>
               </label>
+              <p className="field-help field-full" id="retention-help">
+                {retentionYears(settings.retentionDays) ? (
+                  <>
+                    <strong>{retentionYears(settings.retentionDays)}</strong>.{' '}
+                  </>
+                ) : null}
+                So lange bleibt die Akte eines Patienten nach der Vormerkung zur Löschung
+                aufbewahrt, bevor der Löschlauf sie endgültig entfernen kann.
+              </p>
             </div>
             <div className="form-actions">
               <button type="submit" className="button" disabled={saving}>
                 Speichern
               </button>
             </div>
-          </form>
+          </ValidatedForm>
         ) : null}
         {canErase ? (
           <section className="panel stack">
@@ -282,10 +297,10 @@ export function PrivacyPage() {
         <section className="panel stack">
           <h2>Auftragsverarbeitung</h2>
           {admin ? (
-            <form className="stack" onSubmit={saveProcessor}>
+            <ValidatedForm className="stack" onSubmit={saveProcessor}>
               <div className="form-grid flat sized">
                 <label className="field-long">
-                  Name
+                  <FieldLabel>Name</FieldLabel>
                   <input
                     name="name"
                     required
@@ -295,7 +310,7 @@ export function PrivacyPage() {
                   />
                 </label>
                 <label className="field-long">
-                  Zweck
+                  <FieldLabel>Zweck</FieldLabel>
                   <input
                     name="purpose"
                     required
@@ -305,7 +320,7 @@ export function PrivacyPage() {
                   />
                 </label>
                 <label className="field-medium">
-                  Vertragsdatum
+                  <FieldLabel>Vertragsdatum</FieldLabel>
                   <input
                     name="contractedOn"
                     type="date"
@@ -315,7 +330,7 @@ export function PrivacyPage() {
                   />
                 </label>
                 <label className="field-full">
-                  Notiz
+                  <FieldLabel>Notiz</FieldLabel>
                   <textarea
                     name="notes"
                     maxLength={2000}
@@ -341,7 +356,7 @@ export function PrivacyPage() {
                   {editId === null ? 'Verarbeiter anlegen' : 'Speichern'}
                 </button>
               </div>
-            </form>
+            </ValidatedForm>
           ) : null}
           {processors.length === 0 ? (
             <p className="muted">Noch kein Verarbeiter.</p>

@@ -7,6 +7,10 @@ import {
 } from '@nestjs/common';
 import {
   SESSION_PAGE_SIZE,
+  SESSION_SORT,
+  type ListSort,
+  type SessionInvoiceLink,
+  type SessionSortKey,
   type SessionAuditChange,
   type SessionAuditValue,
   type SessionBillingStatus,
@@ -47,7 +51,10 @@ const profileKeys = [
 type ProfileKey = (typeof profileKeys)[number];
 type Profile = Record<ProfileKey, SessionAuditValue>;
 
-const sessionInclude = { patient: { select: { name: true } } } satisfies Prisma.SessionNoteInclude;
+const sessionInclude = {
+  patient: { select: { name: true } },
+  invoiceLine: { select: { invoice: { select: { id: true, number: true } } } },
+} satisfies Prisma.SessionNoteInclude;
 
 type SessionRow = Prisma.SessionNoteGetPayload<{ include: typeof sessionInclude }>;
 
@@ -57,7 +64,18 @@ export type SessionListQuery = {
   patientId: number | null;
   billing: 'unbilled' | 'billed' | 'all';
   page: number;
+  sort?: ListSort<SessionSortKey>;
 };
+
+function listOrder({
+  key,
+  direction,
+}: ListSort<SessionSortKey>): Prisma.SessionNoteOrderByWithRelationInput[] {
+  if (key === 'patient') {
+    return [{ patient: { name: direction } }, { occurredOn: 'desc' }, { id: 'desc' }];
+  }
+  return [{ occurredOn: direction }, { patient: { name: 'asc' } }, { id: direction }];
+}
 
 @Injectable()
 export class SessionsService {
@@ -70,12 +88,20 @@ export class SessionsService {
       const rows = await this.prisma.sessionNote.findMany({
         where,
         include: sessionInclude,
-        orderBy: [{ occurredOn: 'desc' }, { patient: { name: 'asc' } }, { id: 'desc' }],
+        orderBy: listOrder(query.sort ?? SESSION_SORT.fallback),
         skip: (query.page - 1) * SESSION_PAGE_SIZE,
         take: SESSION_PAGE_SIZE,
       });
+      const filtered =
+        query.patientId === null
+          ? null
+          : await this.prisma.patient.findUnique({
+              where: { id: query.patientId },
+              select: { name: true },
+            });
       return {
         items: rows.map(toListItem),
+        ...(filtered ? { patientName: filtered.name } : {}),
         total,
         page: query.page,
         pageSize: SESSION_PAGE_SIZE,
@@ -113,7 +139,24 @@ export class SessionsService {
         where: { entityType: SESSION_ENTITY, entityId: String(id) },
         orderBy: [{ at: 'desc' }, { id: 'desc' }],
       });
-      return { ...toRecord(row), audit: audit.map(toAudit) };
+      const changes = audit.map(toAudit);
+      const numbers = changes.flatMap((change) => auditInvoiceNumber(change) ?? []);
+      const invoices =
+        numbers.length > 0
+          ? await this.prisma.invoice.findMany({
+              where: { number: { in: numbers } },
+              select: { id: true, number: true },
+            })
+          : [];
+      const ids = new Map(invoices.map((invoice) => [invoice.number, invoice.id]));
+      return {
+        ...toRecord(row),
+        invoice: invoiceOf(row),
+        audit: changes.map((change) => {
+          const invoiceId = ids.get(auditInvoiceNumber(change) ?? '');
+          return invoiceId === undefined ? change : { ...change, invoiceId };
+        }),
+      };
     });
   }
 
@@ -300,6 +343,15 @@ function listWhere(query: SessionListQuery): Prisma.SessionNoteWhereInput {
   return where;
 }
 
+function invoiceOf(row: SessionRow): SessionInvoiceLink | null {
+  return row.invoiceLine?.invoice ?? null;
+}
+
+function auditInvoiceNumber(change: SessionAuditChange): string | null {
+  const value = change.after?.invoiceNumber ?? change.before?.invoiceNumber;
+  return typeof value === 'string' && value ? value : null;
+}
+
 function toListItem(row: SessionRow): SessionListItem {
   return {
     id: row.id,
@@ -311,6 +363,7 @@ function toListItem(row: SessionRow): SessionListItem {
     endsAt: row.endsAt,
     excerpt: sessionExcerpt(row.content),
     billingStatus: row.billingStatus as SessionBillingStatus,
+    invoice: invoiceOf(row),
   };
 }
 

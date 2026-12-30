@@ -8,6 +8,7 @@ import {
   type DocumentTemplateKind,
 } from '@hp/shared';
 import { ApiError } from '../api';
+import { FieldLabel, ValidatedForm } from '../components/validated-form';
 
 export function TemplateForm({
   initial,
@@ -44,11 +45,11 @@ export function TemplateForm({
   }
 
   return (
-    <form onSubmit={onFormSubmit}>
+    <ValidatedForm onSubmit={onFormSubmit}>
       {error ? <p className="banner error">{error}</p> : null}
       <div className="form-grid flat sized">
         <label className="field-medium">
-          Art
+          <FieldLabel>Art</FieldLabel>
           <select
             value={kind}
             disabled={lockedKind}
@@ -62,7 +63,7 @@ export function TemplateForm({
           </select>
         </label>
         <label className="field-long">
-          Name
+          <FieldLabel>Name</FieldLabel>
           <input
             value={name}
             onChange={(event) => setName(event.target.value)}
@@ -71,7 +72,7 @@ export function TemplateForm({
           />
         </label>
         <label className="field-full">
-          Text
+          <FieldLabel>Text</FieldLabel>
           <textarea
             className="tall"
             value={body}
@@ -89,6 +90,6 @@ export function TemplateForm({
           </button>
         </div>
       </div>
-    </form>
+    </ValidatedForm>
   );
 }

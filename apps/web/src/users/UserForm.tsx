@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { RoleItem, UserListItem } from '@hp/shared';
 import { ApiError, api } from '../api';
+import { FieldLabel, ValidatedForm } from '../components/validated-form';
 
 export function UserForm({
   user,
@@ -77,11 +78,11 @@ export function UserForm({
   if (loading) return <p>Formular wird geladen …</p>;
 
   return (
-    <form className="record-form" onSubmit={onSubmit}>
+    <ValidatedForm className="record-form" onSubmit={onSubmit}>
       {error ? <p className="banner error">{error}</p> : null}
       <div className="form-grid flat sized">
         <label className="field-long">
-          Benutzername
+          <FieldLabel>Benutzername</FieldLabel>
           <input
             name="username"
             autoComplete="off"
@@ -92,7 +93,7 @@ export function UserForm({
           />
         </label>
         <label className="field-long">
-          Anzeigename
+          <FieldLabel>Anzeigename</FieldLabel>
           <input
             name="displayName"
             required
@@ -102,7 +103,7 @@ export function UserForm({
           />
         </label>
         <label className="field-long">
-          E-Mail-Adresse
+          <FieldLabel>E-Mail-Adresse</FieldLabel>
           <input
             name="email"
             type="email"
@@ -114,7 +115,7 @@ export function UserForm({
           />
         </label>
         <label className="field-medium">
-          Rolle
+          <FieldLabel>Rolle</FieldLabel>
           <select
             name="roleId"
             required
@@ -133,7 +134,7 @@ export function UserForm({
         ) : (
           <>
             <label className="field-long">
-              Erstes Passwort
+              <FieldLabel>Erstes Passwort</FieldLabel>
               <input
                 name="password"
                 type="password"
@@ -144,7 +145,7 @@ export function UserForm({
               />
             </label>
             <label className="field-long">
-              Passwort wiederholen
+              <FieldLabel>Passwort wiederholen</FieldLabel>
               <input
                 name="passwordRepeat"
                 type="password"
@@ -165,6 +166,6 @@ export function UserForm({
           {saving ? 'Speichert …' : 'Speichern'}
         </button>
       </div>
-    </form>
+    </ValidatedForm>
   );
 }

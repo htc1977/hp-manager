@@ -28,6 +28,15 @@ export function PortalLoginPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [cooldownUntil, setCooldownUntil] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
+  const coolingDown = cooldownUntil > now;
+
+  useEffect(() => {
+    if (cooldownUntil <= Date.now()) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldownUntil]);
 
   useEffect(() => {
     if (token.length === 0) return;
@@ -60,6 +69,8 @@ export function PortalLoginPage() {
       setNotice(result.message);
       setCode('');
       setStep('code');
+      setCooldownUntil(Date.now() + 60_000);
+      setNow(Date.now());
     } catch (caught: unknown) {
       setError(
         caught instanceof ApiError ? caught.message : 'Der Code konnte nicht angefordert werden.',
@@ -121,7 +132,7 @@ export function PortalLoginPage() {
               />
             </label>
             <RequiredHint />
-            <button className="button" type="submit" disabled={pending}>
+            <button className="button" type="submit" disabled={pending || coolingDown}>
               {pending ? 'Wird gesendet …' : 'Code senden'}
             </button>
           </ValidatedForm>
@@ -164,8 +175,12 @@ export function PortalLoginPage() {
               {pending ? 'Wird angemeldet …' : 'Anmelden'}
             </button>
             <p className="portal-links">
-              <button type="button" disabled={pending} onClick={() => void requestCode()}>
-                Code erneut senden
+              <button
+                type="button"
+                disabled={pending || coolingDown}
+                onClick={() => void requestCode()}
+              >
+                {coolingDown ? 'Neuer Code in einer Minute' : 'Code erneut senden'}
               </button>
             </p>
           </ValidatedForm>

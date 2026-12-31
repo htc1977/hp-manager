@@ -12,8 +12,10 @@ app:
   port: 3000
   # Zeitzone für Fristen und Prozess. Der Container setzt zusätzlich TZ.
   timezone: Europe/Berlin
-  # Öffentliche Adresse ohne Pfad am Ende. Fehlt sie, baut der
-  # Passwort-Reset-Link die Adresse aus dem Aufruf.
+  # Öffentliche Adresse ohne Pfad am Ende. Gesetzt verwenden
+  # Passwort-Reset, Portal-Einladung, Anamnese-Link und
+  # Rechnungs-Download diese Adresse. Fehlt sie, entsteht der
+  # Link aus Origin, X-Forwarded-Proto und Host des Aufrufs.
   # publicUrl: https://praxis.example.test
 
 # Neue Datenbank. Die Anwendung startet mit leerer Datenbank und dem Seed.

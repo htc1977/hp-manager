@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.44 (Stand: 30. Dezember 2026)
+SPEC Version: 0.45 (Stand: 31. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -417,6 +417,8 @@ Der Patient gibt seine E-Mail-Adresse ein. Die Antwort ist immer dieselbe und ne
 
 Fünf falsche Eingaben sperren den laufenden Code. Ein falscher, abgelaufener, gesperrter oder schon benutzter Code wird abgelehnt. Es entsteht keine Sitzung. Nach dem richtigen Code entsteht eine serverseitige Sitzung über das HttpOnly-Cookie, getrennt von den Mitarbeiterkonten. Der Code ist danach verbraucht. Die Antwort bei einem Fehlversuch ist immer dieselbe.
 
+Ein neuer Code in der ersten Minute ersetzt den laufenden nicht. Die Seite weist dann darauf hin, dass bereits ein Code gesendet wurde oder dass die Sperrzeit noch läuft. „Code erneut senden“ steht erst nach dieser Sperrzeit zur Verfügung. Höchstens fünf Codes gehen in 15 Minuten an dasselbe Konto. Die Fehlversuche gelten für 15 Minuten über alle Codes desselben Kontos; ein neuer Code setzt sie nicht zurück. Nach fünf Fehlversuchen in diesem Fenster bleibt die Anmeldung gesperrt, bis das Fenster endet. Die Hinweise zur Sperrzeit, zur Anforderungsgrenze und zur Sperre nennen nicht, ob ein Konto existiert. Eine erfolgreiche Anmeldung setzt die Fehlversuche zurück.
+
 Im Versand-Debugmodus liegt die Code-Mail unter `/_debug/` und geht nicht an die Patientenadresse. Die Antwort an den Patienten bleibt dieselbe.
 
 Ein Passwort-Reset für Patienten gibt es nicht. Die Mitarbeiter-Anmeldung mit Passwort bleibt. Hat der Mitarbeiter OTP aktiviert, folgt nach dem Passwort der zweite Faktor aus Abschnitt 3.13.
@@ -648,6 +650,10 @@ Die Aktivierung beginnt mit der gewählten Methode. OTP ist erst aktiv, nachdem 
 
 Nach der Aktivierung verlangt die Anmeldung nach Benutzername und Passwort den OTP-Code. Ohne richtigen Code entsteht keine Sitzung. Bei der E-Mail-Methode sendet die Anwendung den Code nach dem richtigen Passwort. Fünf Fehlversuche beenden den zweiten Schritt; die Anmeldung beginnt dann von vorn. Die Antwort bei einem Fehlversuch nennt nicht, welcher Faktor falsch war.
 
+Die Mitarbeiter-Anmeldung zählt Fehlversuche je Benutzername und je Absenderadresse. Nach fünf falschen Passwörtern desselben Benutzernamens ist die Anmeldung für 15 Minuten gesperrt. Nach 20 Fehlversuchen derselben Absenderadresse gilt dieselbe Sperre. Die Oberfläche zeigt „Zu viele Fehlversuche. Bitte versuchen Sie es in 15 Minuten erneut.“ Eine erfolgreiche Anmeldung setzt den Zähler des Benutzernamens zurück. Die Sperre gilt auch, wenn danach das richtige Passwort kommt.
+
+Mitarbeiter können ihr Passwort über „Passwort vergessen“ zurücksetzen. Der Link gilt 15 Minuten und nur einmal. Die Antwort verrät nicht, ob ein Konto existiert. Steht in der Konfiguration eine öffentliche Adresse (`app.publicUrl`), verwendet der Link in der Mail diese Adresse, unabhängig von Origin und Host des Aufrufs. Fehlt die öffentliche Adresse, entsteht der Link aus dem Aufruf.
+
 Bestehende Sitzungen bleiben gültig, bis sie ablaufen. Neue Anmeldungen beachten den aktuellen Stand.
 
 Läuft die Anmeldung eines Mitarbeiters während der Arbeit ab, führt die Oberfläche ohne Rückfrage zur Anmeldeseite und zeigt „Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.“ Nach erneuter Anmeldung öffnet sich die zuvor geöffnete Seite einschließlich ihrer Parameter. Das gilt nur für interne Seiten der Mitarbeiterverwaltung. Eine bewusste Abmeldung merkt sich keine Seite. Scheitert das Laden einer Liste, zeigt die Seite den Fehler und keinen Leerzustand.
@@ -785,6 +791,7 @@ Jeder Bestätigungsdialog hat eine Frage als Titel, nennt das betroffene Objekt 
 - MariaDB + Prisma
 - Docker mit einem Volume für die Daten, als Unterverzeichnisse darin dann z.B.: `/config`, `/invoices`, `/documents`, `/data`, ...
 - Session-Auth (HttpOnly-Cookie)
+- Sicherheits-Header auf allen Antworten: `Content-Security-Policy` nur für eigene Quellen, `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff` und `Referrer-Policy: no-referrer`. Die PDF-Vorschau darf Dateien derselben Anwendung und Blob-Adressen einbetten. `Strict-Transport-Security` setzt der Reverse Proxy.
 - Schieberegler für boolesche Werte mit sofortiger Speicherung (Abschnitt 3.15)
 - Linke einklappbare Sidebar (Zustand im Browser gemerkt)
 - AuditEvent für relevante Änderungen
@@ -802,6 +809,12 @@ Jeder Bestätigungsdialog hat eine Frage als Titel, nennt das betroffene Objekt 
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.45 – 31. Dezember 2026
+
+- Der Passwort-Reset-Link der Mitarbeiter verwendet `app.publicUrl`, sobald die Adresse gesetzt ist.
+- Fehlversuche der Mitarbeiter-Anmeldung sperren Benutzername und Absender vorübergehend. Portal-Codes haben eine Sperrzeit beim Neuanfordern, eine Obergrenze je Zeitfenster, und Fehlversuche gelten über neue Codes hinweg.
+- Alle Antworten tragen Sicherheits-Header. Die PDF-Vorschau bleibt in der eigenen Oberfläche möglich. HSTS setzt der Reverse Proxy.
 
 ### 0.44 – 30. Dezember 2026
 

@@ -83,7 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       body: JSON.stringify({ username, password }),
     });
     if (!response.ok) {
-      throw new Error('Anmeldung fehlgeschlagen.');
+      throw new Error(await loginError(response));
     }
     const result = (await response.json()) as StaffLoginResult;
     if (isStaffOtpChallenge(result)) {
@@ -101,7 +101,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       body: JSON.stringify({ code }),
     });
     if (!response.ok) {
-      throw new Error('Anmeldung fehlgeschlagen.');
+      throw new Error(await loginError(response));
     }
     signedIn((await response.json()) as AuthUser);
   };
@@ -130,4 +130,14 @@ export function useAuth(): AuthContextValue {
     throw new Error('Die Anmeldung steht nur innerhalb von AuthProvider zur Verfügung.');
   }
   return value;
+}
+
+async function loginError(response: Response): Promise<string> {
+  try {
+    const body = (await response.json()) as { message?: unknown };
+    if (typeof body.message === 'string' && body.message !== 'Unauthorized') return body.message;
+  } catch {
+    // Die Antwort hat keinen JSON-Körper.
+  }
+  return 'Anmeldung fehlgeschlagen.';
 }

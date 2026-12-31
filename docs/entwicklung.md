@@ -10,7 +10,7 @@ pnpm --filter @hp/api exec prisma generate
 pnpm dev
 ```
 
-Die Oberfläche liegt auf `http://127.0.0.1:5173`, die API auf Port 3000. Die API liest `/config/config.yaml`. Fehlt die Datei und das Verzeichnis, gilt [config/config.example.yaml](../config/config.example.yaml). Vor der ersten Anmeldung gelten dieselben Platzhalter wie unter [Erster Login und Seed](installation.md#erster-login-und-seed).
+Die Oberfläche liegt auf `http://127.0.0.1:5173`, die API auf Port 3000. Die API liest `/config/config.yaml`. Fehlt die Datei und das Verzeichnis, gilt [config/config.example.yaml](../config/config.example.yaml). Vor der ersten Anmeldung gelten dieselben Platzhalter wie unter [Erster Login und Seed](installation.md#erster-login-und-seed). Die Sicherheits-Header setzt die API. Die Vite-Oberfläche auf Port 5173 bleibt davon unberührt; maßgeblich ist der gebaute Stand hinter der API.
 
 `GET /api/health` bleibt ohne Anmeldung und ohne Datenbank erreichbar.
 

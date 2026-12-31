@@ -152,6 +152,10 @@ describe('Patientenportal', { concurrency: 1 }, () => {
     assert.equal(unknown.status, 200);
     assert.equal(((await unknown.json()) as { message: string }).message, notice);
     assert.equal(sink.messages.length, 0);
+    const unknownAgain = await post('/api/portal/login-code', { email: 'niemand@praxis.test' });
+    assert.equal(unknownAgain.status, 200);
+    assert.match(((await unknownAgain.json()) as { message: string }).message, /eine Minute/);
+    assert.equal(sink.messages.length, 0);
 
     const requested = await post('/api/portal/login-code', { email: 'Mira.Holz@praxis.test' });
     assert.equal(requested.status, 200);
@@ -169,7 +173,10 @@ describe('Patientenportal', { concurrency: 1 }, () => {
 
     await prisma.portalLoginCode.updateMany({
       where: { account: { patientId: mira.id }, usedAt: null },
-      data: { expiresAt: new Date('2020-01-01T00:00:00.000Z') },
+      data: {
+        expiresAt: new Date('2020-01-01T00:00:00.000Z'),
+        createdAt: new Date(Date.now() - 61_000),
+      },
     });
     const expired = await post('/api/portal/login', {
       email: 'mira.holz@praxis.test',
@@ -296,6 +303,11 @@ describe('Patientenportal', { concurrency: 1 }, () => {
     sink.messages.length = 0;
     await post('/api/portal/login-code', { email: 'ruth.kern@praxis.test' });
     const first = codeFrom(sink.messages[0] ?? '');
+    const cooldown = await post('/api/portal/login-code', { email: 'ruth.kern@praxis.test' });
+    assert.equal(cooldown.status, 200);
+    assert.match(((await cooldown.json()) as { message: string }).message, /eine Minute/);
+    assert.equal(sink.messages.length, 1);
+    await agePortalCodes('ruth.kern@praxis.test', 61_000);
     sink.messages.length = 0;
     await post('/api/portal/login-code', { email: 'ruth.kern@praxis.test' });
     const second = codeFrom(sink.messages[0] ?? '');
@@ -323,6 +335,14 @@ describe('Patientenportal', { concurrency: 1 }, () => {
     assert.equal(locked.status, 401);
     assert.equal(portalSessionCookie(locked), undefined);
 
+    await agePortalCodes('ruth.kern@praxis.test', 61_000);
+    sink.messages.length = 0;
+    const blocked = await post('/api/portal/login-code', { email: 'ruth.kern@praxis.test' });
+    assert.equal(blocked.status, 200);
+    assert.match(((await blocked.json()) as { message: string }).message, /Zu viele Fehlversuche/);
+    assert.equal(sink.messages.length, 0);
+
+    await agePortalCodes('ruth.kern@praxis.test', 16 * 60_000);
     sink.messages.length = 0;
     await post('/api/portal/login-code', { email: 'ruth.kern@praxis.test' });
     const fresh = codeFrom(sink.messages[0] ?? '');
@@ -332,6 +352,29 @@ describe('Patientenportal', { concurrency: 1 }, () => {
     });
     assert.equal(login.status, 200);
     assert.ok(portalSessionCookie(login));
+  });
+
+  it('begrenzt die Zahl neuer Portal-Codes je Zeitfenster', async () => {
+    const cookie = await adminCookie();
+    const patient = await createPatient(cookie, 'Limit Konto', 'limit.konto@praxis.test');
+    sink.messages.length = 0;
+    const invited = await send(`/api/patients/${patient.id}/portal-invite`, cookie, 'POST');
+    assert.equal(invited.status, 200);
+    const token = tokenFrom(sink.messages[0] ?? '', 'einladung');
+    assert.equal((await post('/api/portal/confirm', { token })).status, 200);
+
+    for (let count = 0; count < 5; count += 1) {
+      sink.messages.length = 0;
+      const requested = await post('/api/portal/login-code', { email: 'limit.konto@praxis.test' });
+      assert.equal(requested.status, 200);
+      assert.equal(sink.messages.length, 1);
+      await agePortalCodes('limit.konto@praxis.test', 61_000);
+    }
+    sink.messages.length = 0;
+    const limited = await post('/api/portal/login-code', { email: 'limit.konto@praxis.test' });
+    assert.equal(limited.status, 200);
+    assert.match(((await limited.json()) as { message: string }).message, /Zu viele Codes/);
+    assert.equal(sink.messages.length, 0);
   });
 
   it('legt ohne Mail kein Konto an und lehnt doppelte oder fehlende Adressen ab', async () => {
@@ -518,6 +561,17 @@ async function uploadDocument(
   );
   assert.equal(patched.status, 200);
   return created;
+}
+
+async function agePortalCodes(email: string, agoMs: number): Promise<void> {
+  const account = await prisma.portalAccount.findUnique({
+    where: { emailKey: email.trim().toLowerCase() },
+  });
+  if (!account) return;
+  await prisma.portalLoginCode.updateMany({
+    where: { accountId: account.id },
+    data: { createdAt: new Date(Date.now() - agoMs) },
+  });
 }
 
 function codeFrom(raw: string): string {

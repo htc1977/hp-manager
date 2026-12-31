@@ -16,6 +16,10 @@ test('GET /api/health antwortet ohne Datenbank', async () => {
     assert.equal(body.status, 'ok');
     assert.equal(body.service, 'hp');
     assert.equal(body.timezone, 'Europe/Berlin');
+    assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(response.headers.get('referrer-policy'), 'no-referrer');
+    assert.equal(response.headers.get('x-frame-options'), 'SAMEORIGIN');
+    assert.match(response.headers.get('content-security-policy') ?? '', /default-src 'self'/);
   } finally {
     await app.close();
   }

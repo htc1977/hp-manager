@@ -2,6 +2,15 @@
 
 Zurück zur [README](../README.md). Der Start mit Docker Compose steht in [installation.md](installation.md).
 
+## Reverse Proxy und HTTPS
+
+Die Anwendung beendet TLS nicht selbst. HAProxy oder ein anderer Proxy nimmt HTTPS an und reicht HTTP an den Container. In `/config/config.yaml`:
+
+- `app.publicUrl`: öffentliche Adresse ohne Pfad, zum Beispiel `https://praxis.example`. Davon hängen die Links in Passwort-Reset, Portal-Einladung, Anamnese und Rechnungsdownload ab.
+- `auth.cookieSecure`: `true`, sobald die Oberfläche über HTTPS kommt. Dann vertraut die Anwendung einem Proxy (`trust proxy` 1) und liest `X-Forwarded-Proto` sowie die Absenderadresse.
+
+Der Proxy setzt `X-Forwarded-Proto` und `X-Forwarded-For`. `Strict-Transport-Security` setzt der Proxy, die Anwendung sendet den Header nicht. Die übrigen Sicherheits-Header (`Content-Security-Policy`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`) setzt die Anwendung selbst.
+
 ## nightly und stable
 
 | Tag        | Wann                                    |

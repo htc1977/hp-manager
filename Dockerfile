@@ -30,6 +30,14 @@ RUN set -eu; \
 RUN sh /src/docker/prune-prisma.sh /out \
   && find /out -type f -name '*.map' -delete
 
+# Starthelfer: setzt Root nur für den Einstieg, damit bestehende Volumes beschreibbar bleiben.
+FROM node:22-bookworm-slim AS init
+COPY docker/init.c /tmp/init.c
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends gcc libc6-dev \
+  && gcc -O2 -Wall -Werror -o /init /tmp/init.c \
+  && rm -rf /var/lib/apt/lists/*
+
 # Finale Stufe: kein pnpm, kein Quellbaum, keine Dev-Abhängigkeiten.
 FROM node:22-bookworm-slim AS runtime
 
@@ -37,13 +45,15 @@ ENV NODE_ENV=production
 ENV TZ=Europe/Berlin
 ENV HP_CONFIG_EXAMPLE=/opt/hp/config.example.yaml
 ENV HP_WEB_ROOT=/opt/hp/web
+ENV PUID=1000
+ENV PGID=1000
 # Dieselben zwei Dateien, die docker/prune-prisma.sh ablegt.
 # Der Client nutzt die Query-Engine, `prisma migrate deploy` die Schema-Engine.
 ENV PRISMA_QUERY_ENGINE_LIBRARY=/opt/hp/api/prisma-engines/libquery_engine-debian-openssl-3.0.x.so.node
 ENV PRISMA_SCHEMA_ENGINE_BINARY=/opt/hp/api/prisma-engines/schema-engine-debian-openssl-3.0.x
 
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends tzdata ca-certificates \
+  && apt-get install -y --no-install-recommends tzdata ca-certificates util-linux \
   && rm -rf /var/lib/apt/lists/* \
   && ln -snf /usr/share/zoneinfo/Europe/Berlin /etc/localtime \
   && echo Europe/Berlin > /etc/timezone \
@@ -71,10 +81,21 @@ COPY --from=build /src/apps/web/dist /opt/hp/web
 COPY config/config.example.yaml /opt/hp/config.example.yaml
 COPY docker/entrypoint.sh /opt/hp/entrypoint.sh
 COPY docker/apply-database-env.mjs /opt/hp/apply-database-env.mjs
+COPY --from=init /init /opt/hp/init
 
-RUN chmod +x /opt/hp/entrypoint.sh \
-  && mkdir -p /config /invoices /documents /data /_debug
+RUN chmod 755 /opt/hp/entrypoint.sh \
+  && chown root:root /opt/hp/init /opt/hp/entrypoint.sh \
+  && chmod 4755 /opt/hp/init \
+  && mkdir -p /config /invoices /documents /data /_debug \
+  && command -v setpriv >/dev/null
 
 EXPOSE 3000
 
-ENTRYPOINT ["/opt/hp/entrypoint.sh"]
+# Läuft als USER node. /api/health braucht weder Anmeldung noch Datenbank.
+HEALTHCHECK --interval=10s --timeout=5s --start-period=40s --retries=5 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:3000/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+# docker exec und der Healthcheck laufen nicht als root. Der Starthelfer holt Root nur für den Einstieg.
+USER node
+
+ENTRYPOINT ["/opt/hp/init"]

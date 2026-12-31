@@ -1,6 +1,51 @@
 # Betrieb
 
-Zurück zur [README](../README.md). Der Start mit Docker Compose steht in [installation.md](installation.md).
+Zurück zur [README](../README.md). Der Start mit Docker Compose steht in [installation.md](installation.md). Benutzer und Volume-Rechte (`PUID`, `PGID`) stehen ebenfalls dort.
+
+## Sicherung
+
+Datenbank und Daten-Volume gehören zusammen. `config/config.yaml` enthält `secrets.encryptionKey` und `auth.sessionSecret`. Ohne denselben `encryptionKey` lassen sich gespeicherte SMTP- und CalDAV-Passwörter nicht mehr lesen. Eine Sicherung nur der Datenbank oder nur des Volumes reicht nicht.
+
+Die Anwendung während der Dateisicherung stoppen. Den Dump der MariaDB kann man bei laufender Datenbank ziehen.
+
+```bash
+docker compose stop app
+docker compose exec -T mariadb sh -c 'mariadb-dump -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" --single-transaction --routines --databases "$MARIADB_DATABASE"' > hp-db.sql
+docker run --rm -v hp_data:/data -v "$PWD":/backup alpine tar czf /backup/hp-data.tgz -C /data .
+docker compose start app
+```
+
+`hp_data` ist das Compose-Volume `data` im Projekt `hp`. Ein Bind-Mount sichert man als Verzeichnis, einschließlich `config`, `invoices`, `documents` und `data`. Die SQL-Datei und das Archiv zusammen aufbewahren, getrennt vom NAS.
+
+## Wiederherstellung
+
+Zuerst App und bei Bedarf MariaDB stoppen. Dann Volume und Dump einspielen, danach die App starten. Beim Start spielt die Anwendung ausstehende Migrationen ein. Deshalb Dump und Volume vor dem Start wiederherstellen, nicht danach.
+
+```bash
+docker compose stop app
+docker run --rm -v hp_data:/data -v "$PWD":/backup alpine sh -c 'find /data -mindepth 1 -delete; tar xzf /backup/hp-data.tgz -C /data'
+docker compose exec -T mariadb sh -c 'mariadb -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" "$MARIADB_DATABASE"' < hp-db.sql
+docker compose start app
+```
+
+Dump und `config/config.yaml` müssen vom selben Zeitpunkt stammen. Ein Dump einer älteren Anwendungsversion wird beim Start auf das aktuelle Schema gebracht. Ein Dump einer neueren Version gehört nicht zu einem älteren Image.
+
+## Auf eine bestimmte Version zurückgehen
+
+Der Lauf `stable` schiebt `:stable` und den Tag der Anwendungsversion, zum Beispiel `:1.0.1`, und legt den Git-Tag `v1.0.1` sowie das GitHub Release `Version 1.0.1` an. Zurück geht man auf genau diesen Image-Tag, nicht auf das wandernde `:stable`.
+
+Vorher Datenbank und Volume sichern. Ist das Schema schon weiter, Dump und Volume derselben Version wiederherstellen. Dann in der `.env`:
+
+```bash
+HP_IMAGE=ghcr.io/htc1977/hp-manager:1.0.1
+```
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+Optional das Image zusätzlich am Digest festmachen, den `docker buildx imagetools inspect` zum Tag zeigt. Der Digest bleibt eindeutig, auch wenn ein Tag später fehlen sollte.
 
 ## Reverse Proxy und HTTPS
 

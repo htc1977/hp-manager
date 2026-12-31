@@ -17,7 +17,7 @@ docker compose up -d
 
 Die Oberfläche liegt auf `http://127.0.0.1:3000`. `GET /api/health` antwortet ohne Anmeldung und ohne Datenbank.
 
-Der erste Start baut das Image lokal (`hp-manager:local`), legt ein Daten-Volume mit den Unterverzeichnissen `config`, `invoices`, `documents` und `data` an und startet MariaDB. Die Anwendung verwendet sie als `/config`, `/invoices`, `/documents` und `/data`. Die Datenbankdateien liegen in einem eigenen Volume und sind nicht nach außen veröffentlicht. Das Image setzt `TZ=Europe/Berlin`.
+Der erste Start baut das Image lokal (`hp-manager:local`), legt ein Daten-Volume mit den Unterverzeichnissen `config`, `invoices`, `documents` und `data` an und startet MariaDB. Die Anwendung verwendet sie als `/config`, `/invoices`, `/documents` und `/data`. Die Datenbankdateien liegen in einem eigenen Volume und sind nicht nach außen veröffentlicht. Das Image setzt `TZ=Europe/Berlin`. Der Node-Prozess läuft als `PUID`:`PGID`, Standard `1000`:`1000`. Das Image enthält einen HEALTHCHECK auf `GET /api/health`.
 
 Eigene Werte, ohne sie einzuchecken:
 
@@ -25,7 +25,22 @@ Eigene Werte, ohne sie einzuchecken:
 cp .env.example .env
 ```
 
-In der `.env` die Passwörter und optional `HP_IMAGE` und `HP_PORT` setzen, danach erneut `docker compose up -d`. Ein `$` in einem Wert steht in der `.env` als `$$`. Die Anwendung schreibt den Datenbankzugang nur beim ersten Anlegen von `/config/config.yaml`. Eine vorhandene Datei bleibt unverändert.
+In der `.env` die Passwörter und optional `HP_IMAGE`, `HP_PORT`, `PUID` und `PGID` setzen, danach erneut `docker compose up -d`. Ein `$` in einem Wert steht in der `.env` als `$$`. Die Anwendung schreibt den Datenbankzugang nur beim ersten Anlegen von `/config/config.yaml`. Eine vorhandene Datei bleibt unverändert.
+
+## Benutzer und Volume-Rechte
+
+Der Container startet den Einstieg kurz als root, legt die Unterverzeichnisse an, setzt Eigentümer und Rechte der Datenverzeichnisse auf `PUID`:`PGID` und startet Node danach ohne Root-Rechte. `PUID` und `PGID` dürfen nicht `0` sein. Den Container nicht zusätzlich mit `user:` bzw. `--user` starten: der Einstieg braucht die Root-Rechte für bestehende Volumes.
+
+Bestehende Volumes aus einem Lauf als root bleiben ohne manuelles `chown` nutzbar. Beim nächsten Start gehören die Dateien `PUID`:`PGID`. Auf der Synology laufen Container oft als UID `1027` und GID `100`. Dann in der `.env`:
+
+```bash
+PUID=1027
+PGID=100
+```
+
+Die Daten liegen dort häufig unter `/volume2/docker-ssd/…`. Entscheidend ist, dass der Node-Prozess die gesetzte UID und GID hat und das Volume beschreiben kann. `GET /api/health` bleibt ohne Anmeldung. Wer den Container ohne Compose startet, sieht den Health-Status trotzdem, weil der HEALTHCHECK im Image steht.
+
+Sicherung und Wiederherstellung stehen in [betrieb.md](betrieb.md).
 
 `DISABLE_OTP=true` in der Umgebung des App-Containers schaltet die OTP-Abfrage beim Mitarbeiter-Login ab. Bestehende Sitzungen bleiben gültig. Fehlt die Variable, verlangt die Anmeldung wieder den Code, sobald OTP am Konto aktiv ist. Das Patientenportal bleibt davon unberührt.
 
@@ -36,7 +51,7 @@ Ein veröffentlichtes Image statt des lokalen Baus:
 HP_IMAGE=ghcr.io/htc1977/hp-manager:nightly
 ```
 
-Danach `docker compose pull` und `docker compose up -d`. Für das manuell gebaute Image den Tag `stable` oder die Anwendungsversion einsetzen, zum Beispiel `1.0.0`.
+Danach `docker compose pull` und `docker compose up -d`. Für das manuell gebaute Image den Tag `stable` oder die Anwendungsversion einsetzen, zum Beispiel `1.0.2`.
 
 Die Compose-Datei ist [docker-compose.yml](../docker-compose.yml), das Muster für eigene Werte [.env.example](../.env.example). Die versionierte Vorlage der Laufzeitkonfiguration ist [config/config.example.yaml](../config/config.example.yaml).
 

@@ -1,6 +1,38 @@
 #!/bin/sh
 set -eu
 
+# Der Prozess läuft nicht als root. Standard ist der Benutzer node im Image.
+puid="${PUID:-1000}"
+pgid="${PGID:-1000}"
+
+case "$puid" in
+  '' | *[!0-9]*)
+    echo "PUID ist keine Zahl: $puid" >&2
+    exit 1
+    ;;
+esac
+case "$pgid" in
+  '' | *[!0-9]*)
+    echo "PGID ist keine Zahl: $pgid" >&2
+    exit 1
+    ;;
+esac
+if [ "$puid" -eq 0 ] || [ "$pgid" -eq 0 ]; then
+  echo "PUID und PGID dürfen nicht 0 sein." >&2
+  exit 1
+fi
+
+if [ "$(id -u)" -ne 0 ]; then
+  echo "Der Entrypoint braucht Root-Rechte, um die Datenverzeichnisse einzurichten." >&2
+  exit 1
+fi
+
+own() {
+  if [ -e "$1" ]; then
+    chown -R "$puid:$pgid" "$1"
+  fi
+}
+
 # Ein Volume unter HP_DATA_ROOT. Die Anwendung bleibt bei den festen Pfaden.
 data_root="${HP_DATA_ROOT:-}"
 if [ -n "$data_root" ]; then
@@ -46,6 +78,31 @@ if [ ! -f "$target" ]; then
   fi
 fi
 
+# Bestehende Volumes von root bleiben ohne manuelles chown nutzbar.
+if [ -n "$data_root" ]; then
+  own "$data_root"
+else
+  own /config
+  own /invoices
+  own /documents
+  own /data
+fi
+own /_debug
+if [ -f "$target" ]; then
+  chown "$puid:$pgid" "$target"
+  chmod 600 "$target"
+fi
+
 export TZ="${TZ:-Europe/Berlin}"
+export HOME="${HOME:-/tmp}"
 cd /opt/hp/api
-exec node dist/main.js
+
+if command -v setpriv >/dev/null 2>&1; then
+  exec setpriv --reuid="$puid" --regid="$pgid" --clear-groups --nnp -- node dist/main.js
+fi
+if command -v gosu >/dev/null 2>&1; then
+  exec gosu "$puid:$pgid" node dist/main.js
+fi
+
+echo "Weder setpriv noch gosu gefunden." >&2
+exit 1

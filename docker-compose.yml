@@ -41,6 +41,8 @@ services:
       HP_DATABASE_PASSWORD: ${MARIADB_PASSWORD:-CHANGE_ME}
       HP_DATABASE_NAME: ${MARIADB_DATABASE:-hp}
       DISABLE_OTP: ${DISABLE_OTP:-}
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
     volumes:
       - data:/volumes/hp
     healthcheck:

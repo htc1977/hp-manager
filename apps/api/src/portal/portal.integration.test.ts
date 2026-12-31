@@ -183,6 +183,15 @@ describe('Anamnese im Portal', { concurrency: 1 }, () => {
       { id: anamnesis.id, templateName: 'Portalbogen' },
     ]);
 
+    const incomplete = await send(
+      `/api/portal/anamneses/${anamnesis.id}/finish`,
+      portalCookie,
+      'POST',
+      { answers: { f1: '', f2: '' } },
+    );
+    assert.equal(incomplete.status, 422);
+    assert.match(await incomplete.text(), /fehlt/);
+
     const finished = await send(
       `/api/portal/anamneses/${anamnesis.id}/finish`,
       portalCookie,
@@ -197,10 +206,23 @@ describe('Anamnese im Portal', { concurrency: 1 }, () => {
     ).json()) as AnamnesisDetail;
     assert.equal(firstVersion.versions.length, 1);
     assert.equal(firstVersion.fillStatus, 'completed');
+    assert.equal(firstVersion.portalLocked, true);
     assert.equal((await indicators()).openAnamneses, 0);
     assert.equal(firstVersion.versions[0]?.answers.f1, 'Druck im Kopf');
     assert.equal(firstVersion.answers.f2, 'schlecht');
 
+    const locked = await send(`/api/portal/anamneses/${anamnesis.id}`, portalCookie, 'PATCH', {
+      answers: { f1: 'Druck lässt nach', f2: 'gut' },
+    });
+    assert.equal(locked.status, 422);
+
+    const reopened = await send(
+      `/api/portal/anamneses/${anamnesis.id}/reopen`,
+      portalCookie,
+      'POST',
+      {},
+    );
+    assert.equal(reopened.status, 200);
     const edited = await send(`/api/portal/anamneses/${anamnesis.id}`, portalCookie, 'PATCH', {
       answers: { f1: 'Druck lässt nach', f2: 'gut' },
     });
@@ -209,6 +231,8 @@ describe('Anamnese im Portal', { concurrency: 1 }, () => {
       await fetch(`${base}/api/anamneses/${anamnesis.id}`, { headers: { cookie: pair(cookie) } })
     ).json()) as AnamnesisDetail;
     assert.equal(kept.versions.length, 1);
+    assert.equal(kept.portalLocked, false);
+    assert.ok(kept.changedAt);
     assert.equal(kept.versions[0]?.answers.f1, 'Druck im Kopf');
     assert.equal(kept.answers.f1, 'Druck lässt nach');
 
@@ -225,6 +249,8 @@ describe('Anamnese im Portal', { concurrency: 1 }, () => {
       await fetch(`${base}/api/anamneses/${anamnesis.id}`, { headers: { cookie: pair(cookie) } })
     ).json()) as AnamnesisDetail;
     assert.equal(compared.versions.length, 2);
+    assert.equal(compared.portalLocked, true);
+    assert.ok(compared.changedAt);
     assert.equal(compared.versions[0]?.answers.f1, 'Druck lässt nach');
     assert.equal(compared.versions[1]?.answers.f1, 'Druck im Kopf');
     assert.notEqual(compared.versions[0]?.at, compared.versions[1]?.at);

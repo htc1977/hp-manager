@@ -50,6 +50,7 @@ import {
   anamnesisExcerpt,
   answerText,
   answersError,
+  completedAnswersError,
   emptyAnswers,
   fieldsSummary,
   parseStoredAnswers,
@@ -258,11 +259,20 @@ export class AnamnesisService {
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       });
       const record = toRecord(row);
+      const mapped = versions.map((version) => toVersion(record.fields, version));
       return {
         ...record,
         audit: audit.map(toAuditChange),
-        versions: versions.map((version) => toVersion(record.fields, version)),
+        versions: mapped,
         fillStatus: fillStatusOf(row.portal, record.answers, versions[0]?.createdAt ?? null),
+        changedAt: changedAtOf(
+          mapped,
+          record.answers,
+          record.fields,
+          row.updatedAt,
+          row.portalLocked,
+        ),
+        portalLocked: row.portalLocked,
         link: row.portal ? await this.linkOf(row.patientId) : null,
       };
     });
@@ -478,6 +488,7 @@ export class AnamnesisService {
         templateName: row.templateName,
         versionCount: row.versions.length,
         lastVersionAt: row.versions[0] ? row.versions[0].createdAt.toISOString() : null,
+        submitted: row.portalLocked,
       }));
     });
   }
@@ -486,15 +497,17 @@ export class AnamnesisService {
     return withDatabase(async () => {
       const row = await this.prisma.anamnesis.findFirst({
         where: { id, patientId, portal: true },
+        include: {
+          versions: {
+            select: { createdAt: true },
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            take: 1,
+          },
+        },
       });
       if (!row) throw new NotFoundException('Anamnese nicht gefunden.');
       const fields = parseStoredFields(row.fields);
-      return {
-        id: row.id,
-        templateName: row.templateName,
-        fields,
-        answers: parseStoredAnswers(fields, row.answers),
-      };
+      return portalSheet(row, fields);
     });
   }
 
@@ -502,29 +515,24 @@ export class AnamnesisService {
     return withDatabase(() =>
       this.prisma.$transaction(async (tx) => {
         const current = await this.requirePortal(tx, patientId, id);
+        if (current.portalLocked) {
+          throw new UnprocessableEntityException(
+            'Der Bogen ist abgeschlossen. Wählen Sie „Angaben ändern“, um ihn wieder zu öffnen.',
+          );
+        }
         const fields = parseStoredFields(current.fields);
         const error = workingAnswersError(fields, answers);
         if (error) throw new UnprocessableEntityException(error);
         const next = workingAnswers(fields, answers);
         const stored = parseStoredAnswers(fields, current.answers);
         if (sameAnswers(stored, next)) {
-          return {
-            id: current.id,
-            templateName: current.templateName,
-            fields,
-            answers: stored,
-          };
+          return portalSheet(current, fields, stored);
         }
         const row = await tx.anamnesis.update({
           where: { id },
           data: { answers: asJson(next), updatedAt: new Date() },
         });
-        return {
-          id: row.id,
-          templateName: row.templateName,
-          fields,
-          answers: next,
-        };
+        return portalSheet({ ...row, versions: current.versions }, fields, next);
       }),
     );
   }
@@ -533,13 +541,16 @@ export class AnamnesisService {
     return withDatabase(() =>
       this.prisma.$transaction(async (tx) => {
         const current = await this.requirePortal(tx, patientId, id);
+        if (current.portalLocked) {
+          throw new UnprocessableEntityException('Der Bogen ist bereits abgeschlossen.');
+        }
         const patient = await tx.patient.findUnique({
           where: { id: patientId },
           select: { name: true },
         });
         if (!patient) throw new NotFoundException('Patient nicht gefunden.');
         const fields = parseStoredFields(current.fields);
-        const error = workingAnswersError(fields, answers);
+        const error = completedAnswersError(fields, answers);
         if (error) throw new UnprocessableEntityException(error);
         const next = workingAnswers(fields, answers);
         const stored = parseStoredAnswers(fields, current.answers);
@@ -553,7 +564,7 @@ export class AnamnesisService {
         });
         await tx.anamnesis.update({
           where: { id },
-          data: { answers: asJson(next), updatedAt: now },
+          data: { answers: asJson(next), portalLocked: true, updatedAt: now },
         });
         const before = versionProfile(
           fields,
@@ -580,7 +591,27 @@ export class AnamnesisService {
           templateName: current.templateName,
           versionCount,
           lastVersionAt: now.toISOString(),
+          submitted: true,
         };
+      }),
+    );
+  }
+
+  reopenPortal(patientId: number, id: number): Promise<PortalAnamnesis> {
+    return withDatabase(() =>
+      this.prisma.$transaction(async (tx) => {
+        const current = await this.requirePortal(tx, patientId, id);
+        const fields = parseStoredFields(current.fields);
+        if (!current.portalLocked) return portalSheet(current, fields);
+        const versions = await tx.anamnesisVersion.count({ where: { anamnesisId: id } });
+        if (versions === 0) {
+          throw new UnprocessableEntityException('Der Bogen ist noch nicht abgeschlossen.');
+        }
+        const row = await tx.anamnesis.update({
+          where: { id },
+          data: { portalLocked: false, updatedAt: new Date() },
+        });
+        return portalSheet({ ...row, versions: current.versions }, fields);
       }),
     );
   }
@@ -725,8 +756,27 @@ export class AnamnesisService {
     tx: Prisma.TransactionClient,
     patientId: number,
     id: number,
-  ): Promise<Prisma.AnamnesisGetPayload<object>> {
-    const current = await tx.anamnesis.findFirst({ where: { id, patientId, portal: true } });
+  ): Promise<
+    Prisma.AnamnesisGetPayload<{
+      include: {
+        versions: {
+          select: { createdAt: true };
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }];
+          take: 1;
+        };
+      };
+    }>
+  > {
+    const current = await tx.anamnesis.findFirst({
+      where: { id, patientId, portal: true },
+      include: {
+        versions: {
+          select: { createdAt: true },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          take: 1,
+        },
+      },
+    });
     if (!current) throw new NotFoundException('Anamnese nicht gefunden.');
     return current;
   }
@@ -735,7 +785,7 @@ export class AnamnesisService {
 const anamnesisInclude = { patient: { select: { name: true } } } satisfies Prisma.AnamnesisInclude;
 const anamnesisListInclude = {
   patient: { select: { name: true } },
-  versions: { orderBy: [{ createdAt: 'desc' as const }, { id: 'desc' as const }], take: 1 },
+  versions: { orderBy: [{ createdAt: 'desc' as const }, { id: 'desc' as const }] },
 } satisfies Prisma.AnamnesisInclude;
 
 type AnamnesisRow = Prisma.AnamnesisGetPayload<{ include: typeof anamnesisInclude }>;
@@ -781,6 +831,16 @@ function toListItem(row: AnamnesisListRow, linkExpiresAt: Date | null): Anamnesi
     portal: row.portal,
     fillStatus,
     completedAt: completedAt ? completedAt.toISOString() : null,
+    changedAt: changedAtOf(
+      row.versions.map((version) => ({
+        answers: parseStoredAnswers(fields, version.answers),
+        at: version.createdAt.toISOString(),
+      })),
+      answers,
+      fields,
+      row.updatedAt,
+      row.portalLocked,
+    ),
     linkExpiresAt:
       row.portal && (fillStatus === 'open' || fillStatus === 'started') && linkExpiresAt
         ? linkExpiresAt.toISOString()
@@ -843,6 +903,42 @@ function versionProfile(
 
 function sameAnswers(left: AnamnesisAnswers, right: AnamnesisAnswers): boolean {
   return JSON.stringify(left) === JSON.stringify(right);
+}
+
+function portalSheet(
+  row: {
+    id: number;
+    templateName: string;
+    answers: Prisma.JsonValue;
+    portalLocked: boolean;
+    versions?: { createdAt: Date }[];
+  },
+  fields: AnamnesisField[],
+  answers = parseStoredAnswers(fields, row.answers),
+): PortalAnamnesis {
+  return {
+    id: row.id,
+    templateName: row.templateName,
+    fields,
+    answers,
+    submitted: row.portalLocked,
+    lastVersionAt: row.versions?.[0] ? row.versions[0].createdAt.toISOString() : null,
+  };
+}
+
+function changedAtOf(
+  versions: { answers: AnamnesisAnswers; at: string }[],
+  answers: AnamnesisAnswers,
+  fields: AnamnesisField[],
+  updatedAt: Date,
+  portalLocked: boolean,
+): string | null {
+  const latest = versions[0];
+  if (!latest) return null;
+  if (!portalLocked || !sameAnswers(parseStoredAnswers(fields, latest.answers), answers)) {
+    return updatedAt.toISOString();
+  }
+  return versions.length > 1 ? latest.at : null;
 }
 
 function anamnesisProfile(

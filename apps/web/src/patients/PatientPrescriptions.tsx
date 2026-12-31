@@ -18,6 +18,7 @@ import { DocumentRows } from './DocumentRows';
 import { FieldLabel, ValidatedForm } from '../components/validated-form';
 import { CreateAction, FormActions, Panel } from '../components/page-layout';
 import { CREATE_LABELS } from '../components/labels';
+import { SwitchField } from '../components/switch';
 
 export function PatientPrescriptions({
   patientId,
@@ -37,10 +38,12 @@ export function PatientPrescriptions({
   const [pending, setPending] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [editorKey, setEditorKey] = useState(0);
-  const guard = useFormGuard({ templateId, title, text }, (saved) => {
+  const [released, setReleased] = useState(false);
+  const guard = useFormGuard({ templateId, title, text, released }, (saved) => {
     setTemplateId(saved.templateId);
     setTitle(saved.title);
     setText(saved.text);
+    setReleased(saved.released);
     setEditorKey((key) => key + 1);
   });
 
@@ -76,12 +79,13 @@ export function PatientPrescriptions({
 
   const prescriptions = (items ?? []).filter((item) => item.kind === 'prescription');
 
-  const body = { templateId: templateId ? Number(templateId) : null, title, text };
+  const body = { templateId: templateId ? Number(templateId) : null, title, text, released };
 
   function clear() {
     setTemplateId('');
     setTitle('');
     setText('');
+    setReleased(false);
     setEditorKey((key) => key + 1);
   }
 
@@ -95,7 +99,7 @@ export function PatientPrescriptions({
         body: JSON.stringify(body),
       });
       clear();
-      guard.markSaved({ templateId: '', title: '', text: '' });
+      guard.markSaved({ templateId: '', title: '', text: '', released: false });
       toast.success('Rezept erstellt.');
       setReloadKey((current) => current + 1);
     } catch (caught: unknown) {
@@ -188,6 +192,12 @@ export function PatientPrescriptions({
                   ? 'Der Text ersetzt {{text}} oder wird an die Vorlage angehängt.'
                   : 'Ohne Vorlage ist der Text der Inhalt. Platzhalter für Patient und Praxis bleiben möglich.'}
               </p>
+              <SwitchField
+                className="span-2"
+                checked={released}
+                label="Im Portal freigeben"
+                onChange={setReleased}
+              />
               <FormActions
                 className="span-2"
                 mode="create"

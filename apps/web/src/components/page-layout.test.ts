@@ -163,6 +163,7 @@ describe('Gemeinsame Bausteine', () => {
       assert.match(html, new RegExp(`<th>${column}</th>`));
     }
     assert.match(html, /role="switch"/);
+    assert.match(html, /Nicht freigegeben/);
     assert.match(html, /aria-label="Befund herunterladen"/);
     assert.match(html, /aria-label="Befund löschen"/);
     assert.doesNotMatch(html, /<input/);

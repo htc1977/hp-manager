@@ -96,6 +96,9 @@ export function DocumentRows({
             </td>
             <td data-label="Vorlage">{item.templateName ?? '—'}</td>
             <td className="row-control" data-label="Im Portal">
+              <span className={item.released ? 'pill good' : 'pill'}>
+                {item.released ? 'Freigegeben' : 'Nicht freigegeben'}
+              </span>
               <Switch
                 checked={item.released}
                 label={`${item.title} im Portal freigeben`}

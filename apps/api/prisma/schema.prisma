@@ -201,6 +201,8 @@ model Anamnesis {
   fields       Json
   answers      Json
   portal       Boolean           @default(false)
+  /// Nach „Anamnese beendet“ schreibgeschützt, bis der Patient „Angaben ändern“ wählt.
+  portalLocked Boolean           @default(false) @map("portal_locked")
   createdAt    DateTime          @map("created_at")
   updatedAt    DateTime          @map("updated_at")
   versions     AnamnesisVersion[]

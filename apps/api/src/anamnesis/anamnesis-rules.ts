@@ -60,6 +60,11 @@ export function workingAnswersError(fields: AnamnesisField[], answers: unknown):
   return answersOnlyError(fields, answers, false);
 }
 
+/** Verstoß beim Abschließen. Jede Pflichtantwort muss gefüllt sein. */
+export function completedAnswersError(fields: AnamnesisField[], answers: unknown): string | null {
+  return answersOnlyError(fields, answers, true);
+}
+
 /** Leere Antworten zu den Feldern. Pflichtfelder bleiben leer. */
 export function emptyAnswers(fields: AnamnesisField[]): AnamnesisAnswers {
   return normalizeAnswers(fields, {});

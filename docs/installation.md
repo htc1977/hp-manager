@@ -51,7 +51,7 @@ Ein veröffentlichtes Image statt des lokalen Baus:
 HP_IMAGE=ghcr.io/htc1977/hp-manager:nightly
 ```
 
-Danach `docker compose pull` und `docker compose up -d`. Für das manuell gebaute Image den Tag `stable` oder die Anwendungsversion einsetzen, zum Beispiel `1.0.2`.
+Danach `docker compose pull` und `docker compose up -d`. Für das manuell gebaute Image den Tag `stable` oder die Anwendungsversion einsetzen, zum Beispiel `1.1.0`.
 
 Die Compose-Datei ist [docker-compose.yml](../docker-compose.yml), das Muster für eigene Werte [.env.example](../.env.example). Die versionierte Vorlage der Laufzeitkonfiguration ist [config/config.example.yaml](../config/config.example.yaml).
 

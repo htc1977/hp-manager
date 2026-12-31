@@ -51,7 +51,8 @@ export class PortalContentService {
           title: true,
           grossAmount: true,
           cancelsInvoiceId: true,
-          cancelledBy: { select: { id: true } },
+          cancelledBy: { select: { id: true, number: true } },
+          cancelsInvoice: { select: { id: true, number: true } },
         },
       });
       return rows.map((row) => ({
@@ -61,6 +62,12 @@ export class PortalContentService {
         title: row.title,
         grossAmount: row.grossAmount.toFixed(2),
         cancellationStatus: cancellationStatusOf(row),
+        cancelledBy: row.cancelledBy
+          ? { id: row.cancelledBy.id, number: row.cancelledBy.number }
+          : null,
+        cancels: row.cancelsInvoice
+          ? { id: row.cancelsInvoice.id, number: row.cancelsInvoice.number }
+          : null,
       }));
     });
   }

@@ -45,6 +45,10 @@ export class DocumentFromTemplateDto {
   @Transform(trim)
   @IsString({ message: 'Der Zusatztext ist ungültig.' })
   text?: string;
+
+  @IsOptional()
+  @IsBoolean({ message: 'Die Freigabe ist ungültig.' })
+  released?: boolean;
 }
 
 export class PrescriptionCreateDto {
@@ -60,4 +64,8 @@ export class PrescriptionCreateDto {
   @Transform(trim)
   @IsString({ message: 'Der Text ist ungültig.' })
   text?: string;
+
+  @IsOptional()
+  @IsBoolean({ message: 'Die Freigabe ist ungültig.' })
+  released?: boolean;
 }

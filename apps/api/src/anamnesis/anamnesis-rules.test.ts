@@ -6,6 +6,7 @@ import {
   anamnesisDraft,
   anamnesisExcerpt,
   answersError,
+  completedAnswersError,
   emptyAnswers,
   templateDraft,
   templateError,
@@ -93,6 +94,7 @@ describe('Anamnese-Antworten', () => {
 
   it('erlaubt leere Pflichtfelder im Arbeitsstand und vergleicht Versionen', () => {
     assert.equal(workingAnswersError(fields, {}), null);
+    assert.equal(completedAnswersError(fields, {}), '„Beschwerden“ fehlt.');
     assert.equal(answersError(fields, '2026-06-01', {}, today), '„Beschwerden“ fehlt.');
     const blank = emptyAnswers(fields);
     assert.equal(blank.f1, '');

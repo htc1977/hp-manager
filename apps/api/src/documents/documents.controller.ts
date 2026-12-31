@@ -58,9 +58,10 @@ export class DocumentsController {
     @Param('id', patientId) id: number,
     @UploadedFile() file: UploadedBytes | undefined,
     @Body('title') title: unknown,
+    @Body('released') released: unknown,
     @Req() request: Request,
   ) {
-    return this.documents.create(id, title, file, actorFrom(request));
+    return this.documents.create(id, title, file, actorFrom(request), released);
   }
 
   @Post('patients/:id/documents/from-template')

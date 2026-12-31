@@ -10,6 +10,12 @@ export interface PortalAppointment {
   location: string;
 }
 
+/** Verweis auf die zugehörige Rechnung oder Stornorechnung im Portal. */
+export interface PortalInvoiceLink {
+  id: number;
+  number: string;
+}
+
 /** Rechnung, wie sie das Portal zeigt. */
 export interface PortalInvoice {
   id: number;
@@ -18,6 +24,10 @@ export interface PortalInvoice {
   title: string;
   grossAmount: string;
   cancellationStatus: CancellationStatus | null;
+  /** Bei einer stornierten Rechnung die Stornorechnung. */
+  cancelledBy: PortalInvoiceLink | null;
+  /** Bei einer Stornorechnung das stornierte Original. */
+  cancels: PortalInvoiceLink | null;
 }
 
 /** Freigegebenes Dokument im Portal. */

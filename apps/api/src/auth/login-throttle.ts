@@ -15,7 +15,6 @@ export const PORTAL_CODE_COOLDOWN =
   'Bitte warten Sie eine Minute, bevor Sie einen neuen Code anfordern.';
 export const PORTAL_CODE_LIMIT =
   'Zu viele Codes wurden angefordert. Bitte versuchen Sie es später erneut.';
-export const PORTAL_LOGIN_LOCKED = 'Zu viele Fehlversuche. Bitte versuchen Sie es später erneut.';
 
 type FailureBucket = {
   failures: number;

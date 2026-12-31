@@ -19,6 +19,7 @@ import { loadConfig } from '../config/load-config';
 import { prepareDatabase } from '../prisma/prepare-database';
 import { databaseUrl } from '../prisma/database-url';
 import { MAIL_DEBUG_DIR } from '../mail/smtp-mailer';
+import { PORTAL_CODE_LIMIT } from '../auth/login-throttle';
 import { PORTAL_SESSION_COOKIE, SESSION_COOKIE } from '../auth/session.middleware';
 import { readdirSync } from 'node:fs';
 
@@ -339,7 +340,9 @@ describe('Patientenportal', { concurrency: 1 }, () => {
     sink.messages.length = 0;
     const blocked = await post('/api/portal/login-code', { email: 'ruth.kern@praxis.test' });
     assert.equal(blocked.status, 200);
-    assert.match(((await blocked.json()) as { message: string }).message, /Zu viele Fehlversuche/);
+    const blockedMessage = ((await blocked.json()) as { message: string }).message;
+    assert.equal(blockedMessage, PORTAL_CODE_LIMIT);
+    assert.equal(blockedMessage.includes('Fehlversuche'), false);
     assert.equal(sink.messages.length, 0);
 
     await agePortalCodes('ruth.kern@praxis.test', 16 * 60_000);

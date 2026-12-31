@@ -5,7 +5,7 @@ Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist
 ## 1.0.1 – 31. Dezember 2026
 
 - Der Link in der Passwort-Reset-Mail verwendet `app.publicUrl`, sobald die öffentliche Adresse gesetzt ist, und folgt nicht mehr einem fremden Origin. (#188)
-- Fünf falsche Passwörter sperren die Mitarbeiter-Anmeldung für 15 Minuten. Portal-Codes lassen sich erst nach einer Minute erneut anfordern, höchstens fünfmal in 15 Minuten, und Fehlversuche gelten über neue Codes hinweg. (#189)
+- Fünf falsche Passwörter sperren die Mitarbeiter-Anmeldung für 15 Minuten. Portal-Codes lassen sich erst nach einer Minute erneut anfordern, höchstens fünfmal in 15 Minuten, und Fehlversuche gelten über neue Codes hinweg. Die Antwort auf eine Code-Anforderung verrät nicht, ob ein Portal-Konto besteht. (#189)
 - Alle Antworten tragen Sicherheits-Header gegen fremde Einbettung, MIME-Sniffing und das Mitgeben der Adresse. Die PDF-Vorschau bleibt möglich. HSTS setzt der Reverse Proxy. (#190)
 
 ## 1.0.0 – 31. Dezember 2026

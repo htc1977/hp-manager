@@ -13,7 +13,6 @@ import {
   PORTAL_CODE_COOLDOWN,
   PORTAL_CODE_LIMIT,
   PORTAL_CODE_REQUESTS,
-  PORTAL_LOGIN_LOCKED,
   PORTAL_LOGIN_WINDOW_ATTEMPTS,
   portalCodeOnCooldown,
   portalWindowStart,
@@ -208,8 +207,13 @@ export class PortalAccountService {
     }
     if (!account) return PORTAL_OTP_NOTICE;
     const window = await this.windowState(account.id, now);
-    if (window.attempts >= PORTAL_LOGIN_WINDOW_ATTEMPTS) return PORTAL_LOGIN_LOCKED;
-    if (window.requests >= PORTAL_CODE_REQUESTS) return PORTAL_CODE_LIMIT;
+    // Dieselbe Meldung wie bei der Anforderungsgrenze, damit die Antwort kein Konto verrät.
+    if (
+      window.attempts >= PORTAL_LOGIN_WINDOW_ATTEMPTS ||
+      window.requests >= PORTAL_CODE_REQUESTS
+    ) {
+      return PORTAL_CODE_LIMIT;
+    }
     if (portalCodeOnCooldown(window.lastCreatedAt, now)) return PORTAL_CODE_COOLDOWN;
     await this.issueCode(email);
     return PORTAL_OTP_NOTICE;

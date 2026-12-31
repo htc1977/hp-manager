@@ -54,6 +54,8 @@ secrets:
 # Danach ist die Liste wirkungslos. Ein Passwort CHANGE_ME wird nicht übernommen.
 # Solange sessionSecret den Text CHANGE_ME enthält, gelingt keine Anmeldung.
 # cookieSecure: true, sobald der Dienst über HTTPS erreicht wird.
+# Nur dann gilt trust proxy 1. Ohne cookieSecure hinter einem Proxy
+# sehen alle Anfragen die Proxy-IP, und die IP-Sperre wirkt global.
 # sessionTtlMinutes: Gültigkeit der Anmeldung. Fehlt der Wert, gelten 480 Minuten.
 auth:
   sessionSecret: CHANGE_ME_SESSION_SECRET

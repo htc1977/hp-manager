@@ -1,6 +1,6 @@
 # SPEC: Heilpraktiker Praxisverwaltung
 
-SPEC Version: 0.45 (Stand: 31. Dezember 2026)
+SPEC Version: 0.46 (Stand: 31. Dezember 2026)
 
 Diese SPEC beschreibt das Soll der neuen Anwendung. Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migration. Die Anwendung startet mit leerer Datenbank und dem Seed.
 
@@ -161,9 +161,9 @@ Pflicht beim Ausfüllen und beim Ändern:
 - Datum: Kalendertag der Erhebung, nicht vor dem 1. Januar 1900 und nicht nach dem heutigen Tag in Europe/Berlin.
 - Jede Pflichtantwort. Optionale Antworten dürfen leer sein.
 
-Die Patientenseite zeigt alle Anamnesen dieses Patienten, neueste zuerst: Datum absteigend, am selben Tag die höhere Id zuerst. Die Zeile zeigt Datum, Vorlagenname, Status und einen Auszug der ersten gefüllten Textantwort. Der Status ist „in der Praxis ausgefüllt“, „offen“, „begonnen“ oder „beendet am“ mit dem Tag der letzten abgeschlossenen Version. Bei offenen und begonnenen Bögen stehen das Datum der Zuweisung und das Ablaufdatum des Portal-Links.
+Die Patientenseite zeigt alle Anamnesen dieses Patienten, neueste zuerst: Datum absteigend, am selben Tag die höhere Id zuerst. Die Zeile zeigt Datum, Vorlagenname, Status und einen Auszug der ersten gefüllten Textantwort. Der Status ist „in der Praxis ausgefüllt“, „offen“, „begonnen“ oder „beendet am“ mit dem Tag der letzten abgeschlossenen Version. Liegt nach dem ersten Abschluss eine weitere Version vor oder weicht der aktuelle Stand von der letzten Version ab, steht zusätzlich „geändert am“ mit dem Zeitpunkt der letzten Änderung. Bei offenen und begonnenen Bögen stehen das Datum der Zuweisung und das Ablaufdatum des Portal-Links.
 
-Die Detailseite einer Anamnese zeigt denselben Status als Kennzeichnung. Kurze Antworten stehen in zwei Spalten, lange oder mehrzeilige über die volle Breite, auf schmalen Displays in einer Spalte. Bei einem zugewiesenen Bogen nennt sie den Stand des Portal-Links: gültig bis, eingelöst am oder abgelaufen am. Maßgeblich ist der jüngste gültige, sonst der zuletzt versendete Link dieses Patienten.
+Die Detailseite einer Anamnese zeigt denselben Status als Kennzeichnung, bei einer späteren Änderung zusätzlich „geändert am“. Kurze Antworten stehen in zwei Spalten, lange oder mehrzeilige über die volle Breite, auf schmalen Displays in einer Spalte. Bei einem zugewiesenen Bogen nennt sie den Stand des Portal-Links: gültig bis, eingelöst am oder abgelaufen am. Maßgeblich ist der jüngste gültige, sonst der zuletzt versendete Link dieses Patienten. Die Versionen bleiben die Änderungshistorie; zwei Stände lassen sich gegenüberstellen.
 
 Anlegen und Ändern einer Vorlage, der Aktiv-Schalter, Anlegen und Ändern einer ausgefüllten Anamnese, die Zuweisung an einen Patienten, das erneute Senden des Links und „Anamnese beendet“ schreiben ein AuditEvent mit Akteur, Zeitpunkt und dem Stand davor und danach. Eine unveränderte Speicherung schreibt keins. Das sofortige Speichern einzelner Antworten im Portal schreibt keins. Jeder angemeldete Mitarbeiter darf Anamnesen anlegen, ändern und zuweisen. Vorlagen pflegt nur die Rolle Administrator.
 
@@ -185,9 +185,11 @@ Das Portal zeigt diesem Patienten nur die ihm zugewiesenen Anamnesen. Die Seite 
 
 Jede Änderung einer Antwort wird sofort gespeichert. Während des Ausfüllens gibt es keinen Speichern-Button. Pflichtfelder dürfen leer bleiben, bis der Patient den Bogen abschließt. Ein gesetzter Wert muss zum Feldtyp passen. Das sofortige Speichern legt keine Version an.
 
-Die Schaltfläche „Bogen abschließen und an die Praxis senden“ fragt nach, nennt leere Felder und übernimmt den aktuellen Stand als neue Version mit Zeitstempel. Danach erscheint die Meldung „Vielen Dank. Ihre Angaben sind bei der Praxis angekommen.“ und der Hinweis, dass sich der Bogen weiter ändern lässt. Die Antworten bleiben auf dem Bogen. Jedes weitere Bestätigen legt eine weitere Version an, auch wenn die Antworten gleich geblieben sind. Akteur des AuditEvents ist der Name des Patienten. Fehlt der Bogen, fehlt auch die Schaltfläche.
+Abschließen ist erst möglich, wenn jede Pflichtantwort gefüllt ist. Die Oberfläche markiert leere Pflichtfelder mit einer verständlichen deutschen Meldung und setzt den Fokus auf das erste fehlende Feld. Die Schnittstelle lehnt den Abschluss mit leeren Pflichtfeldern ab. Die Rückfrage nennt nur noch leere optionale Felder als Hinweis.
 
-Mitarbeiter sehen an der Anamnese die Versionen mit Zeitstempel. Zwei Versionen lassen sich gegenüberstellen. Geänderte Antworten sind hervorgehoben. Vor der zweiten Version gibt es keinen Vergleich. Der aktuelle Stand kann von der letzten Version abweichen, solange der Patient nach einem Abschluss weiter geschrieben und noch nicht erneut beendet hat. Eine vom Mitarbeiter selbst ausgefüllte Anamnese hat keine solchen Versionen.
+Die Schaltfläche „Bogen abschließen und an die Praxis senden“ fragt nach und übernimmt den aktuellen Stand als neue Version mit Zeitstempel. Danach erscheint die Meldung „Vielen Dank. Ihre Angaben sind bei der Praxis angekommen.“ Der Bogen ist schreibgeschützt. „Angaben ändern“ öffnet ihn wieder; währenddessen speichert das Portal die Antworten wieder sofort, die Praxis sieht den bisherigen abgeschlossenen Stand als letzte Version. Erneutes Abschließen sendet die neue Fassung als weitere Version. Bereits abgeschlossene Bögen in der Datenbank bleiben lesbar und folgen denselben Regeln: nach dem Abschluss schreibgeschützt, änderbar erst nach „Angaben ändern“. Akteur des AuditEvents ist der Name des Patienten. Fehlt der Bogen, fehlt auch die Schaltfläche.
+
+Mitarbeiter sehen an der Anamnese die Versionen mit Zeitstempel. Zwei Versionen lassen sich gegenüberstellen. Geänderte Antworten sind hervorgehoben. Vor der zweiten Version gibt es keinen Vergleich. Nach einem weiteren Abschluss steht „geändert am“ mit dem Zeitpunkt der neuen Version. Solange der Patient nach „Angaben ändern“ noch nicht erneut abgeschlossen hat, kann der aktuelle Stand von der letzten Version abweichen; die Detailseite weist darauf hin. Eine vom Mitarbeiter selbst ausgefüllte Anamnese hat keine solchen Versionen.
 
 #### Therapiepläne
 
@@ -395,7 +397,7 @@ Ausstellung, Stornierung, Zahlungswechsel, Erinnerungswechsel sowie die Abrechnu
 
 Eigener Login-Bereich, getrennt von den Mitarbeiterkonten. Die Sitzung folgt der konfigurierten Gültigkeit. Das Portal nutzt das Cookie `hp.portal.sid`, die Mitarbeiterverwaltung `hp.sid`. An- und Abmelden im einen Bereich beendet die Sitzung des anderen nicht. Ein Portal-Cookie öffnet keine Mitarbeiter-Schnittstelle. Ein Mitarbeiter-Cookie öffnet keine Portal-Schnittstelle.
 
-Oben auf allen Portalseiten stehen Logo und Praxisname. Ohne Logo bleibt der Praxisname. Unten stehen Praxisname, Anschrift, Telefon und E-Mail, soweit gepflegt, dazu Impressum und Datenschutz mit denselben Angaben. Einladung und Anmeldung stehen als Karte in der Seitenmitte. Name, Logo und diese Praxisangaben sind ohne Sitzung lesbar.
+Oben auf allen Portalseiten stehen Logo und Praxisname. Ohne Logo bleibt der Praxisname. Unten stehen Praxisname, Anschrift, Telefon und E-Mail, soweit gepflegt, dazu Impressum und Datenschutz mit denselben Angaben. Einladung und Anmeldung stehen als Karte in der Seitenmitte. Name, Logo und diese Praxisangaben sind ohne Sitzung lesbar. Die Anmeldeseite zeigt sie auch unmittelbar nach dem Abmelden, ohne auf einen erneuten Aufruf zu warten.
 
 **Konto**
 
@@ -431,18 +433,18 @@ Der einmalige Link aus der Zuweisung (Abschnitt 3.2) bleibt. Er meldet genau die
 
 Das Portal zeigt nur Daten dieses Patienten.
 
-- Termine: Titel, Beginn, Ende und Ort, mit Wochentag. Kommende Termine stehen zuerst, der nächste ist hervorgehoben. Vergangene Termine stehen darunter eingeklappt, der neueste zuerst. Interne Notizen, Aufgaben und Kalenderdaten erscheinen nicht. Extern gelöschte und abgesagte Termine erscheinen nicht. Kein Anlegen und kein Ändern.
-- Rechnungen: Nummer, Ausstellungsdatum, Titel und Bruttobetrag. Eine stornierte Rechnung ist als „storniert“ gekennzeichnet. Die Stornorechnung steht mit der Kennzeichnung „Stornorechnung“ ebenfalls in der Liste. Die PDF lässt sich herunterladen, ohne den Code aus Abschnitt 3.4. Eine fremde oder unbekannte Rechnung wird abgelehnt. Der öffentliche Download mit Code bleibt bestehen.
+- Termine: Titel, Beginn, Ende und Ort, mit Wochentag. Kommende Termine stehen zuerst, der nächste ist hervorgehoben. Vergangene Termine stehen darunter eingeklappt, der neueste zuerst. Interne Notizen, Aufgaben und Kalenderdaten erscheinen nicht. Extern gelöschte und abgesagte Termine erscheinen nicht. Kein Anlegen und kein Ändern. Ohne jeden Termin steht genau eine Leermeldung.
+- Rechnungen: Nummer, Ausstellungsdatum, Titel und Bruttobetrag. Eine stornierte Rechnung ist als „Storniert“ gekennzeichnet und trägt den Hinweis „Diese Rechnung wurde durch RE-… storniert. Es ist keine Zahlung nötig.“ Die Stornorechnung steht mit der Kennzeichnung „Stornorechnung“ und dem Hinweis „Storno zu RE-…“ ebenfalls in der Liste. Rechnung und Storno verweisen aufeinander. Die PDF lässt sich herunterladen, ohne den Code aus Abschnitt 3.4. Das Original-PDF bleibt unverändert; der Hinweis zur Stornierung steht in der Liste und am Download. Jeder Download-Button hat einen eigenen zugänglichen Namen mit der Rechnungsnummer. Eine fremde oder unbekannte Rechnung wird abgelehnt. Der öffentliche Download mit Code bleibt bestehen.
 - Dokumente: nur freigegebene, auch Rezepte. Die Liste zeigt, wo möglich, eine Vorschau: das Bild, die erste PDF-Seite oder den Anfang von Text und Markdown. PDF, Text und Markdown lassen sich im Browser anzeigen, PNG und JPEG als Bild. Die Datei lässt sich weiter herunterladen. Ein nicht freigegebenes oder fremdes Dokument wird abgelehnt.
 - Anamnesen: wie in Abschnitt 3.2.
 
 Stammdaten, Sitzungsnotizen, Therapiepläne und Rechnungen lassen sich im Portal nicht ändern. Einwilligungen erfasst die Praxis. Das Portal zeigt sie in dieser Fassung nicht. Online-Terminbuchung gibt es nicht.
 
-Die Seiten sind auf schmalen Displays in einer Spalte bedienbar. Navigation, Listen und Schaltflächen bleiben ohne seitliches Verschieben erreichbar.
+Die Seiten sind auf schmalen Displays in einer Spalte bedienbar. Navigation, Listen und Schaltflächen bleiben ohne seitliches Verschieben erreichbar. Bei etwa 390 Pixeln Breite steht die Bereichsnavigation in zwei Spalten, ohne dass ein einzelner Punkt allein in eine neue Zeile rutscht.
 
 **Dokumente am Patienten**
 
-Ein Dokument gehört zu genau einem Patienten. Pflicht sind ein Titel von 1 bis 200 Zeichen und eine Datei. Erlaubt sind PDF, PNG, JPEG, Text (`.txt`) und Markdown (`.md` oder `.markdown`), höchstens 15 MiB. Text und Markdown müssen gültiges UTF-8 ohne Nullbytes sein. Der Upload erfolgt über eine Drop-Fläche, per Ablegen und per Auswahl. Fehlt der Titel, gilt der Dateiname ohne Endung. Nach der Dateiauswahl bleibt der Titel änderbar, gespeichert wird erst mit „Hochladen“. Der Titel eines gespeicherten Dokuments lässt sich in der Detailansicht nach „Bearbeiten“ ändern und wird mit „Speichern“ übernommen. Eine ungültige Datei wird mit einer verständlichen Meldung abgelehnt. Der Schalter „Im Portal freigeben“ ist zunächst aus. Anlegen, Titel, der Schalter und das Entfernen schreiben ein AuditEvent. Jeder angemeldete Mitarbeiter darf Dokumente anlegen, freigeben, anzeigen, herunterladen und entfernen. Die Liste ist eine Tabelle mit Titel, Art, Datum, Vorlage und dem Schalter „Im Portal“ sowie Herunterladen und Löschen. Der Titel öffnet die Detailansicht. Nach dem Erzeugen eines Dokuments oder Rezepts ist das Formular leer. PDF erscheint eingebettet, ohne Seitenleiste und auf die Breite skaliert, soweit der Browser das unterstützt. Der Browser zeigt dabei den Dokumenttitel als Dateinamen. Text als lesbarer Text, Markdown gerendert wie eine Sitzungsnotiz, PNG und JPEG als Bild. HTML in Text oder Markdown wird nicht ausgeführt. Deaktivieren des Patienten lässt die Dokumente bestehen. Eine Datei kann hochgeladen oder aus einer Vorlage erzeugt werden. Erzeugte Dokumente und Rezepte folgen Abschnitt 3.9 und denselben Regeln für Freigabe, Anzeige, Download und Entfernen.
+Ein Dokument gehört zu genau einem Patienten. Pflicht sind ein Titel von 1 bis 200 Zeichen und eine Datei. Erlaubt sind PDF, PNG, JPEG, Text (`.txt`) und Markdown (`.md` oder `.markdown`), höchstens 15 MiB. Text und Markdown müssen gültiges UTF-8 ohne Nullbytes sein. Der Upload erfolgt über eine Drop-Fläche, per Ablegen und per Auswahl. Fehlt der Titel, gilt der Dateiname ohne Endung. Nach der Dateiauswahl bleibt der Titel änderbar, gespeichert wird erst mit „Hochladen“. Der Titel eines gespeicherten Dokuments lässt sich in der Detailansicht nach „Bearbeiten“ ändern und wird mit „Speichern“ übernommen. Eine ungültige Datei wird mit einer verständlichen Meldung abgelehnt. Der Schalter „Im Portal freigeben“ ist zunächst aus und steht schon im Formular zum Hochladen, zum Erzeugen aus einer Vorlage und zum Erstellen eines Rezepts. Anlegen, Titel, der Schalter und das Entfernen schreiben ein AuditEvent. Jeder angemeldete Mitarbeiter darf Dokumente anlegen, freigeben, anzeigen, herunterladen und entfernen. Die Liste ist eine Tabelle mit Titel, Art, Datum, Vorlage, dem Freigabestatus und dem Schalter „Im Portal“ sowie Herunterladen und Löschen. Der Titel öffnet die Detailansicht. Nach dem Erzeugen eines Dokuments oder Rezepts ist das Formular leer. PDF erscheint eingebettet, ohne Seitenleiste und auf die Breite skaliert, soweit der Browser das unterstützt. Der Browser zeigt dabei den Dokumenttitel als Dateinamen. Text als lesbarer Text, Markdown gerendert wie eine Sitzungsnotiz, PNG und JPEG als Bild. HTML in Text oder Markdown wird nicht ausgeführt. Deaktivieren des Patienten lässt die Dokumente bestehen. Eine Datei kann hochgeladen oder aus einer Vorlage erzeugt werden. Erzeugte Dokumente und Rezepte folgen Abschnitt 3.9 und denselben Regeln für Freigabe, Anzeige, Download und Entfernen.
 
 ### 3.6 Rollen
 
@@ -809,6 +811,12 @@ Jeder Bestätigungsdialog hat eine Frage als Titel, nennt das betroffene Objekt 
 *Diese SPEC ist ein Arbeitsstand. Sie wird schrittweise verfeinert und mit Versionen versehen. Fachregeln werden nicht still abweichend implementiert.*
 
 ## Changelog der Spec
+
+### 0.46 – 31. Dezember 2026
+
+- Im Portal lässt sich ein Anamnese-Bogen erst abschließen, wenn alle Pflichtfelder gefüllt sind. Die Oberfläche und die Schnittstelle prüfen das. Nach dem Abschluss ist der Bogen schreibgeschützt. „Angaben ändern“ öffnet ihn wieder, erneutes Abschließen sendet eine neue Version. Die Praxis sieht „geändert am“ und die vorherige Fassung in den Versionen.
+- Das Portal kennzeichnet stornierte Rechnungen deutlich, nennt die Stornorechnung und erklärt, dass keine Zahlung nötig ist. Rechnung und Storno verweisen aufeinander. Das Original-PDF bleibt unverändert. Download-Buttons tragen die Rechnungsnummer. Termine haben eine Leermeldung. Die Anmeldeseite zeigt die Praxisdaten auch direkt nach dem Abmelden. Die Navigation steht auf schmalen Displays in zwei Spalten.
+- Beim Anlegen eines Dokuments oder Rezepts steht der Schalter für die Portal-Freigabe. Die Dokumentliste zeigt den Freigabestatus. Voreinstellung bleibt: nicht freigegeben.
 
 ### 0.45 – 31. Dezember 2026
 

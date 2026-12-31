@@ -155,6 +155,14 @@ describe('Vorlagen, Dokumente und Rezepte', { concurrency: 1 }, () => {
     assert.equal(document.origin, 'generated');
     assert.equal(document.templateName, 'Befund');
     assert.equal(document.released, false);
+    const shared = await send(
+      `/api/patients/${patient.id}/documents/from-template`,
+      cookie,
+      'POST',
+      { templateId: template.id, title: 'Freigabe Mira', text: '', released: true },
+    );
+    assert.equal(shared.status, 201, await shared.clone().text());
+    assert.equal(((await shared.json()) as PatientDocumentItem).released, true);
     const stored = await prisma.patientDocument.findUniqueOrThrow({ where: { id: document.id } });
     assert.match(stored.renderedBody ?? '', /Mira Holz/);
     assert.match(stored.renderedBody ?? '', /ALTTEXT-ALPHA/);

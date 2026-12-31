@@ -2,6 +2,14 @@
 
 Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist 1.0.0.
 
+## 1.1.0 – 31. Dezember 2026
+
+- Im Patientenportal lässt sich ein Anamnese-Bogen erst abschließen, wenn alle Pflichtfelder gefüllt sind. Die Prüfung gilt in der Oberfläche und in der Schnittstelle. (#196)
+- Nach dem Abschluss ist der Bogen schreibgeschützt. „Angaben ändern“ öffnet ihn wieder, erneutes Abschließen sendet eine neue Version. Die Praxis sieht „geändert am“ und die vorherige Fassung in den Versionen. (#196)
+- Stornierte Rechnungen sind im Portal als „Storniert“ gekennzeichnet und nennen die Stornorechnung sowie den Hinweis, dass keine Zahlung nötig ist. Rechnung und Storno verweisen aufeinander. Das Original-PDF bleibt unverändert. (#197)
+- Download-Buttons im Portal tragen die Rechnungsnummer. Termine zeigen nur eine Leermeldung. Die Anmeldeseite zeigt die Praxisdaten auch direkt nach dem Abmelden. Die Navigation steht auf schmalen Displays in zwei Spalten. (#197)
+- Beim Anlegen eines Dokuments oder Rezepts steht der Schalter für die Portal-Freigabe. Die Dokumentliste zeigt den Freigabestatus. Die Voreinstellung bleibt: nicht freigegeben. (#197)
+
 ## 1.0.2 – 31. Dezember 2026
 
 - Der Node-Prozess im Container läuft nicht mehr als root. Der Entrypoint setzt die Datenverzeichnisse auf `PUID`:`PGID` (Standard `1000`:`1000`) und startet Node danach ohne Root-Rechte. Das Image enthält einen HEALTHCHECK auf `/api/health`. `docker exec` ohne `-u` läuft als root; als App-Benutzer `docker exec -u "$PUID:$PGID"`. (#192)

@@ -167,6 +167,7 @@ export function PatientAnamneses({ patientId }: { patientId: number }) {
                     item.fillStatus,
                     item.completedAt ? formatGermanTimestamp(item.completedAt) : null,
                   )}
+                  {item.changedAt ? ` · geändert am ${formatGermanTimestamp(item.changedAt)}` : ''}
                   {item.portal && (item.fillStatus === 'open' || item.fillStatus === 'started') ? (
                     <span className="muted">
                       {' '}

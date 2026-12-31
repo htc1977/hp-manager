@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { AnamnesisAnswers, AnamnesisField, PortalAnamnesis } from '@hp/shared';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError, api } from '../api';
+import { AnamnesisAnswersView } from '../anamnesis/AnamnesisAnswers';
 import { AnamnesisFieldInputs } from '../anamnesis/AnamnesisForm';
 import { useConfirm } from '../components/confirm-dialog';
-import { RequiredHint } from '../components/validated-form';
+import { ValidatedForm } from '../components/validated-form';
 
 export function PortalAnamnesisPage() {
   const { id } = useParams();
@@ -13,9 +14,10 @@ export function PortalAnamnesisPage() {
   const [sheet, setSheet] = useState<PortalAnamnesis | null>(null);
   const [answers, setAnswers] = useState<AnamnesisAnswers>({});
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
+  const [thanks, setThanks] = useState(false);
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [finishing, setFinishing] = useState(false);
+  const [reopening, setReopening] = useState(false);
   const skipSave = useRef(true);
   const timer = useRef<number | null>(null);
   const queue = useRef(Promise.resolve());
@@ -29,6 +31,7 @@ export function PortalAnamnesisPage() {
         skipSave.current = true;
         setSheet(row);
         setAnswers(row.answers);
+        setThanks(false);
       })
       .catch((caught: unknown) => {
         if (caught instanceof DOMException && caught.name === 'AbortError') return;
@@ -38,7 +41,7 @@ export function PortalAnamnesisPage() {
   }, [id]);
 
   useEffect(() => {
-    if (!sheet) return;
+    if (!sheet || sheet.submitted) return;
     if (skipSave.current) {
       skipSave.current = false;
       return;
@@ -59,15 +62,16 @@ export function PortalAnamnesisPage() {
     setAnswers((current) => ({ ...current, [key]: value }));
   }
 
-  async function finish() {
-    if (!sheet || finishing) return;
-    const empty = emptyLabels(sheet.fields, answersRef.current);
+  async function finish(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!sheet || finishing || sheet.submitted) return;
+    const empty = emptyOptionalLabels(sheet.fields, answersRef.current);
     const accepted = await confirm({
       title: 'Bogen abschließen?',
       description:
         empty.length > 0
-          ? `Noch leer: ${empty.join(', ')}. Ihre Angaben im Bogen „${sheet.templateName}“ gehen an die Praxis. Sie können den Bogen danach weiter ändern.`
-          : `Ihre Angaben im Bogen „${sheet.templateName}“ gehen an die Praxis. Sie können den Bogen danach weiter ändern.`,
+          ? `Noch leer: ${empty.join(', ')}. Ihre Angaben im Bogen „${sheet.templateName}“ gehen an die Praxis.`
+          : `Ihre Angaben im Bogen „${sheet.templateName}“ gehen an die Praxis.`,
       confirmLabel: 'Abschließen und senden',
     });
     if (!accepted) return;
@@ -92,7 +96,9 @@ export function PortalAnamnesisPage() {
     );
     try {
       await pending;
-      setDone(true);
+      skipSave.current = true;
+      setSheet((current) => (current ? { ...current, submitted: true } : current));
+      setThanks(true);
     } catch (caught: unknown) {
       setError(
         caught instanceof ApiError
@@ -103,16 +109,63 @@ export function PortalAnamnesisPage() {
     }
   }
 
+  async function reopen() {
+    if (!sheet || reopening) return;
+    setReopening(true);
+    setError(null);
+    try {
+      const next = await api<PortalAnamnesis>(`/api/portal/anamneses/${sheet.id}/reopen`, {
+        method: 'POST',
+      });
+      skipSave.current = true;
+      setSheet(next);
+      setAnswers(next.answers);
+      setThanks(false);
+      setFinishing(false);
+      setSaveState('idle');
+    } catch (caught: unknown) {
+      setError(
+        caught instanceof ApiError ? caught.message : 'Der Bogen konnte nicht geöffnet werden.',
+      );
+    } finally {
+      setReopening(false);
+    }
+  }
+
   if (!sheet && !error) return <p>Bogen wird geladen …</p>;
 
-  if (done) {
+  if (sheet?.submitted) {
     return (
       <section className="portal-fill">
-        <h2>Vielen Dank. Ihre Angaben sind bei der Praxis angekommen.</h2>
-        <p>Sie können den Bogen später weiter ändern.</p>
+        <p className="crumb">
+          <Link to="/portal">Anamnesen</Link>
+        </p>
+        <h2>
+          {thanks
+            ? 'Vielen Dank. Ihre Angaben sind bei der Praxis angekommen.'
+            : sheet.templateName}
+        </h2>
+        {thanks ? (
+          <p>Ihre Angaben sind bei der Praxis. Der Bogen ist jetzt schreibgeschützt.</p>
+        ) : null}
+        {!thanks ? (
+          <p className="muted">
+            Ihre Angaben sind bei der Praxis. Sie können den Bogen bei Bedarf ändern.
+          </p>
+        ) : null}
+        {error ? <p className="banner error">{error}</p> : null}
+        <AnamnesisAnswersView fields={sheet.fields} answers={answers} />
         <p className="portal-links">
           <button type="button" className="button" onClick={() => navigate('/portal#anamnesen')}>
             Zur Übersicht
+          </button>
+          <button
+            type="button"
+            className="button ghost"
+            disabled={reopening}
+            onClick={() => void reopen()}
+          >
+            {reopening ? 'Wird geöffnet …' : 'Angaben ändern'}
           </button>
         </p>
       </section>
@@ -127,35 +180,35 @@ export function PortalAnamnesisPage() {
       <h2>{sheet?.templateName ?? 'Anamnese'}</h2>
       {error ? <p className="banner error">{error}</p> : null}
       {sheet ? (
-        <div className="form-grid flat">
-          <AnamnesisFieldInputs fields={sheet.fields} answers={answers} onChange={onChange} />
-        </div>
-      ) : null}
-      <p className="save-state muted" aria-live="polite">
-        {saveState === 'saving' ? 'Wird gespeichert …' : null}
-        {saveState === 'saved' ? 'Gespeichert' : null}
-        {saveState === 'error' ? 'Speichern fehlgeschlagen' : null}
-      </p>
-      {sheet ? (
-        <div className="form-actions">
-          {sheet.fields.some((field) => field.required) ? <RequiredHint /> : null}
-          <button
-            type="button"
-            className="button finish"
-            disabled={finishing}
-            onClick={() => void finish()}
-          >
-            {finishing ? 'Wird abgeschlossen …' : 'Bogen abschließen und an die Praxis senden'}
-          </button>
-        </div>
+        <ValidatedForm className="stack" onSubmit={finish}>
+          <div className="form-grid flat">
+            <AnamnesisFieldInputs
+              fields={sheet.fields}
+              answers={answers}
+              onChange={onChange}
+              enforceRequired
+            />
+          </div>
+          <p className="save-state muted" aria-live="polite">
+            {saveState === 'saving' ? 'Wird gespeichert …' : null}
+            {saveState === 'saved' ? 'Gespeichert' : null}
+            {saveState === 'error' ? 'Speichern fehlgeschlagen' : null}
+          </p>
+          <div className="form-actions">
+            <button type="submit" className="button finish" disabled={finishing}>
+              {finishing ? 'Wird abgeschlossen …' : 'Bogen abschließen und an die Praxis senden'}
+            </button>
+          </div>
+        </ValidatedForm>
       ) : null}
     </section>
   );
 }
 
-function emptyLabels(fields: AnamnesisField[], answers: AnamnesisAnswers): string[] {
+function emptyOptionalLabels(fields: AnamnesisField[], answers: AnamnesisAnswers): string[] {
   return fields
     .filter((field) => {
+      if (field.required) return false;
       const value = answers[field.key];
       if (Array.isArray(value)) return value.length === 0;
       return !value || value.trim().length === 0;

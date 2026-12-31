@@ -38,7 +38,8 @@ export function AnamnesisVersions({ anamnesis }: { anamnesis: AnamnesisDetail })
       )}
       {drifting ? (
         <p className="muted">
-          Der aktuelle Stand weicht von der letzten Version ab und ist noch nicht abgeschlossen.
+          Der aktuelle Stand weicht von der letzten Version ab. Der Patient hat die Angaben geändert
+          und noch nicht erneut abgeschlossen.
         </p>
       ) : null}
       {versions.length < 2 ? (

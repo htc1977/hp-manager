@@ -160,6 +160,12 @@ export class PortalController {
     return this.anamnesis.finishPortal(principalOf(request).patientId, id, parsed.answers);
   }
 
+  @Post('anamneses/:id/reopen')
+  @HttpCode(200)
+  reopen(@Param('id', anamnesisId) id: number, @Req() request: Request): Promise<PortalAnamnesis> {
+    return this.anamnesis.reopenPortal(principalOf(request).patientId, id);
+  }
+
   private async principalFrom(parsed: PortalLoginDto): Promise<PortalPrincipal> {
     if (parsed.token && parsed.token.length > 0) {
       return this.anamnesis.redeemPortalLink(parsed.token);

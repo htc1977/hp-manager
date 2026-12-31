@@ -522,10 +522,10 @@ describe('Stornierung', { concurrency: 1 }, () => {
 
     const portal = await app.get(PortalContentService).invoices(patient.id);
     assert.deepEqual(
-      portal.map((item) => [item.id, item.cancellationStatus]),
+      portal.map((item) => [item.id, item.cancellationStatus, item.cancelledBy, item.cancels]),
       [
-        [storno.id, 'cancellation'],
-        [original.id, 'cancelled'],
+        [storno.id, 'cancellation', null, { id: original.id, number: original.number }],
+        [original.id, 'cancelled', { id: storno.id, number: storno.number }, null],
       ],
     );
     await app.get(PortalContentService).invoicePdf(patient.id, storno.id);

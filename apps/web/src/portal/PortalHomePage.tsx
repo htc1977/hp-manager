@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import {
-  cancellationStatusLabel,
   documentCanPreview,
   documentTemplateKindLabel,
   type PortalAnamnesisItem,
@@ -14,6 +13,12 @@ import { formatAppointmentRange } from '../appointments/format';
 import { formatGermanDate, formatGermanTimestamp } from '../patients/format';
 import { DocumentThumb } from '../documents/DocumentThumb';
 import { downloadPortalFile } from './download';
+import {
+  portalInvoiceBadge,
+  portalInvoiceDownloadHint,
+  portalInvoiceDownloadLabel,
+  portalInvoiceHint,
+} from './invoice-view';
 
 export function PortalHomePage() {
   return (
@@ -52,7 +57,9 @@ function Appointments() {
           </li>
         ))}
       </ul>
-      {items && upcoming.length === 0 ? <p className="muted">Keine kommenden Termine.</p> : null}
+      {items && items.length > 0 && upcoming.length === 0 ? (
+        <p className="muted">Keine kommenden Termine.</p>
+      ) : null}
       {past.length > 0 ? (
         <details className="portal-past">
           <summary>Vergangene Termine</summary>
@@ -112,40 +119,62 @@ function Invoices() {
       {downloadError ? <p className="banner error">{downloadError}</p> : null}
       {!items && !error ? <p className="muted">Rechnungen werden geladen …</p> : null}
       <ul className="portal-list">
-        {(items ?? []).map((item) => (
-          <li key={item.id} className="portal-card">
-            <div>
-              <strong>{item.number}</strong>
-              <span>{item.title}</span>
-              <span className="muted">
-                {formatGermanDate(item.issuedOn)} · {euro(item.grossAmount)}
-              </span>
-              {item.cancellationStatus ? (
-                <span>
-                  <span className="pill">{cancellationStatusLabel(item.cancellationStatus)}</span>
-                </span>
-              ) : null}
-            </div>
-            <button
-              type="button"
-              className="button"
-              onClick={() =>
-                void downloadPortalFile(
-                  `/api/portal/invoices/${item.id}/pdf`,
-                  `${item.number}.pdf`,
-                ).catch((caught: unknown) =>
-                  setDownloadError(
-                    caught instanceof ApiError
-                      ? caught.message
-                      : 'Die Rechnung ist nicht erreichbar.',
-                  ),
-                )
+        {(items ?? []).map((item) => {
+          const badge = portalInvoiceBadge(item);
+          const hint = portalInvoiceHint(item);
+          const downloadHint = portalInvoiceDownloadHint(item);
+          const related = item.cancelledBy ?? item.cancels;
+          return (
+            <li
+              key={item.id}
+              id={`rechnung-${item.id}`}
+              className={
+                item.cancellationStatus === 'cancelled' ? 'portal-card cancelled' : 'portal-card'
               }
             >
-              PDF herunterladen
-            </button>
-          </li>
-        ))}
+              <div>
+                <strong>{item.number}</strong>
+                <span>{item.title}</span>
+                <span className="muted">
+                  {formatGermanDate(item.issuedOn)} · {euro(item.grossAmount)}
+                </span>
+                {badge ? (
+                  <span>
+                    <span className={badge.className}>{badge.label}</span>
+                  </span>
+                ) : null}
+                {hint ? <p className="portal-invoice-hint">{hint}</p> : null}
+                {related ? (
+                  <p>
+                    <a href={`#rechnung-${related.id}`}>{related.number} anzeigen</a>
+                  </p>
+                ) : null}
+              </div>
+              <div className="portal-invoice-download">
+                {downloadHint ? <p className="muted">{downloadHint}</p> : null}
+                <button
+                  type="button"
+                  className="button"
+                  aria-label={portalInvoiceDownloadLabel(item.number)}
+                  onClick={() =>
+                    void downloadPortalFile(
+                      `/api/portal/invoices/${item.id}/pdf`,
+                      `${item.number}.pdf`,
+                    ).catch((caught: unknown) =>
+                      setDownloadError(
+                        caught instanceof ApiError
+                          ? caught.message
+                          : 'Die Rechnung ist nicht erreichbar.',
+                      ),
+                    )
+                  }
+                >
+                  PDF herunterladen
+                </button>
+              </div>
+            </li>
+          );
+        })}
       </ul>
       {items && items.length === 0 ? <p className="muted">Keine Rechnungen.</p> : null}
     </section>
@@ -198,6 +227,7 @@ function Documents() {
             <button
               type="button"
               className="button"
+              aria-label={`${item.title} herunterladen`}
               onClick={() =>
                 void downloadPortalFile(
                   `/api/portal/documents/${item.id}/file`,
@@ -234,9 +264,11 @@ function Anamneses() {
             <Link to={`/portal/anamnesen/${item.id}`}>
               <strong>{item.templateName}</strong>
               <span className="muted">
-                {item.lastVersionAt
-                  ? `Zuletzt abgeschlossen ${formatGermanTimestamp(item.lastVersionAt)}`
-                  : 'Noch nicht abgeschlossen'}
+                {item.submitted && item.lastVersionAt
+                  ? `Abgeschlossen ${formatGermanTimestamp(item.lastVersionAt)}`
+                  : item.lastVersionAt
+                    ? `Angaben werden geändert · zuletzt abgeschlossen ${formatGermanTimestamp(item.lastVersionAt)}`
+                    : 'Noch nicht abgeschlossen'}
               </span>
             </Link>
           </li>

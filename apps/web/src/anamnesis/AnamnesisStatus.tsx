@@ -67,6 +67,9 @@ export function AnamnesisStatus({
           <dd>
             <span className={badge.className}>{badge.label}</span>
             {completedAt ? ` am ${formatGermanTimestamp(completedAt)}` : ''}
+            {anamnesis.changedAt
+              ? ` · geändert am ${formatGermanTimestamp(anamnesis.changedAt)}`
+              : ''}
           </dd>
         </div>
         <div>

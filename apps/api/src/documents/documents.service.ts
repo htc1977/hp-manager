@@ -74,6 +74,7 @@ export class DocumentsService {
     title: unknown,
     file: UploadedBytes | undefined,
     actor: string,
+    released: unknown = false,
   ): Promise<PatientDocumentItem> {
     if (!file || !Buffer.isBuffer(file.buffer)) {
       throw new UnprocessableEntityException('Die Datei fehlt.');
@@ -86,6 +87,7 @@ export class DocumentsService {
     if (bytesError) throw new UnprocessableEntityException(bytesError);
     const kind = detectDocument(file.buffer, file.originalname);
     if (!kind) throw new UnprocessableEntityException(bytesError ?? 'Die Datei ist ungültig.');
+    const share = releasedFlag(released);
     await withDatabase(() => requireOpenPatient(this.prisma, patientId));
     const stored = await this.writeFile(patientId, kind.extension, file.buffer);
     try {
@@ -99,7 +101,7 @@ export class DocumentsService {
               fileName: safeOriginalName(file.originalname, kind.extension),
               mimeType: kind.mime,
               storagePath: stored,
-              released: false,
+              released: share,
               origin: 'upload',
               createdAt: now,
               updatedAt: now,
@@ -209,7 +211,11 @@ export class DocumentsService {
     input: DocumentFromTemplateDto,
     actor: string,
   ): Promise<PatientDocumentItem> {
-    return this.storeGenerated({ ...(await this.prepareFromTemplate(patientId, input)), actor });
+    return this.storeGenerated({
+      ...(await this.prepareFromTemplate(patientId, input)),
+      actor,
+      released: input.released === true,
+    });
   }
 
   async previewFromTemplate(
@@ -266,7 +272,11 @@ export class DocumentsService {
     input: PrescriptionCreateDto,
     actor: string,
   ): Promise<PatientDocumentItem> {
-    return this.storeGenerated({ ...(await this.preparePrescription(patientId, input)), actor });
+    return this.storeGenerated({
+      ...(await this.preparePrescription(patientId, input)),
+      actor,
+      released: input.released === true,
+    });
   }
 
   async previewPrescription(
@@ -427,7 +437,7 @@ export class DocumentsService {
   }
 
   private async storeGenerated(
-    input: GeneratedDocument & { actor: string },
+    input: GeneratedDocument & { actor: string; released: boolean },
   ): Promise<PatientDocumentItem> {
     const pdf = await this.renderGenerated(input);
     const stored = await this.writeFile(input.patientId, '.pdf', pdf);
@@ -442,7 +452,7 @@ export class DocumentsService {
               fileName: generatedFileName(input.title),
               mimeType: 'application/pdf',
               storagePath: stored,
-              released: false,
+              released: input.released,
               origin: 'generated',
               kind: input.kind,
               templateId: input.templateId,
@@ -551,6 +561,20 @@ type PreparedDocument = PreparedParties & {
   template: { id: number; name: string; body: string; bodyMarkdown: boolean };
   kind: DocumentTemplateKind;
 };
+
+function releasedFlag(value: unknown): boolean {
+  if (
+    value === undefined ||
+    value === null ||
+    value === '' ||
+    value === false ||
+    value === 'false'
+  ) {
+    return false;
+  }
+  if (value === true || value === 'true' || value === '1' || value === 1) return true;
+  throw new UnprocessableEntityException('Die Freigabe ist ungültig.');
+}
 
 function toItem(row: {
   id: number;

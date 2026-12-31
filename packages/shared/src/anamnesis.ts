@@ -128,6 +128,8 @@ export interface AnamnesisListItem {
   fillStatus: AnamnesisFillStatus;
   /** ISO-Zeitpunkt der letzten abgeschlossenen Version. */
   completedAt: string | null;
+  /** ISO-Zeitpunkt einer späteren Änderung nach dem ersten Abschluss. */
+  changedAt: string | null;
   /** ISO-Zeitpunkt, bis zu dem der Portal-Link gilt. */
   linkExpiresAt: string | null;
 }
@@ -161,6 +163,10 @@ export interface AnamnesisDetail extends AnamnesisRecord {
   /** Neueste zuerst. */
   versions: AnamnesisVersion[];
   fillStatus: AnamnesisFillStatus;
+  /** ISO-Zeitpunkt einer späteren Änderung nach dem ersten Abschluss. */
+  changedAt: string | null;
+  /** True, solange der Patient den abgeschlossenen Bogen nicht wieder geöffnet hat. */
+  portalLocked: boolean;
   /** Nur bei einem zugewiesenen Bogen. */
   link: AnamnesisLink | null;
 }
@@ -210,6 +216,8 @@ export interface PortalAnamnesisItem {
   versionCount: number;
   /** ISO-Zeitpunkt der letzten Version, sonst null. */
   lastVersionAt: string | null;
+  /** True nach dem Abschluss, bis „Angaben ändern“. */
+  submitted: boolean;
 }
 
 export interface PortalAnamnesis {
@@ -217,4 +225,6 @@ export interface PortalAnamnesis {
   templateName: string;
   fields: AnamnesisField[];
   answers: AnamnesisAnswers;
+  submitted: boolean;
+  lastVersionAt: string | null;
 }

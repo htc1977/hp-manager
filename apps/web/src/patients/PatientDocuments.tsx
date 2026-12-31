@@ -20,6 +20,7 @@ import { TemplateTextPreview } from './TemplateTextPreview';
 import { FieldLabel, ValidatedForm } from '../components/validated-form';
 import { CreateAction, FormActions, Panel } from '../components/page-layout';
 import { CREATE_LABELS } from '../components/labels';
+import { SwitchField } from '../components/switch';
 
 const DOCUMENT_ACCEPT =
   'application/pdf,image/png,image/jpeg,text/plain,text/markdown,.pdf,.png,.jpg,.jpeg,.txt,.md,.markdown';
@@ -44,22 +45,26 @@ export function PatientDocuments({
   const [extra, setExtra] = useState('');
   const [appliedName, setAppliedName] = useState('');
   const [editorKey, setEditorKey] = useState(0);
+  const [uploadReleased, setUploadReleased] = useState(false);
+  const [generateReleased, setGenerateReleased] = useState(false);
 
   function clear() {
     setTemplateId('');
     setGeneratedTitle('');
     setAppliedName('');
     setExtra('');
+    setGenerateReleased(false);
     setEditorKey((key) => key + 1);
   }
 
   useUnsavedChanges(title.trim() !== '', () => setTitle(''));
 
-  const guard = useFormGuard({ templateId, generatedTitle, extra }, (saved) => {
+  const guard = useFormGuard({ templateId, generatedTitle, extra, generateReleased }, (saved) => {
     setTemplateId(saved.templateId);
     setGeneratedTitle(saved.generatedTitle);
     setAppliedName(templates?.find((item) => String(item.id) === saved.templateId)?.name ?? '');
     setExtra(saved.extra);
+    setGenerateReleased(saved.generateReleased);
     setEditorKey((key) => key + 1);
   });
 
@@ -119,10 +124,12 @@ export function PatientDocuments({
     setError(null);
     const form = new FormData();
     form.set('title', title);
+    form.set('released', uploadReleased ? 'true' : 'false');
     form.set('file', file);
     try {
       await api(`/api/patients/${patientId}/documents`, { method: 'POST', body: form });
       setTitle('');
+      setUploadReleased(false);
       toast.success('Dokument hochgeladen.');
       setReloadKey((current) => current + 1);
     } catch (caught: unknown) {
@@ -135,7 +142,7 @@ export function PatientDocuments({
   }
 
   function generateBody(id: number) {
-    return { templateId: id, title: generatedTitle, text: extra };
+    return { templateId: id, title: generatedTitle, text: extra, released: generateReleased };
   }
 
   async function onGenerate(event: FormEvent<HTMLFormElement>) {
@@ -152,7 +159,12 @@ export function PatientDocuments({
         body: JSON.stringify(generateBody(selected.id)),
       });
       clear();
-      guard.markSaved({ templateId: '', generatedTitle: '', extra: '' });
+      guard.markSaved({
+        templateId: '',
+        generatedTitle: '',
+        extra: '',
+        generateReleased: false,
+      });
       toast.success('Dokument erzeugt.');
       setReloadKey((current) => current + 1);
     } catch (caught: unknown) {
@@ -259,6 +271,12 @@ export function PatientDocuments({
             {selected ? (
               <TemplateTextPreview patientId={patientId} templateId={selected.id} text={extra} />
             ) : null}
+            <SwitchField
+              className="span-2"
+              checked={generateReleased}
+              label="Im Portal freigeben"
+              onChange={setGenerateReleased}
+            />
             <FormActions
               className="span-2"
               mode="create"
@@ -292,6 +310,12 @@ export function PatientDocuments({
                   maxLength={200}
                 />
               </label>
+              <SwitchField
+                className="span-2"
+                checked={uploadReleased}
+                label="Im Portal freigeben"
+                onChange={setUploadReleased}
+              />
             </div>
             <DropZone
               label="Dokument hochladen"

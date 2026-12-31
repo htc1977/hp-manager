@@ -15,7 +15,12 @@ import {
   type ReactNode,
 } from 'react';
 import { api } from '../api';
-import { readCachedColors, writeCachedColors } from './branding-cache';
+import {
+  readCachedColors,
+  readCachedPublicBranding,
+  writeCachedColors,
+  writeCachedPublicBranding,
+} from './branding-cache';
 import { deriveContrastColors } from './contrast';
 
 export type Branding = {
@@ -110,16 +115,20 @@ const EMPTY_BRAND: Omit<Branding, 'refresh'> = {
 };
 
 export function BrandingProvider({ children }: { children: ReactNode }) {
-  const [brand, setBrand] = useState(() => ({
-    ...EMPTY_BRAND,
-    colors: readCachedColors(storage) ?? EMPTY_BRAND.colors,
-  }));
+  const [brand, setBrand] = useState(() => {
+    const cached = readCachedPublicBranding(storage);
+    return {
+      ...EMPTY_BRAND,
+      ...cached,
+      colors: readCachedColors(storage) ?? EMPTY_BRAND.colors,
+    };
+  });
 
   const refresh = useCallback(() => {
     api<PublicBranding>('/api/branding')
       .then((row) => {
         const colors = row.colors ?? { ...DEFAULT_BRANDING_COLORS };
-        setBrand({
+        const next = {
           appTitle: row.appTitle || DEFAULT_APP_TITLE,
           logoPresent: row.logoPresent,
           logoVersion: row.logoVersion,
@@ -129,8 +138,9 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
           practiceCity: row.practiceCity ?? '',
           practiceEmail: row.practiceEmail ?? '',
           practicePhone: row.practicePhone ?? '',
-          colors,
-        });
+        };
+        setBrand({ ...next, colors });
+        writeCachedPublicBranding(storage, next);
         applySavedBrandingColors(colors);
       })
       .catch(() => undefined);

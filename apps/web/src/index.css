@@ -1670,6 +1670,34 @@ fieldset.choice legend {
   border-color: var(--color-accent);
 }
 
+.portal-card.cancelled {
+  border-color: var(--color-danger-surface-line);
+  background: var(--color-danger-surface);
+}
+
+.portal-card .pill {
+  align-self: flex-start;
+  font-size: 0.95rem;
+  padding: 0.2rem 0.7rem;
+}
+
+.portal-invoice-hint,
+.portal-invoice-download p {
+  margin: 0.35rem 0 0;
+}
+
+.portal-invoice-download {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  width: 100%;
+}
+
+.portal-card a {
+  color: var(--color-accent-text);
+  font-weight: 650;
+}
+
 .portal-past {
   margin-top: 1rem;
 }
@@ -1813,6 +1841,11 @@ fieldset.choice legend {
   .portal-form .button {
     width: auto;
   }
+
+  .portal-invoice-download {
+    width: auto;
+    align-items: flex-end;
+  }
 }
 
 @media (max-width: 720px) {
@@ -1822,6 +1855,31 @@ fieldset.choice legend {
 
   .portal-shell {
     overflow-x: hidden;
+  }
+}
+
+@media (max-width: 420px) {
+  .portal-shell {
+    padding: 0.6rem 0.75rem 1.75rem;
+  }
+
+  .portal-brand {
+    gap: 0.25rem;
+    margin-bottom: 0.6rem;
+  }
+
+  .portal-brand img {
+    max-height: 3.2rem;
+  }
+
+  .portal-nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .portal-nav a {
+    width: 100%;
+    box-sizing: border-box;
   }
 }
 

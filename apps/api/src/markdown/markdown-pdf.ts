@@ -179,7 +179,9 @@ export function drawMarkdown(
       y = frame.newPage();
       fresh = true;
     }
+    // Nur die erste Zeile einer neuen Seite lässt den Absatzabstand weg.
     if (!fresh) y += line.gap;
+    else fresh = false;
     doc.fontSize(line.fontSize);
     for (const segment of line.segments) {
       doc.font(segment.font).text(segment.text, frame.x + segment.x, y, { lineBreak: false });

@@ -188,21 +188,26 @@ describe('Rückweg einer Seite', () => {
   const base = { patientId: 7, patientName: 'Max', tab: 'termine' as const };
 
   it('führt in den Tab, aus dem die Seite geöffnet wurde', () => {
-    const origin = readOrigin(originState(patientOrigin(7, 'stammdaten'), { syncWarning: null }));
+    const origin = readOrigin(originState(patientOrigin(7, 'uebersicht'), { syncWarning: null }));
     const trail = recordTrail({ ...base, origin, list });
     assert.deepEqual(trail.crumbs, [
       { label: 'Patienten', to: '/patienten' },
-      { label: 'Max', to: '/patienten/7?tab=stammdaten' },
+      { label: 'Max', to: '/patienten/7?tab=uebersicht' },
     ]);
-    assert.equal(trail.back, '/patienten/7?tab=stammdaten');
-    assert.deepEqual(trail.origin, patientOrigin(7, 'stammdaten'));
+    assert.equal(trail.back, '/patienten/7?tab=uebersicht');
+    assert.deepEqual(trail.origin, patientOrigin(7, 'uebersicht'));
   });
 
   it('folgt beim Laden dem mitgegebenen Ursprung', () => {
     const pending = { ...base, patientId: null, patientName: null, list, loading: true };
-    const trail = recordTrail({ ...pending, origin: patientOrigin(7, 'stammdaten') });
+    const trail = recordTrail({ ...pending, origin: patientOrigin(7, 'uebersicht') });
     assert.deepEqual(trail.crumbs, [{ label: 'Patienten', to: '/patienten' }]);
-    assert.equal(trail.back, '/patienten/7?tab=stammdaten');
+    assert.equal(trail.back, '/patienten/7?tab=uebersicht');
+    const legacy = recordTrail({
+      ...pending,
+      origin: { kind: 'patient', patientId: 7, tab: 'stammdaten' },
+    });
+    assert.equal(legacy.back, '/patienten/7?tab=uebersicht');
     assert.deepEqual(recordTrail({ ...pending, origin: null }).crumbs, [list]);
   });
 
@@ -217,7 +222,7 @@ describe('Rückweg einer Seite', () => {
 
   it('nimmt ohne passenden Ursprung den Tab des Eintrags', () => {
     assert.equal(recordTrail({ ...base, origin: null }).back, '/patienten/7?tab=termine');
-    const other = recordTrail({ ...base, origin: patientOrigin(8, 'stammdaten'), list });
+    const other = recordTrail({ ...base, origin: patientOrigin(8, 'uebersicht'), list });
     assert.equal(other.back, '/termine');
     assert.equal(readOrigin({ origin: { kind: 'list', path: '//example.org', label: 'x' } }), null);
   });
@@ -242,6 +247,9 @@ describe('Einheitliche Verwendung', () => {
       'templates/MailTemplateList.tsx',
       'anamnesis/TemplateListPage.tsx',
       'users/UserAdminPage.tsx',
+      'patients/PatientListPage.tsx',
+      'sessions/SessionListPage.tsx',
+      'invoices/InvoiceListPage.tsx',
     ]) {
       const text = read(path);
       assert.match(text, /<Panel\b/, path);

@@ -383,6 +383,9 @@ export function LetterheadFrame({
               onClick={() => setZoomed(true)}
             />
           </div>
+          <p className="field-help">
+            Der halbtransparente Bereich ist der Inhaltsbereich mit den eingestellten Rändern.
+          </p>
         </aside>
       </div>
       {zoomed ? (

@@ -1,5 +1,9 @@
 import { Inject, Injectable, Logger, UnprocessableEntityException } from '@nestjs/common';
-import { appointmentReminderDue, type AppointmentReminderRunView } from '@hp/shared';
+import {
+  appointmentReminderDue,
+  type AppointmentReminderPendingView,
+  type AppointmentReminderRunView,
+} from '@hp/shared';
 import { AppointmentSettingsService } from '../admin/appointment-settings.service';
 import { Exclusive } from '../caldav/exclusive';
 import { failureText } from '../caldav/job-summary';
@@ -21,6 +25,29 @@ export class AppointmentReminderService {
 
   run(now = new Date(), requireMail = true): Promise<AppointmentReminderRunView> {
     return this.lock.run(() => this.execute(now, requireMail));
+  }
+
+  pending(now = new Date()): Promise<AppointmentReminderPendingView> {
+    return withDatabase(async () => {
+      const settings = await this.settings.read();
+      const rows = await this.prisma.appointment.findMany({
+        where: {
+          status: 'confirmed',
+          startsAt: { gt: now },
+          reminderSentAt: null,
+        },
+        include: {
+          patient: { select: { email: true, deletionRequestedAt: true } },
+        },
+      });
+      const count = rows.filter(
+        (row) =>
+          appointmentReminderDue(row.startsAt, now, settings.reminderDays) &&
+          !row.patient.deletionRequestedAt &&
+          row.patient.email.trim().length > 0,
+      ).length;
+      return { count };
+    });
   }
 
   private async execute(now: Date, requireMail: boolean): Promise<AppointmentReminderRunView> {

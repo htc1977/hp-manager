@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { PatientDocumentItem, PatientDocumentListItem } from '@hp/shared';
-import { useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ApiError, api } from '../api';
+import { DangerAction } from '../components/danger-action';
 import { Fact, FormActions, PageHead, RecordPanel } from '../components/page-layout';
 import { useFormGuard } from '../components/unsaved-changes';
 import { FieldLabel, ValidatedForm } from '../components/validated-form';
@@ -15,6 +16,7 @@ import { documentTab } from './tabs';
 
 export function DocumentViewPage() {
   const { id, documentId } = useParams();
+  const navigate = useNavigate();
   const [item, setItem] = useState<PatientDocumentListItem | null>(null);
   const [patientName, setPatientName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -70,22 +72,46 @@ export function DocumentViewPage() {
             />
           }
           actions={
-            <button
-              type="button"
-              className="button ghost"
-              onClick={() =>
-                void downloadPortalFile(
-                  `/api/patients/${id}/documents/${item.id}/file`,
-                  item.fileName,
-                ).catch((caught: unknown) =>
-                  setError(
-                    caught instanceof ApiError ? caught.message : 'Die Datei ist nicht erreichbar.',
-                  ),
-                )
-              }
-            >
-              Herunterladen
-            </button>
+            <>
+              <DangerAction
+                kind="delete"
+                confirm={{
+                  title: `${documentNoun(item)} löschen?`,
+                  description: `Das ${documentNoun(item)} „${item.title}“ wird samt Datei endgültig aus der Akte${item.released ? ' und dem Patientenportal' : ''} gelöscht.`,
+                }}
+                onConfirm={async () => {
+                  try {
+                    await api(`/api/patients/${id}/documents/${item.id}`, { method: 'DELETE' });
+                    toast.success(`${documentNoun(item)} gelöscht.`);
+                    void navigate(trail.back);
+                  } catch (caught: unknown) {
+                    setError(
+                      caught instanceof ApiError
+                        ? caught.message
+                        : `Das ${documentNoun(item)} wurde nicht gelöscht.`,
+                    );
+                  }
+                }}
+              />
+              <button
+                type="button"
+                className="button ghost"
+                onClick={() =>
+                  void downloadPortalFile(
+                    `/api/patients/${id}/documents/${item.id}/file`,
+                    item.fileName,
+                  ).catch((caught: unknown) =>
+                    setError(
+                      caught instanceof ApiError
+                        ? caught.message
+                        : 'Die Datei ist nicht erreichbar.',
+                    ),
+                  )
+                }
+              >
+                Herunterladen
+              </button>
+            </>
           }
         >
           <dl className="facts columns">

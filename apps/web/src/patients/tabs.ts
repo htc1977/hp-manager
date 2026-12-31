@@ -1,6 +1,5 @@
 export const PATIENT_TABS = [
-  // Der Schlüssel bleibt, damit bisherige Links weiter gelten.
-  { key: 'stammdaten', label: 'Übersicht' },
+  { key: 'uebersicht', label: 'Übersicht' },
   { key: 'termine', label: 'Termine' },
   { key: 'sitzungen', label: 'Sitzungen' },
   { key: 'rechnungen', label: 'Rechnungen' },
@@ -16,7 +15,9 @@ export type PatientTab = (typeof PATIENT_TABS)[number]['key'];
 
 export function tabOf(value: string | null, hash: string): PatientTab {
   if (hash === '#sitzungen') return 'sitzungen';
-  return PATIENT_TABS.find((item) => item.key === value)?.key ?? 'stammdaten';
+  // Bisherige Links mit `?tab=stammdaten` öffnen weiter die Übersicht.
+  if (value === 'stammdaten') return 'uebersicht';
+  return PATIENT_TABS.find((item) => item.key === value)?.key ?? 'uebersicht';
 }
 
 export function patientTabPath(id: number | string, tab: PatientTab): string {
@@ -70,4 +71,18 @@ export function tabScrollEdges(bar: {
     before: bar.scrollLeft > 1,
     after: bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 1,
   };
+}
+
+/** Rückt die Leiste so, dass am rechten Rand kein Tab halb sichtbar bleibt. */
+export function tabAlignWhole(
+  bar: { scrollLeft: number; clientWidth: number; scrollWidth: number },
+  tabs: ReadonlyArray<{ left: number; width: number }>,
+): number {
+  const max = Math.max(0, bar.scrollWidth - bar.clientWidth);
+  const right = bar.scrollLeft + bar.clientWidth;
+  const partial = tabs.find((tab) => tab.left < right - 1 && tab.left + tab.width > right + 1);
+  if (!partial) return bar.scrollLeft;
+  const showFully = partial.left + partial.width - bar.clientWidth;
+  if (showFully >= bar.scrollLeft && showFully <= max) return showFully;
+  return Math.min(max, Math.max(0, partial.left - bar.clientWidth));
 }

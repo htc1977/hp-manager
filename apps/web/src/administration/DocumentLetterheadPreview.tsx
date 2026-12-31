@@ -168,6 +168,12 @@ export function DocumentLetterheadPreview({
           />
         ) : null}
         <div
+          className="sheet-content-area"
+          data-block="content-area"
+          style={place(content)}
+          aria-hidden="true"
+        />
+        <div
           className="sheet-body sheet-content"
           data-block="content"
           style={{ ...place(content), fontSize: pt(type.bodyPt) }}

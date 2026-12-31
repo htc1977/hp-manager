@@ -128,4 +128,31 @@ describe('Markdown im PDF', () => {
       }
     });
   });
+
+  it('behält Absatzabstände nach dem Seitenumbruch', async () => {
+    const source = Array.from({ length: 12 }, (_, index) => `Absatz ${index + 1}`).join('\n\n');
+    const pdf = await render((doc) =>
+      drawMarkdown(doc, layoutMarkdown(doc, source, { ...style, paragraphGap: 8 }), {
+        x: 50,
+        y: 50,
+        bottom: () => 180,
+        newPage: () => {
+          doc.addPage();
+          return 60;
+        },
+      }),
+    );
+    const texts = pdfTexts(pdf);
+    const gapOn = (page: number) => {
+      const lines = texts
+        .filter((item) => item.page === page && item.text.startsWith('Absatz'))
+        .sort((a, b) => b.y - a.y);
+      assert.ok(lines.length >= 2, `Seite ${page + 1}`);
+      return (lines[0] as (typeof lines)[0]).y - (lines[1] as (typeof lines)[0]).y;
+    };
+    const first = gapOn(0);
+    const second = gapOn(1);
+    assert.ok(first > 12, `Seite 1: ${first}`);
+    assert.ok(Math.abs(second - first) < 0.4, `Seite 2 ${second} statt ${first}`);
+  });
 });

@@ -25,6 +25,7 @@ import { PatientFilter, type PatientChoice } from './PatientFilter';
 import { CreateInvoiceAction, SessionBillingCell, SessionExcerpt } from './SessionListParts';
 import { formatSessionTiming, newInvoicePath } from './format';
 import { OriginProvider } from '../components/origin';
+import { ListTable, OpenAction, PageHead, Panel, RowActions } from '../components/page-layout';
 
 type BillingFilter = 'unbilled' | 'billed' | 'all';
 
@@ -117,23 +118,23 @@ export function SessionListPage() {
 
   return (
     <section className="page">
-      <header className="page-head">
-        <div>
-          <h1>{titles[billing]}</h1>
-          {data ? <p className="muted">{countLabel(total, 'Sitzung', 'Sitzungen')}</p> : null}
-        </div>
-        {canIssue ? (
-          <OriginProvider
-            origin={{
-              kind: 'list',
-              path: `${location.pathname}${location.search}`,
-              label: 'Sitzungen',
-            }}
-          >
-            <CreateInvoiceAction href={invoiceHref(data?.items ?? [], selected)} hint={!mixed} />
-          </OriginProvider>
-        ) : null}
-      </header>
+      <PageHead
+        title={titles[billing]}
+        subtitle={data ? countLabel(total, 'Sitzung', 'Sitzungen') : null}
+        actions={
+          canIssue ? (
+            <OriginProvider
+              origin={{
+                kind: 'list',
+                path: `${location.pathname}${location.search}`,
+                label: 'Sitzungen',
+              }}
+            >
+              <CreateInvoiceAction href={invoiceHref(data?.items ?? [], selected)} hint={!mixed} />
+            </OriginProvider>
+          ) : null
+        }
+      />
       {mixed ? <p className="banner note">Bitte nur Sitzungen eines Patienten auswählen.</p> : null}
       <div className="toolbar">
         <label className="field">
@@ -179,104 +180,108 @@ export function SessionListPage() {
         <CardSort options={[BY_DATE, BY_PATIENT]} sort={sort} onSort={setSort} />
       </div>
       {error ? <p className="banner error">{error}</p> : null}
-      {loading && !data ? <ListLoading>Liste wird geladen …</ListLoading> : null}
-      {!error && data?.items.length === 0 ? (
-        filtered ? (
-          <EmptyState
-            title="Keine Sitzungen in dieser Auswahl"
-            actions={
-              <button type="button" className="button ghost" onClick={resetFilters}>
-                Filter zurücksetzen
-              </button>
-            }
-          >
-            Zu den gewählten Filtern gibt es keine Sitzungen.
-          </EmptyState>
-        ) : (
-          <EmptyState
-            title="Keine offenen Sitzungen"
-            actions={
-              <button
-                type="button"
-                className="button ghost"
-                onClick={() => update({ billing: 'all' })}
-              >
-                Alle Sitzungen anzeigen
-              </button>
-            }
-          >
-            Alle Sitzungen sind abgerechnet. Neue Sitzungen werden in der Patientenakte angelegt.
-          </EmptyState>
-        )
-      ) : null}
-      {!data || data.items.length === 0 ? null : (
-        <div className="table-wrap cards">
-          <table className="data cards list session-list">
-            <thead>
-              <tr>
-                {canIssue ? <th>Auswahl</th> : null}
-                <SortHeader option={BY_DATE} sort={sort} onSort={setSort} />
-                <SortHeader option={BY_PATIENT} sort={sort} onSort={setSort} />
-                <th>Zeit</th>
-                <th>Inhalt</th>
-                <th>Abrechnung</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(data?.items ?? []).map((session) => (
-                <LinkRow
-                  key={session.id}
-                  to={`/patienten/${session.patientId}/sitzungen/${session.id}`}
+      <Panel title="Sitzungsliste">
+        {loading && !data ? <ListLoading>Liste wird geladen …</ListLoading> : null}
+        {!error && data?.items.length === 0 ? (
+          filtered ? (
+            <EmptyState
+              title="Keine Sitzungen in dieser Auswahl"
+              actions={
+                <button type="button" className="button ghost" onClick={resetFilters}>
+                  Filter zurücksetzen
+                </button>
+              }
+            >
+              Zu den gewählten Filtern gibt es keine Sitzungen.
+            </EmptyState>
+          ) : (
+            <EmptyState
+              title="Keine offenen Sitzungen"
+              actions={
+                <button
+                  type="button"
+                  className="button ghost"
+                  onClick={() => update({ billing: 'all' })}
                 >
-                  {canIssue ? (
-                    <td className="card-select row-control" data-label="Auswahl">
-                      {session.billingStatus === 'unbilled' ? (
-                        <input
-                          type="checkbox"
-                          checked={selected.includes(session.id)}
-                          aria-label={`Sitzung vom ${formatGermanDate(session.date)} auswählen`}
-                          onChange={(event) =>
-                            setSelected((current) =>
-                              event.target.checked
-                                ? [...current, session.id]
-                                : current.filter((id) => id !== session.id),
-                            )
-                          }
-                        />
-                      ) : null}
-                    </td>
-                  ) : null}
-                  <td className="card-title nowrap">
-                    <Link
-                      className="row-link"
-                      to={`/patienten/${session.patientId}/sitzungen/${session.id}`}
-                    >
-                      {formatGermanDate(session.date)}
-                    </Link>
+                  Alle Sitzungen anzeigen
+                </button>
+              }
+            >
+              Alle Sitzungen sind abgerechnet. Neue Sitzungen werden in der Patientenakte angelegt.
+            </EmptyState>
+          )
+        ) : null}
+        {!data || data.items.length === 0 ? null : (
+          <ListTable
+            className="session-list"
+            columns={[
+              canIssue ? 'Auswahl' : null,
+              <SortHeader key="date" option={BY_DATE} sort={sort} onSort={setSort} />,
+              <SortHeader key="patient" option={BY_PATIENT} sort={sort} onSort={setSort} />,
+              'Zeit',
+              'Inhalt',
+              'Abrechnung',
+            ]}
+          >
+            {(data?.items ?? []).map((session) => (
+              <LinkRow
+                key={session.id}
+                to={`/patienten/${session.patientId}/sitzungen/${session.id}`}
+              >
+                {canIssue ? (
+                  <td className="card-select row-control" data-label="Auswahl">
+                    {session.billingStatus === 'unbilled' ? (
+                      <input
+                        type="checkbox"
+                        checked={selected.includes(session.id)}
+                        aria-label={`Sitzung vom ${formatGermanDate(session.date)} auswählen`}
+                        onChange={(event) =>
+                          setSelected((current) =>
+                            event.target.checked
+                              ? [...current, session.id]
+                              : current.filter((id) => id !== session.id),
+                          )
+                        }
+                      />
+                    ) : null}
                   </td>
-                  <td className="session-patient" data-label="Patient">
-                    <Link className="row-link" to={`/patienten/${session.patientId}`}>
-                      {session.patientName}
-                    </Link>
-                  </td>
-                  <td className="nowrap" data-label="Zeit">
-                    {formatSessionTiming(session)}
-                  </td>
-                  <SessionExcerpt text={session.excerpt} />
-                  <td className="row-control" data-label="Abrechnung">
-                    <SessionBillingCell
-                      session={session}
-                      onChanged={() => setReloadKey((value) => value + 1)}
-                      onError={setError}
-                    />
-                  </td>
-                </LinkRow>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <Pager page={page} total={total} pageSize={pageSize} onPage={setPage} />
+                ) : null}
+                <td className="card-title nowrap">
+                  <Link
+                    className="row-link"
+                    to={`/patienten/${session.patientId}/sitzungen/${session.id}`}
+                  >
+                    {formatGermanDate(session.date)}
+                  </Link>
+                </td>
+                <td className="session-patient" data-label="Patient">
+                  <Link className="row-link" to={`/patienten/${session.patientId}`}>
+                    {session.patientName}
+                  </Link>
+                </td>
+                <td className="nowrap" data-label="Zeit">
+                  {formatSessionTiming(session)}
+                </td>
+                <SessionExcerpt text={session.excerpt} />
+                <td className="row-control" data-label="Abrechnung">
+                  <SessionBillingCell
+                    session={session}
+                    onChanged={() => setReloadKey((value) => value + 1)}
+                    onError={setError}
+                  />
+                </td>
+                <RowActions>
+                  <OpenAction
+                    name={`Sitzung vom ${formatGermanDate(session.date)}`}
+                    to={`/patienten/${session.patientId}/sitzungen/${session.id}`}
+                  />
+                </RowActions>
+              </LinkRow>
+            ))}
+          </ListTable>
+        )}
+        <Pager page={page} total={total} pageSize={pageSize} onPage={setPage} />
+      </Panel>
     </section>
   );
 }

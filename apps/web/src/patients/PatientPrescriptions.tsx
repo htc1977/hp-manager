@@ -189,7 +189,7 @@ export function PatientPrescriptions({
               />
               <p className="field-help span-2">
                 {templateId
-                  ? 'Der Text ersetzt {{text}} oder wird an die Vorlage angehängt.'
+                  ? 'Enthält die Vorlage keinen Platzhalter für den Zusatztext, wird er am Ende angefügt.'
                   : 'Ohne Vorlage ist der Text der Inhalt. Platzhalter für Patient und Praxis bleiben möglich.'}
               </p>
               <SwitchField

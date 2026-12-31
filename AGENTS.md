@@ -10,7 +10,7 @@ Es handelt sich um ein Greenfield-Projekt. Es gibt keine Altdaten und keine Migr
 
 ## Maßgebliche Quelle
 
-- [SPEC.md](SPEC.md) ist die fachliche Quelle. Der aktuelle Stand ist **Spec 0.46**.
+- [SPEC.md](SPEC.md) ist die fachliche Quelle. Der aktuelle Stand ist **Spec 0.47**.
 - Weicht Code von der Spec ab, gilt die Spec. Eine bewusste Änderung wird zuerst in der Spec beschrieben, im Changelog eingetragen und mit einer höheren Spec-Version versehen.
 - Spec-Version und Anwendungsversion sind unabhängig. Die Anwendung folgt Semantic Versioning. Die erste produktive Version ist **1.0.0**. Jede veröffentlichte Anwendungsversion bekommt einen Eintrag in `CHANGELOG.md`.
 
@@ -58,9 +58,9 @@ Grundlage ist `apps/web/src/index.css`. Keine Einzelfixes je Seite und keine Inl
 
 - Jede Seite beginnt mit `.page-head` (`PageHead`). Darunter liegen 20 px Abstand (`--section-gap`).
 - Der Zurück-Pfeil ist `BackButton` und heißt überall „Zurück“.
-- Jeder Abschnitt ist ein `.panel` mit `<h2>` im Bereich (`Panel`), auch wenn die Seite nur einen Abschnitt hat. Ausgenommen sind die Gesamtlisten, der Kalender sowie Kennzahlkarten und Statistik auf Startseite und Patientenübersicht. Aktionen im Kopf des Bereichs stehen rechts in `.head-actions`.
+- Jeder Abschnitt ist ein `.panel` mit `<h2>` im Bereich (`Panel`), auch wenn die Seite nur einen Abschnitt hat. Ausgenommen sind der Kalender sowie Kennzahlkarten und Statistik auf Startseite und Patientenübersicht. Die Gesamtlisten der Patienten, Sitzungen und Rechnungen stehen ebenfalls in einem `Panel` und haben die Spalte „Aktionen“. „Sitzung anlegen“ fehlt in der globalen Sitzungsliste, weil eine Sitzung immer zu einem Patienten gehört und in der Akte angelegt wird. Aktionen im Kopf des Bereichs stehen rechts in `.head-actions`.
 - Anlegen heißt „<Objekt> anlegen“. Ausnahmen sind „Rechnung erstellen“, „Dokument erstellen“, „Rezept erstellen“ und „Einwilligung erfassen“. Die Beschriftungen kommen aus `CREATE_LABELS` und gelten auch für Schnellaktionen und Seitentitel. Der primäre Button (`CreateAction`) steht oben rechts im Seitenkopf bzw. im Kopf des Bereichs, auch bei leerer Liste. Der Leerzustand wiederholt ihn nicht.
-- Listen der Patientenakte und der Administration sind Tabellen (`ListTable`) mit der Spalte „Aktionen“ rechts (`RowActions`). Ein Klick auf Zeile oder Namen öffnet den Eintrag. Zeilenaktionen sind Symbole mit Tooltip und `aria-label` (`IconAction`, `IconLink`, `OpenAction`, `DangerAction`). Gibt es keine eigene Aktion, steht dort „Öffnen“. Reine Protokolle und Listen, in denen die Rolle nichts tun darf, haben keine Aktionsspalte.
+- Listen der Patientenakte, der Administration und die Gesamtlisten sind Tabellen (`ListTable`) mit der Spalte „Aktionen“ rechts (`RowActions`). Ein Klick auf Zeile oder Namen öffnet den Eintrag. Zeilenaktionen sind Symbole mit Tooltip und `aria-label` (`IconAction`, `IconLink`, `OpenAction`, `DangerAction`). Gibt es keine eigene Aktion, steht dort „Öffnen“. Reine Protokolle und Listen, in denen die Rolle nichts tun darf, haben keine Aktionsspalte.
 - Anlegeformulare haben „Abbrechen“ direkt links neben dem Absenden und speichern mit „Anlegen“, Rechnungen mit „Ausstellen“ (`FormActions`). „Abbrechen“ auf einer Anlegeseite führt zurück zum Ursprung (`useCancelTo`). In Formularen unter einer Liste leert es die Eingaben. Uploads behalten „Hochladen“.
 - Bearbeiten speichert mit „Speichern“ unten rechts in `.form-actions` (`FormActions`). Ohne Änderungen ist der Button deaktiviert. Schalter speichern sofort.
 - Felder einer Zeile sind gleich breit und bündig (`.form-grid.even`, `.form-row`; `.three` für drei Spalten). `.field-full` nutzt die ganze Zeile. Auf schmalen Displays stehen alle Felder gleich breit untereinander.
@@ -82,6 +82,7 @@ Grundlage ist `apps/web/src/index.css`. Keine Einzelfixes je Seite und keine Inl
 - In Listen, Tabellenzeilen und Karten ist der Auslöser ein Mülleimer-Symbol mit Tooltip, `aria-label` und 38 px Klickfläche. Auf Detailseiten, in Formularen und in Dialogen steht der Mülleimer vor dem Text.
 - „Löschen“ gilt für gespeicherte Daten, „Entfernen“ für Zeilen in ungespeicherten Formularen. Nur eine leere, unberührte Rechnungsposition darf ohne Rückfrage verschwinden. „Löschung vormerken“, „Löschlauf starten“, „Stornieren“, „Absagen“, „Zurücksetzen“ und „Verwerfen“ behalten ihren Text im Gefahrenstil. Abmelden, „Vormerkung aufheben“, „Einladung erneut senden“, „Filter zurücksetzen“ und Einstellungsschalter bleiben neutral.
 - Bestätigungsdialoge: Titel als Frage, betroffenes Objekt und Folge im Text, × im Kopf, dann „Abbrechen“ und Bestätigung. Der erste Fokus liegt auf „Abbrechen“ (`openConfirmDialog`). Escape und „Abbrechen“ ändern nichts.
+- Aktionen, die E-Mails versenden, sind sekundär und fragen vorher nach. Der Dialog nennt, was versendet wird, und soweit möglich die Anzahl der betroffenen Empfänger oder Termine.
 - Fehler- und Gefahrenfarben kommen aus `--color-danger-text` und den daraus abgeleiteten Flächen. Keine festen Rottöne.
 - Farben kommen aus dem Erscheinungsbild. Kontrastfarben leitet `apps/web/src/layout/contrast.ts` ab: mindestens 4,5:1 für Text, 3:1 für Bedienelemente.
 - Formulare mit „Speichern“ nutzen `useFormGuard` oder `useUnsavedChanges`. Vor dem Weiterleiten nach dem Speichern `useReleaseUnsaved` aufrufen.

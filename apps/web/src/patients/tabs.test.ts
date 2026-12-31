@@ -6,6 +6,7 @@ import {
   patientTabPath,
   tabFades,
   tabOf,
+  tabAlignWhole,
   tabScrollEdges,
   tabScrollLeft,
 } from './tabs';
@@ -15,7 +16,7 @@ describe('Patienten-Tabs', () => {
     assert.deepEqual(
       PATIENT_TABS.map((tab) => tab.key),
       [
-        'stammdaten',
+        'uebersicht',
         'termine',
         'sitzungen',
         'rechnungen',
@@ -31,9 +32,10 @@ describe('Patienten-Tabs', () => {
 
   it('öffnet die Übersicht auch über bisherige Links', () => {
     assert.equal(PATIENT_TABS[0].label, 'Übersicht');
-    assert.equal(tabOf(null, ''), 'stammdaten');
-    assert.equal(tabOf('stammdaten', ''), 'stammdaten');
-    assert.equal(tabOf('unbekannt', ''), 'stammdaten');
+    assert.equal(tabOf(null, ''), 'uebersicht');
+    assert.equal(tabOf('uebersicht', ''), 'uebersicht');
+    assert.equal(tabOf('stammdaten', ''), 'uebersicht');
+    assert.equal(tabOf('unbekannt', ''), 'uebersicht');
     assert.equal(tabOf('rechnungen', ''), 'rechnungen');
     assert.equal(tabOf('dokumente', ''), 'dokumente');
     assert.equal(tabOf(null, '#sitzungen'), 'sitzungen');
@@ -70,5 +72,15 @@ describe('Scrollen der Tab-Leiste', () => {
     assert.deepEqual(tabScrollEdges(bar), { before: false, after: true });
     assert.deepEqual(tabScrollEdges({ ...bar, scrollLeft: 700 }), { before: true, after: false });
     assert.deepEqual(tabScrollEdges({ ...bar, scrollWidth: 300 }), { before: false, after: false });
+  });
+
+  it('lässt keinen Tab am rechten Rand halb stehen', () => {
+    const tabs = [
+      { left: 0, width: 120 },
+      { left: 120, width: 120 },
+      { left: 240, width: 120 },
+    ];
+    assert.equal(tabAlignWhole({ ...bar, clientWidth: 300 }, tabs), 60);
+    assert.equal(tabAlignWhole({ scrollLeft: 0, clientWidth: 200, scrollWidth: 360 }, tabs), 40);
   });
 });

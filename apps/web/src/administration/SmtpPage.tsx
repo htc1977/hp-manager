@@ -6,6 +6,7 @@ import { useSavedBaseline } from '../components/unsaved-changes';
 import { hasChanged, snapshot } from '../components/unsaved-guard';
 import { smtpTestHint } from './smtp-hint';
 import { FieldLabel, ValidatedForm } from '../components/validated-form';
+import { useConfirm } from '../components/confirm-dialog';
 import { FormActions, PageHead, Panel } from '../components/page-layout';
 
 type Encryption = 'starttls' | 'tls' | 'none';
@@ -22,6 +23,7 @@ const empty: SmtpSettingsView = {
 };
 
 export function SmtpPage() {
+  const confirm = useConfirm();
   const [settings, setSettings] = useState<SmtpSettingsView>(empty);
   const [stored, setStored] = useState<SmtpSettingsView>(empty);
   const [password, setPassword] = useState('');
@@ -95,6 +97,14 @@ export function SmtpPage() {
   }
 
   async function runTest(path: '/api/admin/smtp/test' | '/api/admin/smtp/test-mail', ok: string) {
+    if (path === '/api/admin/smtp/test-mail') {
+      const accepted = await confirm({
+        title: 'Testmail senden?',
+        description: `Eine Testmail wird an ${settings.fromAddress || 'die Absenderadresse'} gesendet.`,
+        confirmLabel: 'Senden',
+      });
+      if (!accepted) return;
+    }
     setTesting(true);
     setError(null);
     try {

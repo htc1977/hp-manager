@@ -179,7 +179,7 @@ describe('Bausteine der Dokument-PDF', () => {
     near(followTop(reused), mmToPt(100));
     near(
       followTop(await underlaid({ body: long, letterheadFirst: paper, letterheadFollow: paper })),
-      mmToPt(36),
+      mmToPt(defaultDocumentLayout('letter', a4).contentTopFollowMm),
     );
     const preset = layout();
     const number = reused.find((e) => e.page === 1 && e.text.startsWith('Seite 2'));
@@ -365,6 +365,91 @@ describe('Formatierter Text in der Dokument-PDF', () => {
     assert.deepEqual(
       preview.filter((entry) => entry.text !== 'VORSCHAU'),
       await render(body, { spacing }),
+    );
+  });
+});
+
+describe('Zweiseitiger Brief mit eigenem Folgeseiten-Briefpapier', () => {
+  const a4 = { widthMm: 210, heightMm: 297 };
+  const top = (entry: PdfText) => mmToPt(297) - entry.y - entry.size * 0.718;
+  const paper = (svg: string) => ({ kind: 'svg' as const, svg });
+  /** Übliches Briefpapier: Kontaktblock oben rechts, Fußzeile unten. */
+  const followPaper = paper(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm">' +
+      '<rect x="120mm" y="12mm" width="78mm" height="36mm" fill="#1e3a5f"/>' +
+      '<rect x="16mm" y="272mm" width="178mm" height="18mm" fill="#1e3a5f"/>' +
+      '</svg>',
+  );
+  const firstPaper = paper(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm">' +
+      '<rect x="120mm" y="12mm" width="78mm" height="36mm" fill="#1e3a5f"/>' +
+      '<rect x="16mm" y="272mm" width="178mm" height="18mm" fill="#1e3a5f"/>' +
+      '</svg>',
+  );
+  const paragraphs = Array.from(
+    { length: 40 },
+    (_, index) => `Testabsatz ${index + 1} mit etwas mehr Text, damit die Seite voll wird.`,
+  ).join('\n\n');
+
+  it('hält Absatzabstände nach dem Seitenumbruch und bleibt im Inhaltsbereich', async () => {
+    const spacing = defaultDocumentLayout('letter', a4);
+    const pdf = await unwrapUnderlay(
+      await renderDocumentPdf({
+        ...sample,
+        body: `${paragraphs}\n\nTEST Ende des Briefes`,
+        bodyMarkdown: true,
+        spacing,
+        letterheadFirst: firstPaper,
+        letterheadFollow: followPaper,
+      }),
+    );
+    const all = pdfTexts(pdf);
+    const pages = Math.max(...all.map((entry) => entry.page)) + 1;
+    assert.ok(pages >= 2, `erwartet mindestens zwei Seiten, waren ${pages}`);
+
+    const gapOn = (page: number) => {
+      const lines = all
+        .filter((entry) => entry.page === page && /^Testabsatz \d+/.test(entry.text.trim()))
+        .sort((a, b) => top(a) - top(b));
+      assert.ok(lines.length >= 2, `Seite ${page + 1} hat zu wenige Absätze`);
+      return top(lines[1] as PdfText) - top(lines[0] as PdfText);
+    };
+    const firstGap = gapOn(0);
+    const followGap = gapOn(1);
+    assert.ok(firstGap > 16, `Seite 1 ohne Absatzabstand: ${firstGap}`);
+    assert.ok(
+      Math.abs(followGap - firstGap) < 0.8,
+      `Absatzabstand Seite 2 ${followGap} statt ${firstGap}`,
+    );
+
+    const content = all.filter((entry) => /Testabsatz|TEST Ende|Befund/.test(entry.text));
+    for (const entry of content) {
+      const first = entry.page === 0;
+      const lineTop = top(entry);
+      const limit = mmToPt(297 - (first ? spacing.bottomGapFirstMm : spacing.bottomGapFollowMm));
+      const start = mmToPt(first ? spacing.contentTopFirstMm : spacing.contentTopFollowMm);
+      assert.ok(
+        lineTop >= start - 0.5 && lineTop + entry.size <= limit + 0.5,
+        `${entry.text} liegt bei ${lineTop} außerhalb ${start}–${limit}`,
+      );
+    }
+
+    const follow = content.filter((entry) => entry.page === 1);
+    const followTop = Math.min(...follow.map(top));
+    const followBottom = Math.max(...follow.map((entry) => top(entry) + entry.size));
+    assert.ok(
+      followTop >= mmToPt(48) - 0.5,
+      `Folgeseite beginnt bei ${followTop} und überdeckt den Kontaktblock bis 48 mm`,
+    );
+    const firstPage = content.filter((entry) => entry.page === 0);
+    const firstBottom = Math.max(...firstPage.map((entry) => top(entry) + entry.size));
+    assert.ok(
+      firstBottom <= mmToPt(272) + 0.5,
+      `Seite 1 endet bei ${firstBottom} und überdeckt den Fußbereich ab 272 mm`,
+    );
+    assert.ok(
+      followBottom <= mmToPt(272) + 0.5,
+      `Seite 2 endet bei ${followBottom} und überdeckt den Fußbereich ab 272 mm`,
     );
   });
 });

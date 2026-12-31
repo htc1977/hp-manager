@@ -50,6 +50,12 @@ export function InvoiceDetailPage() {
     : '';
 
   async function remind() {
+    const accepted = await confirm({
+      title: 'Zahlungserinnerung senden?',
+      description: `Die Zahlungserinnerung zur Rechnung ${invoice?.number} wird per E-Mail an den Patienten gesendet.`,
+      confirmLabel: 'Senden',
+    });
+    if (!accepted) return;
     setPending(true);
     setError(null);
     try {
@@ -66,6 +72,17 @@ export function InvoiceDetailPage() {
   }
 
   async function resend() {
+    const accepted = await confirm({
+      title:
+        cancellation === 'cancellation'
+          ? 'Stornorechnung senden?'
+          : invoice?.lastSentAt
+            ? 'Rechnung erneut senden?'
+            : 'Rechnung senden?',
+      description: `Die Rechnung ${invoice?.number} wird per E-Mail an den Patienten gesendet.`,
+      confirmLabel: 'Senden',
+    });
+    if (!accepted) return;
     setPending(true);
     setError(null);
     try {

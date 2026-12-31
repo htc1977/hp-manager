@@ -1,7 +1,7 @@
 import { useLocation } from 'react-router';
 import { originState, readOrigin, type NavOrigin } from '../components/origin';
 import type { Crumb } from '../components/page-layout';
-import { PATIENT_TABS, patientTabPath, type PatientTab } from './tabs';
+import { patientTabPath, tabOf, type PatientTab } from './tabs';
 
 export type Trail = {
   crumbs: Crumb[];
@@ -42,7 +42,7 @@ export function recordTrail({
   if (loading && patientId === null && origin?.kind === 'patient') patientId = origin.patientId;
   const from =
     origin?.kind === 'patient' && origin.patientId === patientId
-      ? PATIENT_TABS.find((item) => item.key === origin.tab)?.key
+      ? tabOf(origin.tab, '')
       : undefined;
   const patientPath = patientId === null ? PATIENTS.to : patientTabPath(patientId, from ?? tab);
   const target = origin?.kind === 'list' ? { label: origin.label, to: origin.path } : list;

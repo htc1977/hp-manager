@@ -22,7 +22,6 @@ import {
   pickSpacing,
   pickSwitches,
   reusesFirstLetterhead,
-  withFollowBelowHeader,
   roundDocumentLetterhead,
   sanitizeHiddenBlocks,
   spacingOf,
@@ -340,7 +339,7 @@ export class DocumentLetterheadService {
       const first = stored.find((entry) => entry.slot === documentLetterheadSlot(kind, 'first'));
       const follow = stored.find((entry) => entry.slot === documentLetterheadSlot(kind, 'follow'));
       kinds.push({
-        ...effectiveLayout(row, reusesFirstLetterhead(first, follow)),
+        ...effectiveLayout(kind, row, reusesFirstLetterhead(first, follow)),
         letterheadFirst: first?.kind ?? null,
         letterheadFollow: follow?.kind ?? null,
         letterheadFirstVersion: first?.version ?? null,
@@ -366,7 +365,7 @@ export class DocumentLetterheadService {
   ): Promise<DocumentLetterheadLayout> {
     if (row?.measuresSaved) return layoutFromRow(row);
     const reused = await this.reused(kind);
-    return row ? effectiveLayout(row, reused) : defaultDocumentLetterhead(kind, reused);
+    return row ? effectiveLayout(kind, row, reused) : defaultDocumentLetterhead(kind, reused);
   }
 
   private async ensureRow(kind: DocumentTemplateKind) {
@@ -385,10 +384,21 @@ export class DocumentLetterheadService {
   }
 }
 
-/** Solange keine Maße gespeichert sind, richtet sich die Voreinstellung nach dem Briefpapier. */
-function effectiveLayout(row: DocumentLetterhead, reused: boolean): DocumentLetterheadLayout {
-  const layout = layoutFromRow(row);
-  return row.measuresSaved ? layout : withFollowBelowHeader(layout, reused);
+/** Solange keine Maße gespeichert sind, gelten die aktuellen Voreinstellungen der Art. */
+function effectiveLayout(
+  kind: DocumentTemplateKind,
+  row: DocumentLetterhead,
+  reused: boolean,
+): DocumentLetterheadLayout {
+  if (row.measuresSaved) return layoutFromRow(row);
+  const stored = layoutFromRow(row);
+  return {
+    kind,
+    pageSize: stored.pageSize,
+    customWidthMm: stored.customWidthMm,
+    customHeightMm: stored.customHeightMm,
+    ...defaultDocumentLayout(kind, documentPageSizeMm(stored), pickSwitches(stored), reused),
+  };
 }
 
 function layoutFromRow(row: DocumentLetterhead): DocumentLetterheadLayout {

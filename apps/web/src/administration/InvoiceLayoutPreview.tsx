@@ -59,6 +59,17 @@ export function InvoiceLayoutPreview({
         ) : null}
         {first ? <Head layout={layout} size={size} /> : null}
         <div
+          className="sheet-content-area"
+          data-block="content-area"
+          aria-hidden="true"
+          style={{
+            top: y(first ? layout.contentTopFirstMm : layout.contentTopFollowMm, size.heightMm),
+            bottom: y(first ? layout.bottomGapFirstMm : layout.bottomGapFollowMm, size.heightMm),
+            left: x(CONTENT_LEFT_MM, size.widthMm),
+            right: x(size.widthMm - layout.contentRightMm, size.widthMm),
+          }}
+        />
+        <div
           className="sheet-body"
           style={{
             top: y(first ? layout.contentTopFirstMm : layout.contentTopFollowMm, size.heightMm),

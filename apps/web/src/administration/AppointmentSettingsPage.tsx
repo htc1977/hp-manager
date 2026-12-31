@@ -13,6 +13,7 @@ import {
   calendarHoursChanged,
   withCalendarHoursDraft,
   DEFAULT_CALENDAR_HOURS,
+  type AppointmentReminderPendingView,
   type AppointmentReminderRunView,
   type AppointmentSettings,
   type CalendarDayHours,
@@ -24,6 +25,7 @@ import { Switch } from '../components/switch';
 import { TimeField } from '../components/time-field';
 import { useUnsavedChanges } from '../components/unsaved-changes';
 import { FieldLabel, ValidatedForm, UnitInput } from '../components/validated-form';
+import { useConfirm } from '../components/confirm-dialog';
 import { FormActions, PageHead, Panel } from '../components/page-layout';
 
 const EMPTY: AppointmentSettings = {
@@ -35,6 +37,7 @@ const EMPTY: AppointmentSettings = {
 const WEEKDAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
 
 export function AppointmentSettingsPage() {
+  const confirm = useConfirm();
   const [settings, setSettings] = useState<AppointmentSettings>(EMPTY);
   const [durationText, setDurationText] = useState(String(EMPTY.defaultDurationMinutes));
   const [reminderText, setReminderText] = useState(String(EMPTY.reminderDays));
@@ -170,8 +173,29 @@ export function AppointmentSettingsPage() {
   }
 
   async function onRun() {
-    setRunning(true);
     setError(null);
+    let count: number | null = null;
+    try {
+      count = (
+        await api<AppointmentReminderPendingView>('/api/admin/appointment-reminders/pending')
+      ).count;
+    } catch {
+      count = null;
+    }
+    const accepted = await confirm({
+      title: 'Erinnerungen jetzt versenden?',
+      description:
+        count === null
+          ? 'Die fälligen Terminerinnerungen werden jetzt per E-Mail an die Patienten versendet.'
+          : count === 0
+            ? 'Derzeit ist keine Terminerinnerung fällig. Es wird keine E-Mail versendet.'
+            : count === 1
+              ? 'Eine fällige Terminerinnerung wird jetzt per E-Mail an den Patienten versendet.'
+              : `${count} fällige Terminerinnerungen werden jetzt per E-Mail an die Patienten versendet.`,
+      confirmLabel: 'Jetzt versenden',
+    });
+    if (!accepted) return;
+    setRunning(true);
     try {
       const result = await api<AppointmentReminderRunView>('/api/admin/appointment-reminders/run', {
         method: 'POST',
@@ -336,7 +360,7 @@ export function AppointmentSettingsPage() {
           <div className="form-actions">
             <button
               type="button"
-              className="button"
+              className="button ghost"
               disabled={!ready || running}
               onClick={() => void onRun()}
             >

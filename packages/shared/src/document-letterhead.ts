@@ -212,6 +212,22 @@ function legacySpacing(page: PageMm): DocumentSpacing {
   };
 }
 
+/**
+ * Brief: Folgeseiten beginnen unter einem üblichen Kontaktblock oben rechts,
+ * der untere Rand lässt Fußblock und Seitenzahl frei. Andere Arten behalten
+ * die bisherigen Abstände.
+ */
+function letterSpacing(page: PageMm, spacing: DocumentSpacing): DocumentSpacing {
+  const minBottom =
+    page.heightMm >= 250 ? 32 : page.heightMm >= 200 ? 26 : spacing.bottomGapFirstMm;
+  return {
+    ...spacing,
+    contentTopFollowMm: Math.max(spacing.contentTopFollowMm, defaultHeadTopMm(page)),
+    bottomGapFirstMm: Math.max(spacing.bottomGapFirstMm, minBottom),
+    bottomGapFollowMm: Math.max(spacing.bottomGapFollowMm, minBottom),
+  };
+}
+
 function invoicePresetFor(page: PageMm): InvoiceLayout | null {
   const found = INVOICE_PAGE_SIZES.find(
     (entry) => entry.widthMm === page.widthMm && entry.heightMm === page.heightMm,
@@ -521,9 +537,13 @@ export function defaultDocumentLayout(
   reused = false,
 ): DocumentLayout {
   const blocks = { ...switches, ...defaultMeasures(page) };
-  let layout = arrange(presetSpacing(page), blocks, page, false);
+  const spacing =
+    kind === 'letter' ? letterSpacing(page, presetSpacing(page)) : presetSpacing(page);
+  let layout = arrange(spacing, blocks, page, false);
   if (documentBlocksError(layout, page) || spacingProblem(layout, page)) {
-    layout = arrange(legacySpacing(page), blocks, page, false);
+    const fallback =
+      kind === 'letter' ? letterSpacing(page, legacySpacing(page)) : legacySpacing(page);
+    layout = arrange(fallback, blocks, page, false);
   }
   return withFollowBelowHeader(layout, reused);
 }

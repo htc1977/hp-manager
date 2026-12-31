@@ -2,6 +2,11 @@
 
 Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist 1.0.0.
 
+## 1.2.0 – 31. Dezember 2026
+
+- Zweiseitige Briefe behalten die Absatzabstände nach dem Seitenumbruch. Mit den Voreinstellungen für Brief bleibt der Text über dem Fußbereich und unter einem Kontaktblock der Folgeseite. Die Briefpapier-Vorschau zeigt den Inhaltsbereich halbtransparent auf erster Seite und Folgeseite. Bereits gespeicherte Maße bleiben unverändert. (#194)
+- Dokumente und Rezepte lassen sich auf der Detailseite löschen. Die Gesamtlisten stehen in Bereichen mit der Spalte „Aktionen“. Die Tab-Leiste bricht um, damit kein Tab halb sichtbar ist. Die Übersicht steht unter `?tab=uebersicht`. „Jetzt ausführen“ fragt vor dem Versand der Terminerinnerungen nach. (#195)
+
 ## 1.1.0 – 31. Dezember 2026
 
 - Im Patientenportal lässt sich ein Anamnese-Bogen erst abschließen, wenn alle Pflichtfelder gefüllt sind. Die Prüfung gilt in der Oberfläche und in der Schnittstelle. (#196)

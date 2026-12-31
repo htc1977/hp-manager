@@ -13,6 +13,7 @@ import {
   type ReminderStatus,
 } from '@hp/shared';
 import { Link } from 'react-router';
+import { FileText } from 'lucide-react';
 import { ApiError, api } from '../api';
 import { EmptyState } from '../components/empty-state';
 import { useAuth } from '../auth/auth-context';
@@ -30,7 +31,8 @@ import {
   listSummary,
   reminderBadge,
 } from './invoice-status';
-import { CreateAction, PageHead } from '../components/page-layout';
+import { IconLink } from '../components/icon-action';
+import { CreateAction, ListTable, PageHead, Panel, RowActions } from '../components/page-layout';
 
 const DEFAULTS = { payment: 'all', reminder: 'all' };
 const REMINDERS: readonly (ReminderStatus | 'all')[] = [
@@ -166,104 +168,128 @@ export function InvoiceListPage() {
         ) : null}
       </div>
       {error ? <p className="banner error">{error}</p> : null}
-      {!data && !error ? <ListLoading>Rechnungen werden geladen …</ListLoading> : null}
-      {!error && data && data.items.length === 0 ? (
-        filtered ? (
-          <EmptyState
-            title="Keine Rechnungen in dieser Auswahl"
-            actions={
-              <button type="button" className="button ghost" onClick={resetFilters}>
-                Filter zurücksetzen
-              </button>
-            }
-          >
-            Zu den gewählten Filtern gibt es keine Rechnungen.
-          </EmptyState>
-        ) : (
-          <EmptyState title="Noch keine Rechnungen">
-            Hier erscheinen ausgestellte Rechnungen mit Betrag, Fälligkeit und Zahlungsstatus.
-          </EmptyState>
-        )
-      ) : null}
-      {data && summary && data.items.length > 0 ? (
-        <div className="stack">
-          <p className="list-summary" role="status">
-            <span>{summary.count}</span>
-            <span>
-              Summe <strong>{summary.sum}</strong>
-              {summary.note ? <span className="muted"> ({summary.note})</span> : null}
-            </span>
-          </p>
-          <div className="table-wrap cards">
-            <table className="data dense cards list">
-              <thead>
-                <tr>
-                  <SortHeader className="nowrap" option={BY_NUMBER} sort={sort} onSort={setSort} />
-                  <SortHeader className="nowrap" option={BY_DATE} sort={sort} onSort={setSort} />
-                  <th className="nowrap">Fällig</th>
-                  <th>Patient</th>
-                  <th>Titel</th>
-                  <SortHeader className="num" option={BY_AMOUNT} sort={sort} onSort={setSort} />
-                  <th>Zahlung</th>
-                  <th>Erinnerung</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.items.map((item) => {
-                  const overdue =
-                    !item.cancellationStatus && item.paymentStatus === 'open' && item.dueOn < today;
-                  const reminded = reminderBadge(item);
-                  return (
-                    <LinkRow
-                      key={item.id}
-                      to={`/rechnungen/${item.id}`}
-                      className={overdue ? 'is-overdue' : undefined}
+      <Panel title="Rechnungsliste">
+        {!data && !error ? <ListLoading>Rechnungen werden geladen …</ListLoading> : null}
+        {!error && data && data.items.length === 0 ? (
+          filtered ? (
+            <EmptyState
+              title="Keine Rechnungen in dieser Auswahl"
+              actions={
+                <button type="button" className="button ghost" onClick={resetFilters}>
+                  Filter zurücksetzen
+                </button>
+              }
+            >
+              Zu den gewählten Filtern gibt es keine Rechnungen.
+            </EmptyState>
+          ) : (
+            <EmptyState title="Noch keine Rechnungen">
+              Hier erscheinen ausgestellte Rechnungen mit Betrag, Fälligkeit und Zahlungsstatus.
+            </EmptyState>
+          )
+        ) : null}
+        {data && summary && data.items.length > 0 ? (
+          <div className="stack">
+            <p className="list-summary" role="status">
+              <span>{summary.count}</span>
+              <span>
+                Summe <strong>{summary.sum}</strong>
+                {summary.note ? <span className="muted"> ({summary.note})</span> : null}
+              </span>
+            </p>
+            <ListTable
+              className="dense"
+              columns={[
+                <SortHeader
+                  key="number"
+                  className="nowrap"
+                  option={BY_NUMBER}
+                  sort={sort}
+                  onSort={setSort}
+                />,
+                <SortHeader
+                  key="date"
+                  className="nowrap"
+                  option={BY_DATE}
+                  sort={sort}
+                  onSort={setSort}
+                />,
+                'Fällig',
+                'Patient',
+                'Titel',
+                <SortHeader
+                  key="amount"
+                  className="num"
+                  option={BY_AMOUNT}
+                  sort={sort}
+                  onSort={setSort}
+                />,
+                'Zahlung',
+                'Erinnerung',
+              ]}
+            >
+              {data.items.map((item) => {
+                const overdue =
+                  !item.cancellationStatus && item.paymentStatus === 'open' && item.dueOn < today;
+                const reminded = reminderBadge(item);
+                return (
+                  <LinkRow
+                    key={item.id}
+                    to={`/rechnungen/${item.id}`}
+                    className={overdue ? 'is-overdue' : undefined}
+                  >
+                    <td
+                      className={
+                        item.number.length > 16 ? 'card-title wrap-long' : 'card-title nowrap'
+                      }
                     >
-                      <td
-                        className={
-                          item.number.length > 16 ? 'card-title wrap-long' : 'card-title nowrap'
-                        }
+                      <Link className="row-link" to={`/rechnungen/${item.id}`}>
+                        {item.number}
+                      </Link>
+                    </td>
+                    <td className="nowrap" data-label="Datum">
+                      {formatGermanDate(item.issuedOn)}
+                    </td>
+                    <td className="nowrap" data-label="Fällig">
+                      {item.cancellationStatus === 'cancellation'
+                        ? '—'
+                        : formatGermanDate(item.dueOn)}
+                    </td>
+                    <td className="truncate" data-label="Patient" title={item.patientName}>
+                      <Link className="row-link" to={`/patienten/${item.patientId}`}>
+                        {item.patientName}
+                      </Link>
+                    </td>
+                    <td className="truncate" data-label="Titel" title={item.title}>
+                      {item.title}
+                    </td>
+                    <td className="num" data-label="Betrag">
+                      {formatMoney(item.grossAmount)}
+                    </td>
+                    <td data-label="Zahlung">
+                      <InvoiceBadge badge={listPaymentBadge(item)} />
+                    </td>
+                    <td data-label="Erinnerung">
+                      {reminded ? <InvoiceBadge badge={reminded} /> : '—'}
+                    </td>
+                    <RowActions>
+                      <IconLink
+                        href={`/api/invoices/${item.id}/pdf`}
+                        label={`PDF der Rechnung ${item.number}`}
                       >
-                        <Link className="row-link" to={`/rechnungen/${item.id}`}>
-                          {item.number}
-                        </Link>
-                      </td>
-                      <td className="nowrap" data-label="Datum">
-                        {formatGermanDate(item.issuedOn)}
-                      </td>
-                      <td className="nowrap" data-label="Fällig">
-                        {item.cancellationStatus === 'cancellation'
-                          ? '—'
-                          : formatGermanDate(item.dueOn)}
-                      </td>
-                      <td className="truncate" data-label="Patient" title={item.patientName}>
-                        <Link className="row-link" to={`/patienten/${item.patientId}`}>
-                          {item.patientName}
-                        </Link>
-                      </td>
-                      <td className="truncate" data-label="Titel" title={item.title}>
-                        {item.title}
-                      </td>
-                      <td className="num" data-label="Betrag">
-                        {formatMoney(item.grossAmount)}
-                      </td>
-                      <td data-label="Zahlung">
-                        <InvoiceBadge badge={listPaymentBadge(item)} />
-                      </td>
-                      <td data-label="Erinnerung">
-                        {reminded ? <InvoiceBadge badge={reminded} /> : '—'}
-                      </td>
-                    </LinkRow>
-                  );
-                })}
-              </tbody>
-            </table>
+                        <FileText aria-hidden className="size-4" />
+                      </IconLink>
+                    </RowActions>
+                  </LinkRow>
+                );
+              })}
+            </ListTable>
           </div>
-        </div>
-      ) : null}
-      {data ? (
-        <Pager page={page} total={data.total} pageSize={data.pageSize} onPage={setPage} />
-      ) : null}
+        ) : null}
+        {data ? (
+          <Pager page={page} total={data.total} pageSize={data.pageSize} onPage={setPage} />
+        ) : null}
+      </Panel>
     </section>
   );
 }

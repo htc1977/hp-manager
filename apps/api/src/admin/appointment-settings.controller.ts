@@ -9,7 +9,11 @@ import {
   Put,
   Req,
 } from '@nestjs/common';
-import type { AppointmentReminderRunView, AppointmentSettings } from '@hp/shared';
+import type {
+  AppointmentReminderPendingView,
+  AppointmentReminderRunView,
+  AppointmentSettings,
+} from '@hp/shared';
 import type { Request } from 'express';
 import { AppointmentReminderService } from '../appointments/appointment-reminder.service';
 import { actorFrom } from '../audit/actor';
@@ -41,6 +45,12 @@ export class AppointmentSettingsController {
     requireAdministrator(request);
     const parsed = await parseDto(AppointmentSettingsDto, body);
     return this.settings.save(parsed, actorFrom(request));
+  }
+
+  @Get('admin/appointment-reminders/pending')
+  pending(@Req() request: Request): Promise<AppointmentReminderPendingView> {
+    requireAdministrator(request);
+    return this.reminders.pending();
   }
 
   @Post('admin/appointment-reminders/run')

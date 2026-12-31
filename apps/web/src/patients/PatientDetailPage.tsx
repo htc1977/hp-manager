@@ -51,6 +51,10 @@ export function PatientDetailPage() {
   useEffect(() => {
     if (window.location.hash === '#sitzungen' && params.get('tab') !== 'sitzungen') {
       setParams({ tab: 'sitzungen' }, { replace: true });
+      return;
+    }
+    if (params.get('tab') === 'stammdaten') {
+      setParams({ tab: 'uebersicht' }, { replace: true });
     }
   }, [params, setParams]);
 
@@ -118,7 +122,7 @@ export function PatientDetailPage() {
           <PatientTabBar active={tab} onSelect={selectTab} onKeyDown={onTabKey} />
           <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
             <OriginProvider origin={patientOrigin(patient.id, tab)}>
-              {tab === 'stammdaten' ? (
+              {tab === 'uebersicht' ? (
                 <PatientOverview key={patient.id} patient={patient} onSubmit={onSubmit} />
               ) : null}
               {tab === 'termine' ? <PatientAppointments patientId={patient.id} /> : null}

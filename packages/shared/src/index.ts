@@ -373,6 +373,7 @@ export {
   type AppointmentListItem,
   type AppointmentListResponse,
   type AppointmentRecord,
+  type AppointmentReminderPendingView,
   type AppointmentReminderRunView,
   type AppointmentSettings,
   type AppointmentStatus,

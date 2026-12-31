@@ -160,6 +160,10 @@ export interface AppointmentReminderRunView {
   failed: number;
 }
 
+export interface AppointmentReminderPendingView {
+  count: number;
+}
+
 /** CalDAV aus der Administration. Das Passwort steht hier nicht. */
 export const CALDAV_LOOKBACK_DAYS = [0, 7, 14, 30, 90] as const;
 export type CaldavLookbackDays = (typeof CALDAV_LOOKBACK_DAYS)[number];

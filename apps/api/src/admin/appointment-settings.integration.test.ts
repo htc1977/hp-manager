@@ -172,6 +172,11 @@ describe('Termineinstellungen und Erinnerungen', { concurrency: 1 }, () => {
     const later = await createAppointment(cookie, patient.id, 'In drei Tagen', 3, 45);
     const before = new Set(readdirSync(MAIL_DEBUG_DIR));
 
+    const pending = await fetch(`${base}/api/admin/appointment-reminders/pending`, {
+      headers: { cookie: pair(cookie) },
+    });
+    assert.equal(pending.status, 200, await pending.clone().text());
+    assert.equal(((await pending.json()) as { count: number }).count, 1);
     const first = await runReminders(cookie);
     assert.equal(first.failed, 0);
     const dueRow = await prisma.appointment.findUniqueOrThrow({ where: { id: due.id } });

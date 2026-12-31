@@ -8,7 +8,14 @@ import { countLabel, fallbackPage, withSort, type SortOption } from '../componen
 import { useListParams, useParamInput } from '../components/use-list-params';
 import { PatientActiveSwitch } from './PatientActiveSwitch';
 import { formatGermanDate } from './format';
-import { CreateAction, PageHead } from '../components/page-layout';
+import {
+  CreateAction,
+  ListTable,
+  OpenAction,
+  PageHead,
+  Panel,
+  RowActions,
+} from '../components/page-layout';
 
 const DEFAULTS = { activeOnly: 'true' };
 
@@ -95,74 +102,74 @@ export function PatientListPage() {
         <CardSort options={COLUMNS} sort={sort} onSort={setSort} />
       </div>
       {error ? <p className="banner error">{error}</p> : null}
-      {loading && !data ? <ListLoading>Liste wird geladen …</ListLoading> : null}
-      {empty && searching ? (
-        <EmptyState
-          title="Keine Patienten gefunden"
-          actions={
-            <button
-              type="button"
-              className="button ghost"
-              onClick={() => {
-                search.reset();
-                update({ q: '' });
-              }}
-            >
-              Filter zurücksetzen
-            </button>
-          }
-        >
-          Die Suche trifft einen Teil des Namens oder der E-Mail-Adresse.
-        </EmptyState>
-      ) : null}
-      {empty && !searching ? (
-        <EmptyState title="Noch keine Patienten">
-          Hier stehen die Patienten der Praxis. Ein Klick auf einen Eintrag öffnet die Akte.
-        </EmptyState>
-      ) : null}
-      {!data || data.items.length === 0 ? null : (
-        <div className="table-wrap cards">
-          <table className="data cards list">
-            <thead>
-              <tr>
-                {COLUMNS.map((option) => (
-                  <SortHeader key={option.key} option={option} sort={sort} onSort={setSort} />
-                ))}
-                <th>Aktiv</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(data?.items ?? []).map((patient) => (
-                <LinkRow key={patient.id} to={`/patienten/${patient.id}`}>
-                  <td className="card-title">
-                    <Link className="row-link" to={`/patienten/${patient.id}`}>
-                      {patient.name}
-                    </Link>
-                    {patient.pendingDeletion ? (
-                      <span className="muted"> · Löschung vorgemerkt</span>
-                    ) : null}
-                  </td>
-                  <td data-label="E-Mail">{patient.email}</td>
-                  <td data-label="Ort">{patient.city}</td>
-                  <td data-label="Geburtsdatum">{formatGermanDate(patient.birthDate)}</td>
-                  <td className="row-control" data-label="Aktiv">
-                    <PatientActiveSwitch
-                      id={patient.id}
-                      name={patient.name}
-                      active={patient.active}
-                      disabled={patient.pendingDeletion}
-                      undoable
-                      onChanged={() => setReloadKey((value) => value + 1)}
-                      onError={setError}
-                    />
-                  </td>
-                </LinkRow>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <Pager page={page} total={total} pageSize={pageSize} onPage={setPage} />
+      <Panel title="Patientenliste">
+        {loading && !data ? <ListLoading>Liste wird geladen …</ListLoading> : null}
+        {empty && searching ? (
+          <EmptyState
+            title="Keine Patienten gefunden"
+            actions={
+              <button
+                type="button"
+                className="button ghost"
+                onClick={() => {
+                  search.reset();
+                  update({ q: '' });
+                }}
+              >
+                Filter zurücksetzen
+              </button>
+            }
+          >
+            Die Suche trifft einen Teil des Namens oder der E-Mail-Adresse.
+          </EmptyState>
+        ) : null}
+        {empty && !searching ? (
+          <EmptyState title="Noch keine Patienten">
+            Hier stehen die Patienten der Praxis. Ein Klick auf einen Eintrag öffnet die Akte.
+          </EmptyState>
+        ) : null}
+        {!data || data.items.length === 0 ? null : (
+          <ListTable
+            columns={[
+              ...COLUMNS.map((option) => (
+                <SortHeader key={option.key} option={option} sort={sort} onSort={setSort} />
+              )),
+              'Aktiv',
+            ]}
+          >
+            {(data?.items ?? []).map((patient) => (
+              <LinkRow key={patient.id} to={`/patienten/${patient.id}`}>
+                <td className="card-title">
+                  <Link className="row-link" to={`/patienten/${patient.id}`}>
+                    {patient.name}
+                  </Link>
+                  {patient.pendingDeletion ? (
+                    <span className="muted"> · Löschung vorgemerkt</span>
+                  ) : null}
+                </td>
+                <td data-label="E-Mail">{patient.email}</td>
+                <td data-label="Ort">{patient.city}</td>
+                <td data-label="Geburtsdatum">{formatGermanDate(patient.birthDate)}</td>
+                <td className="row-control" data-label="Aktiv">
+                  <PatientActiveSwitch
+                    id={patient.id}
+                    name={patient.name}
+                    active={patient.active}
+                    disabled={patient.pendingDeletion}
+                    undoable
+                    onChanged={() => setReloadKey((value) => value + 1)}
+                    onError={setError}
+                  />
+                </td>
+                <RowActions>
+                  <OpenAction name={patient.name} to={`/patienten/${patient.id}`} />
+                </RowActions>
+              </LinkRow>
+            ))}
+          </ListTable>
+        )}
+        <Pager page={page} total={total} pageSize={pageSize} onPage={setPage} />
+      </Panel>
     </section>
   );
 }

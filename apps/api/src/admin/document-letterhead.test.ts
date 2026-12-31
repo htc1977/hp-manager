@@ -104,10 +104,7 @@ describe('Briefpapier', () => {
       [24, 53, 85, 40],
     );
     assert.equal(documentDateRightEdgeMm(letter, a4), 200);
-    assert.deepEqual(
-      [letter.dateYMm, letter.pageNumberXMm, letter.pageNumberYMm],
-      [53, 155, 274.6],
-    );
+    assert.deepEqual([letter.dateYMm, letter.pageNumberXMm, letter.pageNumberYMm], [53, 155, 267]);
   });
 
   it('lehnt ungültige und überlappende Maße ab', () => {
@@ -122,7 +119,7 @@ describe('Briefpapier', () => {
     assert.match(error({ dateYMm: 99 }), /überdeckt das Datum/);
     assert.match(error({ recipientBlock: 'patient', patientYMm: 95 }), /den Patientenblock/);
     assert.match(error({ pageNumberYMm: 150 }), /Seitenzahl überdeckt den Inhalt der ersten/);
-    assert.match(error({ pageNumberYMm: 40, pageNumberXMm: 120 }), /Inhalt der Folgeseiten/);
+    assert.match(error({ pageNumberYMm: 55, pageNumberXMm: 120 }), /Inhalt der Folgeseiten/);
     assert.match(error({ pageNumberXMm: 30, pageNumberYMm: 60 }), /Seitenzahl überdeckt das/);
     assert.equal(error({ recipientBlock: 'none', dateEnabled: false, contentTopFirstMm: 40 }), '');
     assert.equal(error({ pageNumberMode: 'off', pageNumberYMm: 150 }), '');
@@ -174,6 +171,15 @@ describe('Briefpapier', () => {
     assert.equal(other.kindEnabled, false);
     assert.equal(other.kind, 'consent');
     assert.equal(sameDocumentFormat(a4, { widthMm: 148, heightMm: 210 }), false);
+  });
+
+  it('setzt Brief-Voreinstellungen unter Kontaktblock und über den Fußbereich', () => {
+    const letter = defaultDocumentLayout('letter', a4);
+    assert.equal(letter.contentTopFollowMm, 53);
+    assert.ok(letter.bottomGapFirstMm >= 32);
+    assert.ok(letter.bottomGapFollowMm >= 32);
+    const certificate = defaultDocumentLayout('certificate', a4);
+    assert.equal(certificate.contentTopFollowMm, 36);
   });
 
   it('setzt die Seitenzahl in einen eigenen Streifen unter dem Inhalt', () => {

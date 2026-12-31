@@ -265,7 +265,7 @@ export function PatientDocuments({
               </p>
             ) : (
               <p className="field-help span-2">
-                Ohne {'{{text}}'} in der Vorlage wird der Zusatztext angehängt.
+                Enthält die Vorlage keinen Platzhalter für den Zusatztext, wird er am Ende angefügt.
               </p>
             )}
             {selected ? (

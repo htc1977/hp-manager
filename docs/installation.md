@@ -36,7 +36,7 @@ Ein veröffentlichtes Image statt des lokalen Baus:
 HP_IMAGE=ghcr.io/htc1977/hp-manager:nightly
 ```
 
-Danach `docker compose pull` und `docker compose up -d`. Für das manuell gebaute Image den Tag `stable` einsetzen.
+Danach `docker compose pull` und `docker compose up -d`. Für das manuell gebaute Image den Tag `stable` oder die Anwendungsversion einsetzen, zum Beispiel `1.0.0`.
 
 Die Compose-Datei ist [docker-compose.yml](../docker-compose.yml), das Muster für eigene Werte [.env.example](../.env.example). Die versionierte Vorlage der Laufzeitkonfiguration ist [config/config.example.yaml](../config/config.example.yaml).
 
@@ -70,6 +70,6 @@ Solange die Benutzertabelle leer ist, übernimmt der Neustart das Konto einmal. 
 | `:nightly` | automatisch nach jedem Merge auf `main` |
 | `:stable`  | nur manuell                             |
 
-Ohne weitere Einstellung heißt das Image `ghcr.io/<Eigentümer>/<Repository>`, in diesem Repository `ghcr.io/htc1977/hp-manager`. Beide Tags zeigen auf linux/amd64.
+Ohne weitere Einstellung heißt das Image `ghcr.io/<Eigentümer>/<Repository>`, in diesem Repository `ghcr.io/htc1977/hp-manager`. Beide Tags zeigen auf linux/amd64. `stable` veröffentlicht zusätzlich den Tag der Anwendungsversion.
 
 Registry, Repository-Variablen und das manuelle Auslösen der Actions stehen in [betrieb.md](betrieb.md).

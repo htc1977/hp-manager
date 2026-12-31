@@ -2,6 +2,12 @@
 
 Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist 1.0.0.
 
+## 1.0.0 – 31. Dezember 2026
+
+- Die README beschreibt Zweck, Zielgruppe und den aktuellen Funktionsumfang. Technische Inhalte zu Installation, Entwicklung und Betrieb stehen unter `docs/`. (#135)
+- Screenshots der Übersicht, des Wochenkalenders, der Patientenakte, einer Rechnung und des Patientenportals liegen unter `docs/screenshots/`. (#135)
+- Die Anwendungsversion ist 1.0.0, die erste produktive Version. (#135)
+
 ## 0.18.0 – 30. Dezember 2026
 
 - Anamnese-Vorlagen, Anamnesen in der Praxis, Einwilligungen, der Titel vor dem Hochladen eines Dokuments und das Ändern des Passworts fragen vor dem Verlassen mit ungespeicherten Änderungen nach. Das automatische Speichern der Anamnese im Portal bleibt unverändert. (#181)

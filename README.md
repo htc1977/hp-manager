@@ -1,119 +1,127 @@
-# hp-manager
+# Praxisverwaltung
 
-Patientenverwaltung für Heilpraktiker. Fachliche Regeln stehen in [SPEC.md](SPEC.md).
+Die Praxisverwaltung unterstützt eine Heilpraktiker-Praxis bei Patienten, Terminen, Behandlungen, Rechnungen, Rezepten und Dokumenten. Patientinnen und Patienten nutzen ein eigenes Portal.
 
-## Voraussetzungen
+Die Anwendung gilt für eine Praxis. Fachliche Regeln stehen in [SPEC.md](SPEC.md). Änderungen der veröffentlichten Versionen stehen in [CHANGELOG.md](CHANGELOG.md).
 
-- Docker Engine und Docker Compose v2
-- freier Port 3000 auf dem Rechner, oder ein anderer Port über `HP_PORT`
+## Für wen
 
-Zum Ziehen eines fertigen Images aus der GitHub Container Registry braucht das Paket Zugriff. Ist es privat, einmal `docker login ghcr.io` ausführen. Das Token bleibt auf dem Rechner und kommt nicht ins Repository.
+Drei Mitarbeiterrollen arbeiten in der Verwaltung:
 
-## Start
+- **Administrator** darf alles, einschließlich Benutzer, Vorlagen, Briefpapier, Versand und den übrigen Einstellungen unter Administration.
+- **Heilpraktiker** hat die fachlichen Rechte, stellt Rechnungen aus, versendet Zahlungserinnerungen und öffnet unter Administration nur Datenschutz.
+- **Assistent** arbeitet an Patienten, Sitzungen, Terminen, Anamnesen, Therapieplänen, Dokumenten und Rezepten. Rechnungen, Einwilligungen, das Audit und die Statistiken sind sichtbar. Rechnungen stellt der Assistent nicht aus.
+
+Patientinnen und Patienten melden sich getrennt davon im Portal an. Es gibt keine Online-Terminbuchung.
+
+## Oberfläche
+
+Die Screenshots stammen aus einer lokalen Instanz mit frei erfundenen Daten, Standardname, Standardfarben und ohne Praxislogo. E-Mail-Adressen enden auf `example.com`. Bankdaten sind nicht hinterlegt.
+
+![Übersicht mit heutigen Terminen, offenen Punkten und Kennzahlen](docs/screenshots/uebersicht.png)
+
+![Wochenkalender der Termine](docs/screenshots/wochenkalender.png)
+
+![Patientenakte mit Übersicht](docs/screenshots/patientenakte.png)
+
+![Ausgestellte Rechnung](docs/screenshots/rechnung.png)
+
+![Patientenportal mit Terminen und Rechnungen](docs/screenshots/portal.png)
+
+## Funktionsbereiche
+
+Die Menünamen entsprechen der Navigation der Mitarbeiterverwaltung.
+
+### Übersicht
+
+Die Startseite **Übersicht** zeigt „Heute in der Praxis“: die Termine des Tages, offene Punkte und Schnellaktionen. Darunter stehen Kennzahlen und Grafiken zu Umsatz, Auslastung und häufigen Behandlungen. Der Filter ist das Kalenderjahr. Stornierte Rechnungen und Stornorechnungen zählen nicht zum Umsatz und nicht zu den offenen Rechnungen.
+
+### Patienten
+
+Unter **Patienten** liegen Stammdaten, Suche, Filter und die Akte. Die Akte teilt sich in die Tabs Übersicht, Termine, Sitzungen, Rechnungen, Anamnesen, Therapiepläne, Rezepte, Dokumente, Einwilligungen und Patientenportal sowie Änderungen und Aktenzugriff.
+
+Ein Patient lässt sich deaktivieren. Hartes Löschen aus der Akte gibt es nicht; die endgültige Löschung folgt dem Löschkonzept unter Datenschutz.
+
+### Sitzungen, Anamnese und Therapiepläne
+
+**Sitzungen** sind die Behandlungsnotizen. Der Inhalt wird im Editor geschrieben und als Markdown angezeigt. Eine Sitzung ist nicht abgerechnet oder abgerechnet. Mehrere Sitzungen eines Patienten lassen sich pauschal oder nach Zeit auf eine Rechnung übernehmen. Die Übersicht der Sitzungen filtert nach Zeitraum, Patient und Status.
+
+**Anamnese-Vorlagen** pflegt der Administrator mit frei definierbaren Feldern. Mitarbeiter füllen einen Bogen in der Praxis aus oder weisen ihn dem Patienten zu. Der Patient füllt ihn im Portal aus; jede Änderung wird sofort gespeichert, jede Bestätigung legt eine Version an.
+
+**Therapiepläne** gehören zu einem Patienten. Titel, Datum und Inhalt stehen in der Akte. Das Portal zeigt sie in dieser Fassung nicht.
+
+### Termine
+
+**Termine** erscheinen als Woche, Tag oder Liste. Beim Anlegen und Ändern zeigt eine Wochenansicht belegte Zeiten und Überschneidungen. Ein Termin lässt sich absagen.
+
+Unter **Kalender (CalDAV)** bindet die Administration einen Kalender an. Der Abgleich schreibt bestätigte Termine und liest fremde Einträge nur zur Anzeige. Verschiebt oder löscht jemand einen Termin im externen Kalender, entsteht ein Eintrag unter **Kalenderkonflikte**. Die Praxis übernimmt, lehnt ab, passt die Zeit an oder nimmt die Löschung zur Kenntnis.
+
+Bestätigte Termine erhalten eine E-Mail-Erinnerung zum eingestellten Kalendertag. Standardlänge, Erinnerungszeitraum, Kalenderzeiten je Wochentag und die Wochenkapazität stehen unter **Termineinstellungen**.
+
+### Dokumente, Rezepte und Vorlagen
+
+In der Akte entstehen Dokumente aus einer Vorlage oder per Upload. Rezepte entstehen aus einer Rezeptvorlage oder ohne Vorlage. PDF, Text und Markdown lassen sich im Browser anzeigen. Die Freigabe fürs Portal speichert sofort.
+
+Unter **Vorlagen** pflegt der Administrator Brief, Attest, Einverständnis und Rezept sowie die Texte der ausgehenden E-Mails. Platzhalter setzt ein Menü im Editor ein. Vor dem Erzeugen eines Dokuments oder Rezepts zeigt **Vorschau** die PDF, ohne zu speichern.
+
+**Briefpapier** gilt je Dokumentart: Rechnung, Brief, Attest, Einverständnis und Rezept. Einstellbar sind Format, Maße, Abstände und Bausteine wie Adressfeld oder Patientenblock. Die Schriften liegen auf einer eigenen Seite und gelten für alle diese Dokumente.
+
+### Rechnungen
+
+Administrator und Heilpraktiker erstellen eine Rechnung unter **Rechnungen**. Positionen kommen von Hand oder aus nicht abgerechneten Sitzungen. Heilbehandlungen sind umsatzsteuerfrei; einzelne Positionen können MwSt. tragen, sofern das unter **Rechnungseinstellungen** erlaubt ist. Dort liegen auch Zahlungsziel, Nummernkreis, Standardpreise und der Schalter für Kleinunternehmer.
+
+**Vorschau** zeigt die PDF mit dem Schriftzug „VORSCHAU“, ohne Nummer zu vergeben. Die Ausstellung erzeugt PDF und YAML. Optional hängt ZUGFeRD an der PDF. Liegt eine Bankverbindung vor, enthält die PDF einen GiroCode. Der Patient lädt die PDF über einen Link mit Code aus der E-Mail oder im Portal.
+
+Eine Rechnung lässt sich als bezahlt markieren und manuell erinnern. **Stornieren** erzeugt eine Stornorechnung mit eigener Nummer. Übernommene Sitzungen werden wieder abrechenbar. An stornierte Rechnungen und an Stornorechnungen gehen keine Zahlungserinnerungen.
+
+Das Layout der Rechnung einschließlich Briefbogen steht unter **Briefpapier**, Art Rechnung.
+
+### Patientenportal
+
+Das Portal ist von den Mitarbeiterkonten getrennt und auf schmalen Displays bedienbar. Die Anmeldung erfolgt mit einem Einmalcode per E-Mail, nach einer Einladung aus der Akte. Sichtbar sind eigene Termine, Rechnungen, freigegebene Dokumente und zugewiesene Anamnesen. Sitzungsnotizen und Therapiepläne erscheinen dort nicht.
+
+### Datenschutz
+
+Jeder Mitarbeiter sieht unter **Datenschutz** das Protokoll und die Auftragsverarbeitung. Einwilligungen erfasst die Praxis in der Akte. Administrator und Heilpraktiker merken eine Löschung vor und starten den Löschlauf nach der Aufbewahrungsfrist. Zugriffe auf die Akte stehen im Tab Änderungen und Aktenzugriff.
+
+### Administration und Profil
+
+Nur der Administrator öffnet die übrigen Seiten unter Administration:
+
+- **Erscheinungsbild**: Anwendungsname, Logo, App-Icon und Farben
+- **Praxisdaten**: Name, Anschrift und Kontakt der Praxis
+- **Briefpapier** und **Schriften**
+- **Vorlagen** und **Anamnese-Vorlagen**
+- **Rechnungseinstellungen** und **Termineinstellungen**
+- **Benutzer**
+- **SMTP-Versand**
+- **Kalender (CalDAV)**
+- **Versand-Debugmodus**: ausgehende Mails liegen dann unter `/_debug/` und gelten als versendet
+
+Im **Profil** ändert jeder Mitarbeiter das eigene Passwort und richtet die Anmeldung mit einem zweiten Faktor ein, per Authenticator-App oder E-Mail.
+
+Nicht enthalten sind ein GebüH-Katalog, eine Lagerverwaltung, die Anbindung an Kassen und ein automatischer Bankabgleich.
+
+## Installation
+
+Voraussetzung sind Docker Engine und Docker Compose v2. Der Start:
 
 ```bash
 docker compose up -d
 ```
 
-Die Oberfläche liegt auf `http://127.0.0.1:3000`. `GET /api/health` antwortet ohne Anmeldung und ohne Datenbank.
+Die Dienste stehen in [docker-compose.yml](docker-compose.yml). Eigene Passwörter und optional Image und Port gehören in eine nicht eingecheckte `.env` nach dem Muster von [.env.example](.env.example). Voraussetzungen, erster Login, Seed und die Images `nightly` und `stable` stehen in [docs/installation.md](docs/installation.md).
 
-Der erste Start baut das Image lokal (`hp-manager:local`), legt ein Daten-Volume mit den Unterverzeichnissen `config`, `invoices`, `documents` und `data` an und startet MariaDB. Die Anwendung verwendet sie als `/config`, `/invoices`, `/documents` und `/data`. Die Datenbankdateien liegen in einem eigenen Volume und sind nicht nach außen veröffentlicht. Das Image setzt `TZ=Europe/Berlin`.
+Die Oberfläche liegt danach auf `http://127.0.0.1:3000`, sofern `HP_PORT` unverändert bleibt.
 
-Eigene Werte, ohne sie einzuchecken:
+## Weitere Unterlagen
 
-```bash
-cp .env.example .env
-```
-
-In der `.env` die Passwörter und optional `HP_IMAGE` und `HP_PORT` setzen, danach erneut `docker compose up -d`. Ein `$` in einem Wert steht in der `.env` als `$$`. Die Anwendung schreibt den Datenbankzugang nur beim ersten Anlegen von `/config/config.yaml`. Eine vorhandene Datei bleibt unverändert.
-
-`DISABLE_OTP=true` in der Umgebung des App-Containers schaltet die OTP-Abfrage beim Mitarbeiter-Login ab. Bestehende Sitzungen bleiben gültig. Fehlt die Variable, verlangt die Anmeldung wieder den Code, sobald OTP am Konto aktiv ist. Das Patientenportal bleibt davon unberührt.
-
-Ein veröffentlichtes Image statt des lokalen Baus:
-
-```bash
-# in der .env
-HP_IMAGE=ghcr.io/htc1977/hp-manager:nightly
-```
-
-Danach `docker compose pull` und `docker compose up -d`. Für das manuell gebaute Image den Tag `stable` einsetzen.
-
-## Erster Login und Seed
-
-Der erste Start mit erreichbarer Datenbank spielt die Migrationen ein. Fehlt die Praxis, legt der Seed die Praxis und die Rollen an.
-
-Die Anmeldung bleibt aus, solange `auth.sessionSecret` den Text `CHANGE_ME` enthält. Ein Benutzer mit dem Passwort `CHANGE_ME` wird nicht angelegt. Vor dem ersten Login die kopierte Konfiguration anpassen:
-
-```bash
-docker compose cp app:/config/config.yaml config/config.yaml
-```
-
-In `config/config.yaml`, die nicht eingecheckt wird:
-
-- `secrets.encryptionKey` setzen, mindestens 16 Zeichen, ohne `CHANGE_ME`
-- `auth.sessionSecret` setzen, mindestens 16 Zeichen, ohne `CHANGE_ME`
-- unter `auth.users` das Passwort von `admin` setzen, nicht `CHANGE_ME`
-
-```bash
-docker compose cp config/config.yaml app:/config/config.yaml
-docker compose restart app
-```
-
-Solange die Benutzertabelle leer ist, übernimmt der Neustart das Konto einmal. Danach ist die Liste in der Konfiguration wirkungslos. Anmeldung mit dem Benutzernamen `admin` und dem gesetzten Passwort. `cookieSecure` bleibt `false`, solange der Dienst über HTTP erreichbar ist.
-
-## nightly und stable
-
-| Tag        | Wann                                    |
-| ---------- | --------------------------------------- |
-| `:nightly` | automatisch nach jedem Merge auf `main` |
-| `:stable`  | nur manuell                             |
-
-Ohne weitere Einstellung heißt das Image `ghcr.io/<Eigentümer>/<Repository>`, in diesem Repository `ghcr.io/htc1977/hp-manager`. Beide Tags zeigen auf linux/amd64.
-
-Eine andere Registry setzt man in den Repository-Variablen, nicht in Dateien:
-
-- `CONTAINER_REGISTRY`: Host, Standard `ghcr.io`
-- `CONTAINER_IMAGE`: Name ohne Host, Standard der Repository-Name in Kleinbuchstaben
-- `REGISTRY_USERNAME`: Benutzer, Standard der auslösende GitHub-Account
-
-Für eine andere Registry als ghcr.io das Secret `REGISTRY_PASSWORD` hinterlegen. Fehlt es, nutzt der Lauf `GITHUB_TOKEN`. Das reicht für die GitHub Container Registry. Werte von Secrets stehen nicht im Repository.
-
-## Actions manuell auslösen
-
-1. Das Repository auf GitHub öffnen.
-2. Den Reiter Actions öffnen.
-3. Links `nightly` oder `stable` wählen.
-4. `Run workflow` ausführen, Branch `main`.
-
-`nightly` startet zusätzlich von selbst bei jedem Push auf `main`, also nach jedem Merge. `stable` startet nur über `Run workflow`. Der Lauf baut das Image und schiebt es mit dem passenden Tag.
-
-## Lokale Entwicklung
-
-```bash
-pnpm install
-pnpm --filter @hp/api exec prisma generate
-pnpm dev
-```
-
-Die Oberfläche liegt auf `http://127.0.0.1:5173`, die API auf Port 3000. Die API liest `/config/config.yaml`. Fehlt die Datei und das Verzeichnis, gilt `config/config.example.yaml`. Vor der ersten Anmeldung gelten dieselben Platzhalter wie unter Erster Login und Seed.
-
-`GET /api/health` bleibt ohne Anmeldung und ohne Datenbank erreichbar.
-
-## Tests
-
-```bash
-pnpm test
-```
-
-Die Integrationstests erwarten MariaDB auf `127.0.0.1:3306` und legen je Suite eine eigene Testdatenbank an.
-
-## Abhängigkeiten mit Dependabot
-
-Dependabot prüft einmal im Monat die npm-Abhängigkeiten des pnpm-Workspaces und die GitHub Actions. Die Konfiguration liegt in `.github/dependabot.yml`. Minor- und Patch-Updates kommen in einem gesammelten Pull Request, Major-Updates für npm-Abhängigkeiten ignoriert Dependabot. Die CI läuft auf jedem dieser Pull Requests. Gemergt wird nur von Hand, weil jeder Merge auf `main` sofort ein `nightly`-Image baut.
-
-Ein einzelnes Update überspringt ein Kommentar im Dependabot-Pull-Request, zum Beispiel `@dependabot ignore this dependency`, `@dependabot ignore this major version` oder in einem gesammelten Pull Request `@dependabot ignore vite`.
-
-Sicherheitsupdates schaltet man in den GitHub-Einstellungen des Repositorys unter „Advanced Security“ mit „Dependabot security updates“ ein.
+- [docs/installation.md](docs/installation.md): Voraussetzungen, Start, erster Login und Seed, Images
+- [docs/entwicklung.md](docs/entwicklung.md): lokale Entwicklung, Tests, Build, Dependabot
+- [docs/betrieb.md](docs/betrieb.md): Registry, Actions, `nightly` und `stable`
+- [SPEC.md](SPEC.md): fachliche Regeln
+- [CHANGELOG.md](CHANGELOG.md): Anwendungsversionen
+- [AGENTS.md](AGENTS.md): Kontext für die Weiterentwicklung
 
 ## Lizenz
 

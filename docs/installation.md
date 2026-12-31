@@ -63,6 +63,8 @@ docker compose restart app
 
 Solange die Benutzertabelle leer ist, übernimmt der Neustart das Konto einmal. Danach ist die Liste in der Konfiguration wirkungslos. Anmeldung mit dem Benutzernamen `admin` und dem gesetzten Passwort. `cookieSecure` bleibt `false`, solange der Dienst über HTTP erreichbar ist.
 
+Hinter HTTPS `app.publicUrl` auf die öffentliche Adresse setzen und `auth.cookieSecure` auf `true`. Nur dann setzt die Anwendung `trust proxy` auf 1. Ohne `cookieSecure: true` bleibt `trust proxy` aus: Hinter einem Reverse Proxy teilen sich dann alle Anfragen die Proxy-IP, und die Sperre nach 20 Fehlversuchen gilt für die ganze Praxis. `Strict-Transport-Security` setzt der Reverse Proxy, nicht die Anwendung.
+
 ## nightly und stable
 
 | Tag        | Wann                                    |

@@ -3,6 +3,8 @@ import {
   Controller,
   Get,
   HttpCode,
+  HttpException,
+  HttpStatus,
   Inject,
   Logger,
   Post,
@@ -10,10 +12,18 @@ import {
   Res,
   UnauthorizedException,
 } from '@nestjs/common';
-import type { AuthUser, StaffLoginResult, StaffOtpSetup, StaffOtpStatus } from '@hp/shared';
+import type {
+  AppConfig,
+  AuthUser,
+  StaffLoginResult,
+  StaffOtpSetup,
+  StaffOtpStatus,
+} from '@hp/shared';
 import type { Request, Response } from 'express';
-import { resetPageBase } from './user-rules';
+import { mailPageBase } from './user-rules';
 import { AuthService } from './auth.service';
+import { LoginThrottle, STAFF_LOGIN_LOCKED } from './login-throttle';
+import { APP_CONFIG } from '../config/app-config';
 import { Public } from './public.decorator';
 import { clearSessionCookie } from './session.middleware';
 import { parseDto } from '../http/parse-dto';
@@ -30,6 +40,8 @@ export class AuthController {
     @Inject(AuthService) private readonly auth: AuthService,
     @Inject(UsersService) private readonly users: UsersService,
     @Inject(StaffOtpService) private readonly otp: StaffOtpService,
+    @Inject(LoginThrottle) private readonly throttle: LoginThrottle,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   @Public()
@@ -37,13 +49,24 @@ export class AuthController {
   @HttpCode(200)
   async login(@Body() body: unknown, @Req() request: Request): Promise<StaffLoginResult> {
     const credentials = readCredentials(body);
+    const username = credentials?.username ?? '';
+    const ip = clientIp(request);
+    if (this.throttle.staffBlocked(username, ip)) {
+      Logger.warn(`Anmeldung gesperrt (${labelFor(username)})`, 'Auth');
+      throw new HttpException(STAFF_LOGIN_LOCKED, HttpStatus.TOO_MANY_REQUESTS);
+    }
     const user = credentials
       ? await this.auth.authenticate(credentials.username, credentials.password)
       : null;
     if (!user) {
-      Logger.warn(`Anmeldung abgelehnt (${labelFor(credentials?.username ?? '')})`, 'Auth');
+      this.throttle.staffFailed(username, ip);
+      Logger.warn(`Anmeldung abgelehnt (${labelFor(username)})`, 'Auth');
+      if (this.throttle.staffBlocked(username, ip)) {
+        throw new HttpException(STAFF_LOGIN_LOCKED, HttpStatus.TOO_MANY_REQUESTS);
+      }
       throw new UnauthorizedException('Anmeldung fehlgeschlagen.');
     }
+    this.throttle.staffSucceeded(user.username);
     const pending = await this.auth.beginOtp(user);
     await regenerateSession(request);
     if (pending) {
@@ -172,7 +195,8 @@ export class AuthController {
     const forwarded = request.get('x-forwarded-proto')?.split(',')[0]?.trim();
     await this.users.requestReset(
       parsed.email,
-      resetPageBase({
+      mailPageBase({
+        publicUrl: this.config.app.publicUrl,
         origin: request.get('origin'),
         protocol: forwarded || request.protocol,
         host: request.get('host'),
@@ -209,6 +233,10 @@ function readCredentials(body: unknown): { username: string; password: string } 
 
 function labelFor(username: string): string {
   return /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(username.trim()) ? username.trim() : 'ungültig';
+}
+
+function clientIp(request: Request): string {
+  return request.ip || request.socket.remoteAddress || 'unknown';
 }
 
 function regenerateSession(request: Request): Promise<void> {

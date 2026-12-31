@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { importableAccounts, resetPageBase, usernameError } from './user-rules';
+import { importableAccounts, mailPageBase, resetPageBase, usernameError } from './user-rules';
 
 describe('Benutzerregeln', () => {
   it('übernimmt kein CHANGE_ME-Passwort', () => {
@@ -33,6 +33,22 @@ describe('Benutzerregeln', () => {
     assert.equal(resetPageBase({ origin: 'https://praxis.test' }), 'https://praxis.test');
     assert.equal(
       resetPageBase({ origin: 'javascript:alert(1)', protocol: 'https', host: 'praxis.test' }),
+      'https://praxis.test',
+    );
+  });
+
+  it('nimmt die öffentliche Adresse vor Origin und Host', () => {
+    assert.equal(
+      mailPageBase({
+        publicUrl: 'https://praxis.example.test',
+        origin: 'https://fremd.example',
+        protocol: 'https',
+        host: 'intern.example',
+      }),
+      'https://praxis.example.test',
+    );
+    assert.equal(
+      mailPageBase({ origin: 'https://praxis.test', protocol: 'http', host: 'intern.example' }),
       'https://praxis.test',
     );
   });

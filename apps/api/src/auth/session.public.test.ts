@@ -29,6 +29,7 @@ before(async () => {
   writeFileSync(configPath, raw);
   mkdirSync(webRoot);
   writeFileSync(join(webRoot, 'index.html'), '<!doctype html><p>SPA-MARKER</p>');
+  writeFileSync(join(webRoot, 'app.js'), 'console.log("hp");');
   process.env.HP_CONFIG_PATH = configPath;
   process.env.HP_WEB_ROOT = webRoot;
 
@@ -67,6 +68,12 @@ describe('Öffentliche Session-Grenzen', () => {
     const page = await fetch(`${base}/login`);
     assert.equal(page.status, 200);
     assert.match(await page.text(), /SPA-MARKER/);
+    assertSecurityHeaders(page);
+    assertSecurityHeaders(health);
+
+    const script = await fetch(`${base}/app.js`);
+    assert.equal(script.status, 200);
+    assertSecurityHeaders(script);
   });
 
   it('setzt bei abgelehnter Anmeldung kein Session-Cookie', async () => {
@@ -84,6 +91,16 @@ describe('Öffentliche Session-Grenzen', () => {
     );
   });
 });
+
+function assertSecurityHeaders(response: Response): void {
+  assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(response.headers.get('referrer-policy'), 'no-referrer');
+  assert.equal(response.headers.get('x-frame-options'), 'SAMEORIGIN');
+  const csp = response.headers.get('content-security-policy') ?? '';
+  assert.match(csp, /default-src 'self'/);
+  assert.match(csp, /frame-ancestors 'self'/);
+  assert.match(csp, /worker-src 'self' blob:/);
+}
 
 function setCookies(response: Response): string[] {
   return typeof response.headers.getSetCookie === 'function' ? response.headers.getSetCookie() : [];

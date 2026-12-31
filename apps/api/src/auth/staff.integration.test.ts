@@ -284,6 +284,19 @@ describe('Staff-Anmeldung', { concurrency: 1 }, () => {
     const still = await fetch(`${base}/api/auth/me`, { headers: { cookie: pair(cookie) } });
     assert.equal(((await still.json()) as { role: string }).role, 'administrator');
   });
+
+  it('sperrt die Anmeldung nach fünf falschen Passwörtern', async () => {
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const denied = await post('/api/auth/login', { username: 'admin', password: 'falsch' });
+      assert.equal(denied.status, 401);
+    }
+    const locked = await post('/api/auth/login', { username: 'admin', password: 'falsch' });
+    assert.equal(locked.status, 429);
+    assert.match(await locked.text(), /Zu viele Fehlversuche/);
+    const evenCorrect = await post('/api/auth/login', { username: 'admin', password });
+    assert.equal(evenCorrect.status, 429);
+    assert.equal(sessionCookie(evenCorrect), undefined);
+  });
 });
 
 function provisionDatabase(): void {

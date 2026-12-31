@@ -9,6 +9,7 @@ import { ensureConfigFile } from './config/ensure-config';
 import { loadConfig } from './config/load-config';
 import { brandingDir } from './admin/branding-logo';
 import { mountAppIcons } from './http/icon-middleware';
+import { securityHeaders } from './http/security-headers';
 import { mountWeb, resolveWebRoot } from './http/spa.middleware';
 import { validationException } from './http/validation-errors';
 import { AppModule } from './app.module';
@@ -27,6 +28,7 @@ export async function createApplication(logger?: LogLevel[] | false): Promise<Ru
   const configPath = ensureConfigFile();
   const config = loadConfig();
   const server = express();
+  server.use(securityHeaders);
   server.use(createSessionMiddleware(config));
   mountAppIcons(server, brandingDir(config.paths.data));
   const webRoot = resolveWebRoot();

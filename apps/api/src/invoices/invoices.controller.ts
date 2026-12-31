@@ -26,7 +26,7 @@ import {
 } from '@hp/shared';
 import type { Request } from 'express';
 import { actorFrom } from '../audit/actor';
-import { resetPageBase } from '../auth/user-rules';
+import { mailPageBase } from '../auth/user-rules';
 import { APP_CONFIG } from '../config/app-config';
 import { listSort } from '../http/list-sort';
 import { parseDto } from '../http/parse-dto';
@@ -201,9 +201,9 @@ function roleOf(request: Request): string {
 }
 
 function pageBase(request: Request, config: AppConfig): string {
-  if (config.app.publicUrl) return config.app.publicUrl;
   const forwarded = request.get('x-forwarded-proto')?.split(',')[0]?.trim();
-  return resetPageBase({
+  return mailPageBase({
+    publicUrl: config.app.publicUrl,
     origin: request.get('origin'),
     protocol: forwarded || request.protocol,
     host: request.get('host'),

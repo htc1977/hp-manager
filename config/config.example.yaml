@@ -12,8 +12,10 @@ app:
   port: 3000
   # Zeitzone für Fristen und Prozess. Der Container setzt zusätzlich TZ.
   timezone: Europe/Berlin
-  # Öffentliche Adresse ohne Pfad am Ende. Fehlt sie, baut der
-  # Passwort-Reset-Link die Adresse aus dem Aufruf.
+  # Öffentliche Adresse ohne Pfad am Ende. Gesetzt verwenden
+  # Passwort-Reset, Portal-Einladung, Anamnese-Link und
+  # Rechnungs-Download diese Adresse. Fehlt sie, entsteht der
+  # Link aus Origin, X-Forwarded-Proto und Host des Aufrufs.
   # publicUrl: https://praxis.example.test
 
 # Neue Datenbank. Die Anwendung startet mit leerer Datenbank und dem Seed.
@@ -52,6 +54,8 @@ secrets:
 # Danach ist die Liste wirkungslos. Ein Passwort CHANGE_ME wird nicht übernommen.
 # Solange sessionSecret den Text CHANGE_ME enthält, gelingt keine Anmeldung.
 # cookieSecure: true, sobald der Dienst über HTTPS erreicht wird.
+# Nur dann gilt trust proxy 1. Ohne cookieSecure hinter einem Proxy
+# sehen alle Anfragen die Proxy-IP, und die IP-Sperre wirkt global.
 # sessionTtlMinutes: Gültigkeit der Anmeldung. Fehlt der Wert, gelten 480 Minuten.
 auth:
   sessionSecret: CHANGE_ME_SESSION_SECRET

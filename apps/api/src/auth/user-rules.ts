@@ -79,6 +79,18 @@ export function resetPageBase(input: {
   return `${protocol}://${host}`;
 }
 
+/** Öffentliche Adresse aus der Konfiguration, sonst die Adresse des Aufrufs. */
+export function mailPageBase(input: {
+  publicUrl?: string | null;
+  origin?: string | null;
+  protocol?: string | null;
+  host?: string | null;
+}): string {
+  const configured = input.publicUrl?.trim().replace(/\/+$/, '') ?? '';
+  if (configured) return configured;
+  return resetPageBase(input);
+}
+
 type RoleStore = {
   role: {
     upsert(args: {

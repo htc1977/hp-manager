@@ -8,6 +8,15 @@ import {
 } from '@nestjs/common';
 import type { PortalAccountStatus, PortalPrincipal } from '@hp/shared';
 import { Prisma } from '@prisma/client';
+import {
+  LoginThrottle,
+  PORTAL_CODE_COOLDOWN,
+  PORTAL_CODE_LIMIT,
+  PORTAL_CODE_REQUESTS,
+  PORTAL_LOGIN_WINDOW_ATTEMPTS,
+  portalCodeOnCooldown,
+  portalWindowStart,
+} from '../auth/login-throttle';
 import { hashResetToken, newResetToken, resetTokenUsable } from '../auth/password';
 import { emailError, emailKeyOf } from '../auth/user-rules';
 import { SmtpMailer } from '../mail/smtp-mailer';
@@ -56,6 +65,7 @@ export class PortalAccountService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(SmtpMailer) private readonly mail: SmtpMailer,
+    @Inject(LoginThrottle) private readonly throttle: LoginThrottle,
   ) {}
 
   status(patientId: number): Promise<PortalAccountStatus> {
@@ -176,9 +186,36 @@ export class PortalAccountService {
   }
 
   async requestCode(email: string): Promise<string> {
-    if (!emailError(email)) {
-      await this.issueCode(email);
+    if (emailError(email)) return PORTAL_OTP_NOTICE;
+    const key = emailKeyOf(email);
+    const now = new Date();
+    const account = await withDatabase(() =>
+      this.prisma.portalAccount.findUnique({
+        where: { emailKey: key },
+        include: { patient: { select: { email: true, active: true } } },
+      }),
+    );
+    const eligible = Boolean(
+      account?.activatedAt && account.patient.active && usablePatientEmail(account.patient.email),
+    );
+    if (!eligible) {
+      const blocked = this.throttle.portalUnknownBlocked(key, now.getTime());
+      if (blocked === 'limit') return PORTAL_CODE_LIMIT;
+      if (blocked === 'cooldown') return PORTAL_CODE_COOLDOWN;
+      this.throttle.portalUnknownRecord(key, now.getTime());
+      return PORTAL_OTP_NOTICE;
     }
+    if (!account) return PORTAL_OTP_NOTICE;
+    const window = await this.windowState(account.id, now);
+    // Dieselbe Meldung wie bei der Anforderungsgrenze, damit die Antwort kein Konto verrät.
+    if (
+      window.attempts >= PORTAL_LOGIN_WINDOW_ATTEMPTS ||
+      window.requests >= PORTAL_CODE_REQUESTS
+    ) {
+      return PORTAL_CODE_LIMIT;
+    }
+    if (portalCodeOnCooldown(window.lastCreatedAt, now)) return PORTAL_CODE_COOLDOWN;
+    await this.issueCode(email);
     return PORTAL_OTP_NOTICE;
   }
 
@@ -193,6 +230,13 @@ export class PortalAccountService {
           include: { patient: { select: { id: true, name: true, active: true } } },
         });
         if (!account?.activatedAt || !account.patient.active) return { ok: false as const };
+        const since = portalWindowStart(now);
+        const recent = await tx.portalLoginCode.findMany({
+          where: { accountId: account.id, createdAt: { gte: since } },
+          select: { attempts: true },
+        });
+        const windowAttempts = recent.reduce((sum, item) => sum + item.attempts, 0);
+        if (windowAttempts >= PORTAL_LOGIN_WINDOW_ATTEMPTS) return { ok: false as const };
         const row = await tx.portalLoginCode.findFirst({
           where: { accountId: account.id },
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -217,6 +261,10 @@ export class PortalAccountService {
           data: { usedAt: now },
         });
         if (consumed.count !== 1) return { ok: false as const };
+        await tx.portalLoginCode.updateMany({
+          where: { accountId: account.id, createdAt: { gte: since } },
+          data: { attempts: 0 },
+        });
         return {
           ok: true as const,
           principal: { patientId: account.patient.id, name: account.patient.name },
@@ -225,6 +273,25 @@ export class PortalAccountService {
     );
     if (!result.ok) throw fail;
     return result.principal;
+  }
+
+  private async windowState(
+    accountId: number,
+    now: Date,
+  ): Promise<{ attempts: number; requests: number; lastCreatedAt: Date | null }> {
+    const since = portalWindowStart(now);
+    const rows = await withDatabase(() =>
+      this.prisma.portalLoginCode.findMany({
+        where: { accountId, createdAt: { gte: since } },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        select: { attempts: true, createdAt: true },
+      }),
+    );
+    return {
+      attempts: rows.reduce((sum, row) => sum + row.attempts, 0),
+      requests: rows.length,
+      lastCreatedAt: rows[0]?.createdAt ?? null,
+    };
   }
 
   private async issueCode(email: string): Promise<void> {

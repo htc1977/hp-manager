@@ -47,8 +47,8 @@ export function LoginPage() {
       }
       toast.success('Angemeldet.');
       navigate(target, { replace: true });
-    } catch {
-      toast.error('Anmeldung fehlgeschlagen.');
+    } catch (caught: unknown) {
+      toast.error(caught instanceof Error ? caught.message : 'Anmeldung fehlgeschlagen.');
     } finally {
       setPending(false);
     }

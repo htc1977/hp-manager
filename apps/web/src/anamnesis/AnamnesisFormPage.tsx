@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { AnamnesisRecord, AnamnesisTemplateOption, PatientDetail } from '@hp/shared';
 import { useNavigate, useParams } from 'react-router';
+import { toast } from 'sonner';
 import { ApiError, api } from '../api';
+import { useReleaseUnsaved } from '../components/unsaved-changes';
 import { AnamnesisForm } from './AnamnesisForm';
 import { PageHead, Panel, useCancelTo } from '../components/page-layout';
 import { routeId, useRecordTrail } from '../patients/record-trail';
@@ -10,6 +12,7 @@ import { CREATE_LABELS } from '../components/labels';
 export function AnamnesisFormPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const release = useReleaseUnsaved();
   const [patient, setPatient] = useState<{ id: number; name: string } | null>(null);
   const [templates, setTemplates] = useState<AnamnesisTemplateOption[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -50,6 +53,8 @@ export function AnamnesisFormPage() {
       method: 'POST',
       body: JSON.stringify(value),
     });
+    release();
+    toast.success('Anamnese angelegt.');
     navigate(`/patienten/${id}/anamnesen/${created.id}`, { replace: true, state: trail.state() });
   }
 

@@ -12,8 +12,9 @@ import { ApiError } from '../api';
 import { FieldLabel, ValidatedForm, FieldProxy } from '../components/validated-form';
 import { pastDateError } from '../components/validation';
 import { FormActions } from '../components/page-layout';
-import { useHasChanges } from '../components/unsaved-changes';
+import { useFormGuard } from '../components/unsaved-changes';
 import { ACTION_LABELS } from '../components/labels';
+import { comparableAnswers } from './view';
 
 export function AnamnesisForm({
   templates,
@@ -39,9 +40,16 @@ export function AnamnesisForm({
   const [answers, setAnswers] = useState<AnamnesisAnswers>(initial?.answers ?? {});
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const dirty = useHasChanges({ date, answers });
 
   const fields = locked?.fields ?? templates?.find((item) => item.id === templateId)?.fields ?? [];
+  const guard = useFormGuard(
+    { templateId, date, answers: comparableAnswers(fields, answers) },
+    (saved) => {
+      setTemplateId(saved.templateId);
+      setDate(saved.date);
+      setAnswers(saved.answers);
+    },
+  );
 
   function setAnswer(key: string, value: string | string[]) {
     setAnswers((current) => ({ ...current, [key]: value }));
@@ -63,6 +71,7 @@ export function AnamnesisForm({
     }
     try {
       await onSubmit({ templateId, date, answers: payload });
+      guard.markSaved();
     } catch (caught: unknown) {
       setError(
         caught instanceof ApiError
@@ -136,9 +145,9 @@ export function AnamnesisForm({
       <FormActions
         mode={locked ? 'edit' : 'create'}
         saving={saving}
-        dirty={dirty}
+        dirty={guard.dirty}
         disabled={!locked && templateId === 0}
-        onCancel={onCancel}
+        onCancel={() => void guard.cancel(onCancel)}
       />
     </ValidatedForm>
   );

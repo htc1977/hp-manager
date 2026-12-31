@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { useConfirmLeave } from '../components/unsaved-changes';
 
 type ModalRequest = {
   title: string;
@@ -31,14 +32,29 @@ export function useModal(): ModalContextValue {
 export function ModalProvider({ children }: { children: ReactNode }) {
   const [modal, setModal] = useState<ModalRequest | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const confirmLeave = useConfirmLeave();
+  const asking = useRef(false);
+  const closing = useRef(false);
 
   const closeModal = useCallback(() => {
     const dialog = dialogRef.current;
-    if (dialog?.open) dialog.close();
-    else setModal(null);
+    if (dialog?.open) {
+      closing.current = true;
+      dialog.close();
+    } else setModal(null);
   }, []);
 
+  /** Schließen durch den Benutzer fragt bei ungespeicherten Eingaben nach. */
+  const requestClose = useCallback(async () => {
+    if (asking.current) return;
+    asking.current = true;
+    const accepted = await confirmLeave();
+    asking.current = false;
+    if (accepted) closeModal();
+  }, [confirmLeave, closeModal]);
+
   const openModal = useCallback((request: ModalRequest) => {
+    closing.current = false;
     setModal(request);
   }, []);
 
@@ -56,9 +72,34 @@ export function ModalProvider({ children }: { children: ReactNode }) {
           ref={dialogRef}
           className="modal"
           aria-labelledby="modal-title"
-          onClose={() => setModal(null)}
+          onKeyDown={(event) => {
+            // Abgefangenes Escape löst kein natives Schließen aus, das der Browser
+            // nach mehreren Versuchen erzwingen würde.
+            if (event.key !== 'Escape' || event.defaultPrevented) return;
+            event.preventDefault();
+            void requestClose();
+          }}
+          onCancel={(event) => {
+            // Lässt sich das Schließen nicht aufhalten, übernimmt onClose.
+            if (!event.cancelable) return;
+            event.preventDefault();
+            void requestClose();
+          }}
+          onClose={(event) => {
+            if (closing.current) {
+              closing.current = false;
+              setModal(null);
+              return;
+            }
+            // Hat der Browser trotzdem geschlossen, bleibt der Dialog bis zur Entscheidung offen.
+            if (!event.currentTarget.open) event.currentTarget.showModal();
+            void requestClose();
+          }}
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) closeModal();
+            if (event.target !== event.currentTarget) return;
+            // Hält den Fokus im Feld, falls „Hier bleiben“ gewählt wird.
+            event.preventDefault();
+            void requestClose();
           }}
         >
           <header className="modal-head">
@@ -66,7 +107,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
             <button
               type="button"
               className="icon-button"
-              onClick={closeModal}
+              onClick={() => void requestClose()}
               aria-label="Schließen"
             >
               ×

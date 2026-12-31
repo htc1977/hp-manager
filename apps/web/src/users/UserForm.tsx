@@ -3,7 +3,7 @@ import type { RoleItem, UserListItem } from '@hp/shared';
 import { ApiError, api } from '../api';
 import { FieldLabel, ValidatedForm } from '../components/validated-form';
 import { FormActions } from '../components/page-layout';
-import { useHasChanges } from '../components/unsaved-changes';
+import { useFormGuard } from '../components/unsaved-changes';
 
 export function UserForm({
   user,
@@ -24,14 +24,30 @@ export function UserForm({
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const dirty = useHasChanges({ displayName, email, roleId });
+  const guard = useFormGuard(
+    { username, displayName, email, roleId, password, passwordRepeat },
+    (saved) => {
+      setUsername(saved.username);
+      setDisplayName(saved.displayName);
+      setEmail(saved.email);
+      setRoleId(saved.roleId);
+      setPassword(saved.password);
+      setPasswordRepeat(saved.passwordRepeat);
+    },
+  );
+  const { adoptDefaults } = guard;
 
   useEffect(() => {
     const controller = new AbortController();
     api<RoleItem[]>('/api/roles', { signal: controller.signal })
       .then((rows) => {
         setRoles(rows);
-        if (!user && rows[0]) setRoleId(String(rows[0].id));
+        if (!user && rows[0]) {
+          const preset = String(rows[0].id);
+          setRoleId(preset);
+          // Die vorbelegte Rolle ist keine Eingabe.
+          adoptDefaults({ roleId: preset });
+        }
       })
       .catch((caught: unknown) => {
         if (caught instanceof DOMException && caught.name === 'AbortError') return;
@@ -66,6 +82,7 @@ export function UserForm({
           }),
         });
       }
+      guard.markSaved();
       onSaved();
     } catch (caught: unknown) {
       setError(
@@ -164,9 +181,9 @@ export function UserForm({
       <FormActions
         mode={user ? 'edit' : 'create'}
         saving={saving}
-        dirty={dirty}
+        dirty={guard.dirty}
         disabled={roles.length === 0}
-        onCancel={onCancel}
+        onCancel={() => void guard.cancel(onCancel)}
       />
     </ValidatedForm>
   );

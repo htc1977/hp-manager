@@ -4,13 +4,17 @@ import {
   DEFAULT_INVOICE_LAYOUT,
   DOCUMENT_TEMPLATE_KIND_KEYS,
   INVOICE_PAGE_SIZES,
+  allowedDocumentPageSizes,
   defaultDocumentLetterhead,
+  defaultHeadTopMm,
   defaultLayoutFor,
   documentLetterheadError,
   documentMeasureRanges,
   documentPageSizeMm,
   layoutError,
   layoutRanges,
+  pageSizeMm,
+  resetDocumentMeasures,
   usedFontFaceIds,
   type PracticeFontInfo,
 } from '@hp/shared';
@@ -28,6 +32,8 @@ import {
   measureSources,
   parseMm,
   replaceHint,
+  resetChanges,
+  resetDescription,
   sameDraft,
   sheetStatus,
   uploadLabel,
@@ -127,11 +133,46 @@ describe('Hinweise zu Folgeseiten und Seitenzahl', () => {
     assert.equal(followSheetHint(none, 'follow'), null);
   });
 
-  it('warnt bei deutlich höherem Inhaltsbeginn der Folgeseiten', () => {
-    assert.match(followTopWarning(reused, measures) ?? '', /36 mm.*100 mm/);
-    assert.equal(followTopWarning(reused, { ...measures, contentTopFollowMm: 95 }), null);
-    assert.equal(followTopWarning(own, measures), null);
-    assert.equal(followTopWarning(none, measures), null);
+  const a4 = pageSizeMm('a4');
+
+  it('warnt oberhalb des festen Schwellwerts und schweigt ab dort', () => {
+    assert.match(followTopWarning(reused, measures, a4) ?? '', /36 mm.*53 mm/);
+    assert.ok(followTopWarning(reused, { contentTopFollowMm: 52.9 }, a4));
+    assert.equal(followTopWarning(reused, { contentTopFollowMm: 53 }, a4), null);
+    assert.equal(followTopWarning(reused, { contentTopFollowMm: 60 }, a4), null);
+    assert.equal(followTopWarning(own, measures, a4), null);
+    assert.equal(followTopWarning(none, measures, a4), null);
+  });
+
+  it('vergleicht nicht mit dem Inhaltsbeginn der ersten Seite', () => {
+    const low = { contentTopFirstMm: 200, contentTopFollowMm: 70 };
+    const high = { contentTopFirstMm: 40, contentTopFollowMm: 40 };
+    assert.equal(followTopWarning(reused, low, a4), null);
+    assert.ok(followTopWarning(reused, high, a4));
+  });
+
+  it('nimmt den voreingestellten oberen Abstand der Kopfbausteine je Format', () => {
+    const expected = { a4: 53, a5: 38, letter: 50, a6: 33 };
+    for (const [pageSize, value] of Object.entries(expected)) {
+      assert.equal(defaultHeadTopMm(documentPageSizeMm({ pageSize })), value, pageSize);
+    }
+    for (const { key } of INVOICE_PAGE_SIZES) {
+      const preset = defaultLayoutFor(key, true);
+      assert.equal(defaultHeadTopMm(pageSizeMm(key)), preset.addressYMm);
+      assert.equal(followTopWarning(reused, preset, pageSizeMm(key)), null);
+    }
+    for (const kind of DOCUMENT_TEMPLATE_KIND_KEYS) {
+      for (const pageSize of allowedDocumentPageSizes(kind)) {
+        const layout = resetDocumentMeasures(
+          { ...defaultDocumentLetterhead(kind), pageSize, customWidthMm: 120, customHeightMm: 180 },
+          true,
+        );
+        const page = documentPageSizeMm(layout);
+        assert.equal(defaultHeadTopMm(page), layout.patientYMm);
+        assert.equal(defaultHeadTopMm(page), layout.dateYMm);
+        assert.equal(followTopWarning(reused, layout, page), null, `${kind} ${pageSize}`);
+      }
+    }
   });
 
   it('nennt die möglichen Lagen der Seitenzahl', () => {
@@ -201,5 +242,61 @@ describe('Briefpapier löschen', () => {
       /Folgeseiten.*Briefpapier der ersten Seite/,
     );
     assert.match(deleteSheetDescription('letter', follow, 'follow'), /gezeichneten Bogen/);
+  });
+});
+
+describe('Maße auf Standard zurücksetzen', () => {
+  it('setzt die Voreinstellungen ein und behält Format und Bausteine', () => {
+    const stored = {
+      ...defaultDocumentLetterhead('letter'),
+      pageSize: 'a5' as const,
+      kindEnabled: true,
+      pageNumberMode: 'always' as const,
+      contentTopFollowMm: 30,
+      bottomGapFirstMm: 10,
+      pageNumberYMm: 10,
+      marginLeftMm: 30,
+    };
+    const reset = resetDocumentMeasures(stored, true);
+    assert.equal(reset.pageSize, 'a5');
+    assert.equal(reset.kindEnabled, true);
+    assert.equal(reset.pageNumberMode, 'always');
+    assert.equal(reset.contentTopFollowMm, reset.contentTopFirstMm);
+    assert.ok(reset.bottomGapFirstMm > 10);
+    assert.equal(reset.pageNumberYMm, 210 - reset.bottomGapFirstMm + 2);
+    assert.equal(documentLetterheadError(reset), null);
+    assert.equal(stored.contentTopFollowMm, 30);
+  });
+
+  it('liefert ohne eigene Auswahl genau die Voreinstellung der Art', () => {
+    for (const kind of DOCUMENT_TEMPLATE_KIND_KEYS) {
+      for (const reused of [false, true]) {
+        const preset = defaultDocumentLetterhead(kind, reused);
+        const changed = { ...preset, contentTopFollowMm: 12, bottomGapFollowMm: 9 };
+        assert.deepEqual(resetDocumentMeasures(changed, reused), preset);
+      }
+    }
+  });
+
+  it('nennt nur betroffene Maße mit altem und neuem Wert', () => {
+    const fields = [
+      ['a', 'Abstand'],
+      ['b', 'Rand'],
+      ['c', 'Breite'],
+    ] as const;
+    const defaults = { a: 24.4, b: 10, c: 85 };
+    assert.deepEqual(resetChanges(fields, { a: '16,8', b: '10,0', c: '' }, defaults), [
+      { label: 'Abstand', before: '16,8 mm', after: '24,4 mm' },
+      { label: 'Breite', before: 'leer', after: '85 mm' },
+    ]);
+    assert.deepEqual(resetChanges(fields, { a: '24,4', b: '10', c: '85' }, defaults), []);
+  });
+
+  it('nennt Art, Format und was erhalten bleibt', () => {
+    assert.match(
+      resetDescription('letter', 'DIN A4'),
+      /„Brief“ \(DIN A4\).*„Speichern“.*Briefpapier, Format und die Auswahl der Bausteine/,
+    );
+    assert.match(resetDescription('invoice', 'Letter'), /„Rechnung“.*Briefpapier und Format/);
   });
 });

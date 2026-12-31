@@ -10,7 +10,10 @@ export type DangerKind = 'delete' | 'remove' | 'other';
 
 const LABELS = { delete: 'Löschen', remove: 'Entfernen' } as const;
 
-export type DangerConfirm = Pick<ConfirmOptions, 'title' | 'description' | 'confirmLabel'>;
+export type DangerConfirm = Pick<
+  ConfirmOptions,
+  'title' | 'description' | 'details' | 'confirmLabel'
+>;
 
 export function dangerLabel(kind: DangerKind, label?: string): string {
   return label ?? (kind === 'other' ? '' : LABELS[kind]);
@@ -23,12 +26,13 @@ export function dangerIconLabel(kind: DangerKind, subject: string): string {
 
 export function dangerConfirmOptions(
   kind: DangerKind,
-  { title, description, confirmLabel }: DangerConfirm,
+  { title, description, details, confirmLabel }: DangerConfirm,
   label?: string,
 ): ConfirmOptions {
   return {
     title,
     description,
+    ...(details ? { details } : {}),
     confirmLabel: confirmLabel ?? dangerLabel(kind, label),
     danger: true,
     trash: kind !== 'other',

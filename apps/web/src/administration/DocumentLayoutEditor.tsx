@@ -11,6 +11,7 @@ import {
   copyDocumentMeasures,
   documentLetterheadError,
   documentMeasureRanges,
+  documentPageSizeLabel,
   documentPageSizeMm,
   documentTypography,
   reusesFirstLetterhead,
@@ -18,6 +19,7 @@ import {
   isDocumentPageSize,
   isDocumentRecipientBlock,
   pickSwitches,
+  resetDocumentMeasures,
   resizeDocumentLayout,
   roundDocumentLetterhead,
   sanitizeHiddenBlocks,
@@ -40,6 +42,7 @@ import {
   fromDraft,
   measureSources,
   parseMm,
+  resetChanges,
   sameDraft,
   toDraft,
 } from './letterhead-form';
@@ -135,6 +138,27 @@ export function DocumentLayoutEditor({
   const { switches } = draft;
   const dateActive = switches.dateEnabled || switches.kindEnabled;
   const dateName = switches.dateEnabled ? 'Datum' : 'Dokumentart';
+  const patientFields: Fields = [
+    ['patientXMm', 'Patientenblock: Abstand links'],
+    ['patientYMm', 'Patientenblock: Abstand oben'],
+  ];
+  const dateFields: Fields = [
+    ['dateRightMm', `${dateName}: Abstand rechts`],
+    ['dateYMm', `${dateName}: Abstand oben`],
+  ];
+  const contentFields: Fields = [
+    ...CONTENT_FIELDS,
+    ['marginLeftMm', 'Inhalt: Rand links'],
+    ['marginRightMm', 'Inhalt: Rand rechts'],
+  ];
+  const visibleFields: Fields = [
+    ...(switches.recipientBlock === 'address' ? ADDRESS_FIELDS : []),
+    ...(switches.recipientBlock === 'patient' ? patientFields : []),
+    ...(dateActive ? dateFields : []),
+    ...contentFields,
+    ...(switches.pageNumberMode !== 'off' ? PAGE_NUMBER_FIELDS : []),
+  ];
+  const defaults = pageValid ? resetDocumentMeasures(entered, reused) : null;
 
   function change(next: Draft) {
     setError(null);
@@ -227,7 +251,16 @@ export function DocumentLayoutEditor({
   return (
     <LetterheadFrame
       actions={actions}
-      warning={followTopWarning(current, shown)}
+      warning={followTopWarning(current, shown, size)}
+      reset={{
+        format: custom
+          ? `${formatMm(page.widthMm)} × ${formatMm(page.heightMm)} mm`
+          : documentPageSizeLabel(draft.pageSize),
+        changes: defaults ? resetChanges(visibleFields, draft.measures, defaults) : [],
+        onReset: () => {
+          if (defaults) change({ ...draft, measures: toDraft(defaults, KEYS) });
+        },
+      }}
       dirty={dirty}
       saving={saving}
       problem={problem}
@@ -281,29 +314,27 @@ export function DocumentLayoutEditor({
         </>
       }
       tools={
-        <div className="toolbar">
-          <select
-            aria-label="Maße übernehmen von"
-            value=""
-            disabled={sources.length === 0}
-            title={sources.length === 0 ? 'Keine andere Art nutzt dieses Format.' : undefined}
-            onChange={(event) => {
-              const chosen = sources.find((entry) => entry.key === event.target.value);
-              if (!chosen) return;
-              change(draftOf(copyDocumentMeasures(layout, chosen.source)));
-              toast.info(`Maße von ${chosen.label} übernommen. Bitte speichern.`);
-            }}
-          >
-            <option value="">
-              {sources.length === 0 ? 'Keine andere Art in diesem Format' : 'Maße übernehmen von …'}
+        <select
+          aria-label="Maße übernehmen von"
+          value=""
+          disabled={sources.length === 0}
+          title={sources.length === 0 ? 'Keine andere Art nutzt dieses Format.' : undefined}
+          onChange={(event) => {
+            const chosen = sources.find((entry) => entry.key === event.target.value);
+            if (!chosen) return;
+            change(draftOf(copyDocumentMeasures(layout, chosen.source)));
+            toast.info(`Maße von ${chosen.label} übernommen. Bitte speichern.`);
+          }}
+        >
+          <option value="">
+            {sources.length === 0 ? 'Keine andere Art in diesem Format' : 'Maße übernehmen von …'}
+          </option>
+          {sources.map((entry) => (
+            <option key={entry.key} value={entry.key}>
+              {entry.label}
             </option>
-            {sources.map((entry) => (
-              <option key={entry.key} value={entry.key}>
-                {entry.label}
-              </option>
-            ))}
-          </select>
-        </div>
+          ))}
+        </select>
       }
     >
       <MeasureGroup
@@ -336,12 +367,7 @@ export function DocumentLayoutEditor({
           </label>
         </div>
         {switches.recipientBlock === 'address' ? fields(ADDRESS_FIELDS) : null}
-        {switches.recipientBlock === 'patient'
-          ? fields([
-              ['patientXMm', 'Patientenblock: Abstand links'],
-              ['patientYMm', 'Patientenblock: Abstand oben'],
-            ])
-          : null}
+        {switches.recipientBlock === 'patient' ? fields(patientFields) : null}
       </MeasureGroup>
       <MeasureGroup
         title="Datum"
@@ -355,20 +381,9 @@ export function DocumentLayoutEditor({
           {check('dateEnabled', 'Datum anzeigen')}
           {check('kindEnabled', 'Dokumentart unter dem Datum anzeigen')}
         </div>
-        {dateActive
-          ? fields([
-              ['dateRightMm', `${dateName}: Abstand rechts`],
-              ['dateYMm', `${dateName}: Abstand oben`],
-            ])
-          : null}
+        {dateActive ? fields(dateFields) : null}
       </MeasureGroup>
-      <MeasureGroup title="Inhalt und Ränder">
-        {fields([
-          ...CONTENT_FIELDS,
-          ['marginLeftMm', 'Inhalt: Rand links'],
-          ['marginRightMm', 'Inhalt: Rand rechts'],
-        ])}
-      </MeasureGroup>
+      <MeasureGroup title="Inhalt und Ränder">{fields(contentFields)}</MeasureGroup>
       <MeasureGroup title="Seitenzahl" status={numbering?.label}>
         <div className="form-grid flat inline-select">
           <label>

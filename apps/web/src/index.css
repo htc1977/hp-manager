@@ -689,6 +689,36 @@ dialog.modal.modal-confirm {
   padding-right: 1.1rem;
 }
 
+/* Liste betroffener Werte in einer Rückfrage. Bei vielen Werten scrollt nur die Liste. */
+.confirm-details {
+  /* Hält die unsichtbaren Texte im Scrollbereich, sonst scrollt der ganze Dialog. */
+  position: relative;
+  max-height: min(20rem, 45dvh);
+  margin: var(--space-3) var(--space-4) 0;
+  overflow-y: auto;
+  border: 1px solid var(--color-line);
+  border-radius: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.confirm-details > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+}
+
+.confirm-details > div + div {
+  border-top: 1px solid var(--color-line);
+}
+
+.confirm-details dd {
+  margin: 0 0 0 auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .page h2 {
   margin: var(--space-6) 0 var(--space-3);
   font-size: 1.15rem;
@@ -2188,17 +2218,20 @@ aside .brand-logo-frame.is-small .brand-logo {
   display: block;
 }
 
-.invoice-lines table.data .num {
-  width: 1%;
-  padding-left: var(--space-6);
-}
+/* Spaltenbreiten gelten nur in der Tabellenansicht, darunter sind die Positionen Karten. */
+@media (width > 768px) {
+  .invoice-lines .num {
+    width: 1%;
+    padding-left: var(--space-6);
+  }
 
-.invoice-lines tr:has(> td.line-text) > td {
-  vertical-align: top;
-}
+  .invoice-lines tr:has(> td.line-text) > td {
+    vertical-align: top;
+  }
 
-.invoice-lines td.line-text {
-  min-width: 14rem;
+  .invoice-lines td.line-text {
+    min-width: 14rem;
+  }
 }
 
 .invoice-totals {
@@ -3702,6 +3735,14 @@ html:has(.sticky-actions) {
     content: attr(data-label) / '';
     color: var(--color-muted);
     font-size: 0.85rem;
+  }
+
+  /* Längerer Text steht in voller Breite unter seiner Beschriftung. */
+  table.data.cards tbody td.card-block {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
+    gap: var(--space-1);
+    margin-bottom: var(--space-2);
   }
 
   table.data.cards tbody tr.is-overdue td[data-label]::before {

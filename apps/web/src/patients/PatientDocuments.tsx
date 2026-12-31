@@ -8,7 +8,7 @@ import {
 } from '@hp/shared';
 import { toast } from 'sonner';
 import { ApiError, api } from '../api';
-import { useFormGuard } from '../components/unsaved-changes';
+import { useFormGuard, useUnsavedChanges } from '../components/unsaved-changes';
 import { MarkdownEditor } from '../editor/MarkdownEditor';
 import { NO_INSERTS } from '../templates/placeholders';
 import { EmptyState } from '../components/empty-state';
@@ -52,6 +52,8 @@ export function PatientDocuments({
     setExtra('');
     setEditorKey((key) => key + 1);
   }
+
+  useUnsavedChanges(title.trim() !== '', () => setTitle(''));
 
   const guard = useFormGuard({ templateId, generatedTitle, extra }, (saved) => {
     setTemplateId(saved.templateId);
@@ -121,6 +123,7 @@ export function PatientDocuments({
     try {
       await api(`/api/patients/${patientId}/documents`, { method: 'POST', body: form });
       setTitle('');
+      toast.success('Dokument hochgeladen.');
       setReloadKey((current) => current + 1);
     } catch (caught: unknown) {
       setError(

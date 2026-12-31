@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { INVOICE_LINE_TEXT_MAX } from '@hp/shared';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { UnsavedGuard, hasChanged, snapshot } from '../components/unsaved-guard';
 import { changeContent, contentToSave, isTooLong, openContent } from '../editor/editor-content';
+import { InvoiceLines } from './InvoiceLines';
 import { InvoiceLineText } from './InvoiceLineText';
 import {
   isUntouchedLine,
@@ -31,7 +33,10 @@ describe('Positionstext', () => {
   });
 
   it('lässt frühere Positionen unverändert', () => {
-    assert.equal(render('# Alt **x**', false), '<td class="pre"># Alt **x**</td>');
+    assert.equal(
+      render('# Alt **x**', false),
+      '<td class="pre card-block" data-label="Text"># Alt **x**</td>',
+    );
   });
 
   it('prüft die Länge', () => {
@@ -131,5 +136,54 @@ describe('Position entfernen', () => {
       /^Position 1 wird .*abrechenbar\.$/,
     );
     assert.match(removeLineDescription({ ...empty, text: 'a'.repeat(100) }, 1), /a{60} …“/);
+  });
+});
+
+describe('Positionen der Rechnung', () => {
+  const line = {
+    id: 1,
+    position: 1,
+    text: '**Beratung**',
+    textMarkdown: true,
+    quantity: '2.00',
+    unit: 'Stück',
+    unitPrice: '50.00',
+    vat: true,
+    lineNet: '100.00',
+    sessionNoteId: null,
+    cancelledSessionNoteId: null,
+    billingMode: null,
+    durationMinutes: null,
+  };
+
+  it('beschriftet jede Angabe für die Kartenansicht', () => {
+    const html = renderToStaticMarkup(createElement(InvoiceLines, { lines: [line] }));
+    assert.match(
+      html,
+      /<div class="table-wrap cards"><table class="data cards list invoice-lines">/,
+    );
+    assert.match(
+      html,
+      /<th>Text<\/th><th class="num">Menge<\/th><th class="num">Einzelpreis<\/th><th class="num">USt\.<\/th><th class="num">Netto<\/th><\/tr>/,
+    );
+    const labels = [...html.matchAll(/data-label="([^"]+)"/g)].map((match) => match[1]);
+    assert.deepEqual(labels, ['Text', 'Menge', 'Einzelpreis', 'USt.', 'Netto']);
+    assert.match(html, /data-label="Menge">2,00 Stück</);
+    assert.match(html, /data-label="USt\.">19 %</);
+    assert.match(html, /data-label="Netto">100,00/);
+  });
+
+  it('begrenzt Mindestbreite und feste Spaltenbreiten auf die Tabellenansicht', () => {
+    const css = readFileSync(new URL('../index.css', import.meta.url), 'utf8');
+    assert.match(css, /@media \(width > 768px\) \{\s*\.invoice-lines \.num \{/);
+    const cards = css.slice(css.indexOf('.table-wrap.cards {'));
+    assert.match(
+      cards,
+      /table\.data\.cards tbody td \{[^}]*width: auto;\s*min-width: 0;[^}]*padding: 0;/,
+    );
+    assert.match(
+      cards,
+      /table\.data\.cards tbody td\.card-block \{\s*grid-template-columns: minmax\(0, 1fr\);/,
+    );
   });
 });

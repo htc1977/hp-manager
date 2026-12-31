@@ -25,7 +25,7 @@ import {
   type DraftField,
 } from './view';
 import { FormActions } from '../components/page-layout';
-import { useHasChanges } from '../components/unsaved-changes';
+import { useFormGuard } from '../components/unsaved-changes';
 
 export function TemplateForm({
   initial,
@@ -46,7 +46,10 @@ export function TemplateForm({
   );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const dirty = useHasChanges({ name, fields });
+  const guard = useFormGuard({ name, fields }, (saved) => {
+    setName(saved.name);
+    setFields(saved.fields);
+  });
 
   function setExpanded(keys: string[], expanded: boolean) {
     setOpen((current) => {
@@ -111,6 +114,7 @@ export function TemplateForm({
     };
     try {
       await onSubmit(value);
+      guard.markSaved();
     } catch (caught: unknown) {
       setError(
         caught instanceof ApiError
@@ -272,8 +276,8 @@ export function TemplateForm({
         <FormActions
           mode={initial ? 'edit' : 'create'}
           saving={saving}
-          dirty={dirty}
-          onCancel={onCancel}
+          dirty={guard.dirty}
+          onCancel={onCancel ? () => void guard.cancel(onCancel) : undefined}
         >
           <button type="button" className="button ghost" onClick={add}>
             Feld hinzufügen

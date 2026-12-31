@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { UserListItem } from '@hp/shared';
+import { toast } from 'sonner';
 import { ApiError, api } from '../api';
 import { useAuth } from '../auth/auth-context';
 import { LinkRow } from '../components/list-controls';
@@ -54,6 +55,7 @@ export function UserAdminPage() {
           onCancel={close}
           onSaved={() => {
             close();
+            toast.success('Benutzer angelegt.');
             reload();
           }}
         />
@@ -70,6 +72,7 @@ export function UserAdminPage() {
           onCancel={close}
           onSaved={() => {
             close();
+            toast.success('Benutzer gespeichert.');
             reload();
           }}
         />

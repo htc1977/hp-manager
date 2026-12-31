@@ -7,10 +7,10 @@ import { useAuth } from '../auth/auth-context';
 import { useConfirm } from '../components/confirm-dialog';
 import { DangerAction, DangerButton } from '../components/danger-action';
 import { formatGermanDate } from '../patients/format';
-import { formatMoney, formatQuantity } from './format';
+import { formatMoney } from './format';
 import { InvoiceBadge } from './InvoiceBadge';
 import { InvoiceCancelDialog } from './InvoiceCancelDialog';
-import { InvoiceLineText } from './InvoiceLineText';
+import { InvoiceLines } from './InvoiceLines';
 import { cancellationBadge, deliveryText, paymentBadge, reminderBadge } from './invoice-status';
 import { PageHead, RecordPanel } from '../components/page-layout';
 import { useRecordTrail } from '../patients/record-trail';
@@ -260,32 +260,7 @@ export function InvoiceDetailPage() {
             </RecordPanel>
             <section className="panel stack">
               <h2>Positionen</h2>
-              <div className="table-wrap invoice-lines">
-                <table className="data">
-                  <thead>
-                    <tr>
-                      <th>Text</th>
-                      <th className="num">Menge</th>
-                      <th className="num">Einzelpreis</th>
-                      <th className="num">USt.</th>
-                      <th className="num">Netto</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {invoice.lines.map((line) => (
-                      <tr key={line.id}>
-                        <InvoiceLineText text={line.text} markdown={line.textMarkdown} />
-                        <td className="num">
-                          {formatQuantity(line.quantity, line.unit)} {line.unit}
-                        </td>
-                        <td className="num">{formatMoney(line.unitPrice)}</td>
-                        <td className="num">{line.vat ? '19 %' : '0 %'}</td>
-                        <td className="num">{formatMoney(line.lineNet)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <InvoiceLines lines={invoice.lines} />
               <dl className="invoice-totals">
                 {invoice.totals.exemptNet !== '0.00' ? (
                   <div>

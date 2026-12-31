@@ -3,18 +3,68 @@ name: stable
 on:
   workflow_dispatch:
 
+# contents bleibt lesen, bis der Release-Job nach dem Image-Push schreibt.
 permissions:
   contents: read
   packages: write
 
+# Ein zweiter Lauf wartet, statt einen laufenden Image-Push abzubrechen.
 concurrency:
   group: image-stable
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
+  prepare:
+    name: Version prüfen
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Version lesen
+        id: version
+        run: |
+          set -eu
+          version=$(node -p "require('./package.json').version")
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "Ungültige Anwendungsversion in package.json: ${version}" >&2
+            exit 1
+          fi
+          echo "Anwendungsversion ${version}"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${version}" >> "$GITHUB_OUTPUT"
+      - name: Vorhandenes Release prüfen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -eu
+          tag_exists=0
+          release_exists=0
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
+            tag_exists=1
+          fi
+          if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            release_exists=1
+          fi
+          if [ "$tag_exists" -eq 1 ] || [ "$release_exists" -eq 1 ]; then
+            echo "Tag oder Release ${TAG} existiert bereits." >&2
+            echo "Der Stable-Lauf bricht vor dem Image-Push ab, damit :stable nicht von der veröffentlichten Version abweicht." >&2
+            echo "Ein erneuter Lauf derselben Version ist weder für das Image noch für das Release vorgesehen. Für den nächsten Stable-Lauf die Anwendungsversion in package.json erhöhen." >&2
+            exit 1
+          fi
+
   publish:
     name: Image stable
+    needs: prepare
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -22,7 +72,42 @@ jobs:
         uses: ./.github/actions/publish-image
         with:
           tag: stable
+          extra_tag: ${{ needs.prepare.outputs.version }}
           registry: ${{ vars.CONTAINER_REGISTRY }}
           image: ${{ vars.CONTAINER_IMAGE }}
           registry_username: ${{ vars.REGISTRY_USERNAME || github.actor }}
           registry_password: ${{ secrets.REGISTRY_PASSWORD || secrets.GITHUB_TOKEN }}
+
+  release:
+    name: GitHub Release
+    needs: [prepare, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          set -eu
+          notes_file=$(mktemp)
+          if bash .github/scripts/changelog-notes.sh "${VERSION}" CHANGELOG.md > "${notes_file}"; then
+            gh release create "${TAG}" \
+              --repo "${GITHUB_REPOSITORY}" \
+              --target "${GITHUB_SHA}" \
+              --title "Version ${VERSION}" \
+              --notes-file "${notes_file}" \
+              --latest
+          else
+            echo "Changelog-Abschnitt fehlt, GitHub erzeugt die Release Notes."
+            gh release create "${TAG}" \
+              --repo "${GITHUB_REPOSITORY}" \
+              --target "${GITHUB_SHA}" \
+              --title "Version ${VERSION}" \
+              --generate-notes \
+              --latest
+          fi

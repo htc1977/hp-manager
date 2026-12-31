@@ -118,7 +118,7 @@ Die Oberfläche liegt danach auf `http://127.0.0.1:3000`, sofern `HP_PORT` unver
 
 - [docs/installation.md](docs/installation.md): Voraussetzungen, Start, erster Login und Seed, Images
 - [docs/entwicklung.md](docs/entwicklung.md): lokale Entwicklung, Tests, Build, Dependabot
-- [docs/betrieb.md](docs/betrieb.md): Registry, Actions, `nightly` und `stable`
+- [docs/betrieb.md](docs/betrieb.md): Registry, Actions, `nightly`, `stable` und GitHub Release
 - [SPEC.md](SPEC.md): fachliche Regeln
 - [CHANGELOG.md](CHANGELOG.md): Anwendungsversionen
 - [AGENTS.md](AGENTS.md): Kontext für die Weiterentwicklung

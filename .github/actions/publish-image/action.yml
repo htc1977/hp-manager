@@ -5,6 +5,10 @@ inputs:
   tag:
     description: Image-Tag, nightly oder stable
     required: true
+  extra_tag:
+    description: Weiterer Image-Tag, zum Beispiel die Anwendungsversion
+    required: false
+    default: ''
   registry:
     description: Registry-Host. Leer bedeutet ghcr.io.
     required: false
@@ -33,6 +37,7 @@ runs:
         CONTAINER_REGISTRY: ${{ inputs.registry }}
         CONTAINER_IMAGE: ${{ inputs.image }}
         INPUT_TAG: ${{ inputs.tag }}
+        INPUT_EXTRA_TAG: ${{ inputs.extra_tag }}
       run: |
         set -eu
         registry="${CONTAINER_REGISTRY:-ghcr.io}"
@@ -45,11 +50,21 @@ runs:
         fi
         image="${image#/}"
         ref="${registry}/${image}:${INPUT_TAG}"
+        tags="${ref}"
+        if [ -n "${INPUT_EXTRA_TAG}" ]; then
+          tags="${tags}"$'\n'"${registry}/${image}:${INPUT_EXTRA_TAG}"
+        fi
         if [ "$registry" = "ghcr.io" ]; then
           ref=$(printf '%s' "$ref" | tr '[:upper:]' '[:lower:]')
+          tags=$(printf '%s' "$tags" | tr '[:upper:]' '[:lower:]')
         fi
         echo "registry=${registry}" >> "$GITHUB_OUTPUT"
         echo "ref=${ref}" >> "$GITHUB_OUTPUT"
+        {
+          echo "tags<<EOF"
+          printf '%s\n' "$tags"
+          echo "EOF"
+        } >> "$GITHUB_OUTPUT"
 
     - name: Anmelden
       uses: docker/login-action@v4
@@ -64,7 +79,7 @@ runs:
         context: .
         push: true
         platforms: linux/amd64
-        tags: ${{ steps.target.outputs.ref }}
+        tags: ${{ steps.target.outputs.tags }}
         labels: |
           org.opencontainers.image.source=https://github.com/${{ github.repository }}
           org.opencontainers.image.revision=${{ github.sha }}

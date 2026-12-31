@@ -9,7 +9,7 @@ Zurück zur [README](../README.md). Der Start mit Docker Compose steht in [insta
 | `:nightly` | automatisch nach jedem Merge auf `main` |
 | `:stable`  | nur manuell                             |
 
-Ohne weitere Einstellung heißt das Image `ghcr.io/<Eigentümer>/<Repository>`, in diesem Repository `ghcr.io/htc1977/hp-manager`. Beide Tags zeigen auf linux/amd64.
+Ohne weitere Einstellung heißt das Image `ghcr.io/<Eigentümer>/<Repository>`, in diesem Repository `ghcr.io/htc1977/hp-manager`. Beide Tags zeigen auf linux/amd64. Der Lauf `stable` schiebt zusätzlich den Tag der Anwendungsversion, zum Beispiel `:1.0.0`.
 
 Eine andere Registry setzt man in den Repository-Variablen, nicht in Dateien:
 
@@ -27,3 +27,9 @@ Für eine andere Registry als ghcr.io das Secret `REGISTRY_PASSWORD` hinterlegen
 4. `Run workflow` ausführen, Branch `main`.
 
 `nightly` startet zusätzlich von selbst bei jedem Push auf `main`, also nach jedem Merge. `stable` startet nur über `Run workflow`. Der Lauf baut das Image und schiebt es mit dem passenden Tag.
+
+## GitHub Release
+
+Die Anwendungsversion steht in der Root-`package.json`. Nach einem erfolgreichen Image-Push legt `stable` den Git-Tag `vX.Y.Z` auf dem gebauten Commit und das GitHub Release `Version X.Y.Z` an. Die Release Notes kommen aus dem passenden Abschnitt in `CHANGELOG.md`. Fehlt der Abschnitt, erzeugt GitHub die Notes. Das Release ist das aktuelle Release und kein Vorabrelease.
+
+Existiert der Tag oder das Release schon, bricht der Lauf vor dem Image-Push ab. Tag und `:stable` bleiben dann unverändert. Ein erneuter Lauf derselben Version ist weder für das Image noch für das Release vorgesehen. Ist das Image schon veröffentlicht und das Anlegen des Releases fehlgeschlagen, fehlt der Tag noch; dann kann derselbe Lauf erneut starten. Für den nächsten Stable-Lauf die Anwendungsversion erhöhen.

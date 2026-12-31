@@ -1,6 +1,6 @@
 # Betrieb
 
-Zurück zur [README](../README.md). Der Start mit Docker Compose steht in [installation.md](installation.md). Benutzer und Volume-Rechte (`PUID`, `PGID`) stehen ebenfalls dort.
+Zurück zur [README](../README.md). Der Start mit Docker Compose steht in [installation.md](installation.md). Benutzer und Volume-Rechte (`PUID`, `PGID`) stehen ebenfalls dort. `docker exec` ohne `-u` läuft als root; als App-Benutzer `docker exec -u "$PUID:$PGID"`.
 
 ## Sicherung
 

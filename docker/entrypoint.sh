@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-# Der Prozess läuft nicht als root. Standard ist der Benutzer node im Image.
+# Der Node-Prozess läuft nicht als root. Standard 1000:1000.
 puid="${PUID:-1000}"
 pgid="${PGID:-1000}"
 
@@ -27,9 +27,10 @@ if [ "$(id -u)" -ne 0 ]; then
   exit 1
 fi
 
+# Nur Pfade umstellen, die noch nicht PUID:PGID gehören. Symlinks nicht verfolgen.
 own() {
-  if [ -e "$1" ]; then
-    chown -R "$puid:$pgid" "$1"
+  if [ -e "$1" ] || [ -L "$1" ]; then
+    find "$1" \( ! -user "$puid" -o ! -group "$pgid" \) -exec chown -h "$puid:$pgid" {} +
   fi
 }
 
@@ -89,7 +90,7 @@ else
 fi
 own /_debug
 if [ -f "$target" ]; then
-  chown "$puid:$pgid" "$target"
+  chown -h "$puid:$pgid" "$target"
   chmod 600 "$target"
 fi
 
@@ -97,12 +98,8 @@ export TZ="${TZ:-Europe/Berlin}"
 export HOME="${HOME:-/tmp}"
 cd /opt/hp/api
 
-if command -v setpriv >/dev/null 2>&1; then
-  exec setpriv --reuid="$puid" --regid="$pgid" --clear-groups --nnp -- node dist/main.js
+if ! command -v setpriv >/dev/null 2>&1; then
+  echo "setpriv fehlt." >&2
+  exit 1
 fi
-if command -v gosu >/dev/null 2>&1; then
-  exec gosu "$puid:$pgid" node dist/main.js
-fi
-
-echo "Weder setpriv noch gosu gefunden." >&2
-exit 1
+exec setpriv --reuid="$puid" --regid="$pgid" --clear-groups --nnp -- node dist/main.js

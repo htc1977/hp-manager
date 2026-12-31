@@ -4,7 +4,7 @@ Anwendungsversionen folgen Semantic Versioning. Die erste produktive Version ist
 
 ## 1.0.2 – 31. Dezember 2026
 
-- Der Node-Prozess im Container läuft nicht mehr als root. Der Einstieg setzt die Datenverzeichnisse auf `PUID`:`PGID` (Standard `1000`:`1000`) und gibt die Rechte danach ab. Das Image enthält einen HEALTHCHECK auf `/api/health`. (#192)
+- Der Node-Prozess im Container läuft nicht mehr als root. Der Entrypoint setzt die Datenverzeichnisse auf `PUID`:`PGID` (Standard `1000`:`1000`) und startet Node danach ohne Root-Rechte. Das Image enthält einen HEALTHCHECK auf `/api/health`. `docker exec` ohne `-u` läuft als root; als App-Benutzer `docker exec -u "$PUID:$PGID"`. (#192)
 - Upgrade: bestehende Volumes bleiben ohne manuelles `chown` nutzbar. Den Container weiter ohne `user:` starten. Auf der Synology `PUID=1027` und `PGID=100` setzen. (#192)
 - Das Betriebshandbuch beschreibt Sicherung und Wiederherstellung von MariaDB und Daten-Volume einschließlich `config/config.yaml` sowie den Rückweg auf einen Versions-Tag. (#193)
 

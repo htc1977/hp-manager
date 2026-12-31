@@ -29,9 +29,9 @@ In der `.env` die Passwörter und optional `HP_IMAGE`, `HP_PORT`, `PUID` und `PG
 
 ## Benutzer und Volume-Rechte
 
-Der Container startet den Einstieg kurz als root, legt die Unterverzeichnisse an, setzt Eigentümer und Rechte der Datenverzeichnisse auf `PUID`:`PGID` und startet Node danach ohne Root-Rechte. `PUID` und `PGID` dürfen nicht `0` sein. Den Container nicht zusätzlich mit `user:` bzw. `--user` starten: der Einstieg braucht die Root-Rechte für bestehende Volumes.
+Der Entrypoint läuft als root, legt die Unterverzeichnisse an, setzt Eigentümer der Datenverzeichnisse auf `PUID`:`PGID` und startet Node danach ohne Root-Rechte. `PUID` und `PGID` dürfen nicht `0` sein. Den Container nicht zusätzlich mit `user:` bzw. `--user` starten: der Einstieg braucht die Root-Rechte für bestehende Volumes. `docker exec` ohne weitere Angabe läuft als root. Als App-Benutzer: `docker exec -u "$PUID:$PGID" …`.
 
-Bestehende Volumes aus einem Lauf als root bleiben ohne manuelles `chown` nutzbar. Beim nächsten Start gehören die Dateien `PUID`:`PGID`. Auf der Synology laufen Container oft als UID `1027` und GID `100`. Dann in der `.env`:
+Bestehende Volumes aus einem Lauf als root bleiben ohne manuelles `chown` nutzbar. Beim Start stellt der Entrypoint nur Dateien und Verzeichnisse um, die noch nicht `PUID`:`PGID` gehören. Auf der Synology laufen Container oft als UID `1027` und GID `100`. Dann in der `.env`:
 
 ```bash
 PUID=1027

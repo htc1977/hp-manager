@@ -30,14 +30,6 @@ RUN set -eu; \
 RUN sh /src/docker/prune-prisma.sh /out \
   && find /out -type f -name '*.map' -delete
 
-# Starthelfer: setzt Root nur für den Einstieg, damit bestehende Volumes beschreibbar bleiben.
-FROM node:22-bookworm-slim AS init
-COPY docker/init.c /tmp/init.c
-RUN apt-get update \
-  && apt-get install -y --no-install-recommends gcc libc6-dev \
-  && gcc -O2 -Wall -Werror -o /init /tmp/init.c \
-  && rm -rf /var/lib/apt/lists/*
-
 # Finale Stufe: kein pnpm, kein Quellbaum, keine Dev-Abhängigkeiten.
 FROM node:22-bookworm-slim AS runtime
 
@@ -81,21 +73,15 @@ COPY --from=build /src/apps/web/dist /opt/hp/web
 COPY config/config.example.yaml /opt/hp/config.example.yaml
 COPY docker/entrypoint.sh /opt/hp/entrypoint.sh
 COPY docker/apply-database-env.mjs /opt/hp/apply-database-env.mjs
-COPY --from=init /init /opt/hp/init
 
 RUN chmod 755 /opt/hp/entrypoint.sh \
-  && chown root:root /opt/hp/init /opt/hp/entrypoint.sh \
-  && chmod 4755 /opt/hp/init \
   && mkdir -p /config /invoices /documents /data /_debug \
   && command -v setpriv >/dev/null
 
 EXPOSE 3000
 
-# Läuft als USER node. /api/health braucht weder Anmeldung noch Datenbank.
+# /api/health braucht weder Anmeldung noch Datenbank. Der Check darf als root laufen.
 HEALTHCHECK --interval=10s --timeout=5s --start-period=40s --retries=5 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:3000/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
 
-# docker exec und der Healthcheck laufen nicht als root. Der Starthelfer holt Root nur für den Einstieg.
-USER node
-
-ENTRYPOINT ["/opt/hp/init"]
+ENTRYPOINT ["/opt/hp/entrypoint.sh"]
